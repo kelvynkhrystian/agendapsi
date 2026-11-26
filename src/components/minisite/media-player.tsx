@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { PRELOADER_COMPLETE_EVENT } from "@/components/minisite/site-preloader";
 
 export interface MediaPlayerProps {
   slot: "hero" | "hero_mobile" | "about";
@@ -12,6 +13,7 @@ export interface MediaPlayerProps {
   fps?: number;
   playbackSpeed?: number;
   previewMode?: boolean;
+  waitForPreloader?: boolean;
   loop?: boolean;
   autoplay?: boolean;
   playbackMode?: "AUTOMATIC" | "SCROLL" | string;
@@ -41,6 +43,7 @@ export function MiniSiteMediaPlayer({
   fps = 24,
   playbackSpeed = 1,
   previewMode = false,
+  waitForPreloader = false,
   loop = true,
   autoplay = true,
   playbackMode = "AUTOMATIC",
@@ -66,13 +69,59 @@ export function MiniSiteMediaPlayer({
   const [imagesLoaded, setImagesLoaded] = useState<boolean>(false);
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
   const [isVisible, setIsVisible] = useState<boolean>(true);
+  const [preloaderReleased, setPreloaderReleased] = useState<boolean>(
+    () => !waitForPreloader || previewMode
+  );
   const [videoAspectRatio, setVideoAspectRatio] = useState<number | null>(null);
   const [frameAspectRatio, setFrameAspectRatio] = useState<number | null>(null);
 
+  const isVisibleRef = useRef<boolean>(true);
   const loadedImagesRef = useRef<HTMLImageElement[]>([]);
   const animationFrameRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number>(0);
   const directionRef = useRef<number>(1); // 1 = forward, -1 = backward
+
+  // Aguarda conclusão da tela de carregamento antes de iniciar reprodução de vídeos/animações no site público
+  useEffect(() => {
+    if (!waitForPreloader || previewMode) {
+      setPreloaderReleased(true);
+      return;
+    }
+
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+
+    const preloaderEl = document.getElementById("psi-site-preloader");
+    if (!preloaderEl || preloaderEl.getAttribute("data-preloader-state") === "done") {
+      setPreloaderReleased(true);
+      return;
+    }
+
+    // Mantém o vídeo pausado exatamente no primeiro quadro (0.0s) durante o carregamento
+    const v = videoRef.current;
+    if (v) {
+      v.pause();
+      if (v.currentTime > 0) {
+        try {
+          v.currentTime = 0;
+        } catch {}
+      }
+    }
+
+    let released = false;
+    const releasePlayback = () => {
+      if (released) return;
+      released = true;
+      setPreloaderReleased(true);
+    };
+
+    window.addEventListener(PRELOADER_COMPLETE_EVENT, releasePlayback, { once: true });
+    const fallbackTimer = window.setTimeout(releasePlayback, 4500);
+
+    return () => {
+      window.removeEventListener(PRELOADER_COMPLETE_EVENT, releasePlayback);
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [waitForPreloader, previewMode, mediaUrl]);
 
   // Detecta preferência de movimento reduzido
   useEffect(() => {
@@ -93,6 +142,33 @@ export function MiniSiteMediaPlayer({
     v.playbackRate = effectiveSpeed;
   }, [effectiveSpeed, mediaType, mediaUrl]);
 
+  // Inicia o vídeo do zero (0.0s) assim que o carregamento termina e o slot está visível
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || mediaType !== "VIDEO") return;
+
+    if (!preloaderReleased) {
+      v.pause();
+      if (v.currentTime > 0) {
+        try {
+          v.currentTime = 0;
+        } catch {}
+      }
+      return;
+    }
+
+    const el = containerRef.current;
+    const visibleNow = Boolean(el && isVisibleRef.current && el.getClientRects().length > 0);
+    if (visibleNow && effectiveAutoplay) {
+      try {
+        v.currentTime = 0;
+      } catch {}
+      v.defaultPlaybackRate = effectiveSpeed;
+      v.playbackRate = effectiveSpeed;
+      v.play().catch(() => {});
+    }
+  }, [preloaderReleased, mediaType, mediaUrl, effectiveAutoplay, effectiveSpeed]);
+
   // IntersectionObserver + verificação de visibilidade CSS para pausar slots ocultos ou fora da tela
   useEffect(() => {
     const el = containerRef.current;
@@ -100,15 +176,21 @@ export function MiniSiteMediaPlayer({
 
     const syncVisibility = (intersecting: boolean) => {
       const visibleNow = intersecting && el.getClientRects().length > 0;
+      isVisibleRef.current = visibleNow;
       setIsVisible(visibleNow);
       const v = videoRef.current;
       if (v) {
-        if (visibleNow && effectiveAutoplay) {
+        if (visibleNow && effectiveAutoplay && preloaderReleased) {
           v.defaultPlaybackRate = effectiveSpeed;
           v.playbackRate = effectiveSpeed;
           v.play().catch(() => {});
         } else {
           v.pause();
+          if (!preloaderReleased && v.currentTime > 0) {
+            try {
+              v.currentTime = 0;
+            } catch {}
+          }
         }
       }
     };
@@ -133,7 +215,7 @@ export function MiniSiteMediaPlayer({
       observer.disconnect();
       mq?.removeEventListener("change", handleMediaChange);
     };
-  }, [effectiveAutoplay, effectiveSpeed, mediaType, mediaUrl]);
+  }, [effectiveAutoplay, effectiveSpeed, mediaType, mediaUrl, preloaderReleased]);
 
   // Carregamento progressivo de frames para FRAME_ANIMATION
   useEffect(() => {
@@ -196,7 +278,8 @@ export function MiniSiteMediaPlayer({
       frames.length === 0 ||
       reducedMotion ||
       !isVisible ||
-      !effectiveAutoplay
+      !effectiveAutoplay ||
+      !preloaderReleased
     ) {
       return;
     }
@@ -265,6 +348,7 @@ export function MiniSiteMediaPlayer({
     playbackDirection,
     reducedMotion,
     isVisible,
+    preloaderReleased,
   ]);
 
   // Reprodução de FRAME_ANIMATION (Modo SCROLL)
@@ -343,6 +427,14 @@ export function MiniSiteMediaPlayer({
     const v = e.currentTarget;
     v.defaultPlaybackRate = effectiveSpeed;
     v.playbackRate = effectiveSpeed;
+    if (!preloaderReleased) {
+      v.pause();
+      if (v.currentTime > 0) {
+        try {
+          v.currentTime = 0;
+        } catch {}
+      }
+    }
     if (v.videoWidth && v.videoHeight) {
       setVideoAspectRatio(v.videoWidth / v.videoHeight);
     }
@@ -444,13 +536,20 @@ export function MiniSiteMediaPlayer({
           poster={effectiveVideoPoster}
           width={intrinsicWidth || undefined}
           height={intrinsicHeight || undefined}
-          autoPlay={effectiveAutoplay}
+          autoPlay={effectiveAutoplay && preloaderReleased}
           muted
           playsInline
           loop={effectiveLoop}
           preload="auto"
           onLoadedMetadata={handleVideoMetadata}
           onPlay={(e) => {
+            if (!preloaderReleased) {
+              e.currentTarget.pause();
+              try {
+                e.currentTarget.currentTime = 0;
+              } catch {}
+              return;
+            }
             e.currentTarget.defaultPlaybackRate = effectiveSpeed;
             e.currentTarget.playbackRate = effectiveSpeed;
           }}

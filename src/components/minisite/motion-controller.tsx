@@ -12,6 +12,7 @@ import {
   createTypewriterTween,
   type TypewriterHandle,
 } from "@/lib/animation/gsap";
+import { PRELOADER_REVEAL_EVENT } from "@/components/minisite/site-preloader";
 
 declare global {
   interface Window {
@@ -172,8 +173,16 @@ export function MiniSiteMotionController() {
     // ============================================================================
     // REGRA ESTRITA: A mídia do Hero (#hero-media-container, video, canvas, img) NUNCA é animada
     // ou escalada na entrada. Ela é renderizada em 100% do tamanho e opacidade desde o 1º frame.
+    const preloaderEl =
+      typeof document !== "undefined" ? document.getElementById("psi-site-preloader") : null;
+    const preloaderState = preloaderEl?.getAttribute("data-preloader-state");
+    const shouldWaitForPreloader = Boolean(
+      preloaderState === "loading" || preloaderState === "fading"
+    );
+
     const heroTl = gsap.timeline({
       defaults: { ease: EASINGS.smooth },
+      paused: shouldWaitForPreloader,
     });
 
     // 1 — HEADER (primeiro elemento a entrar, de baixo para cima, sem deslocar o <header> fixo)
@@ -566,6 +575,30 @@ export function MiniSiteMotionController() {
     // Todos os estados iniciais do Hero já foram preparados — remove bloqueio anti-flash do HTML
     rootEl?.classList.remove("hero-anim-pending");
 
+    // Coordena o início da sequência do Hero com a abertura 50/50 do preloader (com failsafe garantido)
+    let preloaderReleaseCleanup: (() => void) | null = null;
+    if (shouldWaitForPreloader && typeof window !== "undefined") {
+      let heroStarted = false;
+      const startHeroSequence = () => {
+        if (heroStarted) return;
+        heroStarted = true;
+        heroTl.play();
+        ScrollTrigger.refresh();
+      };
+
+      const onPreloaderReveal = () => {
+        startHeroSequence();
+      };
+
+      window.addEventListener(PRELOADER_REVEAL_EVENT, onPreloaderReveal, { once: true });
+      const preloaderFallbackTimer = window.setTimeout(startHeroSequence, 4200);
+
+      preloaderReleaseCleanup = () => {
+        window.removeEventListener(PRELOADER_REVEAL_EVENT, onPreloaderReveal);
+        window.clearTimeout(preloaderFallbackTimer);
+      };
+    }
+
     // ============================================================================
     // 1.8 TRANSIÇÃO PARALLAX DO HERO NO DESKTOP (GSAP ScrollTrigger independente)
     // ============================================================================
@@ -842,9 +875,12 @@ export function MiniSiteMotionController() {
     ScrollTrigger.refresh();
 
     // Failsafe após o término previsto da sequência principal: garante visibilidade caso alguma trigger falhe
+    const preloaderBufferMs = shouldWaitForPreloader ? 2800 : 0;
     const failSafeDelayMs = Math.max(
-      4500,
-      Math.ceil(Math.max(heroTl.duration(), mobileHeroTextTl?.duration() ?? 0) * 1000) + 1200
+      4500 + preloaderBufferMs,
+      Math.ceil(Math.max(heroTl.duration(), mobileHeroTextTl?.duration() ?? 0) * 1000) +
+        1200 +
+        preloaderBufferMs
     );
     const failSafeTimer = setTimeout(() => {
       rootEl?.classList.remove("hero-anim-pending");
@@ -907,6 +943,7 @@ export function MiniSiteMotionController() {
     }, failSafeDelayMs);
 
     return () => {
+      preloaderReleaseCleanup?.();
       stepHoverCleanups.forEach((cleanup) => cleanup());
       clearTimeout(failSafeTimer);
       typewriterEntries.forEach(({ handle }) => handle.cleanup());

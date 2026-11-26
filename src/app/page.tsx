@@ -9,6 +9,7 @@ import { MiniSiteMediaPlayer } from "@/components/minisite/media-player";
 import { MiniSiteHeader } from "@/components/minisite/header";
 import { MiniSiteFloatingControls } from "@/components/minisite/floating-controls";
 import { MiniSiteMotionController } from "@/components/minisite/motion-controller";
+import { MiniSitePreloader } from "@/components/minisite/site-preloader";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import { ComoFuncionaStepIcon } from "@/components/minisite/como-funciona-step-icon";
 import { HeroScrollIndicator } from "@/components/minisite/hero-scroll-indicator";
@@ -326,6 +327,9 @@ export default async function HomePage() {
       data-theme="light"
       className="minisite-root light min-h-screen flex flex-col bg-[#FDFCFB] text-slate-900 selection:bg-[var(--primary)] selection:text-white font-sans overflow-x-hidden"
     >
+      {/* ================= TELA DE CARREGAMENTO DO SITE (2s + ABERTURA 50/50) ================= */}
+      <MiniSitePreloader brandLabel={professionalName} durationMs={2000} />
+
       {/* ================= TOP NAVIGATION (DESKTOP & MOBILE STICKY HEADER) ================= */}
       <MiniSiteHeader
         logoHorizontalUrl={site?.logoHorizontalUrl}
@@ -426,6 +430,7 @@ export default async function HomePage() {
                 playbackSpeed={site?.heroPlaybackSpeed ?? 1}
                 loop={site?.heroLoop ?? true}
                 autoplay={site?.heroAutoplay ?? true}
+                waitForPreloader
                 playbackMode={site?.heroPlaybackMode || "AUTOMATIC"}
                 playbackDirection={site?.heroPlaybackDirection || "FORWARD"}
                 positioning={site?.heroPositioning || "center"}
@@ -447,6 +452,7 @@ export default async function HomePage() {
                     playbackSpeed={site?.heroPlaybackSpeed ?? 1}
                     loop={site?.heroLoop ?? true}
                     autoplay={site?.heroAutoplay ?? true}
+                    waitForPreloader
                     playbackMode={site?.heroPlaybackMode || "AUTOMATIC"}
                     playbackDirection={site?.heroPlaybackDirection || "FORWARD"}
                     positioning={site?.heroPositioning || "center"}
@@ -474,6 +480,7 @@ export default async function HomePage() {
                     playbackSpeed={site?.heroMobilePlaybackSpeed ?? 1}
                     loop={site?.heroMobileLoop ?? true}
                     autoplay={site?.heroMobileAutoplay ?? true}
+                    waitForPreloader
                     playbackMode={site?.heroMobilePlaybackMode || "AUTOMATIC"}
                     playbackDirection={site?.heroMobilePlaybackDirection || "FORWARD"}
                     positioning={site?.heroMobilePositioning || "center"}
@@ -753,6 +760,7 @@ export default async function HomePage() {
                   playbackSpeed={site?.aboutPlaybackSpeed ?? 1}
                   loop={site?.aboutLoop ?? true}
                   autoplay={site?.aboutAutoplay ?? true}
+                  waitForPreloader
                   playbackMode={site?.aboutPlaybackMode || "AUTOMATIC"}
                   playbackDirection={site?.aboutPlaybackDirection || "FORWARD"}
                   positioning={site?.aboutPositioning || "center"}
