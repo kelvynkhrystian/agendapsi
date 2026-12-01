@@ -750,7 +750,7 @@ export default function AdminServicesPage() {
         {/* ================= ABA 2: PACOTES DE SESSÕES ================= */}
         {activeTab === "packages" && (
           <div className="space-y-4">
-            <AdminPackagesPage isEmbedded={true} />
+            <AdminPackagesPage />
           </div>
         )}
 

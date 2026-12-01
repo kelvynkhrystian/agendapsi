@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import {
   formatBRL,
   formatDate,
@@ -78,11 +79,9 @@ interface PackageSelectedSlot {
   modality: "ONLINE" | "PRESENTIAL";
 }
 
-export interface AdminPackagesPageProps {
-  isEmbedded?: boolean;
-}
-
-export default function AdminPackagesPage({ isEmbedded = false }: AdminPackagesPageProps = {}) {
+export default function AdminPackagesPage() {
+  const pathname = usePathname();
+  const isEmbedded = pathname !== "/admin/pacotes";
   const [packages, setPackages] = useState<PackageItem[]>([]);
   const [patients, setPatients] = useState<Array<{ id: string; fullName: string }>>([]);
   const [services, setServices] = useState<
