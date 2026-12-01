@@ -11,7 +11,7 @@ const recoverSchema = z.object({
 });
 
 async function loadRecoveryAvailability() {
-  const [sys, site] = await Promise.all([
+  const [sys, site, adminAccount] = await Promise.all([
     prisma.systemSettings.findFirst(),
     prisma.siteSettings.findFirst({
       select: {
@@ -20,6 +20,10 @@ async function loadRecoveryAvailability() {
         whatsappNumber: true,
         email: true,
       },
+    }),
+    prisma.adminAccount.findFirst({
+      orderBy: { createdAt: "asc" },
+      select: { phone: true },
     }),
   ]);
 
@@ -38,8 +42,8 @@ async function loadRecoveryAvailability() {
     recoveryStrategy,
     clinicContact: {
       clinicName: site?.clinicName || "Consultório PSI",
-      phone: site?.phone || null,
-      whatsappNumber: site?.whatsappNumber || null,
+      phone: site?.phone || adminAccount?.phone || null,
+      whatsappNumber: adminAccount?.phone || site?.whatsappNumber || null,
       email: site?.email || null,
     },
   };

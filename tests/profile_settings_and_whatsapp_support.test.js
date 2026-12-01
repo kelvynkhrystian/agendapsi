@@ -3,7 +3,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 
-test("1. Admin Configurações: Nova aba Perfil posicionada antes de Aparência e organizada em 3 seções", () => {
+test("1. Admin Configurações: Aba Perfil isolada para conta/profissional e posicionada antes de Aparência", () => {
   const filePath = path.join(__dirname, "../src/app/admin/configuracoes/page.tsx");
   assert.ok(fs.existsSync(filePath), "A página /admin/configuracoes deve existir");
 
@@ -19,25 +19,21 @@ test("1. Admin Configurações: Nova aba Perfil posicionada antes de Aparência 
   assert.ok(appearanceIndex !== -1, "Botão da aba Aparência deve existir");
   assert.ok(profileIndex < appearanceIndex, "A aba Perfil deve ser posicionada ANTES de Aparência");
 
-  // Seções A, B e C
-  assert.ok(content.includes("Seção A — Dados da Aplicação"), "Deve conter Seção A — Dados da Aplicação");
-  assert.ok(content.includes("Nome da Aplicação / Consultório"), "Deve conter campo Nome da Aplicação");
+  // Dados internos do profissional & conta (sem campos públicos do Site)
+  assert.ok(content.includes("Dados do Administrador / Profissional"), "Deve conter bloco Dados do Administrador / Profissional");
+  assert.ok(content.includes("Nome Completo do Profissional"), "Deve conter campo Nome Completo");
+  assert.ok(content.includes("Registro Profissional (CRP / CRM)"), "Deve conter campo Registro Profissional");
+  assert.ok(content.includes("Especialidade / Título Profissional"), "Deve conter campo Especialidade");
+  assert.ok(content.includes("WhatsApp / Telefone de Suporte Interno"), "Deve conter campo de suporte interno da conta");
+  assert.ok(content.includes("E-mail Administrativo de Acesso"), "Deve conter exibição do e-mail administrativo");
+  assert.ok(content.includes("Autenticação Segura"), "E-mail administrativo deve possuir aviso de autenticação segura");
   assert.ok(content.includes("Versão da Aplicação"), "Deve conter campo Versão da Aplicação");
   assert.ok(content.includes("Metadado do Projeto"), "Versão deve indicar que é metadado do projeto");
 
-  assert.ok(content.includes("Seção B — Dados do Administrador / Profissional"), "Deve conter Seção B — Dados do Profissional");
-  assert.ok(content.includes("Nome Completo do Profissional"), "Deve conter campo Nome Completo");
-  assert.ok(content.includes("Nome de Exibição Público"), "Deve conter campo Nome de Exibição Público");
-  assert.ok(content.includes("Registro Profissional (CRP / CRM)"), "Deve conter campo Registro Profissional");
-  assert.ok(content.includes("Especialidade / Título Profissional"), "Deve conter campo Especialidade");
-  assert.ok(content.includes("E-mail Administrativo de Acesso"), "Deve conter exibição do e-mail administrativo");
-  assert.ok(content.includes("Autenticação Segura"), "E-mail administrativo deve possuir aviso de autenticação segura");
-
-  assert.ok(content.includes("Seção C — Contatos e Redes Sociais"), "Deve conter Seção C — Contatos e Redes Sociais");
-  assert.ok(content.includes("Telefone / WhatsApp de Contato"), "Deve conter campo WhatsApp");
-  assert.ok(content.includes("Telefone Comercial Alternativo"), "Deve conter campo Telefone Comercial");
-  assert.ok(content.includes("E-mail Público de Contato"), "Deve conter campo E-mail de Contato Público");
-  assert.ok(content.includes("Instagram"), "Deve conter campo Instagram");
+  // Campos exclusivos do Site público foram removidos de Configurações → Perfil e Aparência
+  assert.ok(!content.includes('label="E-mail Público de Contato"'), "E-mail público do Site deve ficar isolado no menu Site");
+  assert.ok(!content.includes('label="Instagram"'), "Instagram do Site deve ficar isolado no menu Site");
+  assert.ok(!content.includes("MiniSiteMediaSlotCard"), "Mídias do Hero e Sobre Mim devem ficar isoladas no menu Site");
 });
 
 test("2. Normalização de WhatsApp e Utilitários de Telefone", () => {
@@ -85,32 +81,27 @@ test("3. Backend API de Perfil Centralizado (/api/admin/profile)", () => {
   assert.ok(!content.includes("adminAccount.update({ data: { email"), "Rota não pode alterar o email de login do admin");
 });
 
-test("4. MiniSite Admin: Remoção de campos duplicados e preservação de conteúdos específicos", () => {
+test("4. Site Admin: Isolamento completo de identidade pública, contatos públicos, redes sociais e mídias", () => {
   const filePath = path.join(__dirname, "../src/app/admin/minisite/page.tsx");
   const content = fs.readFileSync(filePath, "utf8");
 
-  // Inputs duplicados removidos
-  assert.ok(!content.includes('label="Nome Completo *"'), "Não deve ter input de Nome Completo no MiniSite");
-  assert.ok(!content.includes('label="Título / Especialidade"'), "Não deve ter input de Título no MiniSite");
-  assert.ok(!content.includes('label="Registro (CRP / CRM)"'), "Não deve ter input de CRP/CRM no MiniSite");
-  assert.ok(!content.includes('label="Número de WhatsApp do Consultório (com DDD) *"'), "Não deve ter input de WhatsApp no MiniSite");
-  assert.ok(!content.includes('label="Telefone Fixo / Comercial Adicional"'), "Não deve ter input de Telefone Fixo no MiniSite");
-  assert.ok(!content.includes('label="E-mail de Contato Público"'), "Não deve ter input de E-mail de Contato no MiniSite");
-  assert.ok(!content.includes('label="Instagram (@seuperfil)"'), "Não deve ter input de Instagram no MiniSite");
+  // Campos públicos do Site editáveis diretamente no módulo Site
+  assert.ok(content.includes('label="Nome do Consultório / Site *"'), "Deve permitir editar Nome do Consultório / Site");
+  assert.ok(content.includes('label="Nome Público de Exibição no Site"'), "Deve permitir editar Nome Público de Exibição no Site");
+  assert.ok(content.includes('label="Slogan / Tagline do Site"'), "Deve permitir editar Slogan / Tagline do Site");
+  assert.ok(content.includes('label="WhatsApp Público do Site (com DDD)"'), "Deve permitir editar WhatsApp público do Site");
+  assert.ok(content.includes('label="Telefone Comercial"'), "Deve permitir editar Telefone Comercial do Site");
+  assert.ok(content.includes('label="E-mail Público do Site"'), "Deve permitir editar E-mail público do Site separado do login");
+  assert.ok(content.includes('label="Instagram"'), "Deve permitir editar Instagram diretamente no Site");
 
-  // Links informativos para Configurações -> Perfil
-  assert.ok(
-    content.includes("/admin/configuracoes?tab=profile"),
-    "Deve conter links direcionando para Configurações -> Perfil"
-  );
-  assert.ok(
-    content.includes("Configurações Gerais → Perfil"),
-    "Deve instruir que dados de contato e profissional são centralizados"
-  );
+  // Mídias e animações integradas às respectivas abas do Site
+  assert.ok(content.includes('title="Hero — Desktop"'), "Hero Desktop deve estar na aba 1 do Site");
+  assert.ok(content.includes('title="Hero — Mobile"'), "Hero Mobile deve estar na aba 1 do Site");
+  assert.ok(content.includes('title="Sobre Mim"'), "Mídia Sobre Mim deve estar na aba 3 do Site");
 
-  // Conteúdos específicos do MiniSite preservados
-  assert.ok(content.includes("Biografia / Abordagem Terapêutica"), "Deve manter Biografia específica do MiniSite");
-  assert.ok(content.includes("Mensagem Padrão de Início de Conversa"), "Deve manter mensagem de WhatsApp do MiniSite");
+  // Conteúdos específicos do Site preservados
+  assert.ok(content.includes("Biografia / Abordagem Terapêutica"), "Deve manter Biografia específica do Site");
+  assert.ok(content.includes("Mensagem Padrão de Início de Conversa"), "Deve manter mensagem de WhatsApp do Site");
   assert.ok(content.includes("Botão Flutuante Ativo"), "Deve manter toggle de Botão Flutuante");
   assert.ok(content.includes("whatsappChatUrlPreview"), "Deve manter prévia funcional do WhatsApp");
 });

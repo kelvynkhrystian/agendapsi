@@ -17,7 +17,23 @@ export async function POST(req: NextRequest) {
     const rawDomain =
       parsed.success && parsed.data.domain ? parsed.data.domain.trim() : sys?.jitsiDomain || "meet.jit.si";
 
-    const cleanDomain = rawDomain.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const cleanDomain = rawDomain.replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
+
+    // Proteção anti-SSRF: bloqueia hosts locais, IPs privados ou inválidos
+    if (
+      !cleanDomain ||
+      !/^[a-z0-9.-]+\.[a-z]{2,}(:\d+)?$/i.test(cleanDomain) ||
+      /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0)/i.test(cleanDomain)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Domínio Jitsi inválido. Informe um domínio público com HTTPS (ex.: meet.jit.si).",
+        },
+        { status: 400 }
+      );
+    }
+
     const testUrl = `https://${cleanDomain}`;
 
     const controller = new AbortController();
@@ -29,6 +45,16 @@ export async function POST(req: NextRequest) {
         headers: { "User-Agent": "PSI-Teleconsulta/1.0" },
       });
       clearTimeout(timeout);
+
+      if (!res.ok && (res.status < 300 || res.status >= 400)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Servidor Jitsi (${cleanDomain}) respondeu com erro HTTP ${res.status}. Verifique o domínio configurado.`,
+          },
+          { status: 400 }
+        );
+      }
 
       return NextResponse.json({
         success: true,

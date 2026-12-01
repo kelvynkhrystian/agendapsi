@@ -23,6 +23,7 @@ import {
   ClipboardList,
 } from "pulsoicon-react";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import { KagendaLogo } from "@/components/ui/kagenda-logo";
 
 const patientNavItems = [
   { href: "/paciente", label: "Painel & Consultas", icon: LayoutDashboard },
@@ -94,13 +95,15 @@ export default function PatientLayout({
       >
         {/* Sidebar Brand Header */}
         <div className="h-16 px-6 border-b border-[#E5E5E5] dark:border-[#2C2C2C] flex items-center justify-between">
-          <Link href="/paciente" className="flex items-center gap-2.5 font-bold text-[var(--primary)]">
-            <div className="h-9 w-9 rounded-xl bg-[var(--button-bg,var(--primary))] text-white flex items-center justify-center shadow-xs">
-              <HeartHandshake className="h-5 w-5" />
-            </div>
+          <Link href="/paciente" className="flex items-center gap-2.5 group">
+            <KagendaLogo size={36} />
             <div className="flex flex-col">
-              <span className="font-heading text-sm font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">Área do Paciente</span>
-              <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] font-medium">Portal de Saúde</span>
+              <span className="font-heading text-sm font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                Kagenda
+              </span>
+              <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] font-medium">
+                Versão PSI 1.0
+              </span>
             </div>
           </Link>
           <button

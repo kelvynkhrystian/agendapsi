@@ -59,7 +59,7 @@ erDiagram
 ## 3. Descrição Detalhada dos Modelos
 
 ### 3.1 Autenticação e Administrador
-- `AdminAccount`: Dados do profissional titular (`id`, `name`, `email`, `passwordHash`, `phone`, `crpCrm`, `mustChangePassword`, `failedLogins`, `lockedUntil`, `createdAt`, `updatedAt`).
+- `AdminAccount`: Dados do profissional titular (`id`, `name`, `email`, `passwordHash`, `phone`, `crpCrm`, `mustChangePassword`, `twoFactorEnabled`, `twoFactorSecret`, `twoFactorRecoveryCodes`, `twoFactorEnabledAt`, `failedLogins`, `lockedUntil`, `createdAt`, `updatedAt`).
 - `Session`: Sessões ativas autenticadas (`id`, `token`, `userId`, `userRole`, `expiresAt`, `ipAddress`, `userAgent`).
 
 ### 3.2 Pacientes e Responsáveis
@@ -82,10 +82,11 @@ erDiagram
 - `AppointmentPackage`: Pacotes fechados de consultas (`id`, `patientId`, `title`, `description`, `totalPriceCents`, `status` [PROPOSED/ACCEPTED/REJECTED/EXPIRED], `expiresAt`, `acceptedAt`, `createdAt`).
 
 ### 3.6 Financeiro e Pagamentos
-- `Payment`: Registro da cobrança (`id`, `appointmentId`, `packageId`, `patientId`, `amountCents`, `status` [PENDING/APPROVED/REJECTED/CANCELLED/REFUNDED], `method` [ONLINE_SIMULATED/IN_PERSON/WHATSAPP_ARRANGED], `isSimulated`, `externalReference`, `confirmedAt`, `confirmedBy`).
+- `Payment`: Registro da cobrança (`id`, `appointmentId`, `packageId`, `patientId`, `amountCents`, `status` [PENDING/APPROVED/REJECTED/CANCELLED/REFUNDED], `method` [ONLINE_SIMULATED/IN_PERSON/WHATSAPP_ARRANGED/MERCADO_PAGO/ASAAS/PAGBANK/INFINITEPAY/PIX_DIRECT], `isSimulated`, `externalReference`, `gatewayProvider`, `gatewayPaymentId`, `gatewayStatus`, `pixQrCode`, `pixQrCodeBase64`, `checkoutUrl`, `confirmedAt`, `confirmedBy`).
 - `PaymentAttempt`: Histórico de tentativas do gateway simulado ou real (`id`, `paymentId`, `amountCents`, `rawStatus`, `rawResponse`, `createdAt`).
 - `Refund`: Registro de estornos totais ou parciais (`id`, `paymentId`, `amountCents`, `reason`, `refundedAt`, `refundedBy`).
-- `GatewayConfiguration`: Configurações de provedores futuros criptografadas (`id`, `providerKey`, `isEnabled`, `configDataEncrypted`).
+- `GatewayConfiguration`: Configurações independentes de provedores de pagamento criptografadas em repouso (`MERCADO_PAGO`, `ASAAS`, `PAGBANK` / PagSeguro, `INFINITEPAY`, `PIX_DIRECT` Taxa 0% via BR Code EMVCo e `IN_PERSON`).
+- `PaymentWebhookEvent`: Registro idempotente de eventos de webhooks recebidos dos gateways (`provider`, `eventId`, `eventType`, `paymentId`, `processedStatus`).
 
 ### 3.7 Módulo Clínico
 - `AnamnesisTemplate`: Formulários de anamnese configuráveis (`id`, `title`, `description`, `version`, `fieldsJson`, `isActive`).
@@ -104,7 +105,13 @@ erDiagram
 - `SiteSettings`: Configurações visuais, textos e seções configuráveis do Site (`sectionsConfigJson`), logos (padrão e horizontal), favicon, tema global (`themeName`), paleta de cores customizável (primária, secundária, destaque, botões, fundo, texto), 3 áreas de mídia com reconhecimento automático de formato (Hero Desktop em `storage/minisite/top/`, Hero Mobile em `storage/minisite/top-mobile/` com fallback para o Hero Desktop, e Sobre Mim único compartilhado em `storage/minisite/sobre/`), controle simplificado de velocidade (`0.5x`, `1x`, `2x` via `heroPlaybackSpeed`, `heroMobilePlaybackSpeed`, `aboutPlaybackSpeed`), detecção automática de cor de fundo por Hero (`heroBgMode`, `heroBgDetectedColor`, `heroBgCustomColor`, `heroBgStatus`, `heroBgMediaRef`, `heroMobileBgDetectedColor`, `heroMobileBgStatus`, `heroMobileBgMediaRef`), benefícios e ícones do Hero, dados de localização física com Google Maps (com opção de desativação para profissionais 100% online), integração com WhatsApp e configurações de rodapé.
 - `ProfessionalProfile`: Dados do profissional (nome, biografia, foto, CRP/CRM).
 - `LegalPage`: Conteúdo dos termos legais (Privacidade, Termos, Cookies, LGPD).
-- `SystemSettings`: Preferências globais (fuso horário, prazos, provedor de vídeo ativo [Jitsi/PeerJS/Meet], sinalização PeerJS WebRTC com suporte STUN/TURN, integração Google Meet OAuth com Google Calendar API, canais independentes de E-mail [Padrão `.env` ou SMTP Personalizado com health status real e estratégia de fallback], SMS via TextBee [Cloud/Self-Hosted, dispositivo Android, API Key criptografada AES-256-GCM], WhatsApp exclusivo [Meta Official Cloud API ou OpenWA com saúde real], flags de pagamento).
+- `SystemSettings`: Preferências globais (fuso horário, prazos, provedor de vídeo ativo [Jitsi/PeerJS/Meet], sinalização PeerJS WebRTC com suporte STUN/TURN, integração Google Meet OAuth com Google Calendar API, monitor automático de disponibilidade a cada 12h com failover em cascata de vídeo `GOOGLE_MEET -> JITSI -> PEERJS` e desativação automática de gateways de pagamento offline, agendamento automático de backups [`autoBackupEnabled`, `autoBackupFrequency` (`DAILY`/`WEEKLY`/`MONTHLY`), `maxBackupsRetained`, `autoBackupLastRunAt`], canais independentes de E-mail [Padrão `.env` ou SMTP Personalizado com health status real e estratégia de fallback], SMS via TextBee [Cloud/Self-Hosted, dispositivo Android, API Key criptografada AES-256-GCM], WhatsApp exclusivo [Meta Official Cloud API ou OpenWA com saúde real], flags de pagamento).
+- `SupportMonitoringConfig`: Tabela dedicada de suporte técnico (`id`, `contactName`, `contactPhone`, `contactEmail` em texto puro e `apiPasswordHash` criptografado/hasheado via `bcrypt` como único campo protegido) utilizada para autenticar e alimentar o contato de suporte no endpoint `GET /api/technical/status`.
 - `AuditLog`: Log de segurança de operações sensíveis (`id`, `userId`, `userRole`, `action`, `resource`, `resourceId`, `details`, `ipAddress`, `createdAt`).
 - `TechnicalAccessLog`: Log de acessos ao endpoint `/api/technical/status`.
 - `BackupJob`: Registro de backups gerados e integridade (`id`, `filename`, `sizeBytes`, `checksumSha256`, `status`, `details`, `createdAt`).
+
+---
+
+## 4. Criptografia Transparente em Repouso (`AES-256-GCM`)
+- Todos os campos de dados textuais e JSON de todas as tabelas (exceto os 3 campos de contato de `SupportMonitoringConfig`) são criptografados automaticamente em repouso pela extensão Prisma em `src/lib/db-encryption.ts` (`enc:v1:...` aleatório, `enc:d1:...` determinístico para chaves únicas/índices e wrapper `{"__psi_enc__":"enc:v1:..."}` para colunas `Json`).

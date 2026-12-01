@@ -158,6 +158,10 @@ erDiagram
 | `phone` | `String` | Sim | Nenhum | Telefone direto do profissional com DDD | `"(11) 98765-4321"` |
 | `crpCrm` | `String?` | Não | `null` | Registro no conselho profissional regional | `"CRP 06/123456"` |
 | `mustChangePassword` | `Boolean` | Sim | `false` | Força a redefinição de senha no próximo login | `false` |
+| `twoFactorEnabled` | `Boolean` | Sim | `false` | Indica se a autenticação em dois fatores (2FA TOTP) está ativa na conta administrativa | `true` |
+| `twoFactorSecret` | `String?` | Não | `null` | Segredo TOTP Base32 criptografado em repouso (AES-256-GCM) utilizado para validar códigos do autenticador | `"enc:v1:..."` |
+| `twoFactorRecoveryCodes` | `String?` | Não | `null` | Lista JSON criptografada em repouso contendo hashes bcrypt dos códigos de recuperação de uso único | `"enc:v1:..."` |
+| `twoFactorEnabledAt` | `DateTime?` | Não | `null` | Timestamp UTC da última ativação da autenticação em dois fatores (2FA) | `2026-11-27T15:30:00.000Z` |
 | `failedLogins` | `Int` | Sim | `0` | Contador consecutivo de falhas de autenticação | `0` |
 | `lockedUntil` | `DateTime?` | Não | `null` | Timestamp UTC até quando a conta está bloqueada após 5 falhas | `null` |
 | `createdAt` | `DateTime` | Sim | `now()` | Data e hora de criação da conta | `2026-11-04T00:00:00.000Z` |
@@ -766,18 +770,18 @@ erDiagram
 #### A. Identificação
 - **Modelo Prisma:** `GatewayConfiguration`
 - **Tabela MySQL:** `GatewayConfiguration`
-- **Descrição sucinta:** Configurações independentes para múltiplos gateways de pagamento ativos simultaneamente (Mercado Pago, Asaas, PagBank, Pagamento Presencial).
-- **Finalidade de negócio:** Guardar credenciais de API criptografadas, ambiente sandbox/produção, URLs de webhook, estado de saúde e status de conciliação.
+- **Descrição sucinta:** Configurações independentes para múltiplos gateways de pagamento ativos simultaneamente (Mercado Pago, Asaas, PagBank / PagSeguro, InfinitePay, Pix Direto com Taxa 0% via BR Code EMVCo e Pagamento Presencial).
+- **Finalidade de negócio:** Guardar credenciais de API ou Chave Pix criptografadas, ambiente sandbox/produção, modo de cobrança (Pix ou Checkout com Cartão), URLs de webhook, estado de saúde e status de conciliação.
 - **Módulo do PSI:** Configurações Financeiras e Integrações (`/admin/integracoes`).
-- **Informações sensíveis:** **Sim — Crítico** (`configDataEncrypted` e `webhookSecretEncrypted` contêm tokens e chaves de assinatura).
+- **Informações sensíveis:** **Sim — Crítico** (`configDataEncrypted` e `webhookSecretEncrypted` contêm tokens, chaves Pix e chaves de assinatura).
 
 #### B. Dicionário Completo de Campos
 
 | Campo | Tipo | Obrigatório? | Padrão | Significado | Exemplo |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | `String` (cuid) | Sim | `cuid()` | ID primário da configuração | `"cly78a16n001508l0h9o3p56"` |
-| `slotNumber` | `Int` | Sim | Nenhum | Número ordinal do slot (campo `@unique`) | `1` |
-| `providerKey` | `String` | Sim | Nenhum | Identificador do provedor: `"MERCADO_PAGO"`, `"ASAAS"`, `"PAGBANK"`, `"IN_PERSON"` (campo `@unique`) | `"MERCADO_PAGO"` |
+| `slotNumber` | `Int` | Sim | Nenhum | Número ordinal do slot (1 a 6, campo `@unique`) | `1` |
+| `providerKey` | `String` | Sim | Nenhum | Identificador do provedor: `"MERCADO_PAGO"`, `"ASAAS"`, `"PAGBANK"`, `"IN_PERSON"`, `"INFINITEPAY"`, `"PIX_DIRECT"` (campo `@unique`) | `"MERCADO_PAGO"` |
 | `name` | `String` | Sim | Nenhum | Nome amigável do gateway | `"Mercado Pago"` |
 | `isEnabled` | `Boolean` | Sim | `false` | Se a integração está ativa para processar cobranças | `false` |
 | `isSandbox` | `Boolean` | Sim | `true` | Se o provedor está operando em ambiente de testes/sandbox | `true` |
@@ -812,7 +816,7 @@ erDiagram
 | Campo | Tipo | Obrigatório? | Padrão | Significado | Exemplo |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | `String` (cuid) | Sim | `cuid()` | ID primário do registro de webhook | `"cly78a17p001608l0h9q4r67"` |
-| `provider` | `String` | Sim | Nenhum | Identificador do provedor: `"MERCADO_PAGO"`, `"ASAAS"`, `"PAGBANK"` | `"MERCADO_PAGO"` |
+| `provider` | `String` | Sim | Nenhum | Identificador do provedor: `"MERCADO_PAGO"`, `"ASAAS"`, `"PAGBANK"`, `"INFINITEPAY"` | `"MERCADO_PAGO"` |
 | `eventId` | `String` | Sim | Nenhum | ID único do evento emitido pelo gateway (usado na chave única anti-duplicação) | `"evt_981234567"` |
 | `eventType` | `String` | Sim | Nenhum | Nome do evento: `"payment.updated"`, `"PAYMENT_RECEIVED"`, `"PAID"` | `"payment.updated"` |
 | `paymentId` | `String?` | Não | `null` | Chave referenciando `Payment.id` conciliado | `"cly78a13k001208l0h9l0m23"` |
@@ -1387,6 +1391,16 @@ erDiagram
 | `peerJsTurnSecret` | `String?` | Não | `null` | Credencial/segredo do servidor TURN (criptografado/mascarado) | `"secret123"` |
 | `peerJsLastTestedAt`| `DateTime?`| Não | `null` | Data e hora do último teste de conectividade realizado | `2026-11-05T08:00:00.000Z` |
 | `peerJsTestStatus` | `String?` | Não | `null` | Status do teste: `"SUCCESS"`, `"FAILED"` | `"SUCCESS"` |
+| `autoHealthMonitorEnabled` | `Boolean` | Sim | `true` | Ativa a verificação periódica automática de pagamentos e chamadas de vídeo | `true` |
+| `autoHealthCheckIntervalHours` | `Int` | Sim | `12` | Intervalo em horas entre verificações automáticas (padrão 12h) | `12` |
+| `autoHealthLastRunAt` | `DateTime?` | Não | `null` | Timestamp UTC da última execução do monitor de disponibilidade | `2026-11-27T18:00:00.000Z` |
+| `autoHealthLastStatus` | `String?` | Não | `null` | Resultado consolidado da última verificação: `"OK"`, `"FALLBACK_APPLIED"`, `"DEGRADED"`, `"PAYMENT_OUTAGE"` | `"OK"` |
+| `autoHealthLastSummary` | `String?` (Text) | Não | `null` | Resumo JSON estruturado da última verificação de vídeo e pagamentos (criptografado) | `"{\"overallStatus\":\"OK\"}"` |
+| `preferredVideoProvider` | `String?` | Não | `null` | Provedor de vídeo preferencial escolhido originalmente pelo profissional antes de eventual failover automático | `"GOOGLE_MEET"` |
+| `autoBackupEnabled` | `Boolean` | Sim | `false` | Ativa a execução periódica automática de backups completos (.zip) | `true` |
+| `autoBackupFrequency` | `String` | Sim | `"WEEKLY"` | Frequência do backup automático: `"DAILY"` (diário), `"WEEKLY"` (semanal) ou `"MONTHLY"` (mensal) | `"WEEKLY"` |
+| `maxBackupsRetained` | `Int` | Sim | `10` | Quantidade máxima de arquivos de backup mantidos simultaneamente no servidor (1 a 100); os mais antigos são removidos automaticamente | `10` |
+| `autoBackupLastRunAt` | `DateTime?` | Não | `null` | Timestamp UTC da última execução automática concluída do agendador de backup | `2026-12-01T03:00:00.000Z` |
 | `updatedAt` | `DateTime` | Sim | Auto | Data da última alteração de configurações | `2026-11-04T12:00:00.000Z` |
 
 ---
@@ -1553,6 +1567,30 @@ erDiagram
 
 ---
 
+### 3.38 Modelo: `SupportMonitoringConfig`
+
+#### A. Identificação
+- **Modelo Prisma:** `SupportMonitoringConfig`
+- **Tabela MySQL:** `SupportMonitoringConfig`
+- **Descrição sucinta:** Configuração de suporte técnico e credencial de acesso ao endpoint operacional `GET /api/technical/status`.
+- **Finalidade de negócio:** Permitir ao profissional cadastrar nome, telefone, e-mail de contato para suporte e uma senha dedicada (alterável a qualquer momento) usada exclusivamente para autenticar na API de monitoramento técnico (`/api/technical/status`).
+- **Módulo do PSI:** Configurações → Segurança & Monitoramento (`/admin/configuracoes`).
+- **Política de Criptografia (Exceção explícita):** Por requisito operacional, esta é a **única tabela** cujos campos de contato (`contactName`, `contactPhone`, `contactEmail`) permanecem em texto puro no banco MySQL para leitura direta de suporte, enquanto **somente** o campo `apiPasswordHash` é armazenado protegido/criptografado (`bcrypt`). Todas as demais tabelas do banco possuem seus campos de dados criptografados em repouso (`AES-256-GCM`).
+
+#### B. Dicionário Completo de Campos
+
+| Campo | Tipo | Obrigatório? | Padrão | Significado | Exemplo |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `String` | Sim | `"default"` | Identificador singleton da configuração de suporte | `"default"` |
+| `contactName` | `String` (VarChar 191) | Sim | `""` | Nome para contato técnico/suporte (armazenado em texto puro) | `"Dr. Rômulo Mafra"` |
+| `contactPhone` | `String` (VarChar 64) | Sim | `""` | Telefone/WhatsApp para contato de suporte (armazenado em texto puro) | `"(11) 99999-9999"` |
+| `contactEmail` | `String` (VarChar 191) | Sim | `""` | E-mail para contato de suporte (armazenado em texto puro) | `"suporte@consultorio.com.br"` |
+| `apiPasswordHash` | `String?` (Text) | Não | `null` | **Único campo criptografado/hasheado (`bcrypt`) da tabela**; senha usada para autenticar na API `/api/technical/status` | `"$2b$10$..."` |
+| `createdAt` | `DateTime` | Sim | `now()` | Timestamp UTC de criação do registro | `2026-11-26T13:30:00.000Z` |
+| `updatedAt` | `DateTime` | Sim | Auto | Timestamp UTC da última atualização dos dados ou senha | `2026-11-26T13:35:00.000Z` |
+
+---
+
 ## 4. Dicionário Completo de Enums e Status
 
 ### 4.1 Enum: `Role`
@@ -1590,11 +1628,16 @@ erDiagram
 - **Serviços responsáveis:** `src/lib/payments.ts`, `src/app/api/payments/route.ts`.
 
 ### 4.5 Enum: `PaymentMethod`
-- **Finalidade:** Meio utilizado para liquidação do valor da sessão.
+- **Finalidade:** Meio utilizado para liquidação do valor da sessão ou pacote.
 - **Valores:**
-  - `ONLINE_SIMULATED`: Pagamento via simulador integrado de desenvolvimento/testes.
-  - `IN_PERSON`: Pagamento presencial acertado na recepção/consultório (dinheiro, cartão, PIX físico).
+  - `ONLINE_SIMULATED`: Pagamento via simulador integrado restrito a desenvolvimento/testes (bloqueado em produção).
+  - `IN_PERSON`: Pagamento presencial acertado na recepção/consultório (dinheiro, cartão, Pix físico).
   - `WHATSAPP_ARRANGED`: Pagamento combinado diretamente entre profissional e paciente via WhatsApp.
+  - `MERCADO_PAGO`: Pagamento online via Mercado Pago (Pix dinâmico `/v1/payments` ou Checkout Pro `/checkout/preferences` com Pix e Cartão).
+  - `ASAAS`: Pagamento online via Asaas (Pix dinâmico com conciliação via webhook).
+  - `PAGBANK`: Pagamento online via PagBank / PagSeguro API v4 (`/orders` Pix ou `/checkouts` com Pix e Cartão).
+  - `INFINITEPAY`: Pagamento online via Checkout Integrado InfinitePay (`api.infinitepay.io` com InfiniteTag, Pix e Cartão).
+  - `PIX_DIRECT`: Pagamento via Pix Direto (Taxa 0%) com QR Code oficial do Banco Central (BR Code EMVCo + CRC16-CCITT) compatível com qualquer conta bancária brasileira (PF ou PJ).
 
 ### 4.6 Enum: `ConfirmationPolicy`
 - **Finalidade:** Regra aplicada ao serviço para confirmar uma consulta recém-agendada.
@@ -1701,8 +1744,18 @@ erDiagram
 - **Como é feito o download:** O download é estritamente intermediado pela rota protegida `/api/files/[id]/download`, que valida se o usuário possui sessão ativa, se é o ADMIN ou o paciente autorizado em `StoredFileShare`, e se o prazo de expiração (`expiresAt`) não foi ultrapassado.
 
 ### 5.5 Rotinas de Backup
-- O sistema possui rotina nativa de exportação de dados via `/api/admin/backup`.
-- Cada arquivo compactado é gravado em `storage/backups/`, com checksum SHA-256 e registro catalogado na tabela `BackupJob`.
+- O sistema possui rotina nativa de exportação de dados via `/api/admin/backup` e agendamento automático configurável (`DAILY`, `WEEKLY`, `MONTHLY`) via `src/lib/auto-backup.ts`, `/api/admin/backup/settings` e `/api/cron/backup`.
+- Cada arquivo compactado é gravado em `storage/backups/`, com verificação de integridade SHA-256 e registro catalogado na tabela `BackupJob` (incluindo contagens de pacientes, agendamentos, prontuários e arquivos).
+- A política de retenção (`SystemSettings.maxBackupsRetained`, padrão `10`, configurável de `1` a `100`) exclui automaticamente os backups excedentes mais antigos do disco e da tabela `BackupJob` sempre que novos backups são gerados ou o limite é reduzido, registrando a limpeza em `AuditLog` (`BACKUP_RETENTION_PRUNED`).
+
+### 5.6 Criptografia Transparente em Repouso de Todo o Banco (`AES-256-GCM`)
+- **Abrangência total:** A camada `src/lib/db-encryption.ts` integrada via Prisma Client Extension (`src/lib/prisma.ts`) criptografa automaticamente **todos os campos de texto e JSON** de todas as 31 tabelas operacionais/clínicas (`AdminAccount`, `Patient`, `Guardian`, `ClinicalRecord`, `Appointment`, `Payment`, `Service`, `SiteSettings`, `ProfessionalProfile`, `SystemSettings`, `AuditLog`, `FormTemplate`, `FormQuestion`, `PatientFormAssignment`, etc.) antes de gravar no MySQL e descriptografa transparentemente na leitura.
+- **Dois modos autenticados:**
+  - `enc:v1:...` (AES-256-GCM com IV aleatório de 96 bits): usado para campos de conteúdo livre (nomes, CPFs, telefones, prontuários, textos, respostas de formulários, logs, configurações).
+  - `enc:d1:...` (AES-256-GCM determinístico SIV com IV derivado via HMAC-SHA256 separado por domínio `modelo.campo`): usado para chaves únicas e buscas exatas (`email`, `token`, `providerKey`, `status`, `action`, `eventType`, etc.), preservando índices `@unique` e integridade relacional no MySQL sem expor dados em claro.
+  - JSON criptografado (`{"__psi_enc__":"enc:v1:..."}`): aplicado em colunas `Json` (`FormQuestion.options`, `PatientFormAssignment.snapshot`, `PatientFormAssignment.answers`).
+- **Única exceção controlada:** `SupportMonitoringConfig` mantém `contactName`, `contactPhone` e `contactEmail` em texto puro e protege exclusivamente `apiPasswordHash` com hash `bcrypt`.
+- **Migração de registros legados:** O script idempotente `scripts/encrypt-existing-db.mjs` criptografa qualquer dado legado previamente gravado em texto puro.
 
 ---
 

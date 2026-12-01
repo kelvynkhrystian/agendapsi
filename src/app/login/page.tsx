@@ -16,6 +16,8 @@ import {
   EyeOff,
   AlertTriangle,
   ShieldCheck,
+  KeyRound,
+  ArrowLeft,
 } from "pulsoicon-react";
 
 export const dynamic = "force-dynamic";
@@ -54,9 +56,25 @@ function LoginContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Etapa 2: Autenticação em Dois Fatores (2FA — Admin)
+  const [twoFactorChallengeToken, setTwoFactorChallengeToken] = useState<string | null>(null);
+  const [twoFactorEmail, setTwoFactorEmail] = useState<string>("");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [useRecoveryMode, setUseRecoveryMode] = useState(false);
+
   // Carrega configurações de identidade visual e dados do profissional
   useEffect(() => {
     let active = true;
+
+    // 0. Se for instalação nova (banco zerado sem admin), direciona para o setup inicial
+    fetch("/api/setup", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((setupData) => {
+        if (active && setupData?.needsSetup) {
+          router.replace("/setup");
+        }
+      })
+      .catch(() => {});
 
     // 1. Configurações de branding e tema do site
     fetch("/api/site/settings", { cache: "no-store" })
@@ -77,15 +95,6 @@ function LoginContent() {
             setSectionsConfig(null);
           }
         }
-      })
-      .catch(() => {});
-
-    // 2. Perfil profissional
-    fetch("/api/profile", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        setProfile(data);
       })
       .catch(() => {});
 
@@ -126,6 +135,15 @@ function LoginContent() {
         return;
       }
 
+      if (data.requiresTwoFactor && data.challengeToken) {
+        setTwoFactorChallengeToken(data.challengeToken);
+        setTwoFactorEmail(data.email || email.trim().toLowerCase());
+        setTwoFactorCode("");
+        setUseRecoveryMode(false);
+        setIsLoading(false);
+        return;
+      }
+
       if (fromParam === "agendar") {
         router.push("/agendar");
       } else {
@@ -134,6 +152,41 @@ function LoginContent() {
       router.refresh();
     } catch {
       setError("Erro de conexão com o servidor. Tente novamente.");
+      setIsLoading(false);
+    }
+  };
+
+  const handleSubmitTwoFactor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!twoFactorChallengeToken) return;
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/auth/login/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          challengeToken: twoFactorChallengeToken,
+          code: twoFactorCode.trim(),
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Código de verificação inválido.");
+        if (data.expiredChallenge) {
+          setTwoFactorChallengeToken(null);
+          setTwoFactorCode("");
+        }
+        setIsLoading(false);
+        return;
+      }
+
+      router.push(data.redirectTo || "/admin");
+      router.refresh();
+    } catch {
+      setError("Erro de conexão ao validar o código 2FA.");
       setIsLoading(false);
     }
   };
@@ -171,13 +224,21 @@ function LoginContent() {
             {/* Cabeçalho do Card */}
             <div className="text-center space-y-2">
               <div className="mx-auto w-12 h-12 rounded-2xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] mb-2 shadow-xs">
-                <ShieldCheck className="h-6 w-6" />
+                {twoFactorChallengeToken ? (
+                  <KeyRound className="h-6 w-6" />
+                ) : (
+                  <ShieldCheck className="h-6 w-6" />
+                )}
               </div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-                Acesse sua Conta
+                {twoFactorChallengeToken ? "Verificação em Dois Fatores" : "Acesse sua Conta"}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
-                Área de acesso seguro para pacientes e profissional de saúde
+                {twoFactorChallengeToken
+                  ? useRecoveryMode
+                    ? `Digite um dos códigos de recuperação salvos para ${twoFactorEmail}`
+                    : `Digite o código de 6 dígitos do aplicativo autenticador para ${twoFactorEmail}`
+                  : "Área de acesso seguro para pacientes e profissional de saúde"}
               </p>
             </div>
 
@@ -189,7 +250,70 @@ function LoginContent() {
               </Alert>
             )}
 
-            {/* Formulário de Login */}
+            {/* Formulário de Login ou Verificação 2FA */}
+            {twoFactorChallengeToken ? (
+              <form onSubmit={handleSubmitTwoFactor} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 text-center">
+                    {useRecoveryMode ? "Código de Recuperação (XXXX-XXXX)" : "Código do Aplicativo (6 dígitos)"}
+                  </label>
+                  <Input
+                    type="text"
+                    inputMode={useRecoveryMode ? "text" : "numeric"}
+                    autoComplete="one-time-code"
+                    autoFocus
+                    required
+                    placeholder={useRecoveryMode ? "ABCD-EFGH" : "000 000"}
+                    maxLength={useRecoveryMode ? 16 : 8}
+                    value={twoFactorCode}
+                    onChange={(e) => setTwoFactorCode(e.target.value)}
+                    className="h-12 rounded-xl text-center font-mono text-base tracking-[0.25em] tabular-nums"
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  isLoading={isLoading}
+                  className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs"
+                  style={{
+                    backgroundColor: "var(--button-bg, var(--primary))",
+                    color: "var(--button-text, #ffffff)",
+                  }}
+                >
+                  <ShieldCheck className="h-4 w-4 mr-2" />
+                  Verificar e Entrar
+                </Button>
+
+                <div className="flex flex-col items-center gap-2 pt-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseRecoveryMode((prev) => !prev);
+                      setTwoFactorCode("");
+                      setError(null);
+                    }}
+                    className="text-[var(--primary)] font-semibold hover:underline cursor-pointer"
+                  >
+                    {useRecoveryMode
+                      ? "Voltar para código de 6 dígitos do aplicativo"
+                      : "Perdeu o celular? Usar código de recuperação"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTwoFactorChallengeToken(null);
+                      setTwoFactorCode("");
+                      setError(null);
+                    }}
+                    className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-700 cursor-pointer"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Voltar para e-mail e senha</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-slate-700">
@@ -256,6 +380,7 @@ function LoginContent() {
                 Entrar no Sistema
               </Button>
             </form>
+            )}
 
             {/* Separador Visual */}
             <div className="relative my-4">

@@ -3,8 +3,35 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { PrismaClient } = require("@prisma/client");
+const ts = require("typescript");
 
-const prisma = new PrismaClient();
+function loadEncryptedPrisma() {
+  const envPath = path.join(process.cwd(), ".env");
+  if (fs.existsSync(envPath)) {
+    for (const rawLine of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eq = line.indexOf("=");
+      if (eq <= 0) continue;
+      const k = line.slice(0, eq).trim();
+      let v = line.slice(eq + 1).trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+        v = v.slice(1, -1);
+      }
+      if (process.env[k] === undefined) process.env[k] = v;
+    }
+  }
+  const srcPath = path.join(process.cwd(), "src", "lib", "db-encryption.ts");
+  const transpiled = ts.transpileModule(fs.readFileSync(srcPath, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
+    fileName: srcPath,
+  });
+  const mod = { exports: {} };
+  new Function("require", "module", "exports", transpiled.outputText)(require, mod, mod.exports);
+  return mod.exports.createEncryptedPrismaClient(new PrismaClient());
+}
+
+const prisma = loadEncryptedPrisma();
 
 test("1. Modelagem de Dados: GatewayConfiguration, Payment, Refund e PaymentWebhookEvent", async () => {
   const schemaPath = path.join(process.cwd(), "prisma", "schema.prisma");
@@ -43,13 +70,13 @@ test("2. Suporte a Múltiplos Gateways Ativos Simultaneamente", async () => {
   const count = await prisma.gatewayConfiguration.count();
   assert.ok(count >= 4, "Deve haver pelo menos 4 slots de gateways cadastrados");
 
-  // Ativa simultaneamente Mercado Pago, Asaas e Pagamento Presencial
+  // Ativa simultaneamente Mercado Pago, PagBank e Pagamento Presencial
   await prisma.gatewayConfiguration.update({
     where: { providerKey: "MERCADO_PAGO" },
     data: { isEnabled: true },
   });
   await prisma.gatewayConfiguration.update({
-    where: { providerKey: "ASAAS" },
+    where: { providerKey: "PAGBANK" },
     data: { isEnabled: true },
   });
   await prisma.gatewayConfiguration.update({
@@ -64,7 +91,7 @@ test("2. Suporte a Múltiplos Gateways Ativos Simultaneamente", async () => {
   assert.ok(activeGateways.length >= 3, "Múltiplos gateways devem estar habilitados simultaneamente");
   const keys = activeGateways.map((g) => g.providerKey);
   assert.ok(keys.includes("MERCADO_PAGO"), "Mercado Pago deve estar ativo");
-  assert.ok(keys.includes("ASAAS"), "Asaas deve estar ativo");
+  assert.ok(keys.includes("PAGBANK"), "PagBank deve estar ativo");
   assert.ok(keys.includes("IN_PERSON"), "Pagamento Presencial deve estar ativo");
 });
 
@@ -191,7 +218,7 @@ test("10. Interface do Usuário: Abas de Integrações, Financeiro e Agendamento
   assert.ok(fs.existsSync(tabCompPath), "payments-tab.tsx deve existir em src/components/integrations/");
   const tabSrc = fs.readFileSync(tabCompPath, "utf-8");
   assert.ok(tabSrc.includes("MERCADO_PAGO"), "Deve mapear Mercado Pago");
-  assert.ok(tabSrc.includes("ASAAS"), "Deve mapear Asaas");
+  assert.ok(tabSrc.includes("INFINITEPAY"), "Deve mapear InfinitePay");
   assert.ok(tabSrc.includes("PAGBANK"), "Deve mapear PagBank");
   assert.ok(tabSrc.includes("IN_PERSON"), "Deve mapear Pagamento Presencial");
   assert.ok(tabSrc.includes("ToggleSwitch"), "Deve conter ToggleSwitch animado");

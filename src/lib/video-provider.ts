@@ -1,3 +1,5 @@
+import crypto from "crypto";
+
 export type SupportedVideoProvider = "JITSI" | "PEERJS" | "GOOGLE_MEET";
 
 export interface VideoRoom {
@@ -68,10 +70,10 @@ export class PeerJsVideoProvider implements VideoProvider {
   }
 
   async createRoom(appointmentId: string): Promise<VideoRoom> {
-    const highEntropySuffix = Math.random().toString(36).substring(2, 10);
+    const highEntropySuffix = crypto.randomBytes(6).toString("hex");
     const peerRoomId = `peer-psi-${appointmentId}-${highEntropySuffix}`;
-    const token = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    const token = crypto.randomBytes(16).toString("hex");
+    const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
 
     return {
       provider: "PEERJS",
@@ -96,11 +98,11 @@ export class JitsiVideoProvider implements VideoProvider {
   }
 
   async createRoom(appointmentId: string): Promise<VideoRoom> {
-    const highEntropySuffix = Math.random().toString(36).substring(2, 12);
+    const highEntropySuffix = crypto.randomBytes(6).toString("hex");
     const roomName = `psi-session-${appointmentId}-${highEntropySuffix}`;
-    const token = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+    const token = crypto.randomBytes(16).toString("hex");
 
-    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
     const entryUrl = `${appUrl}/consulta-virtual/${token}`;
     const rawMeetingUrl = `https://${this.domain}/${roomName}`;
 
@@ -145,8 +147,8 @@ export class GoogleMeetVideoProvider implements VideoProvider {
       endAt?: Date;
     }
   ): Promise<VideoRoom> {
-    const token = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    const token = crypto.randomBytes(16).toString("hex");
+    const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
     const entryUrl = `${appUrl}/consulta-virtual/${token}`;
 
     // Se o provedor estiver funcional e datas forem passadas, cria o evento real no Google Calendar
@@ -158,6 +160,7 @@ export class GoogleMeetVideoProvider implements VideoProvider {
         description: details.description,
         startAt: details.startAt,
         endAt: details.endAt,
+        timeZone: "America/Sao_Paulo",
       });
 
       return {
@@ -327,16 +330,15 @@ export async function provisionVideoMeeting({
   const activeProvider: SupportedVideoProvider =
     (settings?.activeVideoProvider as SupportedVideoProvider) || "PEERJS";
 
-  const psiEntryToken =
-    Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-  const entryUrl = `${appUrl}/consulta-virtual/${psiEntryToken}`;
+  const psiEntryToken = crypto.randomBytes(16).toString("hex");
+  const entryUrl = `${appUrl.replace(/\/+$/, "")}/consulta-virtual/${psiEntryToken}`;
 
   let roomName = "";
   let conferenceUrl: string | null = null;
   let calendarEventId: string | null = null;
 
   if (activeProvider === "GOOGLE_MEET") {
-    // 1. Google Meet: Cria conferência oficial no Google Calendar
+    // 1. Google Meet: Cria conferência oficial no Google Calendar no fuso do consultório
     const { createGoogleMeetConference } = await import("@/lib/google-calendar");
     const summary = `Consulta PSI: ${serviceName} - ${patientName}`;
     const description = `Teleconsulta de saúde mental via PSI Consultório.\nPaciente: ${patientName}\nServiço: ${serviceName}`;
@@ -347,6 +349,7 @@ export async function provisionVideoMeeting({
       description,
       startAt,
       endAt,
+      timeZone: settings?.timezone || "America/Sao_Paulo",
     });
 
     roomName = conference.meetUrl;
@@ -354,11 +357,11 @@ export async function provisionVideoMeeting({
     calendarEventId = conference.calendarEventId;
   } else if (activeProvider === "PEERJS") {
     // 2. PeerJS: WebRTC Direto ponto a ponto
-    const roomSuffix = Math.random().toString(36).substring(2, 10);
+    const roomSuffix = crypto.randomBytes(6).toString("hex");
     roomName = `peer-psi-${appointmentId}-${roomSuffix}`;
   } else {
     // 3. Jitsi Meet: Salas seguras padrão V1
-    const roomSuffix = Math.random().toString(36).substring(2, 10);
+    const roomSuffix = crypto.randomBytes(6).toString("hex");
     roomName = `psi-session-${appointmentId}-${roomSuffix}`;
   }
 

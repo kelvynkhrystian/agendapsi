@@ -125,12 +125,13 @@ export async function GET(
         ? `https://${settings?.jitsiDomain || "meet.jit.si"}/${videoMeeting.roomName}`
         : null;
 
+    // Proteção da sala de espera: só libera URL real do Google Meet / credenciais WebRTC quando canEnter === true
     return NextResponse.json({
       provider: videoMeeting.provider,
-      roomName: videoMeeting.roomName,
+      roomName: access.canEnter ? videoMeeting.roomName : "waiting-room",
       domain: settings?.jitsiDomain || "meet.jit.si",
-      rawMeetingUrl,
-      peerJsConfig,
+      rawMeetingUrl: access.canEnter ? rawMeetingUrl : null,
+      peerJsConfig: access.canEnter ? peerJsConfig : null,
       canEnter: access.canEnter,
       isEarly: access.isEarly,
       minutesUntilOpen: access.minutesUntilOpen,

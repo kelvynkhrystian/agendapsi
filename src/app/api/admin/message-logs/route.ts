@@ -47,28 +47,37 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 4. Busca textual
+    // 4. Consulta paginada (com busca textual em memória após descriptografia transparente)
+    let logs;
+    let totalRecords: number;
     if (search) {
-      where.OR = [
-        { recipient: { contains: search } },
-        { maskedRecipient: { contains: search } },
-        { subjectOrCategory: { contains: search } },
-        { messageType: { contains: search } },
-        { errorDetails: { contains: search } },
-        { sanitizedErrorMessage: { contains: search } },
-      ];
-    }
-
-    // 5. Consulta paginada e contagem total
-    const [logs, totalRecords] = await Promise.all([
-      prisma.notificationDelivery.findMany({
+      const allMatching = await prisma.notificationDelivery.findMany({
         where,
         orderBy: { sentAt: "desc" },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      prisma.notificationDelivery.count({ where }),
-    ]);
+      });
+      const q = search.toLowerCase();
+      const filtered = allMatching.filter(
+        (log) =>
+          (log.recipient || "").toLowerCase().includes(q) ||
+          (log.maskedRecipient || "").toLowerCase().includes(q) ||
+          (log.subjectOrCategory || "").toLowerCase().includes(q) ||
+          (log.messageType || "").toLowerCase().includes(q) ||
+          (log.errorDetails || "").toLowerCase().includes(q) ||
+          (log.sanitizedErrorMessage || "").toLowerCase().includes(q)
+      );
+      totalRecords = filtered.length;
+      logs = filtered.slice((page - 1) * pageSize, page * pageSize);
+    } else {
+      [logs, totalRecords] = await Promise.all([
+        prisma.notificationDelivery.findMany({
+          where,
+          orderBy: { sentAt: "desc" },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.notificationDelivery.count({ where }),
+      ]);
+    }
 
     // 6. Estatísticas consolidadas dos últimos 7 dias para o resumo
     const sevenDaysAgo = new Date();

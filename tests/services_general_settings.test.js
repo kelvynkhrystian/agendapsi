@@ -27,9 +27,10 @@ test("2. Modal Criar/Editar Serviço: Mantém estritamente campos específicos d
   assert.ok(content.includes("Nome do Serviço *"), "Deve manter campo Nome do Serviço");
   assert.ok(content.includes("Descrição Detalhada"), "Deve manter campo Descrição");
   assert.ok(content.includes("Preço em Reais"), "Deve manter campo Preço em Reais");
-  assert.ok(content.includes("Serviço gratuito por padrão"), "Deve manter opção de serviço gratuito");
+  assert.ok(!content.includes("Serviço gratuito por padrão"), "Opção de serviço gratuito foi removida conforme solicitado");
   assert.ok(content.includes("Duração em Minutos *"), "Deve manter campo Duração em Minutos");
-  assert.ok(content.includes("Serviço ativo e visível para agendamento público"), "Deve manter controle de visibilidade pública");
+  assert.ok(content.includes("Serviço ativo"), "Deve manter controle de serviço ativo");
+  assert.ok(content.includes('role="switch"'), "Deve usar toggle switch para o serviço ativo");
 });
 
 test("3. Modal Criar/Editar Serviço: Bloco inferior com regras globais foi removido do formulário individual", () => {

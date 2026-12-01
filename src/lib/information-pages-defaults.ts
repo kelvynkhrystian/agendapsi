@@ -50,78 +50,124 @@ export const INFORMATION_PAGES_DEFAULTS: Record<string, InformationPageDefault> 
 
   privacy: {
     id: "privacy",
-    title: "Política de Privacidade",
-    description: "Tratamento de dados pessoais, sigilo ético de prontuários, retenção e uso de cookies essenciais.",
+    title: "Política de Privacidade e Tratamento de Dados",
+    description: "Relação detalhada de todos os dados coletados, finalidades, sigilo clínico, bases legais da LGPD e retenção.",
     publicSlug: "/politica-de-privacidade",
     alternateSlug: "/privacidade",
-    version: "1.0",
+    version: "2.0",
     contentHtml: `
-<h2>1. Compromisso com a Privacidade e Sigilo Clínico</h2>
-<p>Nosso consultório está comprometido com a proteção dos dados pessoais de seus pacientes e visitantes, em estrita observância à Lei Geral de Proteção de Dados Pessoais (LGPD - Lei nº 13.709/2018), ao Código de Ética Profissional do Psicólogo e às resoluções dos Conselhos de Saúde.</p>
+<h2>1. Identificação do Controlador e Responsável pelo Tratamento</h2>
+<p>Esta Política de Privacidade disciplina o tratamento de dados pessoais realizado pelo consultório do profissional de saúde devidamente habilitado (o "Controlador"), operando em ambiente tecnológico seguro, dedicado e autônomo (arquitetura <em>standalone</em> com banco de dados isolado), em estrita observância à Lei Geral de Proteção de Dados Pessoais (LGPD - Lei Federal nº 13.709/2018), ao Marco Civil da Internet (Lei nº 12.965/2014), ao Código de Defesa do Consumidor (Lei nº 8.078/1990) e ao Código de Ética Profissional do Psicólogo (Resolução CFP nº 010/2005).</p>
 
-<h2>2. Dados Pessoais Coletados e Finalidades</h2>
-<p>Coletamos estritamente os dados necessários para o atendimento e a gestão clínica:</p>
+<h2>2. Relação Exaustiva de Todos os Dados Pessoais Coletados e suas Finalidades</h2>
+<p>Para assegurar a máxima segurança jurídica, o atendimento clínico adequado e a transparência irrestrita com os pacientes, discriminamos abaixo todas as categorias de dados pessoais coletadas pelo consultório:</p>
+
+<h3>A. Dados Cadastrais e de Identificação Civil</h3>
 <ul>
-  <li><strong>Identificação e Contato:</strong> Nome completo, e-mail, telefone/WhatsApp, CPF, data de nascimento e endereço residencial (utilizados para cadastro, autenticação segura, envio de lembretes e emissão de recibos/laudos).</li>
-  <li><strong>Dados de Responsáveis Legais:</strong> No caso de pacientes menores de 18 anos, são coletados nome, CPF, parentesco e contato do responsável legal para fins de consentimento obrigatório.</li>
-  <li><strong>Prontuários e Anotações de Evolução Clínica:</strong> Informações de saúde mental e evolução clínica são confidenciais e registradas de forma privativa e segura. O acesso a essas notas é <em>exclusivo do profissional titular</em>, não sendo visíveis nem mesmo na área pública do paciente.</li>
-  <li><strong>Histórico Financeiro e Agendamentos:</strong> Registro de consultas realizadas, pacotes contratados e status de confirmação de pagamento.</li>
+  <li><strong>Campos Coletados:</strong> Nome completo, CPF, data de nascimento, gênero/identidade, endereço residencial completo com CEP, número de telefone celular / WhatsApp e endereço de e-mail.</li>
+  <li><strong>Finalidades Específicas:</strong> Criação de conta e autenticação segura no portal do paciente; confirmação e envio de lembretes de consultas; identificação inequívoca perante os registros de saúde; emissão de recibos fiscais com validade legal para dedução de despesas de saúde no Imposto de Renda (IRPF) e declarações para solicitação de reembolso junto a operadoras de plano de saúde.</li>
 </ul>
 
-<h2>3. Bases Legais para o Tratamento (LGPD)</h2>
-<p>O tratamento de dados é respaldado pelas seguintes hipóteses legais:</p>
+<h3>B. Dados de Menores de Idade e Responsáveis Legais (Art. 14 da LGPD)</h3>
 <ul>
-  <li><strong>Tutela da Saúde:</strong> Procedimento realizado por profissional de saúde devidamente habilitado (Art. 7º, VIII e Art. 11, II, 'f' da LGPD).</li>
-  <li><strong>Execução de Contrato:</strong> Prestação dos serviços terapêuticos contratados pelo paciente (Art. 7º, V da LGPD).</li>
-  <li><strong>Cumprimento de Obrigação Legal e Regulatória:</strong> Guarda obrigatória de prontuários médicos e psicológicos pelo período mínimo legal de 5 anos (Resolução CFP nº 01/2009 e normas correlatas).</li>
+  <li><strong>Campos Coletados:</strong> Nome completo do responsável legal, CPF do responsável, telefone de contato, e-mail e vínculo de representação (mãe, pai, tutor legal ou curador).</li>
+  <li><strong>Finalidades Específicas:</strong> Cumprimento obrigatório do Estatuto da Criança e do Adolescente (ECA - Lei nº 8.069/1990) e do Art. 14 da LGPD, viabilizando o consentimento formal e informado prévio para o atendimento psicológico de crianças e adolescentes.</li>
 </ul>
 
-<h2>4. Compartilhamento e Sigilo</h2>
-<p><strong>Nenhum dado clínico é comercializado ou compartilhado com terceiros para fins de marketing ou publicidade.</strong> O compartilhamento ocorre apenas quando expressamente autorizado pelo paciente (ex: laudos ou relatórios com link privado de download com senha e prazo de validade) ou por determinação judicial fundamentada.</p>
-
-<h2>5. Uso de Cookies e Armazenamento Local</h2>
-<p id="cookies">Nosso site utiliza apenas recursos estritamente necessários para a operação segura:</p>
+<h3>C. Dados Sensíveis de Saúde Mental, Anamnese e Prontuário Clínico (Art. 11 da LGPD)</h3>
 <ul>
-  <li><strong>Cookies Essenciais de Sessão:</strong> Cookie criptografado HTTP-only (<code>psi_auth_token</code>) para manter a sessão do usuário autenticada com segurança.</li>
-  <li><strong>Preferências Visuais:</strong> Chaves de armazenamento local (<code>localStorage</code>) para salvar sua escolha de modo visual claro ou escuro e a sua decisão sobre cookies.</li>
-  <li><strong>Ausência de Rastreamento Invasivo:</strong> Não carregamos scripts de espionagem comportamental ou pixels invasivos de publicidade direcionada.</li>
+  <li><strong>Campos Coletados:</strong> Queixa principal, histórico do sintoma ou demanda atual; histórico prévio de psicoterapia e acompanhamento psiquiátrico; uso de medicamentos contínuos ou psiquiátricos e dosagens; histórico médico e condições crônicas; hábitos de sono e rotina; respostas a questionários clínicos e escalas de avaliação (ex: GAD-7, PHQ-9, fichas de triagem); registros e notas de evolução de sessão redigidos pelo profissional de saúde.</li>
+  <li><strong>Finalidades Específicas:</strong> Elaboração de diagnóstico psicológico, condução do processo psicoterapêutico, monitoramento de metas terapêuticas e cumprimento das exigências regulatórias do Conselho de Classe.</li>
+  <li><strong>Sigilo e Proteção Técnica:</strong> Tais dados são classificados como <em>altamente sensíveis</em> e são protegidos por criptografia forte em repouso (padrão AES-256-GCM). O acesso a anotações clínicas de prontuário é <strong>exclusivo e privativo do profissional titular</strong>, não sendo compartilhado com terceiros e nem acessível por outros usuários.</li>
 </ul>
 
-<h2>6. Direitos do Titular de Dados</h2>
-<p>Você pode solicitar a qualquer momento a confirmação da existência de tratamento, a correção de dados cadastrais incorretos e informações sobre como seus dados são guardados. Solicitações devem ser encaminhadas ao canal de atendimento do consultório.</p>
+<h3>D. Dados Financeiros, Transações e Faturamento</h3>
+<ul>
+  <li><strong>Campos Coletados:</strong> Valor contratado por sessão ou pacote de consultas, modalidade de pagamento selecionada (Pix, Cartão de Crédito via gateway parceiro ou Pagamento Presencial), data da transação, identificador da cobrança e status da liquidação ou eventual estorno.</li>
+  <li><strong>Proteção de Cartão de Crédito (PCI-DSS):</strong> O consultório <strong>não coleta nem armazena números de cartão de crédito, datas de validade ou códigos de segurança (CVV)</strong>. Todo o processamento de cartões é intermediado diretamente por Instituições de Pagamento parceiras autorizadas pelo Banco Central do Brasil em ambiente com certificação internacional PCI-DSS.</li>
+</ul>
+
+<h3>E. Dados de Conexão, Teleconsulta e Logs Técnicos (Marco Civil da Internet)</h3>
+<ul>
+  <li><strong>Campos Coletados:</strong> Endereço IP do dispositivo conectado, data e hora exata da conexão (timestamp UTC), registros de autenticação com sucesso ou falha, identificadores efêmeros de sala de videoconferência para teleconsulta (WebRTC, Google Meet ou Jitsi Meet) e cookie essencial criptografado de sessão (<code>psi_auth_token</code>).</li>
+  <li><strong>Finalidades Específicas:</strong> Cumprimento da obrigação legal de guarda de registros de acesso a aplicações de internet pelo prazo de 6 meses (Art. 15 da Lei nº 12.965/2014 - Marco Civil da Internet), prevenção contra acessos indevidos e auditoria de segurança da informação.</li>
+</ul>
+
+<h3>F. Documentos, Laudos e Arquivos Clínicos Compartilhados</h3>
+<ul>
+  <li><strong>Campos Coletados:</strong> Laudos, relatórios psicológicos, encaminhamentos e declarações em formato PDF trocados de forma estritamente privada entre o profissional e o paciente.</li>
+  <li><strong>Finalidades Específicas:</strong> Armazenamento seguro em repositório privado, com acesso intermediado por links protegidos com prazo de validade determinado (expiração automática), nunca expostos publicamente na internet.</li>
+</ul>
+
+<h2>3. Bases Legais Rigorosas para o Tratamento (LGPD)</h2>
+<p>O tratamento de todas as categorias de dados acima descritas está fundamentado nas seguintes hipóteses legais estritas da LGPD:</p>
+<ul>
+  <li><strong>Tutela da Saúde (Art. 7º, VIII e Art. 11, II, 'f'):</strong> Tratamento de dados de saúde mental realizado exclusivamente por profissional legalmente habilitado em procedimento terapêutico.</li>
+  <li><strong>Cumprimento de Obrigação Legal e Regulatória (Art. 7º, II e Art. 11, II, 'a'):</strong> Guarda de registros e prontuários por determinação legal do Conselho Federal de Psicologia (Resolução CFP nº 01/2009 e normas correlatas) e do Marco Civil da Internet (Art. 15).</li>
+  <li><strong>Execução de Contrato (Art. 7º, V):</strong> Viabilização do agendamento, prestação dos serviços profissionais e gestão dos pagamentos acordados.</li>
+  <li><strong>Consentimento do Titular ou Representante Legal (Art. 7º, I e Art. 14):</strong> Formalizado eletronicamente no momento do cadastro e aceite prévio.</li>
+</ul>
+
+<h2>4. Compartilhamento e Subprocessadores Autorizados</h2>
+<p><strong>Nenhum dado pessoal ou clínico é vendido, alugado ou transferido para terceiros para fins comerciais, publicitários ou de marketing.</strong> O compartilhamento com operadores técnicos terceirizados restringe-se estritamente ao necessário para a execução do serviço:</p>
+<ul>
+  <li><strong>Intermediadores de Pagamento:</strong> Instituições reguladas pelo Banco Central do Brasil (Mercado Pago, PagBank ou InfinitePay) recebem os dados estritamente necessários para emitir a cobrança Pix ou processar o cartão de crédito/débito.</li>
+  <li><strong>Infraestrutura de Videoconferência:</strong> Provedores homologados de teleconsulta (Google Meet, Jitsi Meet ou sala interna WebRTC) recebem metadados de conexão para estabelecer a chamada criptografada entre paciente e terapeuta.</li>
+  <li><strong>Serviços de Comunicação e Notificações:</strong> Plataformas de mensageria (Meta WhatsApp Cloud API e gateways SMS/SMTP) recebem número de telefone e e-mail apenas para disparar lembretes e links de confirmação de sessão solicitados pelo usuário.</li>
+</ul>
+
+<h2>5. Prazos de Retenção e Guarda Obrigatória de Prontuários</h2>
+<p>Os dados pessoais são mantidos pelos períodos estritamente necessários para o cumprimento de suas finalidades ou exigências legais:</p>
+<ul>
+  <li><strong>Prontuários e Registros Clínicos:</strong> Devem ser mantidos pelo prazo mínimo obrigatório de <strong>20 (vinte) anos</strong> a contar do último atendimento, conforme exigência expressa da Resolução CFM nº 1.821/2007, Lei Federal nº 13.787/2018 e resoluções do Conselho Federal de Psicologia. Em caso de encerramento ou inativação de conta a pedido do paciente, o prontuário é lacrado e preservado em arquivo morto digital para proteção técnica e jurídica de ambas as partes.</li>
+  <li><strong>Registros de Conexão e Acesso (IPs):</strong> Mantidos por <strong>6 (seis) meses</strong>, em conformidade com o Art. 15 do Marco Civil da Internet.</li>
+  <li><strong>Documentos Fiscais e Comprovantes Financeiros:</strong> Retidos por <strong>5 (cinco) anos</strong> para atendimento às exigências tributárias e fiscais brasileiras.</li>
+  <li><strong>Reservas Temporárias de Horário:</strong> Expiram e são liberadas automaticamente em <strong>15 minutos</strong> se a contratação não for concluída.</li>
+</ul>
+
+<h2>6. Uso de Cookies e Recursos Locais</h2>
+<p id="cookies">Nosso site não utiliza rastreadores invasivos de comportamento ou cookies de terceiros para publicidade direcionada. Utilizamos exclusivamente:</p>
+<ul>
+  <li><strong>Cookies Essenciais de Autenticação:</strong> Cookie protegido com flags <code>HttpOnly</code>, <code>SameSite</code> e <code>Secure</code> (<code>psi_auth_token</code>), indispensável para manter o login ativo e prevenir ataques de sequestro de sessão.</li>
+  <li><strong>Armazenamento Local de Preferências:</strong> Registro no navegador para memorizar sua preferência de tema visual (claro/escuro) e a ciência sobre o banner de cookies.</li>
+</ul>
+
+<h2>7. Direitos do Titular de Dados e Encarregado (DPO)</h2>
+<p>Nos termos do Artigo 18 da LGPD, o paciente possui os direitos de confirmar a existência de tratamento, acessar seus dados cadastrais, solicitar a correção de dados incompletos ou inexatos e solicitar a inativação de sua conta de acesso.</p>
+<p>Para exercer quaisquer desses direitos ou apresentar esclarecimentos, o titular pode entrar em contato diretamente com o profissional de saúde responsável pelo consultório através dos canais oficiais informados no rodapé deste site.</p>
 `.trim(),
   },
 
   lgpd: {
     id: "lgpd",
-    title: "Proteção de Dados (LGPD)",
-    description: "Informações sobre a Lei Geral de Proteção de Dados (Lei 13.709/2018) e canal de atendimento aos titulares.",
+    title: "Proteção de Dados (LGPD) e Direitos do Titular",
+    description: "Diretrizes de conformidade da LGPD (Lei 13.709/2018), segurança standalone e canal de atendimento aos pacientes.",
     publicSlug: "/protecao-de-dados",
     alternateSlug: "/lgpd",
-    version: "1.0",
+    version: "2.0",
     contentHtml: `
-<h2>1. O que é a LGPD?</h2>
-<p>A Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018) estabelece diretrizes para a coleta, o armazenamento, o tratamento e o compartilhamento de dados pessoais, assegurando a privacidade, a transparência e a autodeterminação informativa de todas as pessoas físicas.</p>
+<h2>1. A Lei Geral de Proteção de Dados (LGPD) no Consultório</h2>
+<p>A Lei Geral de Proteção de Dados Pessoais (Lei Federal nº 13.709/2018) estabelece parâmetros para assegurar a inviolabilidade da intimidade, a privacidade e a autodeterminação informativa de todas as pessoas. Em nosso consultório, a governança de dados é tratada com o mais alto rigor técnico e ético, integrando as exigências da lei aos deveres sagrados de sigilo profissional impostos pelo Conselho Federal de Psicologia (CFP) e pelo Conselho Federal de Medicina (CFM).</p>
 
-<h2>2. Como o Consultório Protege suas Informações</h2>
-<p>Nosso consultório adota medidas técnicas e administrativas rigorosas para garantir a segurança e o sigilo de seus dados:</p>
+<h2>2. Diferencial Arquitetural: Instalação Standalone Isolada</h2>
+<p>Diferente de sistemas compartilhados em nuvem pública (SaaS genéricos multitenant), este consultório opera em uma <strong>instalação dedicada e exclusiva</strong>:</p>
 <ul>
-  <li><strong>Instalação Standalone Isolada:</strong> O sistema opera em banco de dados isolado e diretório privado, garantindo que suas informações não fiquem expostas em bancos de dados compartilhados com outros profissionais.</li>
-  <li><strong>Sigilo Clínico Absoluto:</strong> As evoluções clínicas de sessão e os registros de prontuário são mantidos sob guarda privativa do profissional, sob o manto do sigilo ético inviolável.</li>
-  <li><strong>Trilha de Auditoria:</strong> Acessos e atualizações cadastrais são registrados em log seguro para garantir rastreabilidade e integridade.</li>
+  <li><strong>Banco de Dados Privativo:</strong> Seus dados de cadastro, consultas e prontuário estão gravados em um banco de dados próprio, sem qualquer compartilhamento de tabelas ou risco de vazamento cruzado com pacientes de outros profissionais.</li>
+  <li><strong>Criptografia em Repouso AES-256:</strong> As informações sensíveis armazenadas no banco de dados utilizam criptografia forte em padrão AES-256-GCM, tornando-as indecifráveis sem as chaves mestras de segurança do consultório.</li>
+  <li><strong>Sigilo Clínico Inviolável:</strong> As anotações de evolução de sessão são mantidas sob guarda privativa do terapeuta, sendo inacessíveis a quaisquer terceiros ou funcionários técnicos.</li>
 </ul>
 
-<h2>3. Direitos dos Titulares de Dados</h2>
-<p>Conforme previsto no Artigo 18 da LGPD, você possui os seguintes direitos em relação aos seus dados pessoais:</p>
+<h2>3. Quadro de Direitos dos Pacientes (Artigo 18 da LGPD)</h2>
+<p>Como titular dos seus dados pessoais, você pode exercer diretamente os seguintes direitos:</p>
 <ul>
-  <li><strong>Confirmação e Acesso:</strong> Direito de confirmar a existência de tratamento e acessar os dados cadastrais mantidos.</li>
-  <li><strong>Correção:</strong> Direito de solicitar a correção imediata de dados incompletos, inexatos ou desatualizados.</li>
-  <li><strong>Informação sobre Compartilhamento:</strong> Saber com quais entidades ou instituições eventuais compartilhamentos são realizados (ex: provedores de processamento de pagamento ou plataformas de teleconsulta).</li>
-  <li><strong>Portabilidade e Revogação:</strong> Solicitar a transferência de seus dados ou a revogação de consentimentos não obrigatórios, observadas as exigências legais de guarda temporal mínima de prontuários (5 anos conforme Resolução CFP nº 01/2009).</li>
+  <li><strong>Confirmação da Existência e Acesso aos Dados:</strong> Confirmar se tratamos seus dados e acessar as informações cadastrais e histórico de sessões em seu painel pessoal.</li>
+  <li><strong>Correção de Dados Incompletos ou Inexatos:</strong> Solicitar a atualização imediata de endereço, telefone ou e-mail diretamente pelo painel do paciente ou pelos canais do consultório.</li>
+  <li><strong>Informações sobre Uso e Subprocessadores:</strong> Conhecer detalhadamente as entidades parceiras com as quais operamos (instituições de pagamento e plataformas de videoconferência para teleconsulta).</li>
+  <li><strong>Inativação de Conta:</strong> Solicitar a suspensão de seu acesso ao consultório a qualquer momento, ficando preservado o prontuário em arquivo morto seguro pelo prazo legal de 20 anos determinado pelos órgãos de classe.</li>
 </ul>
 
-<h2>4. Canal de Atendimento ao Titular</h2>
-<p>Para exercer qualquer um de seus direitos ou esclarecer dúvidas sobre a nossa governança de dados, você pode entrar em contato diretamente com o profissional titular e responsável pelo tratamento através do e-mail oficial informado no rodapé desta página.</p>
+<h2>4. Canal Direto com o Encarregado de Dados (DPO)</h2>
+<p>Para exercer quaisquer de seus direitos de titular ou encaminhar dúvidas sobre a proteção de suas informações, você pode falar diretamente com o profissional de saúde responsável pelo consultório por meio do e-mail e telefone informados no rodapé desta página.</p>
 `.trim(),
   },
 

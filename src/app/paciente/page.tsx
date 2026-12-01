@@ -3,7 +3,8 @@
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { animatePageEnter, animateKpiEntrance } from "@/lib/animation/gsap";
-import { formatDate, formatTime, formatAppointmentStatus } from "@/lib/utils";
+import { formatDate, formatTime, formatAppointmentStatus, formatBRL } from "@/lib/utils";
+import { buildGoogleCalendarUrl } from "@/lib/ux-helpers";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -35,6 +36,8 @@ import {
   ArrowRight,
   ShieldCheck,
   HeartHandshake,
+  CalendarPlus,
+  ClipboardList,
 } from "pulsoicon-react";
 
 interface Appointment {
@@ -55,6 +58,12 @@ interface Appointment {
     address: string | null;
     professionalName: string;
   };
+  payment?: {
+    id: string;
+    status: string;
+    amountCents: number;
+    method: string;
+  } | null;
 }
 
 export default function PatientAppointmentsPage() {
@@ -66,6 +75,8 @@ export default function PatientAppointmentsPage() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [anamnesisPending, setAnamnesisPending] = useState(false);
+  const [pendingForms, setPendingForms] = useState<Array<{ id: string; title: string; status: string }>>([]);
   const pageRef = useRef<HTMLDivElement>(null);
   const cardsGridRef = useRef<HTMLDivElement>(null);
 
@@ -85,6 +96,28 @@ export default function PatientAppointmentsPage() {
 
   useEffect(() => {
     fetchAppointments();
+
+    // Efeito Zeigarnik: detecta anamnese e formulários pendentes antes da sessão
+    fetch("/api/anamnesis", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && data.id && !data.completed) {
+          setAnamnesisPending(true);
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/patient/forms", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.forms)) {
+          const open = data.forms.filter(
+            (f: { status: string }) => f.status === "PENDING" || f.status === "IN_PROGRESS"
+          );
+          setPendingForms(open);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -168,7 +201,192 @@ export default function PatientAppointmentsPage() {
 
       {statusMessage && <Alert variant="info">{statusMessage}</Alert>}
 
-      {/* ================= 2. ATALHOS RÁPIDOS DO PACIENTE ================= */}
+      {/* ================= 2. NEXT APPOINTMENT HIGHLIGHT (Efeito de Posição Serial — 1º bloco da tela) ================= */}
+      {nextAppointment && !isLoading && (
+        <Card className="border-[var(--primary)]/30 bg-gradient-to-br from-white via-white to-[var(--primary)]/5 dark:from-[#202020] dark:via-[#202020] dark:to-[#202020] dark:border-[#393939] shadow-sm">
+          <CardHeader className="p-5 sm:p-6 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-heading font-semibold bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20 dark:bg-[#292929] dark:text-[#F5F5F5] dark:border-[#393939]">
+                <CalendarCheck className="h-3.5 w-3.5" />
+                Seu Próximo Atendimento
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {nextAppointment.payment && (
+                  <Link href="/paciente/financeiro">
+                    <Badge
+                      variant={nextAppointment.payment.status === "APPROVED" ? "success" : "warning"}
+                      className="cursor-pointer hover:opacity-85 transition-opacity"
+                    >
+                      {nextAppointment.payment.status === "APPROVED"
+                        ? nextAppointment.payment.amountCents === 0
+                          ? "Cortesia (Gratuito)"
+                          : "Pago"
+                        : nextAppointment.payment.method === "WHATSAPP_ARRANGED"
+                        ? `Em espera • ${formatBRL(nextAppointment.payment.amountCents)}`
+                        : `A pagar • ${formatBRL(nextAppointment.payment.amountCents)}`}
+                    </Badge>
+                  </Link>
+                )}
+                <Badge variant={nextAppointment.status === "CONFIRMED" ? "success" : "warning"}>
+                  {formatAppointmentStatus(nextAppointment.status)}
+                </Badge>
+              </div>
+            </div>
+            <CardTitle className="text-lg sm:text-xl font-bold mt-2">
+              {nextAppointment.service.name}
+            </CardTitle>
+            <CardDescription>
+              {nextAppointment.modality === "PRESENTIAL" ? "Atendimento Presencial no Consultório" : "Teleconsulta Online Criptografada"} • {nextAppointment.service.durationMinutes} minutos
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="p-5 sm:p-6 pt-2 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#393939] text-xs">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] dark:bg-[#292929] dark:text-[#C0C0C0] flex items-center justify-center shrink-0">
+                  <Calendar className="h-4 w-4" />
+                </div>
+                <div>
+                  <span className="text-[#737373] dark:text-[#A6A6A6] block text-[11px]">Data</span>
+                  <span className="font-heading font-semibold text-sm text-[#171717] dark:text-[#F5F5F5]">
+                    {formatDate(nextAppointment.startAt)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] dark:bg-[#292929] dark:text-[#C0C0C0] flex items-center justify-center shrink-0">
+                  <Clock className="h-4 w-4" />
+                </div>
+                <div>
+                  <span className="text-[#737373] dark:text-[#A6A6A6] block text-[11px]">Horário</span>
+                  <span className="font-mono font-semibold text-sm text-[#171717] dark:text-[#F5F5F5] tabular-nums">
+                    {formatTime(nextAppointment.startAt)} às {formatTime(nextAppointment.endAt)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-2.5 sm:gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-2 col-span-full sm:col-span-1">
+                {nextAppointment.modality === "PRESENTIAL" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSelectedInPersonAppt(nextAppointment)}
+                    className="w-full sm:w-auto gap-2 text-xs"
+                  >
+                    <Info className="h-3.5 w-3.5 text-current shrink-0" />
+                    <span>Informações da consulta</span>
+                  </Button>
+                ) : nextAppointment.meetingUrlSnapshot ? (
+                  <Link href={nextAppointment.meetingUrlSnapshot} target="_blank" className="w-full sm:w-auto">
+                    <Button size="sm" className="w-full sm:w-auto gap-2 text-xs shadow-xs">
+                      <Video className="h-3.5 w-3.5 shrink-0" />
+                      <span>Entrar na sala virtual</span>
+                    </Button>
+                  </Link>
+                ) : (
+                  <span className="text-xs text-[#737373] dark:text-[#A6A6A6] italic">
+                    Link da sala sendo preparado pelo profissional
+                  </span>
+                )}
+
+                <a
+                  href={buildGoogleCalendarUrl({
+                    title: `${nextAppointment.service.name} — ${nextAppointment.establishment?.name || "Consultório"}`,
+                    location:
+                      nextAppointment.modality === "PRESENTIAL"
+                        ? nextAppointment.establishment?.address || "Consultório Presencial"
+                        : "Teleconsulta Online",
+                    description: "Consulta agendada no Portal do Paciente.",
+                    startAtIso: nextAppointment.startAt,
+                    endAtIso: nextAppointment.endAt,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:w-auto"
+                >
+                  <Button size="sm" variant="outline" className="w-full sm:w-auto gap-1.5 text-xs">
+                    <CalendarPlus className="h-3.5 w-3.5 shrink-0" />
+                    <span>Google Calendar</span>
+                  </Button>
+                </a>
+              </div>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setCancellingAppt(nextAppointment)}
+                className="w-full sm:w-auto text-xs text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/20 border border-red-200/70 dark:border-red-900/40 sm:border-transparent"
+              >
+                Cancelar Consulta
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ================= 3. PENDÊNCIAS ANTES DA SESSÃO (Efeito Zeigarnik) ================= */}
+      {(anamnesisPending || pendingForms.length > 0) && (
+        <div className="rounded-2xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/20 p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ClipboardList className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
+              <h2 className="font-heading text-sm font-bold text-amber-950 dark:text-amber-200">
+                Antes da sua consulta
+              </h2>
+            </div>
+            <Badge variant="warning" className="text-[11px]">
+              {(anamnesisPending ? 1 : 0) + pendingForms.length}{" "}
+              {(anamnesisPending ? 1 : 0) + pendingForms.length === 1 ? "pendência" : "pendências"}
+            </Badge>
+          </div>
+
+          <div className="space-y-2">
+            {anamnesisPending && (
+              <Link
+                href="/paciente/anamnese"
+                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-[#1E1E1E] border border-amber-200/80 dark:border-[#333333] hover:border-[var(--primary)] transition-colors group"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] group-hover:text-[var(--primary)] transition-colors">
+                    Preencher Ficha de Anamnese
+                  </p>
+                  <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
+                    Ajuda o profissional a preparar seu atendimento inicial
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] shrink-0">
+                  Responder <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+            )}
+
+            {pendingForms.slice(0, 3).map((pf) => (
+              <Link
+                key={pf.id}
+                href={`/paciente/formularios/${pf.id}`}
+                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-[#1E1E1E] border border-amber-200/80 dark:border-[#333333] hover:border-[var(--primary)] transition-colors group"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] group-hover:text-[var(--primary)] transition-colors truncate">
+                    {pf.title}
+                  </p>
+                  <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
+                    {pf.status === "IN_PROGRESS" ? "Rascunho em andamento — continue de onde parou" : "Questionário enviado pelo profissional"}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] shrink-0">
+                  {pf.status === "IN_PROGRESS" ? "Continuar" : "Responder"} <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ================= 4. ATALHOS RÁPIDOS DO PACIENTE ================= */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
         <Link href="/paciente/anamnese" className="block group col-span-1">
           <Card className="p-4 sm:p-5 h-full rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#1E1E1E] hover:border-[var(--primary)]/60 dark:hover:border-[#525252] hover:shadow-xs transition-all flex flex-col justify-between">
@@ -228,91 +446,6 @@ export default function PatientAppointmentsPage() {
         </Link>
       </div>
 
-      {/* ================= 3. NEXT APPOINTMENT HIGHLIGHT (SE HOUVER) ================= */}
-      {nextAppointment && !isLoading && (
-        <Card className="border-[var(--primary)]/30 bg-gradient-to-br from-white via-white to-[var(--primary)]/5 dark:from-[#202020] dark:via-[#202020] dark:to-[#202020] dark:border-[#393939] shadow-sm">
-          <CardHeader className="p-5 sm:p-6 pb-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-heading font-semibold bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20 dark:bg-[#292929] dark:text-[#F5F5F5] dark:border-[#393939]">
-                <CalendarCheck className="h-3.5 w-3.5" />
-                Seu Próximo Atendimento
-              </span>
-              <Badge variant={nextAppointment.status === "CONFIRMED" ? "success" : "warning"}>
-                {formatAppointmentStatus(nextAppointment.status)}
-              </Badge>
-            </div>
-            <CardTitle className="text-lg sm:text-xl font-bold mt-2">
-              {nextAppointment.service.name}
-            </CardTitle>
-            <CardDescription>
-              {nextAppointment.modality === "PRESENTIAL" ? "Atendimento Presencial no Consultório" : "Teleconsulta Online Criptografada"} • {nextAppointment.service.durationMinutes} minutos
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="p-5 sm:p-6 pt-2 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#393939] text-xs">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] dark:bg-[#292929] dark:text-[#C0C0C0] flex items-center justify-center shrink-0">
-                  <Calendar className="h-4 w-4" />
-                </div>
-                <div>
-                  <span className="text-[#737373] dark:text-[#A6A6A6] block text-[11px]">Data</span>
-                  <span className="font-heading font-semibold text-sm text-[#171717] dark:text-[#F5F5F5]">
-                    {formatDate(nextAppointment.startAt)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] dark:bg-[#292929] dark:text-[#C0C0C0] flex items-center justify-center shrink-0">
-                  <Clock className="h-4 w-4" />
-                </div>
-                <div>
-                  <span className="text-[#737373] dark:text-[#A6A6A6] block text-[11px]">Horário</span>
-                  <span className="font-mono font-semibold text-sm text-[#171717] dark:text-[#F5F5F5]">
-                    {formatTime(nextAppointment.startAt)} às {formatTime(nextAppointment.endAt)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-2.5 sm:gap-3 pt-2">
-              {nextAppointment.modality === "PRESENTIAL" ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setSelectedInPersonAppt(nextAppointment)}
-                  className="w-full sm:w-auto gap-2 text-xs"
-                >
-                  <Info className="h-3.5 w-3.5 text-current shrink-0" />
-                  <span>Informações da consulta</span>
-                </Button>
-              ) : nextAppointment.meetingUrlSnapshot ? (
-                <Link href={nextAppointment.meetingUrlSnapshot} target="_blank" className="w-full sm:w-auto">
-                  <Button size="sm" className="w-full sm:w-auto gap-2 text-xs shadow-xs">
-                    <Video className="h-3.5 w-3.5 shrink-0" />
-                    <span>Entrar na sala virtual</span>
-                  </Button>
-                </Link>
-              ) : (
-                <span className="text-xs text-[#737373] dark:text-[#A6A6A6] italic col-span-full sm:col-span-1">
-                  Link da sala sendo preparado pelo profissional
-                </span>
-              )}
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setCancellingAppt(nextAppointment)}
-                className="w-full sm:w-auto text-xs text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/20 border border-red-200/70 dark:border-red-900/40 sm:border-transparent"
-              >
-                Cancelar Consulta
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* ================= 3. TODAS AS PRÓXIMAS CONSULTAS ================= */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
@@ -341,9 +474,27 @@ export default function PatientAppointmentsPage() {
                           {isPresential ? "Atendimento Presencial" : "Teleconsulta Online"} • {appt.service.durationMinutes} minutos
                         </CardDescription>
                       </div>
-                      <Badge variant={appt.status === "CONFIRMED" ? "success" : "warning"} className="shrink-0">
-                        {formatAppointmentStatus(appt.status)}
-                      </Badge>
+                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                        {appt.payment && (
+                          <Link href="/paciente/financeiro">
+                            <Badge
+                              variant={appt.payment.status === "APPROVED" ? "success" : "warning"}
+                              className="cursor-pointer hover:opacity-85 transition-opacity text-[10px]"
+                            >
+                              {appt.payment.status === "APPROVED"
+                                ? appt.payment.amountCents === 0
+                                  ? "Cortesia"
+                                  : "Pago"
+                                : appt.payment.method === "WHATSAPP_ARRANGED"
+                                ? "Em espera"
+                                : `A pagar • ${formatBRL(appt.payment.amountCents)}`}
+                            </Badge>
+                          </Link>
+                        )}
+                        <Badge variant={appt.status === "CONFIRMED" ? "success" : "warning"}>
+                          {formatAppointmentStatus(appt.status)}
+                        </Badge>
+                      </div>
                     </CardHeader>
 
                     <CardContent className="space-y-3 p-4 sm:p-5 pt-0">

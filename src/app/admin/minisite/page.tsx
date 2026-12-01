@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import { IconPickerModal } from "@/components/minisite/icon-picker-modal";
+import { MiniSiteMediaSlotCard } from "@/components/admin/minisite-media-slot-card";
+import { useSiteMedia } from "@/components/admin/use-site-media";
 import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
 import {
   SiteSectionsConfig,
@@ -50,6 +52,7 @@ import {
   Cookie,
   FileText,
   Star,
+  Film,
 } from "pulsoicon-react";
 
 interface LegalPageSummary {
@@ -78,7 +81,7 @@ const SECTION_NAV_ITEMS = [
   { id: "sec-4", number: "4", label: "Diferenciais" },
   { id: "sec-5", number: "5", label: "Como Funciona" },
   { id: "sec-6", number: "6", label: "Depoimentos" },
-  { id: "sec-7", number: "7", label: "Localização" },
+  { id: "sec-7", number: "7", label: "Localização & Contato" },
   { id: "sec-8", number: "8", label: "Chamada Final" },
   { id: "sec-9", number: "9", label: "Rodapé" },
 ];
@@ -91,16 +94,20 @@ export default function AdminMiniSitePage() {
   const [heroSubtitle, setHeroSubtitle] = useState("");
   const [aboutText, setAboutText] = useState("");
 
-  // Resumos somente leitura vindos de módulos autoritativos (Perfil, Serviços, Páginas Info)
+  // Identidade Pública, Contatos Públicos & Resumos de Módulos do Site
   const [professionalName, setProfessionalName] = useState("");
   const [professionalDisplayName, setProfessionalDisplayName] = useState("");
   const [professionalTitle, setProfessionalTitle] = useState("");
   const [crpCrm, setCrpCrm] = useState("");
   const [bio, setBio] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [instagram, setInstagram] = useState("");
   const [activeServices, setActiveServices] = useState<ActiveServiceSummary[]>([]);
   const [legalPages, setLegalPages] = useState<LegalPageSummary[]>([]);
+
+  // Mídias & Animações do Site (Hero Desktop, Hero Mobile, Sobre Mim) — isoladas no menu Site
+  const siteMedia = useSiteMedia();
 
   // Benefícios / Indicadores do Hero
   const [benefits, setBenefits] = useState<HeroBenefitItem[]>(DEFAULT_HERO_BENEFITS);
@@ -163,55 +170,126 @@ export default function AdminMiniSitePage() {
         .catch(() => null),
     ])
       .then(([data, infoData]) => {
+        const nextClinicName = data?.site?.clinicName || "";
+        const nextTagline = data?.site?.tagline || "";
+        const nextHeroTitle = data?.site?.heroTitle || "";
+        const nextHeroSubtitle = data?.site?.heroSubtitle || "";
+        const nextAboutText = data?.site?.aboutText || "";
+        const nextWhatsappNumber = data?.site?.whatsappNumber || "";
+        const nextPhone = data?.site?.phone || "";
+        const nextEmail = data?.site?.email || "";
+        const nextInstagram = data?.site?.instagram || "";
+        const nextAddress = data?.site?.address || "";
+        const nextAddressNumber = data?.site?.addressNumber || "";
+        const nextAddressComplement = data?.site?.addressComplement || "";
+        const nextAddressNeighborhood = data?.site?.addressNeighborhood || "";
+        const nextAddressCity = data?.site?.addressCity || "";
+        const nextAddressState = data?.site?.addressState || "";
+        const nextAddressPostalCode = data?.site?.addressPostalCode || "";
+        const nextGoogleMapsUrl = data?.site?.googleMapsUrl || "";
+        const nextGoogleMapsEmbedUrl = data?.site?.googleMapsEmbedUrl || "";
+        const nextShowLocation =
+          data?.site?.showLocation !== undefined ? data.site.showLocation : true;
+        const nextWhatsappDefaultMessage =
+          data?.site?.whatsappDefaultMessage ||
+          "Olá! Conheci seu trabalho pelo site e gostaria de saber mais sobre os atendimentos e como agendar uma consulta.";
+        const nextShowFloatingWhatsApp =
+          data?.site?.showFloatingWhatsApp !== undefined ? data.site.showFloatingWhatsApp : true;
+
+        let nextBenefits = DEFAULT_HERO_BENEFITS;
+        if (data?.site?.benefitsJson) {
+          try {
+            const parsed = JSON.parse(data.site.benefitsJson);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              nextBenefits = parsed;
+            }
+          } catch {}
+        }
+
+        const nextSectionsConfig =
+          data?.sectionsConfig || parseSiteSectionsConfig(data?.site?.sectionsConfigJson);
+        const nextProfName = data?.profile?.fullName || "";
+        const nextProfDisplayName = data?.profile?.displayName || "";
+        const nextProfTitle = data?.profile?.title || "";
+        const nextCrpCrm = data?.profile?.crpCrm || "";
+        const nextBio = data?.profile?.bio || "";
+
         if (data?.site) {
-          setClinicName(data.site.clinicName || "");
-          setTagline(data.site.tagline || "");
-          setHeroTitle(data.site.heroTitle || "");
-          setHeroSubtitle(data.site.heroSubtitle || "");
-          setAboutText(data.site.aboutText || "");
-          setWhatsappNumber(data.site.whatsappNumber || "");
-          setEmail(data.site.email || "");
-          setInstagram(data.site.instagram || "");
+          setClinicName(nextClinicName);
+          setTagline(nextTagline);
+          setHeroTitle(nextHeroTitle);
+          setHeroSubtitle(nextHeroSubtitle);
+          setAboutText(nextAboutText);
+          setWhatsappNumber(nextWhatsappNumber);
+          setPhone(nextPhone);
+          setEmail(nextEmail);
+          setInstagram(nextInstagram);
 
-          setAddress(data.site.address || "");
-          setAddressNumber(data.site.addressNumber || "");
-          setAddressComplement(data.site.addressComplement || "");
-          setAddressNeighborhood(data.site.addressNeighborhood || "");
-          setAddressCity(data.site.addressCity || "");
-          setAddressState(data.site.addressState || "");
-          setAddressPostalCode(data.site.addressPostalCode || "");
-          setGoogleMapsUrl(data.site.googleMapsUrl || "");
-          setGoogleMapsEmbedUrl(data.site.googleMapsEmbedUrl || "");
-          setShowLocation(data.site.showLocation !== undefined ? data.site.showLocation : true);
-
-          if (data.site.whatsappDefaultMessage) {
-            setWhatsappDefaultMessage(data.site.whatsappDefaultMessage);
-          }
-          setShowFloatingWhatsApp(
-            data.site.showFloatingWhatsApp !== undefined ? data.site.showFloatingWhatsApp : true
-          );
-
-          if (data.site.benefitsJson) {
-            try {
-              const parsed = JSON.parse(data.site.benefitsJson);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                setBenefits(parsed);
-              }
-            } catch {}
-          }
-
-          setSectionsConfig(
-            data.sectionsConfig || parseSiteSectionsConfig(data.site.sectionsConfigJson)
-          );
+          setAddress(nextAddress);
+          setAddressNumber(nextAddressNumber);
+          setAddressComplement(nextAddressComplement);
+          setAddressNeighborhood(nextAddressNeighborhood);
+          setAddressCity(nextAddressCity);
+          setAddressState(nextAddressState);
+          setAddressPostalCode(nextAddressPostalCode);
+          setGoogleMapsUrl(nextGoogleMapsUrl);
+          setGoogleMapsEmbedUrl(nextGoogleMapsEmbedUrl);
+          setShowLocation(nextShowLocation);
+          setWhatsappDefaultMessage(nextWhatsappDefaultMessage);
+          setShowFloatingWhatsApp(nextShowFloatingWhatsApp);
+          setBenefits(nextBenefits);
+          setSectionsConfig(nextSectionsConfig);
         }
 
         if (data?.profile) {
-          setProfessionalName(data.profile.fullName || "");
-          setProfessionalDisplayName(data.profile.displayName || "");
-          setProfessionalTitle(data.profile.title || "");
-          setCrpCrm(data.profile.crpCrm || "");
-          setBio(data.profile.bio || "");
+          setProfessionalName(nextProfName);
+          setProfessionalDisplayName(nextProfDisplayName);
+          setProfessionalTitle(nextProfTitle);
+          setCrpCrm(nextCrpCrm);
+          setBio(nextBio);
         }
+
+        setBaselines({
+          "sec-1": {
+            clinicName: nextClinicName,
+            tagline: nextTagline,
+            professionalDisplayName: nextProfDisplayName,
+            heroTitle: nextHeroTitle,
+            heroSubtitle: nextHeroSubtitle,
+            benefits: nextBenefits.map((item: any) => ({ ...item })),
+          },
+          "sec-2": JSON.parse(JSON.stringify(nextSectionsConfig.atendimentos)),
+          "sec-3": {
+            sobre: JSON.parse(JSON.stringify(nextSectionsConfig.sobre)),
+            aboutText: nextAboutText,
+            bio: nextBio,
+          },
+          "sec-4": JSON.parse(JSON.stringify(nextSectionsConfig.diferenciais)),
+          "sec-5": JSON.parse(JSON.stringify(nextSectionsConfig.comoFunciona)),
+          "sec-6": JSON.parse(JSON.stringify(nextSectionsConfig.depoimentos)),
+          "sec-7": {
+            address: nextAddress,
+            addressNumber: nextAddressNumber,
+            addressComplement: nextAddressComplement,
+            addressNeighborhood: nextAddressNeighborhood,
+            addressCity: nextAddressCity,
+            addressState: nextAddressState,
+            addressPostalCode: nextAddressPostalCode,
+            googleMapsUrl: nextGoogleMapsUrl,
+            googleMapsEmbedUrl: nextGoogleMapsEmbedUrl,
+            showLocation: nextShowLocation,
+            whatsappNumber: nextWhatsappNumber,
+            phone: nextPhone,
+            email: nextEmail,
+            instagram: nextInstagram,
+            whatsappDefaultMessage: nextWhatsappDefaultMessage,
+            showFloatingWhatsApp: nextShowFloatingWhatsApp,
+          },
+          "sec-8": {
+            chamadaFinal: JSON.parse(JSON.stringify(nextSectionsConfig.chamadaFinal)),
+          },
+          "sec-9": JSON.parse(JSON.stringify(nextSectionsConfig.rodape)),
+        });
 
         if (Array.isArray(data?.services)) {
           setActiveServices(data.services);
@@ -379,9 +457,11 @@ export default function AdminMiniSitePage() {
         return (
           b.clinicName !== clinicName ||
           b.tagline !== tagline ||
+          b.professionalDisplayName !== professionalDisplayName ||
           b.heroTitle !== heroTitle ||
           b.heroSubtitle !== heroSubtitle ||
-          JSON.stringify(b.benefits) !== JSON.stringify(benefits)
+          JSON.stringify(b.benefits) !== JSON.stringify(benefits) ||
+          siteMedia.isHeroMediaDirty
         );
       }
       case "sec-2": {
@@ -395,7 +475,8 @@ export default function AdminMiniSitePage() {
         return (
           JSON.stringify(b.sobre) !== JSON.stringify(sectionsConfig.sobre) ||
           b.aboutText !== aboutText ||
-          b.bio !== bio
+          b.bio !== bio ||
+          siteMedia.isAboutMediaDirty
         );
       }
       case "sec-4": {
@@ -426,17 +507,19 @@ export default function AdminMiniSitePage() {
           b.addressPostalCode !== addressPostalCode ||
           b.googleMapsUrl !== googleMapsUrl ||
           b.googleMapsEmbedUrl !== googleMapsEmbedUrl ||
-          b.showLocation !== showLocation
+          b.showLocation !== showLocation ||
+          b.whatsappNumber !== whatsappNumber ||
+          b.phone !== phone ||
+          b.email !== email ||
+          b.instagram !== instagram ||
+          b.whatsappDefaultMessage !== whatsappDefaultMessage ||
+          b.showFloatingWhatsApp !== showFloatingWhatsApp
         );
       }
       case "sec-8": {
         const b = baselines["sec-8"];
         if (!b) return false;
-        return (
-          JSON.stringify(b.chamadaFinal) !== JSON.stringify(sectionsConfig.chamadaFinal) ||
-          b.whatsappDefaultMessage !== whatsappDefaultMessage ||
-          b.showFloatingWhatsApp !== showFloatingWhatsApp
-        );
+        return JSON.stringify(b.chamadaFinal) !== JSON.stringify(sectionsConfig.chamadaFinal);
       }
       case "sec-9": {
         const b = baselines["sec-9"];
@@ -455,6 +538,7 @@ export default function AdminMiniSitePage() {
         const b = baselines["sec-1"];
         setClinicName(b.clinicName);
         setTagline(b.tagline);
+        setProfessionalDisplayName(b.professionalDisplayName || "");
         setHeroTitle(b.heroTitle);
         setHeroSubtitle(b.heroSubtitle);
         setBenefits(b.benefits.map((item: any) => ({ ...item })));
@@ -495,13 +579,17 @@ export default function AdminMiniSitePage() {
         setGoogleMapsUrl(b.googleMapsUrl);
         setGoogleMapsEmbedUrl(b.googleMapsEmbedUrl);
         setShowLocation(b.showLocation);
+        setWhatsappNumber(b.whatsappNumber || "");
+        setPhone(b.phone || "");
+        setEmail(b.email || "");
+        setInstagram(b.instagram || "");
+        setWhatsappDefaultMessage(b.whatsappDefaultMessage || "");
+        setShowFloatingWhatsApp(b.showFloatingWhatsApp ?? true);
         break;
       }
       case "sec-8": {
         const b = baselines["sec-8"];
         setSectionsConfig((prev) => ({ ...prev, chamadaFinal: JSON.parse(JSON.stringify(b.chamadaFinal)) }));
-        setWhatsappDefaultMessage(b.whatsappDefaultMessage);
-        setShowFloatingWhatsApp(b.showFloatingWhatsApp);
         break;
       }
       case "sec-9": {
@@ -543,6 +631,7 @@ export default function AdminMiniSitePage() {
         payload = {
           clinicName,
           tagline,
+          displayName: professionalDisplayName,
           heroTitle,
           heroSubtitle,
           benefits,
@@ -605,13 +694,17 @@ export default function AdminMiniSitePage() {
           googleMapsUrl,
           googleMapsEmbedUrl,
           showLocation,
+          whatsappNumber,
+          phone,
+          email,
+          instagram,
+          whatsappDefaultMessage,
+          showFloatingWhatsApp,
         };
         break;
       case "sec-8":
         secName = "Chamada Final";
         payload = {
-          whatsappDefaultMessage,
-          showFloatingWhatsApp,
           sectionsConfig: {
             chamadaFinal: sectionsConfig.chamadaFinal,
           },
@@ -644,6 +737,28 @@ export default function AdminMiniSitePage() {
         return;
       }
 
+      if (secId === "sec-1" && siteMedia.isHeroMediaDirty) {
+        await siteMedia.handleSaveMediaSettings();
+      } else if (secId === "sec-3" && siteMedia.isAboutMediaDirty) {
+        await siteMedia.handleSaveMediaSettings();
+      }
+
+      const savedWhatsapp = data.site?.whatsappNumber ?? whatsappNumber;
+      const savedPhone = data.site?.phone ?? phone;
+      const savedEmail = data.site?.email ?? email;
+      const savedInstagram = data.site?.instagram ?? instagram;
+      const savedDisplayName = data.profile?.displayName ?? professionalDisplayName;
+
+      if (secId === "sec-1") {
+        setProfessionalDisplayName(savedDisplayName || "");
+      }
+      if (secId === "sec-7") {
+        setWhatsappNumber(savedWhatsapp || "");
+        setPhone(savedPhone || "");
+        setEmail(savedEmail || "");
+        setInstagram(savedInstagram || "");
+      }
+
       // Atualiza o baseline apenas desta seção
       setBaselines((prev: any) => {
         if (!prev) return prev;
@@ -653,6 +768,7 @@ export default function AdminMiniSitePage() {
             next["sec-1"] = {
               clinicName,
               tagline,
+              professionalDisplayName: savedDisplayName || "",
               heroTitle,
               heroSubtitle,
               benefits: benefits.map((item) => ({ ...item })),
@@ -689,13 +805,17 @@ export default function AdminMiniSitePage() {
               googleMapsUrl,
               googleMapsEmbedUrl,
               showLocation,
+              whatsappNumber: savedWhatsapp || "",
+              phone: savedPhone || "",
+              email: savedEmail || "",
+              instagram: savedInstagram || "",
+              whatsappDefaultMessage,
+              showFloatingWhatsApp,
             };
             break;
           case "sec-8":
             next["sec-8"] = {
               chamadaFinal: JSON.parse(JSON.stringify(sectionsConfig.chamadaFinal)),
-              whatsappDefaultMessage,
-              showFloatingWhatsApp,
             };
             break;
           case "sec-9":
@@ -782,6 +902,7 @@ export default function AdminMiniSitePage() {
         body: JSON.stringify({
           clinicName,
           tagline,
+          displayName: professionalDisplayName,
           heroTitle,
           heroSubtitle,
           aboutText,
@@ -795,6 +916,10 @@ export default function AdminMiniSitePage() {
           googleMapsUrl,
           googleMapsEmbedUrl,
           showLocation,
+          whatsappNumber,
+          phone,
+          email,
+          instagram,
           whatsappDefaultMessage,
           showFloatingWhatsApp,
           benefits,
@@ -951,52 +1076,49 @@ export default function AdminMiniSitePage() {
           </CardHeader>
 
           <CardContent className="pt-5 space-y-5">
-            {/* Fonte Centralizada de Perfil & Mídias do Hero */}
+            {/* Identidade Pública Isolada do Site */}
             <div className="p-3.5 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="space-y-1 text-[#525252] dark:text-[#D0D0D0]">
-                <div className="flex items-center gap-2">
-                  <Info className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0] shrink-0" />
-                  <span>
-                    Identificação exibida no Hero (
-                    <strong>{resolvedProfessionalDisplay || "Profissional"}</strong>
-                    {professionalTitle ? ` • ${professionalTitle}` : ""}
-                    {crpCrm ? ` • ${crpCrm}` : ""}) centralizada em{" "}
-                    <strong>Configurações Gerais → Perfil</strong>.
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] pl-6">
-                  Mídias (Hero Desktop, Hero Mobile e cor de fundo automática) são gerenciadas em{" "}
+              <div className="flex items-center gap-2 text-[#525252] dark:text-[#D0D0D0]">
+                <Info className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0] shrink-0" />
+                <span>
+                  O conteúdo, contatos públicos e mídias do Site são gerenciados diretamente aqui. Para ajustar cores globais, favicon ou logotipo do sistema, acesse{" "}
                   <Link
                     href="/admin/configuracoes?tab=appearance"
                     className="font-semibold text-[var(--primary)] dark:text-[#F5F5F5] underline underline-offset-2 hover:opacity-85"
                   >
-                    Configurações Gerais → Aparência
+                    Configurações → Aparência
                   </Link>
                   .
-                </p>
+                </span>
               </div>
-              <Link
-                href="/admin/configuracoes?tab=profile"
-                className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] dark:text-[#F5F5F5] hover:underline shrink-0 text-xs"
-              >
-                <span>Editar Perfil</span>
-                <ArrowRight className="h-3 w-3" />
-              </Link>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
-                label="Nome do Consultório / Espaço *"
+                label="Nome do Consultório / Site *"
                 value={clinicName}
                 onChange={(e) => setClinicName(e.target.value)}
                 required
               />
-              <Input
-                label="Slogan / Tagline"
-                value={tagline}
-                onChange={(e) => setTagline(e.target.value)}
-              />
+              <div>
+                <Input
+                  label="Nome Público de Exibição no Site"
+                  value={professionalDisplayName}
+                  onChange={(e) => setProfessionalDisplayName(e.target.value)}
+                  placeholder="Ex: Dra. Helena Martins"
+                />
+                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
+                  Nome exibido no topo, crachá e rodapé do Site. Se vazio, usa o nome completo do Perfil ({professionalName || "Profissional"}).
+                </p>
+              </div>
             </div>
+
+            <Input
+              label="Slogan / Tagline do Site"
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value)}
+              placeholder="Ex: Atendimento ético, acolhedor e humanizado."
+            />
 
             <Input
               label="Título Principal (Hero) *"
@@ -1163,6 +1285,94 @@ export default function AdminMiniSitePage() {
                 ))}
               </div>
             </div>
+            {/* Sub-bloco: Imagens & Animações do Site — Hero Desktop & Hero Mobile */}
+            <div className="pt-5 border-t border-[#E5E5E5] dark:border-[#2C2C2C] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <div className="p-2 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
+                    <Film className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                      Imagens & Animações do Site — Hero
+                    </h3>
+                    <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
+                      Envie a mídia de abertura para Desktop e Mobile. O formato e a cor de fundo são reconhecidos automaticamente.
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => siteMedia.handleSaveMediaSettings()}
+                  disabled={!siteMedia.isHeroMediaDirty || siteMedia.isSavingMedia || siteMedia.uploadingSlot !== null}
+                  isLoading={siteMedia.isSavingMedia}
+                  className="w-full sm:w-auto gap-2 text-xs shrink-0"
+                >
+                  {!siteMedia.isSavingMedia && <Save className="h-3.5 w-3.5" />}
+                  <span>{siteMedia.isSavingMedia ? "Salvando Mídias..." : "Salvar Mídias do Site"}</span>
+                </Button>
+              </div>
+
+              {siteMedia.mediaFeedback && (
+                <div className="p-3 rounded-xl text-xs bg-[#F4F4F5] dark:bg-[#1E1E1E] border border-[#E5E5E5] dark:border-[#333333] flex items-center justify-between gap-2">
+                  <span className="text-[#171717] dark:text-[#F5F5F5] font-medium">{siteMedia.mediaFeedback}</span>
+                  <button
+                    type="button"
+                    aria-label="Fechar aviso de mídia"
+                    onClick={() => siteMedia.setMediaFeedback(null)}
+                    className="h-6 w-6 rounded-md bg-transparent hover:bg-black/10 dark:hover:bg-white/10 text-[#525252] dark:text-[#A6A6A6] flex items-center justify-center text-xs shrink-0 cursor-pointer transition-colors"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+              {siteMedia.mediaError && <Alert variant="destructive">{siteMedia.mediaError}</Alert>}
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <MiniSiteMediaSlotCard
+                  title="Hero — Desktop"
+                  slot="hero"
+                  mediaType={siteMedia.heroMediaType}
+                  mediaUrl={siteMedia.heroMediaUrl}
+                  posterUrl={siteMedia.heroPosterUrl}
+                  frames={siteMedia.heroFrames}
+                  fps={siteMedia.heroFps}
+                  playbackSpeed={siteMedia.heroPlaybackSpeed}
+                  loop={siteMedia.heroLoop}
+                  autoplay={siteMedia.heroAutoplay}
+                  playbackMode={siteMedia.heroPlaybackMode}
+                  playbackDirection={siteMedia.heroPlaybackDirection}
+                  positioning={siteMedia.heroPositioning}
+                  isUploading={siteMedia.uploadingSlot === "hero"}
+                  onUploadFile={(file) => siteMedia.handleUploadSlotMedia("hero", file)}
+                  onChangePlaybackSpeed={(speed) => siteMedia.setHeroPlaybackSpeed(speed)}
+                  onRemoveMedia={() => siteMedia.handleRemoveSlotMedia("hero")}
+                />
+
+                <MiniSiteMediaSlotCard
+                  title="Hero — Mobile"
+                  slot="hero_mobile"
+                  mediaType={siteMedia.heroMobileMediaType}
+                  mediaUrl={siteMedia.heroMobileMediaUrl}
+                  posterUrl={siteMedia.heroMobilePosterUrl}
+                  frames={siteMedia.heroMobileFrames}
+                  fps={siteMedia.heroMobileFps}
+                  playbackSpeed={siteMedia.heroMobilePlaybackSpeed}
+                  loop={siteMedia.heroMobileLoop}
+                  autoplay={siteMedia.heroMobileAutoplay}
+                  playbackMode={siteMedia.heroMobilePlaybackMode}
+                  playbackDirection={siteMedia.heroMobilePlaybackDirection}
+                  positioning={siteMedia.heroMobilePositioning}
+                  isUploading={siteMedia.uploadingSlot === "hero_mobile"}
+                  onUploadFile={(file) => siteMedia.handleUploadSlotMedia("hero_mobile", file)}
+                  onChangePlaybackSpeed={(speed) => siteMedia.setHeroMobilePlaybackSpeed(speed)}
+                  onRemoveMedia={() => siteMedia.handleRemoveSlotMedia("hero_mobile")}
+                />
+              </div>
+            </div>
             {renderSectionSaveFooter("sec-1", "Início / Hero")}
           </CardContent>
         </Card>
@@ -1299,36 +1509,7 @@ export default function AdminMiniSitePage() {
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="pt-5 space-y-4">
-            <div className="p-3.5 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div className="space-y-1 text-[#525252] dark:text-[#D0D0D0]">
-                <div className="flex items-center gap-2">
-                  <Info className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0] shrink-0" />
-                  <span>
-                    O nome completo, especialidade e registro (CRP/CRM) são centralizados em{" "}
-                    <strong>Configurações Gerais → Perfil</strong>.
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] pl-6">
-                  A imagem, vídeo ou animação do consultório desta seção é enviada em{" "}
-                  <Link
-                    href="/admin/configuracoes?tab=appearance"
-                    className="font-semibold text-[var(--primary)] dark:text-[#F5F5F5] underline underline-offset-2 hover:opacity-85"
-                  >
-                    Configurações Gerais → Aparência
-                  </Link>
-                  .
-                </p>
-              </div>
-              <Link
-                href="/admin/configuracoes?tab=profile"
-                className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] dark:text-[#F5F5F5] hover:underline shrink-0 text-xs"
-              >
-                <span>Editar dados em Perfil</span>
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            </div>
-
+          <CardContent className="pt-5 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Input
                 label="Sobretítulo (Eyebrow)"
@@ -1388,6 +1569,75 @@ export default function AdminMiniSitePage() {
                 onChange={(e) => setAboutText(e.target.value)}
                 placeholder="Exibido automaticamente se a biografia estiver em branco."
               />
+            </div>
+
+            {/* Sub-bloco: Mídia & Animação — Sobre Mim */}
+            <div className="pt-5 border-t border-[#E5E5E5] dark:border-[#2C2C2C] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <div className="p-2 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
+                    <Film className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                      Mídia & Animação — Sobre Mim
+                    </h3>
+                    <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
+                      Foto profissional, vídeo ou animação exibida ao lado do seu texto de apresentação no Site.
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => siteMedia.handleSaveMediaSettings()}
+                  disabled={!siteMedia.isAboutMediaDirty || siteMedia.isSavingMedia || siteMedia.uploadingSlot !== null}
+                  isLoading={siteMedia.isSavingMedia}
+                  className="w-full sm:w-auto gap-2 text-xs shrink-0"
+                >
+                  {!siteMedia.isSavingMedia && <Save className="h-3.5 w-3.5" />}
+                  <span>{siteMedia.isSavingMedia ? "Salvando Mídias..." : "Salvar Mídias do Site"}</span>
+                </Button>
+              </div>
+
+              {siteMedia.mediaFeedback && (
+                <div className="p-3 rounded-xl text-xs bg-[#F4F4F5] dark:bg-[#1E1E1E] border border-[#E5E5E5] dark:border-[#333333] flex items-center justify-between gap-2">
+                  <span className="text-[#171717] dark:text-[#F5F5F5] font-medium">{siteMedia.mediaFeedback}</span>
+                  <button
+                    type="button"
+                    aria-label="Fechar aviso de mídia"
+                    onClick={() => siteMedia.setMediaFeedback(null)}
+                    className="h-6 w-6 rounded-md bg-transparent hover:bg-black/10 dark:hover:bg-white/10 text-[#525252] dark:text-[#A6A6A6] flex items-center justify-center text-xs shrink-0 cursor-pointer transition-colors"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+              {siteMedia.mediaError && <Alert variant="destructive">{siteMedia.mediaError}</Alert>}
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <MiniSiteMediaSlotCard
+                  title="Sobre Mim"
+                  slot="about"
+                  mediaType={siteMedia.aboutMediaType}
+                  mediaUrl={siteMedia.aboutMediaUrl}
+                  posterUrl={siteMedia.aboutPosterUrl}
+                  frames={siteMedia.aboutFrames}
+                  fps={siteMedia.aboutFps}
+                  playbackSpeed={siteMedia.aboutPlaybackSpeed}
+                  loop={siteMedia.aboutLoop}
+                  autoplay={siteMedia.aboutAutoplay}
+                  playbackMode={siteMedia.aboutPlaybackMode}
+                  playbackDirection={siteMedia.aboutPlaybackDirection}
+                  positioning={siteMedia.aboutPositioning}
+                  isUploading={siteMedia.uploadingSlot === "about"}
+                  onUploadFile={(file) => siteMedia.handleUploadSlotMedia("about", file)}
+                  onChangePlaybackSpeed={(speed) => siteMedia.setAboutPlaybackSpeed(speed)}
+                  onRemoveMedia={() => siteMedia.handleRemoveSlotMedia("about")}
+                />
+              </div>
             </div>
             {renderSectionSaveFooter("sec-3", "Sobre Mim")}
           </CardContent>
@@ -2223,21 +2473,51 @@ export default function AdminMiniSitePage() {
                 </label>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-[#525252] dark:text-[#D0D0D0]">
-                  <Info className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0] shrink-0" />
-                  <span>
-                    O número de WhatsApp, telefone comercial, e-mail público e Instagram são centralizados em{" "}
-                    <strong>Configurações Gerais → Perfil</strong>.
-                  </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <Input
+                    label="WhatsApp Público do Site (com DDD)"
+                    value={whatsappNumber}
+                    onChange={(e) => setWhatsappNumber(e.target.value)}
+                    placeholder="Ex: (11) 99123-4567 ou 5511991234567"
+                  />
+                  <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
+                    Usado nos botões de contato e WhatsApp flutuante do Site (normalizado com DDI 55).
+                  </p>
                 </div>
-                <Link
-                  href="/admin/configuracoes?tab=profile"
-                  className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] dark:text-[#F5F5F5] hover:underline shrink-0 text-xs"
-                >
-                  <span>Editar contatos no Perfil</span>
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
+
+                <Input
+                  label="Telefone Comercial"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Ex: (11) 3214-5678"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <Input
+                    label="E-mail Público do Site"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="contato@consultorio.com.br"
+                  />
+                  <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
+                    Exibido no Site público e rodapé — totalmente independente do e-mail administrativo de login.
+                  </p>
+                </div>
+
+                <div>
+                  <Input
+                    label="Instagram"
+                    value={instagram}
+                    onChange={(e) => setInstagram(e.target.value)}
+                    placeholder="@dra.helenamartins"
+                  />
+                  <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
+                    Perfil oficial exibido na seção de contato e rodapé do Site público.
+                  </p>
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -2447,11 +2727,11 @@ export default function AdminMiniSitePage() {
           </CardHeader>
 
           <CardContent className="pt-5 space-y-5">
-            {/* Identificação do Profissional / Consultório no Rodapé (Somente Leitura) */}
+            {/* Identificação do Site no Rodapé (Resumo) */}
             <div className="p-3.5 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="space-y-1 text-[#525252] dark:text-[#D0D0D0]">
                 <span className="font-semibold text-[#171717] dark:text-[#F5F5F5] block">
-                  Identificação exibida no Rodapé (Somente leitura)
+                  Identificação exibida no Rodapé
                 </span>
                 <p>
                   <strong>{clinicName || "Consultório"}</strong> — {resolvedProfessionalDisplay || "Profissional"}{" "}
@@ -2460,16 +2740,25 @@ export default function AdminMiniSitePage() {
                   {instagram ? ` • ${instagram}` : ""}
                 </p>
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  Nome público, registro e canais de contato são gerenciados em <strong>Configurações Gerais → Perfil</strong>.
+                  Nome do Site e nome público ficam em <strong>1. Início / Hero</strong>; contatos públicos e Instagram em <strong>7. Localização</strong>.
                 </p>
               </div>
-              <Link
-                href="/admin/configuracoes?tab=profile"
-                className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] dark:text-[#F5F5F5] hover:underline shrink-0 text-xs"
-              >
-                <span>Editar Perfil</span>
-                <ArrowRight className="h-3 w-3" />
-              </Link>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleTabClick("sec-1")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1F1F1F] border border-[#E5E5E5] dark:border-[#333333] font-semibold text-[#171717] dark:text-[#F5F5F5] hover:border-[var(--primary)]/50 hover:text-[var(--primary)] transition-colors cursor-pointer text-xs"
+                >
+                  <span>Identidade</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTabClick("sec-7")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1F1F1F] border border-[#E5E5E5] dark:border-[#333333] font-semibold text-[#171717] dark:text-[#F5F5F5] hover:border-[var(--primary)]/50 hover:text-[var(--primary)] transition-colors cursor-pointer text-xs"
+                >
+                  <span>Contatos</span>
+                </button>
+              </div>
             </div>
 
             {/* Descrição Opcional & Copyright */}

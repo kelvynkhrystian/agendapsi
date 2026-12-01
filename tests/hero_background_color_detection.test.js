@@ -272,8 +272,12 @@ test("11. Renderização no MiniSite Público: Hero aplica cor dinâmica e escop
 });
 
 test("12. Painel Admin e Motor de Cor: Detecção automática e silenciosa para Hero Desktop e Hero Mobile", () => {
-  const adminConfig = fs.readFileSync(
-    path.join(__dirname, "../src/app/admin/configuracoes/page.tsx"),
+  const siteMediaHook = fs.readFileSync(
+    path.join(__dirname, "../src/components/admin/use-site-media.ts"),
+    "utf8"
+  );
+  const adminSite = fs.readFileSync(
+    path.join(__dirname, "../src/app/admin/minisite/page.tsx"),
     "utf8"
   );
   const detectorTs = fs.readFileSync(
@@ -281,10 +285,10 @@ test("12. Painel Admin e Motor de Cor: Detecção automática e silenciosa para 
     "utf8"
   );
 
-  assert.ok(!adminConfig.includes("Cor de Fundo do Hero"), "Painel manual de Cor de Fundo do Hero deve ser removido da UI simplificada");
-  assert.ok(!adminConfig.includes("Analisar novamente"), "Botão técnico Analisar novamente deve ser removido da UI");
-  assert.ok(adminConfig.includes("extractAndAnalyzeVideoFrames"), "Deve extrair múltiplos quadros de vídeo automaticamente via canvas");
-  assert.ok(adminConfig.includes("heroMobileBgDetectedColor"), "Deve armazenar cor detectada independente para Hero Mobile");
+  assert.ok(!adminSite.includes("Cor de Fundo do Hero"), "Painel manual de Cor de Fundo do Hero deve ser removido da UI simplificada");
+  assert.ok(!adminSite.includes("Analisar novamente"), "Botão técnico Analisar novamente deve ser removido da UI");
+  assert.ok(siteMediaHook.includes("extractAndAnalyzeVideoFrames"), "Deve extrair múltiplos quadros de vídeo automaticamente via canvas");
+  assert.ok(siteMediaHook.includes("heroMobileBgDetectedColor"), "Deve armazenar cor detectada independente para Hero Mobile");
   assert.ok(detectorTs.includes("medianChannel"), "Motor deve usar estimação robusta por mediana");
   assert.ok(detectorTs.includes("detectMultiFrameBackgroundColor"), "Motor deve amostrar múltiplos quadros para vídeos/ZIPs");
 });

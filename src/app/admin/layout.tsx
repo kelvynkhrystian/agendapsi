@@ -8,6 +8,8 @@ import { cn, formatBRL } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { KagendaLogo } from "@/components/ui/kagenda-logo";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import {
   LayoutDashboard,
   Calendar,
@@ -28,6 +30,8 @@ import {
   FileText,
   ClipboardList,
   Plus,
+  Search,
+  ShieldCheck,
 } from "pulsoicon-react";
 
 interface NavGroup {
@@ -54,7 +58,6 @@ const navGroups: NavGroup[] = [
     groupLabel: "Gestão & Receita",
     items: [
       { href: "/admin/servicos", label: "Serviços", icon: Briefcase },
-      { href: "/admin/pacotes", label: "Pacotes", icon: Boxes },
       { href: "/admin/financeiro", label: "Financeiro", icon: DollarSign },
     ],
   },
@@ -72,6 +75,92 @@ const navGroups: NavGroup[] = [
 ];
 
 const allNavItems = navGroups.flatMap((g) => g.items);
+
+interface QuickCommandItem {
+  id: string;
+  label: string;
+  group: string;
+  href: string;
+  keywords: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const quickCommandItems: QuickCommandItem[] = [
+  {
+    id: "qa-agenda",
+    label: "Novo Agendamento",
+    group: "Ações Rápidas",
+    href: "/admin/agenda?novo=true",
+    keywords: "agendar consulta sessao horario novo",
+    icon: Plus,
+  },
+  {
+    id: "qa-paciente",
+    label: "Cadastrar Novo Paciente",
+    group: "Ações Rápidas",
+    href: "/admin/pacientes/novo",
+    keywords: "paciente cadastro novo ficha",
+    icon: Users,
+  },
+  {
+    id: "qa-formulario",
+    label: "Criar Novo Formulário",
+    group: "Ações Rápidas",
+    href: "/admin/formularios/novo",
+    keywords: "formulario questionario anamnese criar novo",
+    icon: ClipboardList,
+  },
+  {
+    id: "qa-2fa",
+    label: "Segurança, 2FA e Monitoramento Técnico",
+    group: "Ações Rápidas",
+    href: "/admin/configuracoes?tab=security",
+    keywords: "2fa seguranca autenticacao dois fatores qr code monitoramento api",
+    icon: ShieldCheck,
+  },
+  {
+    id: "qa-prontuarios",
+    label: "Prontuários Clínicos",
+    group: "Atendimento",
+    href: "/admin/prontuarios",
+    keywords: "prontuario evolucao sessao sigilo clinico",
+    icon: FileText,
+  },
+  {
+    id: "qa-pacotes",
+    label: "Pacotes de Sessões",
+    group: "Gestão & Receita",
+    href: "/admin/servicos?tab=pacotes",
+    keywords: "pacotes sessoes planos recorrencia desconto proposta",
+    icon: Boxes,
+  },
+  {
+    id: "qa-horarios",
+    label: "Horários de Atendimento",
+    group: "Gestão & Receita",
+    href: "/admin/servicos?tab=horarios",
+    keywords: "horarios turnos disponibilidade atendimento grade semanal",
+    icon: Calendar,
+  },
+  ...navGroups.flatMap((g) =>
+    g.items.map((item) => ({
+      id: `nav-${item.href}`,
+      label: item.label,
+      group: g.groupLabel,
+      href: item.href,
+      keywords: `${item.label} ${g.groupLabel}`,
+      icon: item.icon,
+    }))
+  ),
+];
+
+function normalizeSearchText(str: string): string {
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
 
 function getAdminBreadcrumbLabel(pathname: string): string {
   if (pathname.startsWith("/admin/notificacoes")) return "Notificações";
@@ -105,6 +194,42 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
+  const [commandActiveIdx, setCommandActiveIdx] = useState(0);
+
+  // Atalho global Ctrl+K / Cmd+K (Lei de Hick + Lei de Miller)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+        setCommandQuery("");
+        setCommandActiveIdx(0);
+      } else if (e.key === "Escape") {
+        setCommandOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const filteredCommands = (() => {
+    const q = normalizeSearchText(commandQuery);
+    if (!q) return quickCommandItems;
+    return quickCommandItems.filter((item) =>
+      normalizeSearchText(`${item.label} ${item.group} ${item.keywords}`).includes(q)
+    );
+  })();
+
+  const handleSelectCommand = (href: string) => {
+    setCommandOpen(false);
+    setCommandQuery("");
+    if (href.includes("/admin/agenda?novo=true")) {
+      window.dispatchEvent(new CustomEvent("psi:open-new-appointment"));
+    }
+    router.push(href);
+  };
   const [adminMeta, setAdminMeta] = useState<{
     name: string;
     todayCount: number;
@@ -197,21 +322,13 @@ export default function AdminLayout({
         {/* Brand Header */}
         <div className="h-16 px-5 border-b border-[#E5E5E5] dark:border-[#242424] flex items-center justify-between">
           <Link href="/admin" className="flex items-center gap-2.5 group">
-            <div
-              className="h-9 w-9 rounded-xl text-white flex items-center justify-center shadow-sm transition-transform group-hover:scale-105"
-              style={{
-                background:
-                  "linear-gradient(135deg, var(--button-bg, #CA4C0A) 0%, var(--primary, #EA580C) 100%)",
-              }}
-            >
-              <Stethoscope className="h-5 w-5 text-white" />
-            </div>
+            <KagendaLogo size={36} />
             <div className="flex flex-col">
               <span className="font-heading text-sm font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-                PSI Admin
+                Kagenda
               </span>
               <span className="text-[10px] text-[#737373] dark:text-[#8C8C8C] font-medium">
-                Gestão de Consultório
+                Versão PSI 1.0
               </span>
             </div>
           </Link>
@@ -227,7 +344,13 @@ export default function AdminLayout({
 
         {/* Atalho Rápido de Abertura (+ Novo) inspirado no painel de referência */}
         <div className="px-3.5 pt-3.5 pb-1">
-          <Link href="/admin/agenda" onClick={() => setSidebarOpen(false)}>
+          <Link
+            href="/admin/agenda?novo=true"
+            onClick={() => {
+              setSidebarOpen(false);
+              window.dispatchEvent(new CustomEvent("psi:open-new-appointment"));
+            }}
+          >
             <div className="w-full h-9 px-3 rounded-xl bg-white border border-[var(--primary)]/25 text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1B1B1B] dark:border-[#2C2C2C] dark:text-[#F5F5F5] dark:hover:bg-[#242424] flex items-center justify-between text-xs font-heading font-semibold transition-all shadow-2xs cursor-pointer">
               <span className="flex items-center gap-2">
                 <Plus className="h-3.5 w-3.5 text-current" />
@@ -349,6 +472,17 @@ export default function AdminLayout({
             </div>
           </div>
 
+          {/* Botão de Suporte Técnico */}
+          <a
+            href="https://wa.me/5598991054292?text=Ol%C3%A1%2C%20vim%20do%20Kagenda%2C%20vers%C3%A3o%20PSI%2C%20preciso%20de%20suporte"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full h-9 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs font-heading font-semibold shadow-2xs"
+          >
+            <WhatsAppIcon className="h-4 w-4 shrink-0" variant="original" />
+            <span>Suporte no WhatsApp</span>
+          </a>
+
           <Button
             type="button"
             variant="ghost"
@@ -386,6 +520,24 @@ export default function AdminLayout({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setCommandOpen(true);
+                setCommandQuery("");
+                setCommandActiveIdx(0);
+              }}
+              aria-label="Busca rápida (Ctrl+K)"
+              title="Busca rápida (Ctrl+K)"
+              className="inline-flex items-center gap-2 h-9 px-2.5 sm:px-3 rounded-xl bg-[#F8F8F8] dark:bg-[#1B1B1B] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs text-[#525252] dark:text-[#A6A6A6] hover:border-[var(--primary)]/50 hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden md:inline">Ir para...</span>
+              <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-[#262626] border border-[#E5E5E5] dark:border-[#333333] text-[#737373] dark:text-[#A6A6A6]">
+                Ctrl K
+              </kbd>
+            </button>
+
             {formattedTodayHeader && (
               <div className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F8F8F8] dark:bg-[#1B1B1B] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs font-medium text-[#525252] dark:text-[#CCCCCC]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--primary)]" />
@@ -434,6 +586,107 @@ export default function AdminLayout({
           </div>
         </main>
       </div>
+
+      {/* Paleta de Busca Rápida (Ctrl+K — Lei de Hick + Lei de Miller) */}
+      {commandOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-xs pt-[12vh] px-4"
+          onClick={() => setCommandOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navegação rápida do painel"
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-[#E5E5E5] dark:border-[#2E2E2E] bg-white dark:bg-[#191919] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[#E5E5E5] dark:border-[#262626]">
+              <Search className="h-4 w-4 text-[#737373] dark:text-[#8C8C8C] shrink-0" />
+              <input
+                autoFocus
+                type="text"
+                value={commandQuery}
+                onChange={(e) => {
+                  setCommandQuery(e.target.value);
+                  setCommandActiveIdx(0);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setCommandActiveIdx((prev) =>
+                      filteredCommands.length > 0 ? (prev + 1) % filteredCommands.length : 0
+                    );
+                  } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setCommandActiveIdx((prev) =>
+                      filteredCommands.length > 0
+                        ? (prev - 1 + filteredCommands.length) % filteredCommands.length
+                        : 0
+                    );
+                  } else if (e.key === "Enter" && filteredCommands[commandActiveIdx]) {
+                    e.preventDefault();
+                    handleSelectCommand(filteredCommands[commandActiveIdx].href);
+                  }
+                }}
+                placeholder="Buscar tela ou ação (ex: agenda, 2fa, novo paciente, financeiro)..."
+                className="flex-1 bg-transparent text-sm text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setCommandOpen(false)}
+                className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-[#E5E5E5] dark:border-[#333333] text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+              >
+                ESC
+              </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+              {filteredCommands.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#737373] dark:text-[#8C8C8C]">
+                  Nenhum atalho encontrado para &ldquo;{commandQuery}&rdquo;.
+                </div>
+              ) : (
+                filteredCommands.map((item, idx) => {
+                  const Icon = item.icon;
+                  const isHighlighted = idx === commandActiveIdx;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onMouseEnter={() => setCommandActiveIdx(idx)}
+                      onClick={() => handleSelectCommand(item.href)}
+                      className={cn(
+                        "w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer",
+                        isHighlighted
+                          ? "bg-[var(--primary)]/12 text-[#171717] dark:text-[#F5F5F5]"
+                          : "text-[#404040] dark:text-[#CCCCCC] hover:bg-[#F5F5F5] dark:hover:bg-[#222222]"
+                      )}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={cn(
+                            "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",
+                            isHighlighted
+                              ? "bg-[var(--primary)] text-white"
+                              : "bg-[#F3F3F3] dark:bg-[#242424] text-[#737373] dark:text-[#A6A6A6]"
+                          )}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold truncate">{item.label}</p>
+                          <p className="text-[11px] text-[#737373] dark:text-[#8C8C8C]">{item.group}</p>
+                        </div>
+                      </div>
+                      <ChevronRight className="h-3.5 w-3.5 text-[#A3A3A3] shrink-0" />
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
     </MotionConfig>
   );

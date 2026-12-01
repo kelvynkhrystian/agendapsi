@@ -5,12 +5,13 @@
   "description": "PSI — Sistema de Gestão de Consultórios para Psicólogos e Psiquiatras",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && prisma migrate deploy && node prisma/seed.js && next build --webpack",
+    "build": "prisma generate && prisma migrate deploy && next build --webpack",
     "start": "next start",
     "lint": "next lint",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "node prisma/seed.js",
+    "db:encrypt": "node scripts/encrypt-existing-db.mjs",
     "docs:db:check": "node scripts/check-db-docs.mjs",
     "theme:check": "node scripts/check-theme.mjs",
     "peer:server": "node scripts/peer-server.mjs",
@@ -26,6 +27,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pdf-parse": "^1.1.5",
     "@types/pdfkit": "^0.17.7",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "adm-zip": "^0.6.1",
@@ -42,12 +44,12 @@
     "postcss": "^8.4.38",
     "prisma": "^6.19.3",
     "pulsoicon-react": "^6.1.0",
+    "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.0.2",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
     "zod": "^3.24.2"
-  },
-  "devDependencies": {}
+  }
 }

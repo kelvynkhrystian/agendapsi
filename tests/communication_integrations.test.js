@@ -11,6 +11,7 @@ const { execFileSync } = require("node:child_process");
 function compileIntegrationLibsToTempDir(tempDir) {
   const ts = require("typescript");
   const files = [
+    "src/lib/db-encryption.ts",
     "src/lib/prisma.ts",
     "src/lib/translations.ts",
     "src/lib/utils.ts",
@@ -812,6 +813,7 @@ test("Integrações 6 — Fluxo Completo em BD Isolado: Snapshot Sem Segredos, S
     compileIntegrationLibsToTempDir(tmpDir);
     process.env.DATABASE_URL = testDbUrl;
     delete global.prisma;
+    delete global.__psiEncryptedPrismaV1;
 
     const { prisma } = require(path.join(tmpDir, "prisma.js"));
     isolatedPrisma = prisma;

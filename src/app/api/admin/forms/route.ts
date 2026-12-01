@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import {
+  ensureSystemAnamnesisFormTemplate,
+  isSystemAnamnesisForm,
+  sortFormsWithSystemFirst,
+} from "@/lib/forms-system";
 
 const createQuestionSchema = z.object({
   id: z.string().optional(),
@@ -36,22 +41,19 @@ export async function GET(req: NextRequest) {
   try {
     await requireAdmin();
 
+    // Garante a existência do formulário de Anamnese padrão do sistema
+    await ensureSystemAnamnesisFormTemplate(prisma);
+
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search")?.trim() || "";
     const status = searchParams.get("status")?.trim();
 
     const where: any = {};
-    if (search) {
-      where.OR = [
-        { title: { contains: search } },
-        { description: { contains: search } },
-      ];
-    }
     if (status && ["DRAFT", "PUBLISHED", "ARCHIVED"].includes(status)) {
       where.status = status;
     }
 
-    const forms = await prisma.formTemplate.findMany({
+    const formsRaw = await prisma.formTemplate.findMany({
       where,
       orderBy: { updatedAt: "desc" },
       include: {
@@ -64,6 +66,15 @@ export async function GET(req: NextRequest) {
       },
     });
 
+    const normalizedSearch = search.toLowerCase();
+    const forms = normalizedSearch
+      ? formsRaw.filter(
+          (f) =>
+            (f.title || "").toLowerCase().includes(normalizedSearch) ||
+            (f.description || "").toLowerCase().includes(normalizedSearch)
+        )
+      : formsRaw;
+
     const items = forms.map((f) => ({
       id: f.id,
       title: f.title,
@@ -71,13 +82,16 @@ export async function GET(req: NextRequest) {
       instructions: f.instructions,
       status: f.status,
       version: f.version,
+      isSystem: isSystemAnamnesisForm(f),
       createdAt: f.createdAt.toISOString(),
       updatedAt: f.updatedAt.toISOString(),
       questionsCount: f._count.questions,
       assignmentsCount: f._count.assignments,
     }));
 
-    return NextResponse.json({ forms: items });
+    const sortedItems = sortFormsWithSystemFirst(items);
+
+    return NextResponse.json({ forms: sortedItems });
   } catch (err: any) {
     if (err?.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });

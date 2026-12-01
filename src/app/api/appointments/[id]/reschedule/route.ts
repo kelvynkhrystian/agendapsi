@@ -51,25 +51,6 @@ async function handleReschedule(
 
     const updated = result.appointment;
 
-    // Atualiza evento no Google Calendar caso seja teleconsulta via Google Meet
-    if (
-      updated.modality === "ONLINE" &&
-      updated.videoMeeting?.provider === "GOOGLE_MEET" &&
-      updated.videoMeeting.calendarEventId
-    ) {
-      try {
-        await updateGoogleMeetConference({
-          calendarEventId: updated.videoMeeting.calendarEventId,
-          startAt: updated.startAt,
-          endAt: updated.endAt,
-          summary: `Consulta PSI: ${updated.service.name} - ${updated.patient.fullName}`,
-          description: `Teleconsulta remarcada via PSI Consultório.\nServiço: ${updated.service.name}`,
-        });
-      } catch (calErr) {
-        console.warn("[Google Calendar] Aviso ao atualizar evento remarcado:", calErr);
-      }
-    }
-
     const [site, profile, settings, historyLogs] = await Promise.all([
       prisma.siteSettings.findUnique({ where: { id: "default" } }),
       prisma.professionalProfile.findUnique({ where: { id: "default" } }),
@@ -90,6 +71,26 @@ async function handleReschedule(
     ]);
 
     const timezone = settings?.timezone || "America/Sao_Paulo";
+
+    // Atualiza evento no Google Calendar caso seja teleconsulta via Google Meet
+    if (
+      updated.modality === "ONLINE" &&
+      updated.videoMeeting?.provider === "GOOGLE_MEET" &&
+      updated.videoMeeting.calendarEventId
+    ) {
+      try {
+        await updateGoogleMeetConference({
+          calendarEventId: updated.videoMeeting.calendarEventId,
+          startAt: updated.startAt,
+          endAt: updated.endAt,
+          summary: `Consulta PSI: ${updated.service.name} - ${updated.patient.fullName}`,
+          description: `Teleconsulta remarcada via PSI Consultório.\nServiço: ${updated.service.name}`,
+          timeZone: timezone,
+        });
+      } catch (calErr) {
+        console.warn("[Google Calendar] Aviso ao atualizar evento remarcado:", calErr);
+      }
+    }
     const location =
       updated.modality === "PRESENTIAL"
         ? site?.address || "Consultório Presencial"

@@ -7,6 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import {
+  normalizeBrazilianPhoneInput,
+  normalizeCpfInput,
+  evaluatePasswordStrength,
+} from "@/lib/ux-helpers";
+import {
   User,
   Mail,
   Phone,
@@ -14,6 +19,7 @@ import {
   Eye,
   EyeOff,
   AlertTriangle,
+  CheckCircle2,
 } from "pulsoicon-react";
 
 export interface PatientUser {
@@ -31,21 +37,6 @@ export interface PatientRegisterFormProps {
   submitLabel?: string;
   loginUrl?: string;
   className?: string;
-}
-
-function formatPhoneInput(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-}
-
-function formatCPFInput(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  if (digits.length <= 3) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
-  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
 export function PatientRegisterForm({
@@ -76,6 +67,10 @@ export function PatientRegisterForm({
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const passwordStrength = evaluatePasswordStrength(password);
+  const confirmMatches = confirmPassword.length > 0 && password === confirmPassword;
+  const confirmMismatch = confirmPassword.length > 0 && password !== confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,7 +203,7 @@ export function PatientRegisterForm({
             required
             placeholder="(11) 99999-9999"
             value={phone}
-            onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
+            onChange={(e) => setPhone(normalizeBrazilianPhoneInput(e.target.value))}
             className="h-11 rounded-xl text-xs pl-9"
             autoComplete="tel"
           />
@@ -249,7 +244,7 @@ export function PatientRegisterForm({
                 required
                 placeholder="000.000.000-00"
                 value={guardianCpf}
-                onChange={(e) => setGuardianCpf(formatCPFInput(e.target.value))}
+                onChange={(e) => setGuardianCpf(normalizeCpfInput(e.target.value))}
                 className="h-10 text-xs"
               />
 
@@ -259,7 +254,7 @@ export function PatientRegisterForm({
                 required
                 placeholder="(11) 99999-9999"
                 value={guardianPhone}
-                onChange={(e) => setGuardianPhone(formatPhoneInput(e.target.value))}
+                onChange={(e) => setGuardianPhone(normalizeBrazilianPhoneInput(e.target.value))}
                 className="h-10 text-xs"
               />
             </div>
@@ -309,6 +304,23 @@ export function PatientRegisterForm({
               {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
           </div>
+          {password.length > 0 && (
+            <div className="pt-1 space-y-1">
+              <div className="grid grid-cols-4 gap-1">
+                {[1, 2, 3, 4].map((lvl) => (
+                  <div
+                    key={lvl}
+                    className={`h-1 rounded-full transition-colors ${
+                      passwordStrength.score >= lvl ? passwordStrength.barClass : "bg-slate-200"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className={`text-[11px] font-medium ${passwordStrength.textClass}`}>
+                {passwordStrength.label}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="space-y-1">
@@ -335,6 +347,18 @@ export function PatientRegisterForm({
               {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
           </div>
+          {confirmMatches && (
+            <p className="text-[11px] font-medium text-emerald-700 flex items-center gap-1 pt-0.5">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>As senhas coincidem</span>
+            </p>
+          )}
+          {confirmMismatch && (
+            <p className="text-[11px] font-medium text-rose-600 flex items-center gap-1 pt-0.5">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>As senhas não coincidem</span>
+            </p>
+          )}
         </div>
       </div>
 

@@ -9,6 +9,7 @@ import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 const refundSchema = z.object({
   amountCents: z.number().int().min(1).optional(),
   reason: z.string().max(500).optional(),
+  confirmManualRefund: z.boolean().optional().default(false),
 });
 
 export async function POST(
@@ -71,8 +72,14 @@ export async function POST(
     let gatewayRefundId: string | undefined = undefined;
     let gatewayStatus = "approved";
 
-    // Se foi pago por um gateway online real, dispara o estorno na API do provedor
-    if (providerKey === "MERCADO_PAGO" || providerKey === "ASAAS" || providerKey === "PAGBANK") {
+    // Se foi pago por um gateway online, dispara ou valida o estorno na implementação do provedor
+    if (
+      providerKey === "MERCADO_PAGO" ||
+      providerKey === "ASAAS" ||
+      providerKey === "PAGBANK" ||
+      providerKey === "INFINITEPAY" ||
+      providerKey === "PIX_DIRECT"
+    ) {
       try {
         const gatewayData = await getDecryptedGatewayCredentials(providerKey);
         if (gatewayData) {
@@ -90,14 +97,31 @@ export async function POST(
           );
 
           if (!refundRes.success) {
-            return NextResponse.json(
-              { error: refundRes.error || "Falha na comunicação com o gateway para processar o estorno." },
-              { status: 502 }
-            );
+            if (refundRes.gatewayStatus === "MANUAL_REQUIRED") {
+              if (result.data.confirmManualRefund) {
+                gatewayRefundId = `manual_refund_${Date.now()}`;
+                gatewayStatus = "MANUAL_CONFIRMED";
+              } else {
+                return NextResponse.json(
+                  {
+                    error:
+                      refundRes.error ||
+                      "Este provedor exige que o estorno seja feito diretamente no aplicativo do provedor antes de registrar aqui.",
+                    requiresManualRefund: true,
+                  },
+                  { status: 409 }
+                );
+              }
+            } else {
+              return NextResponse.json(
+                { error: refundRes.error || "Falha na comunicação com o gateway para processar o estorno." },
+                { status: 502 }
+              );
+            }
+          } else {
+            gatewayRefundId = refundRes.gatewayRefundId;
+            gatewayStatus = refundRes.gatewayStatus;
           }
-
-          gatewayRefundId = refundRes.gatewayRefundId;
-          gatewayStatus = refundRes.gatewayStatus;
         }
       } catch (err: unknown) {
         console.error("Erro ao chamar API de estorno do gateway:", err);

@@ -708,6 +708,11 @@ export function PaymentMethodsDonutChart({
 
   const methodPalette: Record<string, string> = {
     IN_PERSON: "#10B981",
+    PIX_DIRECT: "#16A34A",
+    MERCADO_PAGO: "#009EE3",
+    PAGBANK: "#00A868",
+    INFINITEPAY: "#7C3AED",
+    ASAAS: "#0030B8",
     WHATSAPP_ARRANGED: "var(--primary, #EA580C)",
     ONLINE_SIMULATED: "#F59E0B",
   };

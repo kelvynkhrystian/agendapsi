@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { IntegrationStatusBadge } from "@/components/integrations/integration-status-badge";
+import { VideoProvidersTab } from "@/components/integrations/video-providers-tab";
 import { PaymentsTab } from "@/components/integrations/payments-tab";
 import { animateTabContent } from "@/lib/animation/gsap";
 import type { HealthStatusMeta, IntegrationHealthStatus } from "@/lib/integrations-health";
@@ -33,6 +34,7 @@ import {
   Smartphone,
   Unlink,
   Unlock,
+  Video,
   Wifi,
   WifiOff,
 } from "pulsoicon-react";
@@ -188,7 +190,7 @@ function IntegrationToggle({
   );
 }
 
-type IntegrationTab = "email" | "sms" | "whatsapp" | "pagamentos";
+type IntegrationTab = "email" | "sms" | "whatsapp" | "consultas" | "pagamentos";
 
 export default function AdminIntegrationsPage() {
   const [activeTab, setActiveTab] = useState<IntegrationTab>("email");
@@ -220,6 +222,8 @@ export default function AdminIntegrationsPage() {
   const [isVerifyingEmail, setIsVerifyingEmail] = useState(false);
   const [isTestingEmail, setIsTestingEmail] = useState(false);
   const [emailFeedback, setEmailFeedback] = useState<FeedbackState | null>(null);
+  const [emailPreviewUrl, setEmailPreviewUrl] = useState<string | null>(null);
+  const [selectedSmtpPreset, setSelectedSmtpPreset] = useState<"GMAIL" | "HOSTINGER" | "BREVO" | null>(null);
 
   // ==================== ESTADO: SMS — TEXTBEE ====================
   const [smsEnabled, setSmsEnabled] = useState(false);
@@ -381,12 +385,19 @@ export default function AdminIntegrationsPage() {
     void fetchSnapshot({ refreshProbes: false, hydrateForms: true });
   }, [fetchSnapshot]);
 
-  // Sincroniza aba inicial pela query string (?tab=email|sms|whatsapp|pagamentos)
+  // Sincroniza aba inicial pela query string (?tab=email|sms|whatsapp|consultas|video|pagamentos)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const param = new URLSearchParams(window.location.search).get("tab");
-    if (param === "email" || param === "sms" || param === "whatsapp" || param === "pagamentos") {
-      setActiveTab(param as IntegrationTab);
+    if (
+      param === "email" ||
+      param === "sms" ||
+      param === "whatsapp" ||
+      param === "consultas" ||
+      param === "video" ||
+      param === "pagamentos"
+    ) {
+      setActiveTab(param === "video" ? "consultas" : (param as IntegrationTab));
     }
   }, []);
 
@@ -404,6 +415,7 @@ export default function AdminIntegrationsPage() {
       nextTab !== "email" &&
       nextTab !== "sms" &&
       nextTab !== "whatsapp" &&
+      nextTab !== "consultas" &&
       nextTab !== "pagamentos"
     )
       return;
@@ -549,6 +561,7 @@ export default function AdminIntegrationsPage() {
   const handleSendTestEmail = async () => {
     setIsTestingEmail(true);
     setEmailFeedback(null);
+    setEmailPreviewUrl(null);
     try {
       const res = await fetch("/api/admin/integrations/email/test", {
         method: "POST",
@@ -582,8 +595,9 @@ export default function AdminIntegrationsPage() {
           text: data.error || "Falha ao enviar o e-mail de teste.",
         });
       } else {
+        setEmailPreviewUrl(typeof data.previewUrl === "string" ? data.previewUrl : null);
         setEmailFeedback({
-          type: "success",
+          type: data.isSandboxRelay ? "info" : "success",
           text: data.message || "E-mail de teste enviado com sucesso!",
         });
       }
@@ -1148,7 +1162,7 @@ export default function AdminIntegrationsPage() {
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-5 sm:space-y-6">
         {/* Navegação em Abas no padrão exato de Admin -> Lembretes */}
-        <TabsList aria-label="Canais de comunicação e pagamentos" className="grid grid-cols-2 sm:grid-cols-4 sm:inline-flex w-full sm:w-fit">
+        <TabsList aria-label="Canais de comunicação, teleconsulta e pagamentos" className="grid grid-cols-2 sm:grid-cols-5 sm:inline-flex w-full sm:w-fit">
           <TabsTrigger value="email">
             <Mail className="h-4 w-4 shrink-0" />
             <span>E-mail</span>
@@ -1160,6 +1174,10 @@ export default function AdminIntegrationsPage() {
           <TabsTrigger value="whatsapp">
             <MessageCircle className="h-4 w-4 shrink-0" />
             <span>WhatsApp</span>
+          </TabsTrigger>
+          <TabsTrigger value="consultas">
+            <Video className="h-4 w-4 shrink-0" />
+            <span>Consultas Virtuais</span>
           </TabsTrigger>
           <TabsTrigger value="pagamentos">
             <CreditCard className="h-4 w-4 shrink-0" />
@@ -1317,17 +1335,17 @@ export default function AdminIntegrationsPage() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                            E-mail Padrão
+                            E-mail Padrão Kagenda
                           </span>
                           <Badge
                             variant={snapshot.email.defaultEnvConfigured ? "success" : "secondary"}
                             size="sm"
                           >
-                            {snapshot.email.defaultEnvConfigured ? "Servidor pronto" : "Não configurado no .env"}
+                            {snapshot.email.defaultEnvConfigured ? "Pronto para uso" : "Não configurado no .env"}
                           </Badge>
                         </div>
                         <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1">
-                          Usa o provedor configurado pelo desenvolvedor nas variáveis de ambiente do servidor PSI.
+                          Envios automáticos em nome do Kagenda sem necessidade de cadastro ou servidor externo.
                         </p>
                       </button>
 
@@ -1366,7 +1384,7 @@ export default function AdminIntegrationsPage() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-1">
                           <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                            Modo E-mail Padrão (Gerenciado pelo Servidor PSI)
+                            Modo E-mail Padrão Kagenda (Zero Cadastro • Pronto para Uso)
                           </p>
                           <p className="text-[#525252] dark:text-[#D0D0D0]">
                             {snapshot.email.defaultEnvSummary}
@@ -1393,14 +1411,14 @@ export default function AdminIntegrationsPage() {
                         </Alert>
                       )}
 
-                      <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                        Suas credenciais de E-mail Personalizado continuam preservadas com segurança caso você alterne entre os modos. Defina abaixo o nome e o e-mail de resposta exibidos aos pacientes:
-                      </p>
+                      <div className="rounded-xl border border-amber-500/25 bg-amber-50/60 dark:bg-amber-950/20 p-3 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+                        <strong>Como funciona o envio real:</strong> Sem SMTP próprio na <code>.env</code> do servidor, o modo padrão usa uma caixa temporária de testes (<strong>Ethereal</strong>) — os e-mails ficam visíveis no link de prévia, mas <strong>não caem no Gmail/Hotmail real</strong> (regras antispam SPF/DKIM bloqueiam envios anônimos). Para enviar de verdade <strong>de graça</strong>, clique em <strong>Desbloquear SMTP Personalizado</strong> e use o atalho <strong>Gmail Grátis (500/dia)</strong> ou o e-mail gratuito da <strong>Hostinger</strong>.
+                      </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
                         <Input
-                          label="Nome do Remetente (Opcional)"
-                          placeholder="Consultório PSI"
+                          label="Nome do Remetente"
+                          placeholder="Kagenda — Notificações"
                           value={senderName}
                           onChange={(e) => {
                             setSenderName(e.target.value);
@@ -1408,9 +1426,19 @@ export default function AdminIntegrationsPage() {
                           }}
                         />
                         <Input
-                          label="E-mail de Resposta / Reply-To (Opcional)"
+                          label="E-mail de Envio"
                           type="email"
-                          placeholder="contato@consultorio.com.br"
+                          placeholder="notificacoes@kagenda.app"
+                          value={senderEmail}
+                          onChange={(e) => {
+                            setSenderEmail(e.target.value);
+                            setEmailDirty(true);
+                          }}
+                        />
+                        <Input
+                          label="E-mail de Resposta / Reply-To"
+                          type="email"
+                          placeholder="suporte@kagenda.app"
                           value={replyTo}
                           onChange={(e) => {
                             setReplyTo(e.target.value);
@@ -1439,6 +1467,109 @@ export default function AdminIntegrationsPage() {
                           <Lock className="h-3.5 w-3.5" />
                           <span>Voltar para E-mail Padrão</span>
                         </Button>
+                      </div>
+
+                      {/* Atalhos de preenchimento rápido (1 clique) para provedores 100% gratuitos */}
+                      <div className="rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#161616] p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-[#171717] dark:text-[#F5F5F5]">
+                            Configuração Rápida (1 Clique — Opções 100% Gratuitas):
+                          </span>
+                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                            Entrega real na caixa de entrada
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSmtpHost("smtp.gmail.com");
+                              setSmtpPort("587");
+                              setSmtpEncryption("TLS");
+                              setSelectedSmtpPreset("GMAIL");
+                              setEmailDirty(true);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                              selectedSmtpPreset === "GMAIL"
+                                ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+                                : "border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#1E1E1E] text-[#404040] dark:text-[#D4D4D4] hover:border-[var(--primary)]/50"
+                            }`}
+                          >
+                            Gmail Grátis (500/dia)
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSmtpHost("smtp.hostinger.com");
+                              setSmtpPort("465");
+                              setSmtpEncryption("SSL");
+                              setSelectedSmtpPreset("HOSTINGER");
+                              setEmailDirty(true);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                              selectedSmtpPreset === "HOSTINGER"
+                                ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+                                : "border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#1E1E1E] text-[#404040] dark:text-[#D4D4D4] hover:border-[var(--primary)]/50"
+                            }`}
+                          >
+                            Hostinger (Grátis no domínio)
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSmtpHost("smtp-relay.brevo.com");
+                              setSmtpPort("587");
+                              setSmtpEncryption("TLS");
+                              setSelectedSmtpPreset("BREVO");
+                              setEmailDirty(true);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                              selectedSmtpPreset === "BREVO"
+                                ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+                                : "border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#1E1E1E] text-[#404040] dark:text-[#D4D4D4] hover:border-[var(--primary)]/50"
+                            }`}
+                          >
+                            Brevo Grátis (300/dia)
+                          </button>
+                        </div>
+
+                        {selectedSmtpPreset === "GMAIL" && (
+                          <div className="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-[11px] text-[#404040] dark:text-[#D4D4D4] leading-relaxed">
+                            <strong>Gmail 100% gratuito (até 500 e-mails/dia):</strong> coloque seu <code>@gmail.com</code> no campo Usuário/Remetente e gere uma <strong>Senha de App</strong> de 16 letras em{" "}
+                            <a
+                              href="https://myaccount.google.com/apppasswords"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[var(--primary)] font-bold underline"
+                            >
+                              myaccount.google.com/apppasswords
+                            </a>{" "}
+                            (requer Verificação em 2 Etapas ativa no Google) para colar em <strong>Senha SMTP</strong>.
+                          </div>
+                        )}
+
+                        {selectedSmtpPreset === "HOSTINGER" && (
+                          <div className="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-[11px] text-[#404040] dark:text-[#D4D4D4] leading-relaxed">
+                            <strong>Hostinger Grátis:</strong> crie uma caixa profissional no painel da Hostinger (ex: <code>contato@seudominio.com.br</code>) e informe esse e-mail e a senha dela nos campos abaixo.
+                          </div>
+                        )}
+
+                        {selectedSmtpPreset === "BREVO" && (
+                          <div className="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-[11px] text-[#404040] dark:text-[#D4D4D4] leading-relaxed">
+                            <strong>Brevo Grátis (300 e-mails/dia sem cartão):</strong> crie sua conta em{" "}
+                            <a
+                              href="https://app.brevo.com"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[var(--primary)] font-bold underline"
+                            >
+                              app.brevo.com
+                            </a>{" "}
+                            e copie o Login SMTP e Chave SMTP em <em>SMTP &amp; API</em>.
+                          </div>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1590,6 +1721,18 @@ export default function AdminIntegrationsPage() {
                 }
               >
                 {emailFeedback.text}
+                {emailPreviewUrl && (
+                  <div className="mt-2">
+                    <a
+                      href={emailPreviewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-bold underline text-[var(--primary)]"
+                    >
+                      Abrir prévia do e-mail temporário (Ethereal) &rarr;
+                    </a>
+                  </div>
+                )}
               </Alert>
             )}
 
@@ -2638,7 +2781,12 @@ export default function AdminIntegrationsPage() {
       </Card>
           </TabsContent>
 
-          {/* ==================== ABA 4 — PAGAMENTOS ==================== */}
+          {/* ==================== ABA 4 — CONSULTAS VIRTUAIS ==================== */}
+          <TabsContent value="consultas">
+            <VideoProvidersTab />
+          </TabsContent>
+
+          {/* ==================== ABA 5 — PAGAMENTOS ==================== */}
           <TabsContent value="pagamentos">
             <PaymentsTab />
           </TabsContent>

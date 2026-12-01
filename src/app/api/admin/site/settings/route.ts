@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { normalizeWhatsAppNumber } from "@/lib/phone-utils";
 import { siteSectionsConfigSchema, parseSiteSectionsConfig } from "@/lib/site-sections";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import {
@@ -18,10 +19,15 @@ const siteSettingsSchema = z.object({
   aboutText: z.string().optional(),
   primaryColor: z.string().optional(),
   address: z.string().optional(),
-  phone: z.string().optional(),
-  whatsappNumber: z.string().optional(),
-  email: z.string().optional(),
-  instagram: z.string().optional(),
+  phone: z.string().optional().nullable(),
+  whatsappNumber: z.string().optional().nullable(),
+  email: z
+    .string()
+    .email("E-mail público de contato inválido.")
+    .optional()
+    .or(z.literal(""))
+    .nullable(),
+  instagram: z.string().optional().nullable(),
   // Site: Ícones do Hero, Localização, WhatsApp & Seções
   benefits: z
     .array(
@@ -50,13 +56,22 @@ const siteSettingsSchema = z.object({
   showLocation: z.boolean().optional(),
   whatsappDefaultMessage: z.string().optional(),
   showFloatingWhatsApp: z.boolean().optional(),
-  // Professional Profile
+  // Professional Profile (identificação pública e bio do Site)
+  displayName: z.string().optional().nullable(),
   professionalName: z.string().min(2).optional(),
   professionalTitle: z.string().optional(),
   crpCrm: z.string().optional(),
   bio: z.string().optional(),
   abandonedUrls: z.array(z.string()).optional(),
 });
+
+function formatInstagramHandle(instagram?: string | null): string | null {
+  let clean = instagram ? instagram.trim() : "";
+  if (clean.startsWith("@")) {
+    clean = clean.substring(1);
+  }
+  return clean ? `@${clean}` : null;
+}
 
 export async function PUT(req: NextRequest) {
   try {
@@ -120,12 +135,25 @@ export async function PUT(req: NextRequest) {
       ? JSON.stringify(parseSiteSectionsConfig(data.sectionsConfigJson))
       : undefined;
 
+    const normalizedWhatsApp =
+      data.whatsappNumber !== undefined
+        ? normalizeWhatsAppNumber(data.whatsappNumber) || null
+        : undefined;
+    const formattedInstagram =
+      data.instagram !== undefined ? formatInstagramHandle(data.instagram) : undefined;
+    const normalizedPhone =
+      data.phone !== undefined ? (data.phone || "").trim() || null : undefined;
+    const normalizedEmail =
+      data.email !== undefined ? (data.email || "").trim() || null : undefined;
+    const normalizedDisplayName =
+      data.displayName !== undefined ? (data.displayName || "").trim() || null : undefined;
+
     const [updatedSite, updatedProfile] = await prisma.$transaction([
       prisma.siteSettings.upsert({
         where: { id: "default" },
         update: {
-          ...(data.clinicName !== undefined ? { clinicName: data.clinicName } : {}),
-          ...(data.tagline !== undefined ? { tagline: data.tagline } : {}),
+          ...(data.clinicName !== undefined ? { clinicName: data.clinicName.trim() } : {}),
+          ...(data.tagline !== undefined ? { tagline: data.tagline.trim() } : {}),
           ...(data.heroTitle !== undefined ? { heroTitle: data.heroTitle } : {}),
           ...(data.heroSubtitle !== undefined ? { heroSubtitle: data.heroSubtitle } : {}),
           ...(data.aboutText !== undefined ? { aboutText: data.aboutText } : {}),
@@ -140,16 +168,16 @@ export async function PUT(req: NextRequest) {
           ...(data.googleMapsUrl !== undefined ? { googleMapsUrl: data.googleMapsUrl } : {}),
           ...(data.googleMapsEmbedUrl !== undefined ? { googleMapsEmbedUrl: data.googleMapsEmbedUrl } : {}),
           ...(data.showLocation !== undefined ? { showLocation: data.showLocation } : {}),
-          ...(data.phone !== undefined ? { phone: data.phone } : {}),
-          ...(data.whatsappNumber !== undefined ? { whatsappNumber: data.whatsappNumber } : {}),
+          ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
+          ...(normalizedWhatsApp !== undefined ? { whatsappNumber: normalizedWhatsApp } : {}),
           ...(data.whatsappDefaultMessage !== undefined
             ? { whatsappDefaultMessage: data.whatsappDefaultMessage }
             : {}),
           ...(data.showFloatingWhatsApp !== undefined
             ? { showFloatingWhatsApp: data.showFloatingWhatsApp }
             : {}),
-          ...(data.email !== undefined ? { email: data.email } : {}),
-          ...(data.instagram !== undefined ? { instagram: data.instagram } : {}),
+          ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
+          ...(formattedInstagram !== undefined ? { instagram: formattedInstagram } : {}),
           ...(computedBenefitsJson !== undefined ? { benefitsJson: computedBenefitsJson } : {}),
           ...(computedSectionsConfigJson !== undefined
             ? { sectionsConfigJson: computedSectionsConfigJson }
@@ -157,8 +185,8 @@ export async function PUT(req: NextRequest) {
         },
         create: {
           id: "default",
-          clinicName: data.clinicName || "Consultório",
-          tagline: data.tagline || "",
+          clinicName: (data.clinicName || "Consultório").trim(),
+          tagline: (data.tagline || "").trim(),
           heroTitle: data.heroTitle || "Atendimento Psicológico e Psiquiátrico Especializado",
           heroSubtitle: data.heroSubtitle || "",
           aboutText: data.aboutText || "",
@@ -173,12 +201,12 @@ export async function PUT(req: NextRequest) {
           googleMapsUrl: data.googleMapsUrl || "",
           googleMapsEmbedUrl: data.googleMapsEmbedUrl || "",
           showLocation: data.showLocation ?? true,
-          phone: data.phone || "",
-          whatsappNumber: data.whatsappNumber || "",
+          phone: normalizedPhone || null,
+          whatsappNumber: normalizedWhatsApp || null,
           whatsappDefaultMessage: data.whatsappDefaultMessage || "",
           showFloatingWhatsApp: data.showFloatingWhatsApp ?? true,
-          email: data.email || "",
-          instagram: data.instagram || "",
+          email: normalizedEmail || null,
+          instagram: formattedInstagram || null,
           benefitsJson: computedBenefitsJson || null,
           sectionsConfigJson: computedSectionsConfigJson || null,
         },
@@ -187,6 +215,7 @@ export async function PUT(req: NextRequest) {
       prisma.professionalProfile.upsert({
         where: { id: "default" },
         update: {
+          ...(normalizedDisplayName !== undefined ? { displayName: normalizedDisplayName } : {}),
           ...(data.professionalName !== undefined ? { fullName: data.professionalName } : {}),
           ...(data.professionalTitle !== undefined ? { title: data.professionalTitle } : {}),
           ...(data.crpCrm !== undefined ? { crpCrm: data.crpCrm } : {}),
@@ -195,6 +224,7 @@ export async function PUT(req: NextRequest) {
         create: {
           id: "default",
           fullName: data.professionalName || "Profissional PSI",
+          displayName: normalizedDisplayName ?? null,
           title: data.professionalTitle || "Psicólogo(a)",
           crpCrm: data.crpCrm || "",
           bio: data.bio || "",
@@ -215,8 +245,13 @@ export async function PUT(req: NextRequest) {
     });
 
     try {
+      revalidatePath("/", "layout");
       revalidatePath("/");
       revalidatePath("/site");
+      revalidatePath("/agendar");
+      revalidatePath("/login");
+      revalidatePath("/cadastro");
+      revalidatePath("/recuperar-senha");
       revalidatePath("/admin/minisite");
     } catch {
       // Silencioso em execuções de teste fora do servidor Next

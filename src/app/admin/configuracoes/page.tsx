@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -14,8 +15,10 @@ import {
   normalizeHexColor,
   resolveAccessibleButtonBg,
 } from "@/lib/theme-presets";
-import { MiniSiteMediaSlotCard } from "@/components/admin/minisite-media-slot-card";
-import { HorariosSettingsSection } from "@/components/admin/settings/HorariosSettingsSection";
+import { TwoFactorSecurityCard } from "@/components/admin/settings/TwoFactorSecurityCard";
+import { HealthMonitorCard } from "@/components/admin/health-monitor-card";
+import { KagendaLogo } from "@/components/ui/kagenda-logo";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import {
   Palette,
   Video,
@@ -37,10 +40,13 @@ import {
   User,
   Building2,
   Lock,
-  MessageCircle,
   Sparkles,
   ChevronDown,
   ExternalLink,
+  Eye,
+  EyeOff,
+  Globe,
+  ArrowRight,
 } from "pulsoicon-react";
 
 interface VideoProviderItem {
@@ -75,48 +81,38 @@ function isValidHex6(value: string): boolean {
 export default function AdminSettingsPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<
-    "profile" | "appearance" | "horarios" | "video" | "security"
+    "profile" | "appearance" | "video" | "security" | "info"
   >("profile");
 
-  // Profile State — Seção A (Dados da Aplicação)
-  const [clinicName, setClinicName] = useState("");
-  const [tagline, setTagline] = useState("");
+  // Profile State — Conta do Profissional & Metadados da Instalação (isolado do Site público)
   const [appVersion, setAppVersion] = useState("1.0.0");
-  const [savedAppSection, setSavedAppSection] = useState({ clinicName: "", tagline: "" });
-  const [isSavingApp, setIsSavingApp] = useState(false);
-  const [appFeedback, setAppFeedback] = useState<string | null>(null);
-  const [appError, setAppError] = useState<string | null>(null);
-
-  // Profile State — Seção B (Dados do Administrador / Profissional)
   const [fullName, setFullName] = useState("");
-  const [displayName, setDisplayName] = useState("");
   const [crpCrm, setCrpCrm] = useState("");
   const [title, setTitle] = useState("");
+  const [adminPhone, setAdminPhone] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [savedProfSection, setSavedProfSection] = useState({
     fullName: "",
-    displayName: "",
     crpCrm: "",
     title: "",
+    phone: "",
   });
   const [isSavingProf, setIsSavingProf] = useState(false);
   const [profFeedback, setProfFeedback] = useState<string | null>(null);
   const [profError, setProfError] = useState<string | null>(null);
 
-  // Profile State — Seção C (Contatos e Redes Sociais)
-  const [whatsappNumber, setWhatsappNumber] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [instagram, setInstagram] = useState("");
-  const [savedContactSection, setSavedContactSection] = useState({
-    whatsappNumber: "",
-    phone: "",
-    email: "",
-    instagram: "",
-  });
-  const [isSavingContact, setIsSavingContact] = useState(false);
-  const [contactFeedback, setContactFeedback] = useState<string | null>(null);
-  const [contactError, setContactError] = useState<string | null>(null);
+  // Alteração segura do E-mail Administrativo de Acesso (Modo 1: Senha Atual + Código ADMIN_SETUP_CODE da .env)
+  const [isEditingAdminEmail, setIsEditingAdminEmail] = useState(false);
+  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [emailConfirmPassword, setEmailConfirmPassword] = useState("");
+  const [emailSetupCode, setEmailSetupCode] = useState("");
+  const [showEmailConfirmPassword, setShowEmailConfirmPassword] = useState(false);
+  const [showEmailSetupCode, setShowEmailSetupCode] = useState(false);
+  const [isSavingAdminEmail, setIsSavingAdminEmail] = useState(false);
+  const [adminEmailFeedback, setAdminEmailFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   // Appearance Theme State (Rascunho isolado do salvo)
   const [themeName, setThemeName] = useState<string>("VERDE");
@@ -158,63 +154,6 @@ export default function AdminSettingsPage() {
   const [imagesError, setImagesError] = useState<string | null>(null);
   const [uploadingAsset, setUploadingAsset] = useState<string | null>(null);
 
-  // MiniSite Media Slots State (Hero Desktop, Hero Mobile, Sobre Mim)
-  const [heroMediaType, setHeroMediaType] = useState<string>("IMAGE");
-  const [heroMediaUrl, setHeroMediaUrl] = useState<string | null>(null);
-  const [heroPosterUrl, setHeroPosterUrl] = useState<string | null>(null);
-  const [heroFps, setHeroFps] = useState<number>(24);
-  const [heroPlaybackSpeed, setHeroPlaybackSpeed] = useState<number>(1);
-  const [heroLoop, setHeroLoop] = useState<boolean>(true);
-  const [heroAutoplay, setHeroAutoplay] = useState<boolean>(true);
-  const [heroPlaybackMode, setHeroPlaybackMode] = useState<string>("AUTOMATIC");
-  const [heroPlaybackDirection, setHeroPlaybackDirection] = useState<string>("FORWARD");
-  const [heroPositioning, setHeroPositioning] = useState<string>("center");
-  const [heroFrameCount, setHeroFrameCount] = useState<number>(0);
-  const [heroFrames, setHeroFrames] = useState<string[]>([]);
-  const [heroBgMode, setHeroBgMode] = useState<"AUTO" | "MANUAL">("AUTO");
-  const [heroBgDetectedColor, setHeroBgDetectedColor] = useState<string | null>(null);
-  const [heroBgCustomColor, setHeroBgCustomColor] = useState<string>("#FAF7F2");
-  const [heroBgStatus, setHeroBgStatus] = useState<string>("IDLE");
-  const [heroBgMediaRef, setHeroBgMediaRef] = useState<string | null>(null);
-
-  const [heroMobileMediaType, setHeroMobileMediaType] = useState<string>("IMAGE");
-  const [heroMobileMediaUrl, setHeroMobileMediaUrl] = useState<string | null>(null);
-  const [heroMobilePosterUrl, setHeroMobilePosterUrl] = useState<string | null>(null);
-  const [heroMobileFps, setHeroMobileFps] = useState<number>(24);
-  const [heroMobilePlaybackSpeed, setHeroMobilePlaybackSpeed] = useState<number>(1);
-  const [heroMobileLoop, setHeroMobileLoop] = useState<boolean>(true);
-  const [heroMobileAutoplay, setHeroMobileAutoplay] = useState<boolean>(true);
-  const [heroMobilePlaybackMode, setHeroMobilePlaybackMode] = useState<string>("AUTOMATIC");
-  const [heroMobilePlaybackDirection, setHeroMobilePlaybackDirection] = useState<string>("FORWARD");
-  const [heroMobilePositioning, setHeroMobilePositioning] = useState<string>("center");
-  const [heroMobileFrameCount, setHeroMobileFrameCount] = useState<number>(0);
-  const [heroMobileFrames, setHeroMobileFrames] = useState<string[]>([]);
-  const [heroMobileBgDetectedColor, setHeroMobileBgDetectedColor] = useState<string | null>(null);
-  const [heroMobileBgStatus, setHeroMobileBgStatus] = useState<string>("IDLE");
-  const [heroMobileBgMediaRef, setHeroMobileBgMediaRef] = useState<string | null>(null);
-
-  const [aboutMediaType, setAboutMediaType] = useState<string>("IMAGE");
-  const [aboutMediaUrl, setAboutMediaUrl] = useState<string | null>(null);
-  const [aboutPosterUrl, setAboutPosterUrl] = useState<string | null>(null);
-  const [aboutFps, setAboutFps] = useState<number>(24);
-  const [aboutPlaybackSpeed, setAboutPlaybackSpeed] = useState<number>(1);
-  const [aboutLoop, setAboutLoop] = useState<boolean>(true);
-  const [aboutAutoplay, setAboutAutoplay] = useState<boolean>(true);
-  const [aboutPlaybackMode, setAboutPlaybackMode] = useState<string>("AUTOMATIC");
-  const [aboutPlaybackDirection, setAboutPlaybackDirection] = useState<string>("FORWARD");
-  const [aboutPositioning, setAboutPositioning] = useState<string>("center");
-  const [aboutFrameCount, setAboutFrameCount] = useState<number>(0);
-  const [aboutFrames, setAboutFrames] = useState<string[]>([]);
-
-  const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
-  const [mediaFeedback, setMediaFeedback] = useState<string | null>(null);
-  const [mediaError, setMediaError] = useState<string | null>(null);
-  const [isSavingMedia, setIsSavingMedia] = useState<boolean>(false);
-  const [savedMediaSnapshot, setSavedMediaSnapshot] = useState<string>("");
-
-  const pendingHeroColorRef = useRef<Promise<string | null> | null>(null);
-  const pendingHeroMobileColorRef = useRef<Promise<string | null> | null>(null);
-  const abandonedMediaUrlsRef = useRef<Set<string>>(new Set());
   const abandonedImageUrlsRef = useRef<Set<string>>(new Set());
 
   const trackAbandonedUrls = (targetRef: React.MutableRefObject<Set<string>>, ...urls: Array<string | null | undefined>) => {
@@ -253,6 +192,7 @@ export default function AdminSettingsPage() {
   const [googleMeetAccountEmail, setGoogleMeetAccountEmail] = useState<string | null>(null);
   const [googleMeetConnectedAt, setGoogleMeetConnectedAt] = useState<string | null>(null);
   const [googleMeetStatus, setGoogleMeetStatus] = useState<string | null>(null);
+  const [googleMeetRedirectUri, setGoogleMeetRedirectUri] = useState<string | null>(null);
   const [isTestingGoogleMeet, setIsTestingGoogleMeet] = useState(false);
   const [isDisconnectingGoogle, setIsDisconnectingGoogle] = useState(false);
   const [googleMeetFeedback, setGoogleMeetFeedback] = useState<{
@@ -282,49 +222,50 @@ export default function AdminSettingsPage() {
   }, []);
 
   const googleRedirectUri =
-    typeof window !== "undefined"
+    googleMeetRedirectUri ||
+    (typeof window !== "undefined"
       ? `${window.location.origin}/api/admin/integrations/google/callback`
-      : "http://localhost:3000/api/admin/integrations/google/callback";
+      : "http://localhost:3000/api/admin/integrations/google/callback");
 
   // Security / Technical State
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [supportContactName, setSupportContactName] = useState("");
+  const [supportContactPhone, setSupportContactPhone] = useState("");
+  const [supportContactEmail, setSupportContactEmail] = useState("");
+  const [supportApiPassword, setSupportApiPassword] = useState("");
+  const [hasSupportApiPassword, setHasSupportApiPassword] = useState(false);
+  const [showSupportApiPassword, setShowSupportApiPassword] = useState(false);
+  const [isSavingSupportConfig, setIsSavingSupportConfig] = useState(false);
+  const [supportConfigMessage, setSupportConfigMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
 
-  // Monitora parâmetro ?tab= na URL para navegação direta entre abas
+  // Monitora parâmetros ?tab= e ?google_connected= na URL para navegação e redirecionamento
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
+      const googleConnectedParam = params.get("google_connected");
+
+      if (tabParam === "video" || tabParam === "consultas" || googleConnectedParam === "1") {
+        router.push("/admin/integracoes?tab=consultas" + (googleConnectedParam === "1" ? "&google_connected=1" : ""));
+        return;
+      } else if (tabParam === "horarios") {
+        router.push("/admin/servicos?tab=horarios");
+        return;
+      }
+
       if (
         tabParam &&
-        ["profile", "appearance", "horarios", "video", "security"].includes(tabParam)
+        ["profile", "appearance", "security", "info"].includes(tabParam)
       ) {
         setActiveTab(tabParam as any);
       }
     }
-  }, []);
-
-  const buildSiteMediaSnapshot = (params: {
-    heroMediaType: string;
-    heroMediaUrl: string | null;
-    heroPosterUrl: string | null;
-    heroPlaybackSpeed: number;
-    heroBgMode: string;
-    heroBgDetectedColor: string | null;
-    heroBgCustomColor: string;
-    heroBgMediaRef: string | null;
-    heroMobileMediaType: string;
-    heroMobileMediaUrl: string | null;
-    heroMobilePosterUrl: string | null;
-    heroMobilePlaybackSpeed: number;
-    heroMobileBgDetectedColor: string | null;
-    heroMobileBgMediaRef: string | null;
-    aboutMediaType: string;
-    aboutMediaUrl: string | null;
-    aboutPosterUrl: string | null;
-    aboutPlaybackSpeed: number;
-  }) => JSON.stringify(params);
+  }, [router]);
 
   const buildVideoSnapshot = (params: {
     activeVideoKey: string;
@@ -396,54 +337,42 @@ export default function AdminSettingsPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [appRes, vidRes, mediaRes, profRes] = await Promise.all([
+      const [appRes, vidRes, profRes, supportRes] = await Promise.all([
         fetch("/api/admin/appearance"),
         fetch("/api/admin/video-providers"),
-        fetch("/api/admin/minisite/media/settings"),
         fetch("/api/admin/profile"),
+        fetch("/api/admin/technical/config"),
       ]);
+
+      if (supportRes && supportRes.ok) {
+        const supportData = await supportRes.json();
+        setSupportContactName(supportData.contactName || "");
+        setSupportContactPhone(supportData.contactPhone || "");
+        setSupportContactEmail(supportData.contactEmail || "");
+        setHasSupportApiPassword(Boolean(supportData.hasApiPassword));
+        setSupportApiPassword("");
+      }
 
       if (profRes && profRes.ok) {
         const profData = await profRes.json();
         if (profData.application) {
-          const nextClinicName = profData.application.clinicName || "";
-          const nextTagline = profData.application.tagline || "";
-          setClinicName(nextClinicName);
-          setTagline(nextTagline);
           setAppVersion(profData.application.appVersion || "1.0.0");
-          setSavedAppSection({ clinicName: nextClinicName, tagline: nextTagline });
         }
         if (profData.professional) {
           const nextFullName = profData.professional.fullName || "";
-          const nextDisplayName = profData.professional.displayName || "";
           const nextCrpCrm = profData.professional.crpCrm || "";
           const nextTitle = profData.professional.title || "";
+          const nextPhone = profData.professional.phone || "";
           setFullName(nextFullName);
-          setDisplayName(nextDisplayName);
           setCrpCrm(nextCrpCrm);
           setTitle(nextTitle);
+          setAdminPhone(nextPhone);
           setAdminEmail(profData.professional.adminEmail || "");
           setSavedProfSection({
             fullName: nextFullName,
-            displayName: nextDisplayName,
             crpCrm: nextCrpCrm,
             title: nextTitle,
-          });
-        }
-        if (profData.contact) {
-          const nextWhatsapp = profData.contact.whatsappNumber || "";
-          const nextPhone = profData.contact.phone || "";
-          const nextEmail = profData.contact.email || "";
-          const nextInstagram = profData.contact.instagram || "";
-          setWhatsappNumber(nextWhatsapp);
-          setPhone(nextPhone);
-          setEmail(nextEmail);
-          setInstagram(nextInstagram);
-          setSavedContactSection({
-            whatsappNumber: nextWhatsapp,
             phone: nextPhone,
-            email: nextEmail,
-            instagram: nextInstagram,
           });
         }
       }
@@ -508,106 +437,6 @@ export default function AdminSettingsPage() {
         });
       }
 
-      if (mediaRes && mediaRes.ok) {
-        const mediaData = await mediaRes.json();
-        const nextHeroType = mediaData.hero?.mediaType || "IMAGE";
-        const nextHeroUrl = mediaData.hero?.mediaUrl || null;
-        const nextHeroPoster = mediaData.hero?.posterUrl || null;
-        const nextHeroSpeed = mediaData.hero?.playbackSpeed ?? 1;
-        const nextHeroBgMode = mediaData.hero?.bgMode === "MANUAL" ? "MANUAL" : "AUTO";
-        const nextHeroBgDetected = mediaData.hero?.bgDetectedColor || null;
-        const nextHeroBgCustom = mediaData.hero?.bgCustomColor || "#FAF7F2";
-        const nextHeroBgRef = mediaData.hero?.bgMediaRef || null;
-
-        if (mediaData.hero) {
-          setHeroMediaType(nextHeroType);
-          setHeroMediaUrl(nextHeroUrl);
-          setHeroPosterUrl(nextHeroPoster);
-          setHeroFps(mediaData.hero.fps ?? 24);
-          setHeroPlaybackSpeed(nextHeroSpeed);
-          setHeroLoop(mediaData.hero.loop ?? true);
-          setHeroAutoplay(mediaData.hero.autoplay ?? true);
-          setHeroPlaybackMode(mediaData.hero.playbackMode || "AUTOMATIC");
-          setHeroPlaybackDirection(mediaData.hero.playbackDirection || "FORWARD");
-          setHeroPositioning(mediaData.hero.positioning || "center");
-          setHeroFrameCount(mediaData.hero.frameCount ?? 0);
-          setHeroFrames(mediaData.hero.frames || []);
-          setHeroBgMode(nextHeroBgMode);
-          setHeroBgDetectedColor(nextHeroBgDetected);
-          setHeroBgCustomColor(nextHeroBgCustom);
-          setHeroBgStatus(mediaData.hero.bgStatus || "IDLE");
-          setHeroBgMediaRef(nextHeroBgRef);
-        }
-
-        const nextMobType = mediaData.heroMobile?.mediaType || "IMAGE";
-        const nextMobUrl = mediaData.heroMobile?.mediaUrl || null;
-        const nextMobPoster = mediaData.heroMobile?.posterUrl || null;
-        const nextMobSpeed = mediaData.heroMobile?.playbackSpeed ?? 1;
-        const nextMobBgDetected = mediaData.heroMobile?.bgDetectedColor || null;
-        const nextMobBgRef = mediaData.heroMobile?.bgMediaRef || null;
-
-        if (mediaData.heroMobile) {
-          setHeroMobileMediaType(nextMobType);
-          setHeroMobileMediaUrl(nextMobUrl);
-          setHeroMobilePosterUrl(nextMobPoster);
-          setHeroMobileFps(mediaData.heroMobile.fps ?? 24);
-          setHeroMobilePlaybackSpeed(nextMobSpeed);
-          setHeroMobileLoop(mediaData.heroMobile.loop ?? true);
-          setHeroMobileAutoplay(mediaData.heroMobile.autoplay ?? true);
-          setHeroMobilePlaybackMode(mediaData.heroMobile.playbackMode || "AUTOMATIC");
-          setHeroMobilePlaybackDirection(mediaData.heroMobile.playbackDirection || "FORWARD");
-          setHeroMobilePositioning(mediaData.heroMobile.positioning || "center");
-          setHeroMobileFrameCount(mediaData.heroMobile.frameCount ?? 0);
-          setHeroMobileFrames(mediaData.heroMobile.frames || []);
-          setHeroMobileBgDetectedColor(nextMobBgDetected);
-          setHeroMobileBgStatus(mediaData.heroMobile.bgStatus || "IDLE");
-          setHeroMobileBgMediaRef(nextMobBgRef);
-        }
-
-        const nextAboutType = mediaData.about?.mediaType || "IMAGE";
-        const nextAboutUrl = mediaData.about?.mediaUrl || null;
-        const nextAboutPoster = mediaData.about?.posterUrl || null;
-        const nextAboutSpeed = mediaData.about?.playbackSpeed ?? 1;
-
-        if (mediaData.about) {
-          setAboutMediaType(nextAboutType);
-          setAboutMediaUrl(nextAboutUrl);
-          setAboutPosterUrl(nextAboutPoster);
-          setAboutFps(mediaData.about.fps ?? 24);
-          setAboutPlaybackSpeed(nextAboutSpeed);
-          setAboutLoop(mediaData.about.loop ?? true);
-          setAboutAutoplay(mediaData.about.autoplay ?? true);
-          setAboutPlaybackMode(mediaData.about.playbackMode || "AUTOMATIC");
-          setAboutPlaybackDirection(mediaData.about.playbackDirection || "FORWARD");
-          setAboutPositioning(mediaData.about.positioning || "center");
-          setAboutFrameCount(mediaData.about.frameCount ?? 0);
-          setAboutFrames(mediaData.about.frames || []);
-        }
-
-        setSavedMediaSnapshot(
-          buildSiteMediaSnapshot({
-            heroMediaType: nextHeroType,
-            heroMediaUrl: nextHeroUrl,
-            heroPosterUrl: nextHeroPoster,
-            heroPlaybackSpeed: nextHeroSpeed,
-            heroBgMode: nextHeroBgMode,
-            heroBgDetectedColor: nextHeroBgDetected,
-            heroBgCustomColor: nextHeroBgCustom,
-            heroBgMediaRef: nextHeroBgRef,
-            heroMobileMediaType: nextMobType,
-            heroMobileMediaUrl: nextMobUrl,
-            heroMobilePosterUrl: nextMobPoster,
-            heroMobilePlaybackSpeed: nextMobSpeed,
-            heroMobileBgDetectedColor: nextMobBgDetected,
-            heroMobileBgMediaRef: nextMobBgRef,
-            aboutMediaType: nextAboutType,
-            aboutMediaUrl: nextAboutUrl,
-            aboutPosterUrl: nextAboutPoster,
-            aboutPlaybackSpeed: nextAboutSpeed,
-          })
-        );
-      }
-
       if (vidRes.ok) {
         const vidData = await vidRes.json();
         setVideoProviders(vidData.providers || []);
@@ -654,6 +483,7 @@ export default function AdminSettingsPage() {
           setGoogleMeetAccountEmail(gmeet.config?.accountEmail || null);
           setGoogleMeetConnectedAt(gmeet.config?.connectedAt || null);
           setGoogleMeetStatus(gmeet.status || gmeet.config?.status || null);
+          setGoogleMeetRedirectUri(gmeet.config?.redirectUri || null);
         }
 
         setSavedVideoSnapshot(
@@ -676,21 +506,55 @@ export default function AdminSettingsPage() {
     loadData();
   }, []);
 
-  // Estados de alteração (dirty-check) independentes por seção
-  const isAppDirty =
-    clinicName !== savedAppSection.clinicName || tagline !== savedAppSection.tagline;
+  const handleSaveSupportConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSupportConfigMessage(null);
+    setIsSavingSupportConfig(true);
+    try {
+      const res = await fetch("/api/admin/technical/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contactName: supportContactName,
+          contactPhone: supportContactPhone,
+          contactEmail: supportContactEmail,
+          apiPassword: supportApiPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSupportConfigMessage({
+          type: "error",
+          text: data.error || "Não foi possível salvar os dados de suporte e monitoramento.",
+        });
+        return;
+      }
+      setSupportContactName(data.config?.contactName ?? supportContactName);
+      setSupportContactPhone(data.config?.contactPhone ?? supportContactPhone);
+      setSupportContactEmail(data.config?.contactEmail ?? supportContactEmail);
+      setHasSupportApiPassword(Boolean(data.config?.hasApiPassword));
+      setSupportApiPassword("");
+      setShowSupportApiPassword(false);
+      setSupportConfigMessage({
+        type: "success",
+        text: data.message || "Dados de suporte e senha da API salvos com sucesso.",
+      });
+    } catch {
+      setSupportConfigMessage({
+        type: "error",
+        text: "Erro de conexão ao salvar os dados de suporte.",
+      });
+    } finally {
+      setIsSavingSupportConfig(false);
+    }
+  };
 
+  // Estados de alteração (dirty-check) independentes por seção
   const isProfDirty =
     fullName !== savedProfSection.fullName ||
-    displayName !== savedProfSection.displayName ||
     crpCrm !== savedProfSection.crpCrm ||
-    title !== savedProfSection.title;
-
-  const isContactDirty =
-    whatsappNumber !== savedContactSection.whatsappNumber ||
-    phone !== savedContactSection.phone ||
-    email !== savedContactSection.email ||
-    instagram !== savedContactSection.instagram;
+    title !== savedProfSection.title ||
+    adminPhone !== savedProfSection.phone;
 
   const isThemeDirty =
     themeName !== savedTheme.themeName ||
@@ -705,28 +569,6 @@ export default function AdminSettingsPage() {
     logoUrl !== savedImagesSection.logoUrl ||
     logoHorizontalUrl !== savedImagesSection.logoHorizontalUrl ||
     faviconUrl !== savedImagesSection.faviconUrl;
-
-  const currentMediaSnapshot = buildSiteMediaSnapshot({
-    heroMediaType,
-    heroMediaUrl,
-    heroPosterUrl,
-    heroPlaybackSpeed,
-    heroBgMode,
-    heroBgDetectedColor,
-    heroBgCustomColor,
-    heroBgMediaRef,
-    heroMobileMediaType,
-    heroMobileMediaUrl,
-    heroMobilePosterUrl,
-    heroMobilePlaybackSpeed,
-    heroMobileBgDetectedColor,
-    heroMobileBgMediaRef,
-    aboutMediaType,
-    aboutMediaUrl,
-    aboutPosterUrl,
-    aboutPlaybackSpeed,
-  });
-  const isMediaDirty = savedMediaSnapshot !== "" && currentMediaSnapshot !== savedMediaSnapshot;
 
   const currentVideoSnapshot = buildVideoSnapshot({
     activeVideoKey,
@@ -872,44 +714,7 @@ export default function AdminSettingsPage() {
     });
   };
 
-  // Salvamento independente — Perfil Seção A (Dados da Aplicação)
-  const handleSaveAppSection = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSavingApp || !isAppDirty) return;
-    setIsSavingApp(true);
-    setAppFeedback(null);
-    setAppError(null);
-
-    try {
-      const res = await fetch("/api/admin/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          section: "application",
-          clinicName,
-          tagline,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAppError(data.error || "Erro ao salvar dados da aplicação.");
-        return;
-      }
-      const nextClinic = data.application?.clinicName ?? clinicName;
-      const nextTag = data.application?.tagline ?? tagline;
-      setClinicName(nextClinic);
-      setTagline(nextTag);
-      setSavedAppSection({ clinicName: nextClinic, tagline: nextTag });
-      setAppFeedback(data.message || "Dados da aplicação atualizados com sucesso.");
-      router.refresh();
-    } catch {
-      setAppError("Erro de comunicação ao salvar dados da aplicação.");
-    } finally {
-      setIsSavingApp(false);
-    }
-  };
-
-  // Salvamento independente — Perfil Seção B (Dados do Administrador / Profissional)
+  // Salvamento independente — Perfil do Profissional & Conta Administrativa
   const handleSaveProfSection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSavingProf || !isProfDirty) return;
@@ -924,9 +729,9 @@ export default function AdminSettingsPage() {
         body: JSON.stringify({
           section: "professional",
           fullName,
-          displayName,
           crpCrm,
           title,
+          phone: adminPhone,
         }),
       });
       const data = await res.json();
@@ -935,18 +740,18 @@ export default function AdminSettingsPage() {
         return;
       }
       const nextFull = data.professional?.fullName ?? fullName;
-      const nextDisp = data.professional?.displayName ?? displayName;
       const nextCrp = data.professional?.crpCrm ?? crpCrm;
       const nextTitle = data.professional?.title ?? title;
+      const nextPhone = data.professional?.phone ?? adminPhone;
       setFullName(nextFull);
-      setDisplayName(nextDisp);
       setCrpCrm(nextCrp);
       setTitle(nextTitle);
+      setAdminPhone(nextPhone);
       setSavedProfSection({
         fullName: nextFull,
-        displayName: nextDisp,
         crpCrm: nextCrp,
         title: nextTitle,
+        phone: nextPhone,
       });
       setProfFeedback(data.message || "Dados do profissional atualizados com sucesso.");
       router.refresh();
@@ -957,51 +762,69 @@ export default function AdminSettingsPage() {
     }
   };
 
-  // Salvamento independente — Perfil Seção C (Contatos e Redes Sociais)
-  const handleSaveContactSection = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSavingContact || !isContactDirty) return;
-    setIsSavingContact(true);
-    setContactFeedback(null);
-    setContactError(null);
+  const handleChangeAdminEmail = async () => {
+    const trimmedEmail = newAdminEmail.trim().toLowerCase();
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setAdminEmailFeedback({
+        type: "error",
+        message: "Informe um novo endereço de e-mail administrativo válido.",
+      });
+      return;
+    }
+    if (!emailConfirmPassword) {
+      setAdminEmailFeedback({
+        type: "error",
+        message: "Digite sua senha atual para confirmar a alteração do e-mail.",
+      });
+      return;
+    }
+    if (!emailSetupCode.trim()) {
+      setAdminEmailFeedback({
+        type: "error",
+        message: "Informe o código de segurança (ADMIN_SETUP_CODE) configurado na .env da hospedagem.",
+      });
+      return;
+    }
+
+    setIsSavingAdminEmail(true);
+    setAdminEmailFeedback(null);
 
     try {
-      const res = await fetch("/api/admin/profile", {
+      const res = await fetch("/api/admin/profile/email", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          section: "contact",
-          whatsappNumber,
-          phone,
-          email,
-          instagram,
+          newEmail: trimmedEmail,
+          currentPassword: emailConfirmPassword,
+          setupCode: emailSetupCode.trim(),
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setContactError(data.error || "Erro ao salvar contatos e redes sociais.");
+      if (!res.ok || !data.success) {
+        setAdminEmailFeedback({
+          type: "error",
+          message: data.error || "Não foi possível alterar o e-mail administrativo.",
+        });
         return;
       }
-      const nextWpp = data.contact?.whatsappNumber ?? whatsappNumber;
-      const nextPhone = data.contact?.phone ?? phone;
-      const nextEmail = data.contact?.email ?? email;
-      const nextInsta = data.contact?.instagram ?? instagram;
-      setWhatsappNumber(nextWpp);
-      setPhone(nextPhone);
-      setEmail(nextEmail);
-      setInstagram(nextInsta);
-      setSavedContactSection({
-        whatsappNumber: nextWpp,
-        phone: nextPhone,
-        email: nextEmail,
-        instagram: nextInsta,
+
+      setAdminEmail(data.email || trimmedEmail);
+      setNewAdminEmail("");
+      setEmailConfirmPassword("");
+      setEmailSetupCode("");
+      setIsEditingAdminEmail(false);
+      setAdminEmailFeedback({
+        type: "success",
+        message: data.message || "E-mail administrativo alterado com sucesso!",
       });
-      setContactFeedback(data.message || "Contatos e redes sociais atualizados com sucesso.");
       router.refresh();
     } catch {
-      setContactError("Erro de comunicação ao salvar contatos.");
+      setAdminEmailFeedback({
+        type: "error",
+        message: "Erro de comunicação ao atualizar o e-mail administrativo.",
+      });
     } finally {
-      setIsSavingContact(false);
+      setIsSavingAdminEmail(false);
     }
   };
 
@@ -1140,169 +963,6 @@ export default function AdminSettingsPage() {
     }
   };
 
-  // Extrai múltiplos quadros representativos de um vídeo no navegador para estimativa automática de cor de fundo
-  const extractAndAnalyzeVideoFrames = (
-    videoUrl: string,
-    targetSlot: "hero" | "hero_mobile"
-  ): Promise<string | null> => {
-    const ref = targetSlot === "hero" ? pendingHeroColorRef : pendingHeroMobileColorRef;
-    const previousValidColor =
-      targetSlot === "hero" ? heroBgDetectedColor : heroMobileBgDetectedColor;
-
-    const run = async (): Promise<string | null> => {
-      if (typeof window === "undefined") return previousValidColor || "#FAF7F2";
-
-      const video = document.createElement("video");
-      video.crossOrigin = "anonymous";
-      video.src = videoUrl;
-      video.muted = true;
-      video.playsInline = true;
-      video.preload = "auto";
-
-      try {
-        await new Promise<void>((resolve) => {
-          const timeout = setTimeout(() => {
-            video.onloadeddata = null;
-            video.onerror = null;
-            resolve();
-          }, 6000);
-
-          video.onloadeddata = () => {
-            clearTimeout(timeout);
-            resolve();
-          };
-          video.onerror = () => {
-            clearTimeout(timeout);
-            resolve();
-          };
-        });
-
-        const canvas = document.createElement("canvas");
-        canvas.width = 120;
-        canvas.height = 120;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          return previousValidColor || "#FAF7F2";
-        }
-
-        const framesBase64: string[] = [];
-        const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
-
-        if (duration > 0.3) {
-          const fractions = [0.08, 0.28, 0.5, 0.72, 0.9];
-          for (const frac of fractions) {
-            const targetTime = Math.min(duration - 0.05, Math.max(0, duration * frac));
-            await new Promise<void>((resolve) => {
-              const seekTimeout = setTimeout(() => {
-                video.onseeked = null;
-                resolve();
-              }, 1500);
-              video.onseeked = () => {
-                clearTimeout(seekTimeout);
-                resolve();
-              };
-              try {
-                video.currentTime = targetTime;
-              } catch {
-                clearTimeout(seekTimeout);
-                resolve();
-              }
-            });
-            try {
-              ctx.clearRect(0, 0, 120, 120);
-              ctx.drawImage(video, 0, 0, 120, 120);
-              framesBase64.push(canvas.toDataURL("image/png"));
-            } catch {
-              // Ignora falha pontual de leitura em quadro isolado
-            }
-          }
-        } else {
-          try {
-            ctx.drawImage(video, 0, 0, 120, 120);
-            framesBase64.push(canvas.toDataURL("image/png"));
-          } catch {}
-        }
-
-        if (framesBase64.length === 0) {
-          const fallback = previousValidColor || "#FAF7F2";
-          if (targetSlot === "hero") {
-            setHeroBgDetectedColor(fallback);
-            setHeroBgStatus("FALLBACK");
-            setHeroBgMediaRef(videoUrl);
-          } else {
-            setHeroMobileBgDetectedColor(fallback);
-            setHeroMobileBgStatus("FALLBACK");
-            setHeroMobileBgMediaRef(videoUrl);
-          }
-          return fallback;
-        }
-
-        const res = await fetch("/api/admin/minisite/hero-color", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "analyze-frames",
-            slot: targetSlot,
-            framesBase64,
-          }),
-        });
-
-        const resData = await res.json();
-        const detected = resData.hex || resData.detectedColor || null;
-
-        if (res.ok && detected) {
-          if (targetSlot === "hero") {
-            setHeroBgMode("AUTO");
-            setHeroBgDetectedColor(detected);
-            setHeroBgStatus(resData.status || "SUCCESS");
-            setHeroBgMediaRef(videoUrl);
-          } else {
-            setHeroMobileBgDetectedColor(detected);
-            setHeroMobileBgStatus(resData.status || "SUCCESS");
-            setHeroMobileBgMediaRef(videoUrl);
-          }
-          return detected;
-        }
-
-        const fallback = previousValidColor || "#FAF7F2";
-        if (targetSlot === "hero") {
-          setHeroBgDetectedColor(fallback);
-          setHeroBgStatus("FALLBACK");
-          setHeroBgMediaRef(videoUrl);
-        } else {
-          setHeroMobileBgDetectedColor(fallback);
-          setHeroMobileBgStatus("FALLBACK");
-          setHeroMobileBgMediaRef(videoUrl);
-        }
-        return fallback;
-      } catch (err) {
-        console.warn("Não foi possível analisar quadros do vídeo:", err);
-        const fallback = previousValidColor || "#FAF7F2";
-        if (targetSlot === "hero") {
-          setHeroBgDetectedColor(fallback);
-          setHeroBgStatus("FALLBACK");
-          setHeroBgMediaRef(videoUrl);
-        } else {
-          setHeroMobileBgDetectedColor(fallback);
-          setHeroMobileBgStatus("FALLBACK");
-          setHeroMobileBgMediaRef(videoUrl);
-        }
-        return fallback;
-      } finally {
-        video.removeAttribute("src");
-        video.load();
-      }
-    };
-
-    const promise = run().finally(() => {
-      if (ref.current === promise) {
-        ref.current = null;
-      }
-    });
-    ref.current = promise;
-    return promise;
-  };
-
   // Restaura Aparência Padrão no rascunho (Verde Institucional PSI)
   const handleRestoreAppearanceDefaults = () => {
     const p = THEME_PRESETS.VERDE;
@@ -1319,333 +979,6 @@ export default function AdminSettingsPage() {
     setThemeFeedback('Paleta restaurada para o padrão do PSI (Verde) na prévia. Clique em "Salvar Tema" para aplicar.');
   };
 
-  // Upload universal de mídia para as 3 áreas do Site (reconhecimento automático no servidor)
-  const handleUploadSlotMedia = async (
-    slot: "hero" | "hero_mobile" | "about",
-    file: File
-  ) => {
-    setUploadingSlot(slot);
-    setMediaFeedback(null);
-    setMediaError(null);
-    try {
-      const formData = new FormData();
-      formData.append("slot", slot);
-      formData.append("file", file);
-
-      const res = await fetch("/api/admin/minisite/media/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setMediaError(`Erro no upload: ${data.error}`);
-        return;
-      }
-
-      const detectedType = data.mediaType as string;
-      const areaLabel =
-        slot === "hero"
-          ? "Hero — Desktop"
-          : slot === "hero_mobile"
-          ? "Hero — Mobile"
-          : "Sobre Mim";
-
-      if (slot === "hero") {
-        trackAbandonedUrls(
-          abandonedMediaUrlsRef,
-          heroMediaUrl,
-          heroPosterUrl,
-          heroBgMediaRef,
-          ...heroFrames
-        );
-        setHeroMediaType(detectedType);
-        setHeroPlaybackSpeed(1);
-        setHeroLoop(true);
-        setHeroAutoplay(true);
-        setHeroBgMode("AUTO");
-
-        if (detectedType === "FRAME_ANIMATION") {
-          setHeroFrameCount(data.frameCount || 0);
-          setHeroFrames(data.frames || []);
-          setHeroPosterUrl(data.posterUrl || null);
-          setHeroMediaUrl(data.frames?.[0] || null);
-          const color = data.detectedBgColor || heroBgDetectedColor || "#FAF7F2";
-          setHeroBgDetectedColor(color);
-          setHeroBgStatus(data.detectedBgColor ? data.detectionStatus || "SUCCESS" : "FALLBACK");
-          setHeroBgMediaRef(data.frames?.[0] || null);
-        } else if (detectedType === "VIDEO") {
-          setHeroFrames([]);
-          setHeroFrameCount(0);
-          setHeroMediaUrl(data.url);
-          setHeroPosterUrl(data.url);
-          if (data.url) {
-            extractAndAnalyzeVideoFrames(data.url, "hero");
-          }
-        } else {
-          setHeroFrames([]);
-          setHeroFrameCount(0);
-          setHeroMediaUrl(data.url);
-          setHeroPosterUrl(data.url);
-          const color = data.detectedBgColor || heroBgDetectedColor || "#FAF7F2";
-          setHeroBgDetectedColor(color);
-          setHeroBgStatus(data.detectedBgColor ? data.detectionStatus || "SUCCESS" : "FALLBACK");
-          setHeroBgMediaRef(data.url || null);
-        }
-      } else if (slot === "hero_mobile") {
-        trackAbandonedUrls(
-          abandonedMediaUrlsRef,
-          heroMobileMediaUrl,
-          heroMobilePosterUrl,
-          heroMobileBgMediaRef,
-          ...heroMobileFrames
-        );
-        setHeroMobileMediaType(detectedType);
-        setHeroMobilePlaybackSpeed(1);
-        setHeroMobileLoop(true);
-        setHeroMobileAutoplay(true);
-
-        if (detectedType === "FRAME_ANIMATION") {
-          setHeroMobileFrameCount(data.frameCount || 0);
-          setHeroMobileFrames(data.frames || []);
-          setHeroMobilePosterUrl(data.posterUrl || null);
-          setHeroMobileMediaUrl(data.frames?.[0] || null);
-          const color = data.detectedBgColor || heroMobileBgDetectedColor || "#FAF7F2";
-          setHeroMobileBgDetectedColor(color);
-          setHeroMobileBgStatus(data.detectedBgColor ? data.detectionStatus || "SUCCESS" : "FALLBACK");
-          setHeroMobileBgMediaRef(data.frames?.[0] || null);
-        } else if (detectedType === "VIDEO") {
-          setHeroMobileFrames([]);
-          setHeroMobileFrameCount(0);
-          setHeroMobileMediaUrl(data.url);
-          setHeroMobilePosterUrl(data.url);
-          if (data.url) {
-            extractAndAnalyzeVideoFrames(data.url, "hero_mobile");
-          }
-        } else {
-          setHeroMobileFrames([]);
-          setHeroMobileFrameCount(0);
-          setHeroMobileMediaUrl(data.url);
-          setHeroMobilePosterUrl(data.url);
-          const color = data.detectedBgColor || heroMobileBgDetectedColor || "#FAF7F2";
-          setHeroMobileBgDetectedColor(color);
-          setHeroMobileBgStatus(data.detectedBgColor ? data.detectionStatus || "SUCCESS" : "FALLBACK");
-          setHeroMobileBgMediaRef(data.url || null);
-        }
-      } else {
-        trackAbandonedUrls(
-          abandonedMediaUrlsRef,
-          aboutMediaUrl,
-          aboutPosterUrl,
-          ...aboutFrames
-        );
-        setAboutMediaType(detectedType);
-        setAboutPlaybackSpeed(1);
-        setAboutLoop(true);
-        setAboutAutoplay(true);
-
-        if (detectedType === "FRAME_ANIMATION") {
-          setAboutFrameCount(data.frameCount || 0);
-          setAboutFrames(data.frames || []);
-          setAboutPosterUrl(data.posterUrl || null);
-          setAboutMediaUrl(data.frames?.[0] || null);
-        } else {
-          setAboutFrames([]);
-          setAboutFrameCount(0);
-          setAboutMediaUrl(data.url);
-          setAboutPosterUrl(data.url);
-        }
-      }
-
-      const formatLabel =
-        detectedType === "FRAME_ANIMATION"
-          ? `animação ZIP (${data.frameCount} quadros)`
-          : detectedType === "VIDEO"
-          ? "vídeo"
-          : "imagem";
-
-      setMediaFeedback(
-        `Mídia enviada para "${areaLabel}" e reconhecida como ${formatLabel}. Clique em "Salvar Mídias do Site" para publicar.`
-      );
-    } catch {
-      setMediaError("Erro de conexão ao enviar arquivo de mídia.");
-    } finally {
-      setUploadingSlot(null);
-    }
-  };
-
-  // Remover mídia de uma área do Site
-  const handleRemoveSlotMedia = (slot: "hero" | "hero_mobile" | "about") => {
-    setMediaError(null);
-    if (slot === "hero") {
-      trackAbandonedUrls(abandonedMediaUrlsRef, heroMediaUrl, heroPosterUrl, heroBgMediaRef, ...heroFrames);
-      setHeroMediaUrl(null);
-      setHeroPosterUrl(null);
-      setHeroFrames([]);
-      setHeroFrameCount(0);
-      setHeroMediaType("IMAGE");
-      setHeroPlaybackSpeed(1);
-      setHeroBgDetectedColor(null);
-      setHeroBgStatus("IDLE");
-      setHeroBgMediaRef(null);
-    } else if (slot === "hero_mobile") {
-      trackAbandonedUrls(
-        abandonedMediaUrlsRef,
-        heroMobileMediaUrl,
-        heroMobilePosterUrl,
-        heroMobileBgMediaRef,
-        ...heroMobileFrames
-      );
-      setHeroMobileMediaUrl(null);
-      setHeroMobilePosterUrl(null);
-      setHeroMobileFrames([]);
-      setHeroMobileFrameCount(0);
-      setHeroMobileMediaType("IMAGE");
-      setHeroMobilePlaybackSpeed(1);
-      setHeroMobileBgDetectedColor(null);
-      setHeroMobileBgStatus("IDLE");
-      setHeroMobileBgMediaRef(null);
-    } else {
-      trackAbandonedUrls(abandonedMediaUrlsRef, aboutMediaUrl, aboutPosterUrl, ...aboutFrames);
-      setAboutMediaUrl(null);
-      setAboutPosterUrl(null);
-      setAboutFrames([]);
-      setAboutFrameCount(0);
-      setAboutMediaType("IMAGE");
-      setAboutPlaybackSpeed(1);
-    }
-    setMediaFeedback(
-      'Mídia removida da prévia. Clique em "Salvar Mídias do Site" para confirmar a alteração.'
-    );
-  };
-
-  // Salvar configurações de mídia do Site
-  const handleSaveMediaSettings = async () => {
-    if (isSavingMedia || uploadingSlot !== null) return;
-    setIsSavingMedia(true);
-    setMediaFeedback(null);
-    setMediaError(null);
-    try {
-      let resolvedHeroBgColor = heroBgDetectedColor;
-      let resolvedHeroBgStatus = heroBgStatus;
-      if (pendingHeroColorRef.current) {
-        const computed = await pendingHeroColorRef.current;
-        if (computed) {
-          resolvedHeroBgColor = computed;
-          resolvedHeroBgStatus = "SUCCESS";
-        }
-      }
-
-      let resolvedHeroMobileBgColor = heroMobileBgDetectedColor;
-      let resolvedHeroMobileBgStatus = heroMobileBgStatus;
-      if (pendingHeroMobileColorRef.current) {
-        const computed = await pendingHeroMobileColorRef.current;
-        if (computed) {
-          resolvedHeroMobileBgColor = computed;
-          resolvedHeroMobileBgStatus = "SUCCESS";
-        }
-      }
-
-      const resolvedHeroBgMode = resolvedHeroBgColor ? "AUTO" : heroBgMode;
-      const res = await fetch("/api/admin/minisite/media/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          hero: {
-            mediaType: heroMediaType,
-            mediaUrl: heroMediaUrl,
-            posterUrl: heroPosterUrl,
-            fps: heroFps,
-            playbackSpeed: heroPlaybackSpeed,
-            loop: heroLoop,
-            autoplay: heroAutoplay,
-            playbackMode: heroPlaybackMode,
-            playbackDirection: heroPlaybackDirection,
-            positioning: heroPositioning,
-            frameCount: heroFrameCount,
-            frames: heroFrames,
-            bgMode: resolvedHeroBgMode,
-            bgDetectedColor: resolvedHeroBgColor,
-            bgCustomColor: heroBgCustomColor,
-            bgStatus: resolvedHeroBgStatus,
-            bgMediaRef: heroBgMediaRef,
-          },
-          heroMobile: {
-            mediaType: heroMobileMediaType,
-            mediaUrl: heroMobileMediaUrl,
-            posterUrl: heroMobilePosterUrl,
-            fps: heroMobileFps,
-            playbackSpeed: heroMobilePlaybackSpeed,
-            loop: heroMobileLoop,
-            autoplay: heroMobileAutoplay,
-            playbackMode: heroMobilePlaybackMode,
-            playbackDirection: heroMobilePlaybackDirection,
-            positioning: heroMobilePositioning,
-            frameCount: heroMobileFrameCount,
-            frames: heroMobileFrames,
-            bgDetectedColor: resolvedHeroMobileBgColor,
-            bgStatus: resolvedHeroMobileBgStatus,
-            bgMediaRef: heroMobileBgMediaRef,
-          },
-          about: {
-            mediaType: aboutMediaType,
-            mediaUrl: aboutMediaUrl,
-            posterUrl: aboutPosterUrl,
-            fps: aboutFps,
-            playbackSpeed: aboutPlaybackSpeed,
-            loop: aboutLoop,
-            autoplay: aboutAutoplay,
-            playbackMode: aboutPlaybackMode,
-            playbackDirection: aboutPlaybackDirection,
-            positioning: aboutPositioning,
-            frameCount: aboutFrameCount,
-            frames: aboutFrames,
-          },
-          abandonedUrls: Array.from(abandonedMediaUrlsRef.current),
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        abandonedMediaUrlsRef.current.clear();
-        setHeroBgMode(resolvedHeroBgMode);
-        setHeroBgDetectedColor(resolvedHeroBgColor);
-        setHeroBgStatus(resolvedHeroBgStatus);
-        setHeroMobileBgDetectedColor(resolvedHeroMobileBgColor);
-        setHeroMobileBgStatus(resolvedHeroMobileBgStatus);
-        setSavedMediaSnapshot(
-          buildSiteMediaSnapshot({
-            heroMediaType,
-            heroMediaUrl,
-            heroPosterUrl,
-            heroPlaybackSpeed,
-            heroBgMode: resolvedHeroBgMode,
-            heroBgDetectedColor: resolvedHeroBgColor,
-            heroBgCustomColor,
-            heroBgMediaRef,
-            heroMobileMediaType,
-            heroMobileMediaUrl,
-            heroMobilePosterUrl,
-            heroMobilePlaybackSpeed,
-            heroMobileBgDetectedColor: resolvedHeroMobileBgColor,
-            heroMobileBgMediaRef,
-            aboutMediaType,
-            aboutMediaUrl,
-            aboutPosterUrl,
-            aboutPlaybackSpeed,
-          })
-        );
-        setMediaFeedback("Configurações de mídia do Site salvas e publicadas com sucesso!");
-        router.refresh();
-      } else {
-        setMediaError(data.error || "Erro ao salvar mídias.");
-      }
-    } catch {
-      setMediaError("Erro de rede ao salvar configurações de mídia.");
-    } finally {
-      setIsSavingMedia(false);
-    }
-  };
 
   // Atualiza apenas os dados dos provedores de vídeo sem descartar rascunhos de outras seções
   const refreshVideoProviders = async () => {
@@ -2031,32 +1364,6 @@ export default function AdminSettingsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("horarios")}
-          className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
-            activeTab === "horarios"
-              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-              : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
-          }`}
-        >
-          <Calendar className="h-4 w-4 text-current shrink-0" />
-          <span className="truncate">Horários</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("video")}
-          className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
-            activeTab === "video"
-              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-              : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
-          }`}
-        >
-          <Video className="h-4 w-4 text-current shrink-0" />
-          <span className="truncate">Consultas Virtuais</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveTab("security")}
           className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
             activeTab === "security"
@@ -2067,111 +1374,64 @@ export default function AdminSettingsPage() {
           <ShieldCheck className="h-4 w-4 text-current shrink-0" />
           <span className="truncate">Segurança & Monitoramento</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("info")}
+          className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
+            activeTab === "info"
+              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
+              : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
+          }`}
+        >
+          <Info className="h-4 w-4 text-current shrink-0" />
+          <span className="truncate">Info</span>
+        </button>
       </div>
 
-      {/* ================= ABA 0: PERFIL & IDENTIDADE CENTRALIZADA (3 SEÇÕES INDEPENDENTES) ================= */}
+      {/* ================= ABA 0: PERFIL DO PROFISSIONAL & CONTA (ISOLADO DO SITE PÚBLICO) ================= */}
       {activeTab === "profile" && (
         <div className="space-y-6">
-          <div className="p-4 rounded-xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs text-[#404040] dark:text-[#D4D4D4] space-y-1">
-            <p className="font-bold flex items-center gap-1.5 text-[#171717] dark:text-[#F5F5F5]">
-              <UserCircle className="h-4 w-4 text-[var(--primary)]" />
-              <span>Fonte Centralizada de Perfil e Contato</span>
-            </p>
-            <p>
-              As informações abaixo alimentam a identidade institucional, o Site público e o canal de suporte aos pacientes em uma única fonte da verdade. Cada seção possui salvamento independente.
-            </p>
+          <div className="p-4 rounded-2xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#404040] dark:text-[#D4D4D4]">
+            <div className="space-y-1">
+              <p className="font-semibold flex items-center gap-1.5 text-[#171717] dark:text-[#F5F5F5]">
+                <UserCircle className="h-4 w-4 text-[var(--primary)]" />
+                <span>Perfil Profissional & Conta Administrativa</span>
+              </p>
+              <p className="text-[#525252] dark:text-[#A6A6A6] leading-relaxed">
+                Estes dados identificam sua conta de login, prontuários, relatórios PDF e o canal de suporte interno ao paciente — totalmente isolados do conteúdo público do Site.
+              </p>
+            </div>
+
+            <Link
+              href="/admin/minisite"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#1E1E1E] border border-[#E5E5E5] dark:border-[#2E2E2E] text-[#171717] dark:text-[#F5F5F5] hover:border-[var(--primary)]/50 hover:text-[var(--primary)] font-semibold transition-colors shrink-0"
+            >
+              <Globe className="h-3.5 w-3.5 text-[var(--primary)]" />
+              <span>Configurar Site Público</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
 
-          {/* SEÇÃO A — DADOS DA APLICAÇÃO */}
-          <form onSubmit={handleSaveAppSection}>
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-[var(--primary)]" />
-                  <span>Seção A — Dados da Aplicação</span>
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Identificação do consultório/aplicação e metadados de versão da plataforma.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4 text-xs">
-                {appFeedback && <Alert variant="success">{appFeedback}</Alert>}
-                {appError && <Alert variant="destructive">{appError}</Alert>}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Input
-                    label="Nome da Aplicação / Consultório *"
-                    value={clinicName}
-                    onChange={(e) => {
-                      setClinicName(e.target.value);
-                      setAppFeedback(null);
-                      setAppError(null);
-                    }}
-                    placeholder="Ex: Consultório de Psicologia & Psiquiatria"
-                    required
-                  />
-                  <Input
-                    label="Descrição Curta da Aplicação"
-                    value={tagline}
-                    onChange={(e) => {
-                      setTagline(e.target.value);
-                      setAppFeedback(null);
-                      setAppError(null);
-                    }}
-                    placeholder="Ex: Atendimento ético, acolhedor e humanizado."
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                  <div>
-                    <label className="font-semibold block text-[#404040] dark:text-[#E5E5E5] mb-2 text-xs sm:text-sm">
-                      Versão da Aplicação
-                    </label>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                      <Input
-                        value={`v${appVersion}`}
-                        disabled
-                        className="bg-[#F8F8F8] dark:bg-[#141414] font-mono text-xs cursor-not-allowed"
-                      />
-                      <Badge variant="outline" className="w-fit shrink-0 text-[11px] py-1 border-[#E5E5E5] dark:border-[#333333]">
-                        <Lock className="h-3 w-3 mr-1 text-[#737373]" />
-                        Metadado do Projeto
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1.5">
-                      Versão oficial recuperada diretamente dos metadados da instalação standalone.
-                    </p>
+          {/* SEÇÃO PRINCIPAL — DADOS DO ADMINISTRADOR / PROFISSIONAL */}
+          <form onSubmit={handleSaveProfSection}>
+            <Card className="rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] shadow-2xs dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]">
+              <CardHeader className="pb-4 border-b border-[#E5E5E5] dark:border-[#262626]">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[var(--primary)]/12 border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
+                    <User className="h-4 w-4" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <CardTitle className="text-base font-semibold">
+                      Dados do Administrador / Profissional
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Titularidade, habilitação profissional em relatórios/PDFs e telefone interno de suporte.
+                    </CardDescription>
                   </div>
                 </div>
-
-                <div className="flex justify-end pt-4 border-t border-[#E5E5E5] dark:border-[#262626]">
-                  <Button
-                    type="submit"
-                    disabled={!isAppDirty || isSavingApp}
-                    isLoading={isSavingApp}
-                    className="w-full sm:w-auto gap-2 text-xs"
-                  >
-                    {!isSavingApp && <Save className="h-4 w-4" />}
-                    <span>{isSavingApp ? "Salvando..." : "Salvar Alterações"}</span>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </form>
-
-          {/* SEÇÃO B — DADOS DO ADMINISTRADOR / PROFISSIONAL */}
-          <form onSubmit={handleSaveProfSection}>
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <User className="h-5 w-5 text-[var(--primary)]" />
-                  <span>Seção B — Dados do Administrador / Profissional</span>
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Titularidade e habilitação profissional perante os conselhos de classe.
-                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4 text-xs">
+              <CardContent className="pt-5 space-y-5 text-xs">
                 {profFeedback && <Alert variant="success">{profFeedback}</Alert>}
                 {profError && <Alert variant="destructive">{profError}</Alert>}
 
@@ -2187,24 +1447,6 @@ export default function AdminSettingsPage() {
                     placeholder="Ex: Helena de Souza Martins"
                     required
                   />
-                  <div>
-                    <Input
-                      label="Nome de Exibição Público"
-                      value={displayName}
-                      onChange={(e) => {
-                        setDisplayName(e.target.value);
-                        setProfFeedback(null);
-                        setProfError(null);
-                      }}
-                      placeholder="Ex: Dra. Helena Martins"
-                    />
-                    <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
-                      Nome social ou profissional exibido no Site público e crachás. Se vazio, utiliza o nome completo.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
                     label="Registro Profissional (CRP / CRM) *"
                     value={crpCrm}
@@ -2216,6 +1458,9 @@ export default function AdminSettingsPage() {
                     placeholder="Ex: CRP 06/184920"
                     required
                   />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
                     label="Especialidade / Título Profissional"
                     value={title}
@@ -2226,27 +1471,181 @@ export default function AdminSettingsPage() {
                     }}
                     placeholder="Ex: Psicóloga Clínica - Especialista em TCC"
                   />
+                  <div>
+                    <Input
+                      label="WhatsApp / Telefone de Suporte Interno"
+                      value={adminPhone}
+                      onChange={(e) => {
+                        setAdminPhone(e.target.value);
+                        setProfFeedback(null);
+                        setProfError(null);
+                      }}
+                      placeholder="Ex: (11) 99123-4567"
+                    />
+                    <p className="text-[11px] text-[#737373] dark:text-[#8E8E8E] mt-1">
+                      Utilizado no botão de Suporte do Portal do Paciente e recuperação de acesso — independente do WhatsApp comercial do Site.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="pt-2 border-t border-[#E5E5E5] dark:border-[#333333]">
-                  <div className="max-w-md">
-                    <label className="font-semibold block text-[#404040] dark:text-[#E5E5E5] mb-2 text-xs sm:text-sm">
-                      E-mail Administrativo de Acesso
-                    </label>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                      <Input
-                        value={adminEmail}
-                        disabled
-                        className="bg-[#F8F8F8] dark:bg-[#141414] font-mono text-xs cursor-not-allowed"
-                      />
-                      <Badge variant="outline" className="w-fit shrink-0 text-[11px] py-1 border-[#E5E5E5] dark:border-[#333333]">
+                <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#262626]">
+                  <div className="max-w-xl space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="font-semibold block text-[#404040] dark:text-[#E5E5E5] text-xs sm:text-sm">
+                        E-mail Administrativo de Acesso
+                      </label>
+                      <Badge variant="outline" className="w-fit shrink-0 text-[11px] py-0.5 border-[#E5E5E5] dark:border-[#333333]">
                         <Lock className="h-3 w-3 mr-1 text-[#737373]" />
                         Autenticação Segura
                       </Badge>
                     </div>
-                    <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1.5">
-                      Utilizado exclusivamente para login do profissional titular. A alteração de credenciais deve seguir o fluxo seguro de autenticação.
+
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <Input
+                        value={adminEmail}
+                        disabled
+                        className="bg-[#F8F8F8] dark:bg-[#121212] font-mono text-xs cursor-not-allowed flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setIsEditingAdminEmail((prev) => !prev);
+                          setAdminEmailFeedback(null);
+                          setNewAdminEmail("");
+                          setEmailConfirmPassword("");
+                          setEmailSetupCode("");
+                        }}
+                        className="h-9 text-xs shrink-0 rounded-xl"
+                      >
+                        {isEditingAdminEmail ? "Cancelar" : "Alterar E-mail"}
+                      </Button>
+                    </div>
+
+                    <p className="text-[11px] text-[#737373] dark:text-[#8E8E8E]">
+                      Utilizado exclusivamente para login do profissional titular — totalmente separado do e-mail público exibido no Site.
                     </p>
+
+                    {adminEmailFeedback && (
+                      <Alert
+                        variant={adminEmailFeedback.type === "success" ? "success" : "destructive"}
+                        className="text-xs py-2.5"
+                      >
+                        {adminEmailFeedback.message}
+                      </Alert>
+                    )}
+
+                    {isEditingAdminEmail && (
+                      <div className="p-4 rounded-xl border border-[var(--primary)]/30 bg-[#FAFAFA] dark:bg-[#141414] space-y-3.5">
+                        <div className="text-xs font-bold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-1.5">
+                          <ShieldCheck className="h-4 w-4 text-[var(--primary)] shrink-0" />
+                          <span>Alterar E-mail Administrativo de Login</span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="new-admin-email-input"
+                              className="text-[11px] font-semibold text-[#404040] dark:text-[#D4D4D4] block"
+                            >
+                              Novo E-mail Administrativo *
+                            </label>
+                            <Input
+                              id="new-admin-email-input"
+                              type="email"
+                              placeholder="Ex: dra.helena@consultorio.com.br"
+                              value={newAdminEmail}
+                              onChange={(e) => setNewAdminEmail(e.target.value)}
+                              className="h-9 text-xs"
+                              autoComplete="email"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="admin-email-confirm-password-input"
+                              className="text-[11px] font-semibold text-[#404040] dark:text-[#D4D4D4] block"
+                            >
+                              Senha Atual (para confirmar) *
+                            </label>
+                            <div className="relative">
+                              <Input
+                                id="admin-email-confirm-password-input"
+                                type={showEmailConfirmPassword ? "text" : "password"}
+                                placeholder="Digite sua senha atual"
+                                value={emailConfirmPassword}
+                                onChange={(e) => setEmailConfirmPassword(e.target.value)}
+                                className="h-9 text-xs pr-9"
+                                autoComplete="current-password"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowEmailConfirmPassword((p) => !p)}
+                                className="absolute right-2.5 top-2 text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+                                aria-label="Mostrar ou ocultar senha atual"
+                              >
+                                {showEmailConfirmPassword ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="admin-email-setup-code-input"
+                            className="text-[11px] font-semibold text-[#404040] dark:text-[#D4D4D4] block"
+                          >
+                            Código de Segurança (.env da Hostinger — ADMIN_SETUP_CODE) *
+                          </label>
+                          <div className="relative">
+                            <Input
+                              id="admin-email-setup-code-input"
+                              type={showEmailSetupCode ? "text" : "password"}
+                              placeholder="Digite o código secreto ADMIN_SETUP_CODE da hospedagem"
+                              value={emailSetupCode}
+                              onChange={(e) => setEmailSetupCode(e.target.value)}
+                              className="h-9 text-xs pr-9"
+                              autoComplete="off"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowEmailSetupCode((p) => !p)}
+                              className="absolute right-2.5 top-2 text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+                              aria-label="Mostrar ou ocultar código de segurança"
+                            >
+                              {showEmailSetupCode ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                          <span className="text-[11px] text-[#737373] dark:text-[#8E8E8E]">
+                            Sua sessão atual será atualizada automaticamente após confirmar.
+                          </span>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            onClick={handleChangeAdminEmail}
+                            isLoading={isSavingAdminEmail}
+                            disabled={isSavingAdminEmail}
+                            className="h-9 text-xs gap-1.5 shrink-0"
+                          >
+                            {!isSavingAdminEmail && <Check className="h-3.5 w-3.5" />}
+                            <span>Confirmar Novo E-mail</span>
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -2265,98 +1664,45 @@ export default function AdminSettingsPage() {
             </Card>
           </form>
 
-          {/* SEÇÃO C — CONTATOS E REDES SOCIAIS */}
-          <form onSubmit={handleSaveContactSection}>
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <MessageCircle className="h-5 w-5 text-emerald-600" />
-                  <span>Seção C — Contatos e Redes Sociais</span>
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Canais de contato compartilhados para agendamento, botões do Site e suporte ao paciente.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4 text-xs">
-                {contactFeedback && <Alert variant="success">{contactFeedback}</Alert>}
-                {contactError && <Alert variant="destructive">{contactError}</Alert>}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <Input
-                      label="Telefone / WhatsApp de Contato (com DDD) *"
-                      value={whatsappNumber}
-                      onChange={(e) => {
-                        setWhatsappNumber(e.target.value);
-                        setContactFeedback(null);
-                        setContactError(null);
-                      }}
-                      placeholder="Ex: (11) 99123-4567 ou 5511991234567"
-                      required
-                    />
-                    <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
-                      Normalizado automaticamente no formato internacional com DDI 55 para links diretos de WhatsApp.
-                    </p>
-                  </div>
+          {/* METADADOS DA INSTALAÇÃO */}
+          <Card className="rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] shadow-2xs dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]">
+            <CardHeader className="pb-4 border-b border-[#E5E5E5] dark:border-[#262626]">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[var(--primary)]/12 border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
+                  <Building2 className="h-4 w-4" />
+                </div>
+                <div className="space-y-0.5">
+                  <CardTitle className="text-base font-semibold">
+                    Informações da Instalação
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Metadados técnicos da instância dedicada. Nome fantasia, slogan, contatos públicos e mídias ficam isolados no menu Site.
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-5 text-xs">
+              <div className="max-w-md">
+                <label className="font-semibold block text-[#404040] dark:text-[#E5E5E5] mb-2 text-xs sm:text-sm">
+                  Versão da Aplicação
+                </label>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                   <Input
-                    label="Telefone Comercial Alternativo"
-                    value={phone}
-                    onChange={(e) => {
-                      setPhone(e.target.value);
-                      setContactFeedback(null);
-                      setContactError(null);
-                    }}
-                    placeholder="Ex: (11) 3214-5678"
+                    value={`v${appVersion}`}
+                    disabled
+                    className="bg-[#F8F8F8] dark:bg-[#121212] font-mono text-xs cursor-not-allowed tabular-nums"
                   />
+                  <Badge variant="outline" className="w-fit shrink-0 text-[11px] py-1 border-[#E5E5E5] dark:border-[#333333]">
+                    <Lock className="h-3 w-3 mr-1 text-[#737373]" />
+                    Metadado do Projeto
+                  </Badge>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <Input
-                      label="E-mail Público de Contato"
-                      value={email}
-                      onChange={(e) => {
-                        setEmail(e.target.value);
-                        setContactFeedback(null);
-                        setContactError(null);
-                      }}
-                      placeholder="contato@consultorio.com.br"
-                    />
-                    <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
-                      E-mail público exibido no rodapé do Site (separado do e-mail de acesso administrativo).
-                    </p>
-                  </div>
-                  <div>
-                    <Input
-                      label="Instagram"
-                      value={instagram}
-                      onChange={(e) => {
-                        setInstagram(e.target.value);
-                        setContactFeedback(null);
-                        setContactError(null);
-                      }}
-                      placeholder="@dra.helenamartins"
-                    />
-                    <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
-                      Perfil oficial para links de redes sociais na página pública do consultório.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-4 border-t border-[#E5E5E5] dark:border-[#262626]">
-                  <Button
-                    type="submit"
-                    disabled={!isContactDirty || isSavingContact}
-                    isLoading={isSavingContact}
-                    className="w-full sm:w-auto gap-2 text-xs"
-                  >
-                    {!isSavingContact && <Save className="h-4 w-4" />}
-                    <span>{isSavingContact ? "Salvando..." : "Salvar Alterações"}</span>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </form>
+                <p className="text-[11px] text-[#737373] dark:text-[#8E8E8E] mt-1.5">
+                  Versão oficial recuperada diretamente dos metadados da instalação standalone.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       )}
 
@@ -3035,655 +2381,51 @@ export default function AdminSettingsPage() {
             </CardContent>
           </Card>
 
-          {/* CARD 3: IMAGENS & ANIMAÇÕES DO SITE (HERO DESKTOP, HERO MOBILE, SOBRE MIM) */}
-          <Card className="border-[#E5E5E5] dark:border-[#2C2C2C] bg-white/80 dark:bg-[#141414] backdrop-blur-sm">
-            <CardHeader className="pb-4 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)]">
-                  <Film className="h-5 w-5" />
-                </div>
-                <div>
-                  <CardTitle className="text-base font-semibold">
-                    Imagens & Animações do Site
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Envie a mídia de cada área e o sistema reconhecerá o formato automaticamente.
-                  </CardDescription>
-                </div>
+          {/* AVISO DE REORGANIZAÇÃO: MÍDIAS DAS SEÇÕES AGORA NO MENU SITE */}
+          <div className="p-4 rounded-2xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[var(--primary)]/12 border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center shrink-0">
+                <Film className="h-4 w-4" />
               </div>
-
-              {mediaFeedback && (
-                <div className="mt-3 p-3 rounded-lg text-xs bg-[#F4F4F5] dark:bg-[#1E1E1E] border border-[#E5E5E5] dark:border-[#333333] flex items-center justify-between gap-2">
-                  <span className="text-[#171717] dark:text-[#F5F5F5] font-medium">{mediaFeedback}</span>
-                  <button
-                    type="button"
-                    aria-label="Fechar aviso de mídia"
-                    onClick={() => setMediaFeedback(null)}
-                    className="h-6 w-6 rounded-md bg-transparent hover:bg-black/10 dark:hover:bg-white/10 text-[#525252] dark:text-[#A6A6A6] flex items-center justify-center text-xs shrink-0 cursor-pointer transition-colors"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-              {mediaError && <div className="mt-3"><Alert variant="destructive">{mediaError}</Alert></div>}
-            </CardHeader>
-
-            <CardContent className="pt-6 space-y-5">
-              {/* Desktop: Hero Desktop e Hero Mobile lado a lado | Mobile: empilhados */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <MiniSiteMediaSlotCard
-                  title="Hero — Desktop"
-                  slot="hero"
-                  mediaType={heroMediaType}
-                  mediaUrl={heroMediaUrl}
-                  posterUrl={heroPosterUrl}
-                  frames={heroFrames}
-                  fps={heroFps}
-                  playbackSpeed={heroPlaybackSpeed}
-                  loop={heroLoop}
-                  autoplay={heroAutoplay}
-                  playbackMode={heroPlaybackMode}
-                  playbackDirection={heroPlaybackDirection}
-                  positioning={heroPositioning}
-                  isUploading={uploadingSlot === "hero"}
-                  onUploadFile={(file) => handleUploadSlotMedia("hero", file)}
-                  onChangePlaybackSpeed={(speed) => setHeroPlaybackSpeed(speed)}
-                  onRemoveMedia={() => handleRemoveSlotMedia("hero")}
-                />
-
-                <MiniSiteMediaSlotCard
-                  title="Hero — Mobile"
-                  slot="hero_mobile"
-                  mediaType={heroMobileMediaType}
-                  mediaUrl={heroMobileMediaUrl}
-                  posterUrl={heroMobilePosterUrl}
-                  frames={heroMobileFrames}
-                  fps={heroMobileFps}
-                  playbackSpeed={heroMobilePlaybackSpeed}
-                  loop={heroMobileLoop}
-                  autoplay={heroMobileAutoplay}
-                  playbackMode={heroMobilePlaybackMode}
-                  playbackDirection={heroMobilePlaybackDirection}
-                  positioning={heroMobilePositioning}
-                  isUploading={uploadingSlot === "hero_mobile"}
-                  onUploadFile={(file) => handleUploadSlotMedia("hero_mobile", file)}
-                  onChangePlaybackSpeed={(speed) => setHeroMobilePlaybackSpeed(speed)}
-                  onRemoveMedia={() => handleRemoveSlotMedia("hero_mobile")}
-                />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                  Imagens e Animações das Seções do Site
+                </p>
+                <p className="text-[#525252] dark:text-[#A6A6A6] leading-relaxed">
+                  As mídias de <strong>Hero — Desktop</strong>, <strong>Hero — Mobile</strong> e <strong>Sobre Mim</strong> agora ficam isoladas diretamente dentro das respectivas abas do menu <strong>Site</strong>.
+                </p>
               </div>
+            </div>
 
-              {/* Abaixo: Sobre Mim (mídia única usada em desktop e mobile) */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <MiniSiteMediaSlotCard
-                  title="Sobre Mim"
-                  slot="about"
-                  mediaType={aboutMediaType}
-                  mediaUrl={aboutMediaUrl}
-                  posterUrl={aboutPosterUrl}
-                  frames={aboutFrames}
-                  fps={aboutFps}
-                  playbackSpeed={aboutPlaybackSpeed}
-                  loop={aboutLoop}
-                  autoplay={aboutAutoplay}
-                  playbackMode={aboutPlaybackMode}
-                  playbackDirection={aboutPlaybackDirection}
-                  positioning={aboutPositioning}
-                  isUploading={uploadingSlot === "about"}
-                  onUploadFile={(file) => handleUploadSlotMedia("about", file)}
-                  onChangePlaybackSpeed={(speed) => setAboutPlaybackSpeed(speed)}
-                  onRemoveMedia={() => handleRemoveSlotMedia("about")}
-                />
-              </div>
-
-              {/* Botão único de salvamento das Mídias do Site */}
-              <div className="flex items-center justify-end pt-4 border-t border-[#E5E5E5] dark:border-[#262626]">
-                <Button
-                  type="button"
-                  onClick={handleSaveMediaSettings}
-                  disabled={!isMediaDirty || isSavingMedia || uploadingSlot !== null}
-                  isLoading={isSavingMedia}
-                  className="w-full sm:w-auto gap-2 text-xs"
-                >
-                  {!isSavingMedia && <Save className="h-4 w-4" />}
-                  <span>{isSavingMedia ? "Salvando Mídias..." : "Salvar Mídias do Site"}</span>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* ================= ABA: HORÁRIOS & DISPONIBILIDADE ================= */}
-      {activeTab === "horarios" && <HorariosSettingsSection />}
-
-      {/* ================= ABA 3: CONSULTAS VIRTUAIS ================= */}
-      {activeTab === "video" && (
-        <div className="space-y-6">
-          <div className="p-4 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/20 text-xs text-[#171717] dark:text-[#F5F5F5] space-y-1">
-            <p className="font-semibold flex items-center gap-1.5">
-              <Video className="h-4 w-4 text-[var(--primary)]" />
-              <span>Opções de Teleconsulta e Provedores de Vídeo</span>
-            </p>
-            <p>
-              O PSI oferece suporte arquitetural a 3 provedores de videoconferência. Apenas <strong>um provedor padrão ativo</strong> é selecionado por instalação. Alterar o padrão afeta novos atendimentos, preservando as consultas já agendadas com seus links originais.
-            </p>
-          </div>
-
-          {videoFeedback && <Alert variant="success">{videoFeedback}</Alert>}
-          {videoError && <Alert variant="destructive">{videoError}</Alert>}
-
-          {(() => {
-            const googleProvider = videoProviders.find((p) => p.key === "GOOGLE_MEET");
-
-            return (
-              <>
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-stretch">
-                  {/* ================= CARD 1: PSI TELECONSULTA (PEERJS) ================= */}
-                  <Card
-                    className={`flex flex-col justify-between transition-all ${
-                      activeVideoKey === "PEERJS"
-                        ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/20 bg-[var(--primary)]/10"
-                        : "border-[#E5E5E5] dark:border-[#2C2C2C]"
-                    }`}
-                  >
-                    <div className="flex-1 flex flex-col">
-                      <CardHeader className="pb-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <CardTitle className="text-base font-bold">PSI Teleconsulta</CardTitle>
-                            <Badge
-                              variant="outline"
-                              className="border-orange-500/30 text-orange-600 dark:text-orange-400 bg-orange-500/10 text-[10px] font-semibold"
-                            >
-                              Padrão PSI
-                            </Badge>
-                          </div>
-                          {activeVideoKey === "PEERJS" ? (
-                            <Badge variant="success" className="text-[10px]">
-                              Provedor Ativo
-                            </Badge>
-                          ) : isTestingPeerJs ? (
-                            <Badge variant="outline" className="text-[10px] animate-pulse">
-                              Verificando conexão...
-                            </Badge>
-                          ) : peerJsTestFeedback?.success === true ? (
-                            <Badge variant="success" className="text-[10px]">
-                              Sinalização disponível
-                            </Badge>
-                          ) : peerJsTestFeedback?.success === false ? (
-                            <Badge variant="destructive" className="text-[10px]">
-                              Sinalização indisponível
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-[10px]">
-                              Pronto para Uso
-                            </Badge>
-                          )}
-                        </div>
-                        <CardDescription className="text-xs pt-1 leading-relaxed">
-                          Videochamadas integradas diretamente ao PSI.
-                        </CardDescription>
-                      </CardHeader>
-
-                      <CardContent className="space-y-3 text-xs pt-0 flex-1 flex flex-col justify-between">
-                        <div className="space-y-3">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={handleTestPeerJs}
-                            disabled={isTestingPeerJs}
-                            className="w-full gap-2 text-xs"
-                          >
-                            <Activity className={`h-3.5 w-3.5 ${isTestingPeerJs ? "animate-spin" : ""}`} />
-                            <span>
-                              {isTestingPeerJs ? "Verificando conexão..." : "Verificar Conexão de Sinalização"}
-                            </span>
-                          </Button>
-
-                          {peerJsTestFeedback && (
-                            <Alert
-                              variant={peerJsTestFeedback.success ? "success" : "destructive"}
-                              title={peerJsTestFeedback.success ? "Sinalização Disponível" : "Sinalização Indisponível"}
-                            >
-                              <div className="text-[11px] space-y-0.5">
-                                <p>{peerJsTestFeedback.message}</p>
-                                {peerJsTestFeedback.date && (
-                                  <p className="text-[10px] opacity-75">
-                                    Verificado em: {new Date(peerJsTestFeedback.date).toLocaleString("pt-BR")}
-                                  </p>
-                                )}
-                              </div>
-                            </Alert>
-                          )}
-                        </div>
-                      </CardContent>
-                    </div>
-
-                    <div className="p-4 pt-0">
-                      <Button
-                        type="button"
-                        variant={activeVideoKey === "PEERJS" ? "primary" : "secondary"}
-                        onClick={() => {
-                          setActiveVideoKey("PEERJS");
-                          setVideoError(null);
-                          setVideoFeedback(
-                            'Provedor padrão alterado para "PSI Teleconsulta". Clique em "Salvar Alterações" para persistir.'
-                          );
-                        }}
-                        className="w-full text-xs gap-1.5"
-                      >
-                        {activeVideoKey === "PEERJS" ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Provedor Ativo</span>
-                          </>
-                        ) : (
-                          <span>Definir como Padrão</span>
-                        )}
-                      </Button>
-                    </div>
-                  </Card>
-
-                  {/* ================= CARD 2: JITSI MEET ================= */}
-                  <Card
-                    className={`flex flex-col justify-between transition-all ${
-                      activeVideoKey === "JITSI"
-                        ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/20 bg-[var(--primary)]/10"
-                        : "border-[#E5E5E5] dark:border-[#2C2C2C]"
-                    }`}
-                  >
-                    <div className="flex-1 flex flex-col">
-                      <CardHeader className="pb-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <CardTitle className="text-base font-bold">Jitsi Meet</CardTitle>
-                          {activeVideoKey === "JITSI" ? (
-                            <Badge variant="success" className="text-[10px]">
-                              Provedor Ativo
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-[10px]">
-                              Alternativa
-                            </Badge>
-                          )}
-                        </div>
-                        <CardDescription className="text-xs pt-1 leading-relaxed">
-                          Salas abertas ou servidor dedicado Jitsi.
-                        </CardDescription>
-                      </CardHeader>
-
-                      <CardContent className="space-y-3 text-xs pt-0 flex-1 flex flex-col justify-between">
-                        <div className="space-y-3">
-                          <div className="space-y-1">
-                            <label className="font-medium text-[#404040] dark:text-[#D0D0D0]">
-                              Domínio Jitsi Meet
-                            </label>
-                            <Input
-                              placeholder="meet.jit.si"
-                              value={jitsiDomain}
-                              onChange={(e) => {
-                                setJitsiDomain(e.target.value);
-                                setVideoFeedback(null);
-                                setVideoError(null);
-                              }}
-                            />
-                            <p className="text-[10px] text-[#737373] dark:text-[#A6A6A6]">
-                              Padrão público <code>meet.jit.si</code> ou servidor corporativo dedicado.
-                            </p>
-                          </div>
-
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={handleTestJitsi}
-                            disabled={isTestingJitsi || !jitsiDomain}
-                            className="w-full gap-2 text-xs"
-                          >
-                            <Activity className="h-3.5 w-3.5" />
-                            <span>{isTestingJitsi ? "Testando Jitsi..." : "Testar Servidor Jitsi"}</span>
-                          </Button>
-
-                          {jitsiTestFeedback && (
-                            <Alert
-                              variant={jitsiTestFeedback.success ? "success" : "destructive"}
-                              title={jitsiTestFeedback.success ? "Jitsi Operacional" : "Falha na Conexão Jitsi"}
-                            >
-                              <p className="text-[11px]">{jitsiTestFeedback.message}</p>
-                            </Alert>
-                          )}
-                        </div>
-                      </CardContent>
-                    </div>
-
-                    <div className="p-4 pt-0">
-                      <Button
-                        type="button"
-                        variant={activeVideoKey === "JITSI" ? "primary" : "secondary"}
-                        onClick={() => {
-                          setActiveVideoKey("JITSI");
-                          setVideoError(null);
-                          setVideoFeedback(
-                            'Provedor padrão alterado para "Jitsi Meet". Clique em "Salvar Alterações" para persistir.'
-                          );
-                        }}
-                        className="w-full text-xs gap-1.5"
-                      >
-                        {activeVideoKey === "JITSI" ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Provedor Ativo</span>
-                          </>
-                        ) : (
-                          <span>Definir como Padrão</span>
-                        )}
-                      </Button>
-                    </div>
-                  </Card>
-
-                  {/* ================= CARD 3: GOOGLE MEET ================= */}
-                  <Card
-                    className={`flex flex-col justify-between transition-all ${
-                      activeVideoKey === "GOOGLE_MEET"
-                        ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/20 bg-[var(--primary)]/10"
-                        : "border-[#E5E5E5] dark:border-[#2C2C2C]"
-                    }`}
-                  >
-                    <div className="flex-1 flex flex-col">
-                      <CardHeader className="pb-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <CardTitle className="text-base font-bold">Google Meet</CardTitle>
-                          {activeVideoKey === "GOOGLE_MEET" ? (
-                            <Badge variant="success" className="text-[10px]">
-                              Provedor Ativo
-                            </Badge>
-                          ) : googleMeetStatus === "CONNECTED" ? (
-                            <Badge variant="success" className="text-[10px]">
-                              Conectado
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-[10px]">
-                              Alternativa
-                            </Badge>
-                          )}
-                        </div>
-                        <CardDescription className="text-xs pt-1 leading-relaxed">
-                          Geração de links de reunião via Google Calendar.
-                        </CardDescription>
-                      </CardHeader>
-
-                      <CardContent className="space-y-3 text-xs pt-0 flex-1 flex flex-col justify-between">
-                        <div className="space-y-3">
-                          <div className="space-y-1">
-                            <label className="font-medium text-[#404040] dark:text-[#D0D0D0]">
-                              Client ID Google Cloud (OAuth 2.0)
-                            </label>
-                            <Input
-                              placeholder="ex: 123456789-xxxx.apps.googleusercontent.com"
-                              value={googleMeetClientId}
-                              onChange={(e) => setGoogleMeetClientId(e.target.value)}
-                            />
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="font-medium text-[#404040] dark:text-[#D0D0D0]">
-                              Client Secret Google Cloud
-                            </label>
-                            <Input
-                              type="password"
-                              placeholder={
-                                googleProvider?.config?.hasClientSecret ? "••••••••" : "Cole o Client Secret aqui"
-                              }
-                              value={googleMeetClientSecret}
-                              onChange={(e) => setGoogleMeetClientSecret(e.target.value)}
-                            />
-                            <p className="text-[10px] text-[#737373] dark:text-[#A6A6A6]">
-                              Armazenado com segurança no servidor. Nunca exposto na interface.
-                            </p>
-                          </div>
-
-                          {/* Se conectado, exibe conta e ações */}
-                          {googleMeetStatus === "CONNECTED" && googleMeetAccountEmail ? (
-                            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl space-y-2 text-xs">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                                  <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                  Conta Google Conectada
-                                </span>
-                                <Badge variant="success" className="text-[10px]">
-                                  Ativo
-                                </Badge>
-                              </div>
-                              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 break-words">
-                                <strong className="break-all">{googleMeetAccountEmail}</strong>
-                                {googleMeetConnectedAt && (
-                                  <span className="block text-[10px] opacity-75 mt-0.5">
-                                    Conectado em: {new Date(googleMeetConnectedAt).toLocaleString("pt-BR")}
-                                  </span>
-                                )}
-                              </p>
-
-                              <div className="pt-1 flex flex-col sm:flex-row gap-2">
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={handleTestGoogleMeet}
-                                  disabled={isTestingGoogleMeet}
-                                  className="flex-1 gap-1.5 text-xs"
-                                >
-                                  <Calendar className="h-3.5 w-3.5" />
-                                  <span>{isTestingGoogleMeet ? "Testando..." : "Testar Emissão"}</span>
-                                </Button>
-
-                                <Button
-                                  type="button"
-                                  variant="destructive"
-                                  size="sm"
-                                  onClick={handleDisconnectGoogle}
-                                  disabled={isDisconnectingGoogle}
-                                  className="w-full sm:w-auto gap-1.5 text-xs"
-                                >
-                                  <Unlink className="h-3.5 w-3.5" />
-                                  <span>{isDisconnectingGoogle ? "Desconectando..." : "Desconectar"}</span>
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="pt-1">
-                              <Button
-                                type="button"
-                                onClick={handleConnectGoogle}
-                                disabled={
-                                  !googleMeetClientId ||
-                                  (!googleMeetClientSecret && !googleProvider?.config?.hasClientSecret)
-                                }
-                                className="w-full gap-2 text-xs"
-                              >
-                                <Link2 className="h-3.5 w-3.5" />
-                                <span>Conectar Conta Google via OAuth</span>
-                              </Button>
-                              {(!googleMeetClientId ||
-                                (!googleMeetClientSecret && !googleProvider?.config?.hasClientSecret)) && (
-                                <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1.5 text-center">
-                                  * Preencha e salve o Client ID e Client Secret antes de autorizar.
-                                </p>
-                              )}
-                            </div>
-                          )}
-
-                          {googleMeetFeedback && (
-                            <Alert
-                              variant={googleMeetFeedback.success ? "success" : "destructive"}
-                              title={googleMeetFeedback.success ? "Integração Validada" : "Falha na Validação"}
-                            >
-                              <div className="text-[11px] space-y-1">
-                                <p>{googleMeetFeedback.message}</p>
-                                {googleMeetFeedback.meetUrl && (
-                                  <p className="text-[10px] font-mono break-all text-[var(--primary)]">
-                                    Sala gerada com sucesso: {googleMeetFeedback.meetUrl}
-                                  </p>
-                                )}
-                              </div>
-                            </Alert>
-                          )}
-                        </div>
-                      </CardContent>
-                    </div>
-
-                    <div className="p-4 pt-0">
-                      <Button
-                        type="button"
-                        variant={activeVideoKey === "GOOGLE_MEET" ? "primary" : "secondary"}
-                        onClick={() => {
-                          setActiveVideoKey("GOOGLE_MEET");
-                          setVideoError(null);
-                          setVideoFeedback(
-                            'Provedor padrão alterado para "Google Meet". Clique em "Salvar Alterações" para persistir.'
-                          );
-                        }}
-                        disabled={googleMeetStatus !== "CONNECTED"}
-                        className="w-full text-xs gap-1.5"
-                      >
-                        {activeVideoKey === "GOOGLE_MEET" ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Provedor Ativo</span>
-                          </>
-                        ) : (
-                          <span>Definir como Padrão</span>
-                        )}
-                      </Button>
-
-                      {googleMeetStatus !== "CONNECTED" && (
-                        <p className="text-[10px] text-amber-600 dark:text-amber-400 text-center pt-1.5 leading-tight">
-                          * Requer conta Google conectada via OAuth.
-                        </p>
-                      )}
-                    </div>
-                  </Card>
-                </div>
-
-                {/* ================= GUIA GOOGLE MEET (ACCORDION ABAIXO DOS 3 CARDS) ================= */}
-                <Card className="border-[#E5E5E5] dark:border-[#2C2C2C] overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setIsGoogleGuideOpen((prev) => !prev)}
-                    className="w-full flex items-center justify-between p-4 text-left hover:bg-neutral-50 dark:hover:bg-neutral-900/50 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Info className="h-4 w-4 text-[var(--primary)] shrink-0" />
-                      <span className="font-semibold text-sm text-[#171717] dark:text-[#F5F5F5]">
-                        Como configurar o Google Meet
-                      </span>
-                    </div>
-                    <ChevronDown
-                      className={`h-4 w-4 text-[#737373] transition-transform duration-200 ${
-                        isGoogleGuideOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-
-                  {isGoogleGuideOpen && (
-                    <CardContent className="pt-0 pb-4 px-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C] space-y-4 text-xs">
-                      <p className="text-[#525252] dark:text-[#A6A6A6] pt-3 leading-relaxed">
-                        Siga o passo a passo abaixo para criar as credenciais do Google Meet no console de desenvolvedor do Google:
-                      </p>
-
-                      <ol className="list-decimal list-inside space-y-2 pl-1 text-[11px] text-[#404040] dark:text-[#D0D0D0] leading-relaxed">
-                        <li>
-                          Acesse o{" "}
-                          <a
-                            href="https://console.cloud.google.com"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[var(--primary)] font-medium underline inline-flex items-center gap-0.5"
-                          >
-                            Google Cloud Console <ExternalLink className="h-3 w-3 inline" />
-                          </a>{" "}
-                          e selecione ou crie seu projeto.
-                        </li>
-                        <li>
-                          No menu lateral, navegue até <strong>APIs e Serviços &gt; Biblioteca</strong> e ative a <strong>Google Calendar API</strong>.
-                        </li>
-                        <li>
-                          Em <strong>Tela de consentimento OAuth</strong>, selecione o tipo de usuário <strong>Externo</strong> e preencha as informações básicas do seu consultório.
-                        </li>
-                        <li>
-                          Adicione o escopo <code>https://www.googleapis.com/auth/calendar.events</code> na lista de permissões solicitadas.
-                        </li>
-                        <li>
-                          Em <strong>Credenciais</strong>, clique em <strong>Criar Credenciais &gt; ID do cliente OAuth</strong>.
-                        </li>
-                        <li>
-                          Escolha o tipo de aplicativo <strong>Aplicativo da Web</strong> e atribua um nome (ex: <em>PSI Consultório</em>).
-                        </li>
-                        <li>
-                          No campo <strong>URIs de redirecionamento autorizados</strong>, adicione exatamente o endereço abaixo:
-                          <div className="mt-2 flex items-center gap-2 p-2 bg-[#F8F8F8] dark:bg-[#1E1E1E] rounded-lg border border-[#E5E5E5] dark:border-[#333333]">
-                            <code className="text-[11px] font-mono text-[var(--primary)] break-all flex-1 select-all">
-                              {googleRedirectUri}
-                            </code>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                navigator.clipboard.writeText(googleRedirectUri);
-                                setCopiedGoogleUri(true);
-                                setTimeout(() => setCopiedGoogleUri(false), 2000);
-                              }}
-                              className="shrink-0 gap-1 text-[11px] h-7 px-2"
-                            >
-                              {copiedGoogleUri ? (
-                                <>
-                                  <Check className="h-3 w-3 text-emerald-600" />
-                                  <span>Copiado!</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" />
-                                  <span>Copiar URI</span>
-                                </>
-                              )}
-                            </Button>
-                          </div>
-                        </li>
-                        <li>
-                          Copie o <strong>Client ID</strong> e o <strong>Client Secret</strong> gerados, cole-os no cartão do Google Meet acima, clique em <strong>Salvar Alterações</strong> e, em seguida, em <strong>Conectar Conta Google via OAuth</strong>.
-                        </li>
-                      </ol>
-                    </CardContent>
-                  )}
-                </Card>
-              </>
-            );
-          })()}
-
-          <div className="flex justify-end pt-2">
-            <Button
-              type="button"
-              onClick={handleSaveVideoProviders}
-              disabled={!isVideoDirty || isSavingVideo}
-              isLoading={isSavingVideo}
-              className="w-full sm:w-auto gap-2 text-xs"
+            <Link
+              href="/admin/minisite"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#1E1E1E] border border-[#E5E5E5] dark:border-[#2E2E2E] text-[#171717] dark:text-[#F5F5F5] hover:border-[var(--primary)]/50 hover:text-[var(--primary)] font-semibold transition-colors shrink-0"
             >
-              {!isSavingVideo && <Save className="h-4 w-4" />}
-              <span>{isSavingVideo ? "Salvando..." : "Salvar Alterações"}</span>
-            </Button>
+              <Globe className="h-3.5 w-3.5 text-[var(--primary)]" />
+              <span>Abrir Menu Site</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
       )}
 
-      {/* ================= ABA 4: SEGURANÇA & MONITORAMENTO ================= */}
+      {/* ================= ABA 3: SEGURANÇA & MONITORAMENTO ================= */}
+
       {activeTab === "security" && (
         <div className="space-y-6">
+          <TwoFactorSecurityCard />
+
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Monitoramento Técnico (GET)</CardTitle>
-              <CardDescription className="text-xs">
-                Endpoint seguro para verificação operacional independente via Bearer Token
-              </CardDescription>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">Monitoramento Técnico (GET)</CardTitle>
+                  <CardDescription className="text-xs mt-1">
+                    Endpoint operacional para consultar contato de suporte e saúde das integrações (pagamentos, e-mail, SMS, WhatsApp e vídeo) sem expor dados de pacientes ou agendamentos.
+                  </CardDescription>
+                </div>
+                <Badge variant="success">Pull Only (GET)</Badge>
+              </div>
             </CardHeader>
 
             <CardContent className="space-y-4 text-xs">
@@ -3692,7 +2434,9 @@ export default function AdminSettingsPage() {
                   <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
                     URL do Endpoint Operacional:
                   </span>
-                  <Badge variant="success">Pull Only (GET)</Badge>
+                  <Badge variant={hasSupportApiPassword ? "success" : "secondary"}>
+                    {hasSupportApiPassword ? "Senha da API ativa" : "Defina a senha abaixo"}
+                  </Badge>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -3718,12 +2462,274 @@ export default function AdminSettingsPage() {
                   </Button>
                 </div>
 
-                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  O painel externo independente deve enviar o cabeçalho <code>Authorization: Bearer &lt;TOKEN&gt;</code> configurado na variável <code>TECHNICAL_STATUS_BEARER_TOKEN</code>. Nenhum token é exposto nesta URL.
+                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] leading-relaxed">
+                  Envie a senha cadastrada abaixo no cabeçalho{" "}
+                  <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">Authorization: Bearer &lt;SENHA&gt;</code>{" "}
+                  ou{" "}
+                  <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">X-Technical-Password: &lt;SENHA&gt;</code>.
+                  A resposta retorna apenas contato de suporte e status de funcionamento dos gateways de pagamento, e-mail, SMS, WhatsApp e vídeo.
                 </p>
               </div>
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">Dados de Suporte e Acesso à API</CardTitle>
+                  <CardDescription className="text-xs mt-1">
+                    Salvos na tabela dedicada de suporte (<code>SupportMonitoringConfig</code>): nome, telefone e e-mail ficam legíveis para suporte, enquanto apenas a senha é criptografada. Todos os demais dados do banco permanecem criptografados em repouso (AES-256-GCM).
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="gap-1">
+                  <Lock className="h-3 w-3" />
+                  <span>Banco Criptografado</span>
+                </Badge>
+              </div>
+            </CardHeader>
+
+            <CardContent>
+              <form onSubmit={handleSaveSupportConfig} className="space-y-4">
+                {supportConfigMessage && (
+                  <Alert variant={supportConfigMessage.type === "error" ? "destructive" : "success"}>
+                    <div className="flex items-center gap-2 text-xs">
+                      {supportConfigMessage.type === "error" ? (
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      )}
+                      <span>{supportConfigMessage.text}</span>
+                    </div>
+                  </Alert>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="support-contact-name"
+                      className="block text-xs font-medium text-[#171717] dark:text-[#F5F5F5]"
+                    >
+                      Nome para Contato
+                    </label>
+                    <Input
+                      id="support-contact-name"
+                      type="text"
+                      required
+                      value={supportContactName}
+                      onChange={(e) => setSupportContactName(e.target.value)}
+                      placeholder="Ex.: Dr. Rômulo Mafra"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="support-contact-phone"
+                      className="block text-xs font-medium text-[#171717] dark:text-[#F5F5F5]"
+                    >
+                      Telefone para Contato
+                    </label>
+                    <Input
+                      id="support-contact-phone"
+                      type="tel"
+                      required
+                      value={supportContactPhone}
+                      onChange={(e) => setSupportContactPhone(e.target.value)}
+                      placeholder="Ex.: (11) 99999-9999"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="support-contact-email"
+                      className="block text-xs font-medium text-[#171717] dark:text-[#F5F5F5]"
+                    >
+                      E-mail para Contato
+                    </label>
+                    <Input
+                      id="support-contact-email"
+                      type="email"
+                      required
+                      value={supportContactEmail}
+                      onChange={(e) => setSupportContactEmail(e.target.value)}
+                      placeholder="Ex.: suporte@consultorio.com.br"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="support-api-password"
+                        className="block text-xs font-medium text-[#171717] dark:text-[#F5F5F5]"
+                      >
+                        Senha de Acesso à API
+                      </label>
+                      {hasSupportApiPassword && (
+                        <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                          Configurada (criptografada)
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Input
+                        id="support-api-password"
+                        type={showSupportApiPassword ? "text" : "password"}
+                        required={!hasSupportApiPassword}
+                        value={supportApiPassword}
+                        onChange={(e) => setSupportApiPassword(e.target.value)}
+                        placeholder={
+                          hasSupportApiPassword
+                            ? "Deixe em branco para manter ou digite nova senha"
+                            : "Defina a senha da API (mín. 6 caracteres)"
+                        }
+                        className="pr-10"
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSupportApiPassword((prev) => !prev)}
+                        aria-label={showSupportApiPassword ? "Ocultar senha" : "Mostrar senha"}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors"
+                      >
+                        {showSupportApiPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
+                  <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
+                    A senha nunca é exibida novamente após salva; basta digitar uma nova para alterá-la.
+                  </p>
+                  <Button
+                    type="submit"
+                    disabled={isSavingSupportConfig}
+                    className="gap-2 text-xs"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>
+                      {isSavingSupportConfig ? "Salvando..." : "Salvar Dados de Suporte"}
+                    </span>
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* ================= ABA 5: INFO & SOBRE O SISTEMA ================= */}
+      {activeTab === "info" && (
+        <div className="space-y-6">
+          {/* Header Principal de Apresentação */}
+          <Card className="border-[var(--primary)]/30 bg-gradient-to-br from-white via-white to-[var(--primary)]/5 dark:from-[#1A1A1A] dark:via-[#161616] dark:to-[#1A1A1A] shadow-xs">
+            <CardContent className="p-6 sm:p-8">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+                <KagendaLogo size={56} />
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h2 className="text-xl sm:text-2xl font-heading font-bold text-[#171717] dark:text-[#F5F5F5] tracking-tight">
+                      Kagenda
+                    </h2>
+                    <Badge variant="success" className="font-semibold text-xs">
+                      Versão PSI 1.0
+                    </Badge>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6] leading-relaxed">
+                    Sistema de gestão clínica dedicado para psicólogos e psiquiatras com proteção de prontuários, faturamento inteligente e teleconsultas integradas.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Dados Técnicos e Autoria */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Card className="shadow-xs">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-2">
+                  <Info className="h-4 w-4 text-[var(--primary)]" />
+                  <span>Especificações da Aplicação</span>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Identificação do sistema e versão instalada
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                <div className="p-3 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#737373] dark:text-[#8C8C8C]">Nome do Aplicativo:</span>
+                    <span className="font-bold text-[#171717] dark:text-[#F5F5F5]">Kagenda</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#737373] dark:text-[#8C8C8C]">Edição / Versão:</span>
+                    <span className="font-mono font-semibold text-[var(--primary)]">Versão PSI 1.0</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#737373] dark:text-[#8C8C8C]">Status do Ambiente:</span>
+                    <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                      Operacional (Produção)
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-[#E5E5E5] dark:border-[#262626]">
+                    <span className="text-[#737373] dark:text-[#8C8C8C]">Criado e Desenvolvido por:</span>
+                    <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">Kelvyn Khrystian</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#737373] dark:text-[#8C8C8C]">Função:</span>
+                    <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">Desenvolvedor FullStack</span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Card de Contato Direto e Suporte */}
+            <Card className="border-emerald-500/30 bg-gradient-to-br from-white via-white to-emerald-500/5 dark:from-[#141414] dark:via-[#141414] dark:to-emerald-950/20 shadow-xs flex flex-col justify-between">
+              <div>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+                    <WhatsAppIcon className="h-4 w-4" variant="original" />
+                    <span>Contato para Suporte Técnico</span>
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Atendimento e assistência técnica direta com o desenvolvedor
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 text-xs">
+                  <p className="text-[#525252] dark:text-[#C0C0C0] leading-relaxed">
+                    Para tirar dúvidas, solicitar suporte na operação do Kagenda, requisitar novas funcionalidades ou reportar eventuais instabilidades, utilize nosso canal direto via WhatsApp:
+                  </p>
+
+                  <div className="p-3 rounded-xl bg-white dark:bg-[#1E1E1E] border border-emerald-500/20 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#737373] dark:text-[#8C8C8C]">WhatsApp Suporte:</span>
+                      <span className="font-mono font-bold text-[#171717] dark:text-[#F5F5F5]">+55 (98) 99105-4292</span>
+                    </div>
+                    <div className="text-[11px] text-[#737373] dark:text-[#8C8C8C] italic">
+                      Mensagem padrão: &quot;Olá, vim do Kagenda, versão PSI, preciso de suporte&quot;
+                    </div>
+                  </div>
+                </CardContent>
+              </div>
+
+              <div className="p-6 pt-0">
+                <a
+                  href="https://wa.me/5598991054292?text=Ol%C3%A1%2C%20vim%20do%20Kagenda%2C%20vers%C3%A3o%20PSI%2C%20preciso%20de%20suporte"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-heading font-bold text-xs sm:text-sm shadow-md transition-all hover:scale-[1.01] active:scale-[0.99]"
+                >
+                  <WhatsAppIcon className="h-4.5 w-4.5" variant="white" />
+                  <span>Falar com o Suporte no WhatsApp</span>
+                </a>
+              </div>
+            </Card>
+          </div>
         </div>
       )}
     </div>

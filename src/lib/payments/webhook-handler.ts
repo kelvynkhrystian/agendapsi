@@ -75,8 +75,27 @@ export async function processPaymentWebhook(
     });
   }
 
-  // Se a cobrança ainda não tem gatewayPaymentId associado, associa agora
-  if (payment && gatewayPaymentId && !payment.gatewayPaymentId) {
+  // Se a cobrança ainda não tem gatewayPaymentId, ou recebeu o ID definitivo da transação
+  // (ex: CHAR_ do PagBank substituindo CHEC_/ORDE_, ou ID numérico do Mercado Pago substituindo Preference ID), atualiza agora
+  const shouldUpgradePagBankChargeId =
+    providerKey === "PAGBANK" &&
+    Boolean(gatewayPaymentId?.startsWith("CHAR_")) &&
+    Boolean(
+      !payment?.gatewayPaymentId ||
+        payment.gatewayPaymentId.startsWith("CHEC_") ||
+        payment.gatewayPaymentId.startsWith("ORDE_")
+    );
+
+  const shouldUpgradeMercadoPagoPaymentId =
+    providerKey === "MERCADO_PAGO" &&
+    Boolean(gatewayPaymentId && /^\d+$/.test(gatewayPaymentId)) &&
+    Boolean(!payment?.gatewayPaymentId || !/^\d+$/.test(payment.gatewayPaymentId));
+
+  if (
+    payment &&
+    gatewayPaymentId &&
+    (!payment.gatewayPaymentId || shouldUpgradePagBankChargeId || shouldUpgradeMercadoPagoPaymentId)
+  ) {
     await prisma.payment.update({
       where: { id: payment.id },
       data: {
@@ -88,10 +107,13 @@ export async function processPaymentWebhook(
 
   // 4. Atualização de status e conciliação financeira
   let updatedPayment = payment;
+  let appointmentAutoCancelled = false;
 
   if (payment && newStatus) {
     const isNowApproved = newStatus === "APPROVED";
     const isNowRefunded = newStatus === "REFUNDED";
+    const isNowCancelled = newStatus === "CANCELLED";
+    const wasUnpaidBefore = payment.status === "PENDING" || payment.status === "REJECTED";
 
     // Transição atômica
     await prisma.$transaction(async (tx) => {
@@ -148,9 +170,32 @@ export async function processPaymentWebhook(
           });
         }
       }
+
+      // Se pagamento cancelado/expirado no gateway antes de ser pago, libera o horário na agenda
+      if (isNowCancelled && wasUnpaidBefore && payment.appointmentId) {
+        const currentApt = await tx.appointment.findUnique({
+          where: { id: payment.appointmentId },
+        });
+
+        if (
+          currentApt &&
+          (currentApt.status === "PENDING_CONFIRMATION" || currentApt.status === "CONFIRMED")
+        ) {
+          await tx.appointment.update({
+            where: { id: payment.appointmentId },
+            data: {
+              status: "CANCELLED",
+              cancelledAt: new Date(),
+              cancelledBy: "SYSTEM",
+              cancellationReason: `Pagamento cancelado ou expirado no gateway (${providerKey}: ${eventType})`,
+            },
+          });
+          appointmentAutoCancelled = true;
+        }
+      }
     });
 
-    // 5. Notificação de pagamento recebido para o paciente se aprovado
+    // 5. Notificações de confirmação, cancelamento ou estorno via webhook
     if (isNowApproved && payment.patient && payment.appointment) {
       dispatchNotification({
         recipientId: payment.patient.id,
@@ -158,7 +203,7 @@ export async function processPaymentWebhook(
         eventType: "PAYMENT_APPROVED",
         relatedEntityType: "APPOINTMENT",
         relatedEntityId: payment.appointment.id,
-        targetUrl: "/paciente",
+        targetUrl: "/paciente/financeiro",
         vars: {
           patientName: payment.patient.fullName,
           valueCents: payment.amountCents,
@@ -166,6 +211,58 @@ export async function processPaymentWebhook(
         },
         idempotencyKey: `pay-approved-${payment.id}`,
       }).catch((e) => console.warn("[Webhook] Falha ao enviar notificação de pagamento:", e));
+    } else if (isNowCancelled && appointmentAutoCancelled && payment.patient && payment.appointment) {
+      dispatchNotification({
+        recipientId: payment.patient.id,
+        recipientRole: "PATIENT",
+        eventType: "APPOINTMENT_CANCELLED",
+        relatedEntityType: "APPOINTMENT",
+        relatedEntityId: payment.appointment.id,
+        targetUrl: "/paciente/financeiro",
+        vars: {
+          patientName: payment.patient.fullName,
+          serviceName: payment.appointment.service.name,
+          date: payment.appointment.startAt,
+          time: payment.appointment.startAt,
+        },
+        idempotencyKey: `pay-cancelled-patient-${payment.id}`,
+      }).catch((e) => console.warn("[Webhook] Falha ao notificar cancelamento ao paciente:", e));
+
+      prisma.adminAccount
+        .findFirst()
+        .then((admin) => {
+          if (!admin || !payment.appointment || !payment.patient) return;
+          return dispatchNotification({
+            recipientId: admin.id,
+            recipientRole: "ADMIN",
+            eventType: "ADMIN_APPOINTMENT_CANCELLED",
+            relatedEntityType: "APPOINTMENT",
+            relatedEntityId: payment.appointment.id,
+            targetUrl: "/admin/agenda",
+            vars: {
+              patientName: payment.patient.fullName,
+              serviceName: payment.appointment.service.name,
+              date: payment.appointment.startAt,
+              time: payment.appointment.startAt,
+            },
+            idempotencyKey: `pay-cancelled-admin-${payment.id}`,
+          });
+        })
+        .catch((e) => console.warn("[Webhook] Falha ao notificar cancelamento ao admin:", e));
+    } else if (isNowRefunded && payment.patient) {
+      dispatchNotification({
+        recipientId: payment.patient.id,
+        recipientRole: "PATIENT",
+        eventType: "PAYMENT_REFUNDED",
+        relatedEntityType: "Payment",
+        relatedEntityId: payment.id,
+        targetUrl: "/paciente/financeiro",
+        vars: {
+          patientName: payment.patient.fullName,
+          valueCents: payment.amountCents,
+        },
+        idempotencyKey: `pay-refunded-${payment.id}`,
+      }).catch((e) => console.warn("[Webhook] Falha ao notificar estorno ao paciente:", e));
     }
   }
 

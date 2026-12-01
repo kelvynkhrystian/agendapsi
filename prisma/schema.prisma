@@ -42,6 +42,8 @@ enum PaymentMethod {
   MERCADO_PAGO
   ASAAS
   PAGBANK
+  INFINITEPAY
+  PIX_DIRECT
   PIX
   CREDIT_CARD
 }
@@ -85,36 +87,40 @@ enum NotificationType {
 }
 
 model AdminAccount {
-  id                 String     @id @default(cuid())
-  name               String
-  email              String     @unique
-  passwordHash       String
-  phone              String
-  crpCrm             String?
-  mustChangePassword Boolean    @default(false)
-  failedLogins       Int        @default(0)
-  lockedUntil        DateTime?
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
+  id                     String     @id @default(cuid())
+  name                   String     @db.Text
+  email                  String     @unique @db.VarChar(512)
+  passwordHash           String     @db.Text
+  phone                  String     @db.Text
+  crpCrm                 String?    @db.Text
+  mustChangePassword     Boolean    @default(false)
+  twoFactorEnabled       Boolean    @default(false)
+  twoFactorSecret        String?    @db.Text
+  twoFactorRecoveryCodes String?    @db.Text
+  twoFactorEnabledAt     DateTime?
+  failedLogins           Int        @default(0)
+  lockedUntil            DateTime?
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
 
-  sessions           Session[]
+  sessions               Session[]
 }
 
 model Patient {
   id                 String     @id @default(cuid())
-  fullName           String
-  email              String     @unique
-  passwordHash       String?
+  fullName           String     @db.Text
+  email              String     @unique @db.VarChar(512)
+  passwordHash       String?    @db.Text
   mustChangePassword Boolean    @default(false)
   failedLogins       Int        @default(0)
   lockedUntil        DateTime?
-  phone              String
-  cpf                String?
+  phone              String     @db.Text
+  cpf                String?    @db.Text
   birthDate          DateTime?
   isMinor            Boolean    @default(false)
-  gender             String?
-  address            String?
-  emergencyContact   String?
+  gender             String?    @db.Text
+  address            String?    @db.Text
+  emergencyContact   String?    @db.Text
   smsOptIn           Boolean    @default(false)
   smsOptInAt         DateTime?
   isActive           Boolean    @default(true)
@@ -140,11 +146,11 @@ model Guardian {
   id           String   @id @default(cuid())
   patientId    String
   patient      Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  fullName     String
-  cpf          String
-  phone        String
-  email        String
-  relationship String
+  fullName     String   @db.Text
+  cpf          String   @db.Text
+  phone        String   @db.Text
+  email        String   @db.Text
+  relationship String   @db.Text
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -153,12 +159,12 @@ model PatientProfileChangeRequest {
   id         String    @id @default(cuid())
   patientId  String
   patient    Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  field      String
-  oldValue   String?
-  newValue   String
-  status     String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  field      String    @db.VarChar(255)
+  oldValue   String?   @db.Text
+  newValue   String    @db.Text
+  status     String    @default("PENDING") @db.VarChar(255) // PENDING, APPROVED, REJECTED
   reviewedAt DateTime?
-  reviewedBy String?
+  reviewedBy String?   @db.Text
   createdAt  DateTime  @default(now())
 }
 
@@ -166,12 +172,12 @@ model PatientEmailChangeToken {
   id        String    @id @default(cuid())
   patientId String
   patient   Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  oldEmail  String
-  newEmail  String
-  tokenHash String    @unique
+  oldEmail  String    @db.Text
+  newEmail  String    @db.Text
+  tokenHash String    @unique @db.VarChar(512)
   expiresAt DateTime
   usedAt    DateTime?
-  ipAddress String?
+  ipAddress String?   @db.Text
   createdAt DateTime  @default(now())
 
   @@index([patientId])
@@ -180,12 +186,12 @@ model PatientEmailChangeToken {
 
 model PasswordResetToken {
   id        String    @id @default(cuid())
-  email     String
-  tokenHash String    @unique
+  email     String    @db.VarChar(512)
+  tokenHash String    @unique @db.VarChar(512)
   role      Role      @default(PATIENT)
   expiresAt DateTime
   usedAt    DateTime?
-  ipAddress String?
+  ipAddress String?   @db.Text
   createdAt DateTime  @default(now())
 
   @@index([email])
@@ -196,22 +202,22 @@ model ConsentAcceptance {
   id            String   @id @default(cuid())
   patientId     String
   patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  policyType    String
-  policyVersion String
-  ipAddress     String?
-  userAgent     String?
-  context       String?
+  policyType    String   @db.VarChar(255)
+  policyVersion String   @db.VarChar(255)
+  ipAddress     String?  @db.Text
+  userAgent     String?  @db.Text
+  context       String?  @db.Text
   acceptedAt    DateTime @default(now())
 }
 
 model Session {
   id        String   @id @default(cuid())
-  token     String   @unique
+  token     String   @unique @db.VarChar(512)
   userId    String
   userRole  Role
   expiresAt DateTime
-  ipAddress String?
-  userAgent String?
+  ipAddress String?  @db.Text
+  userAgent String?  @db.Text
   createdAt DateTime @default(now())
 
   adminAccount AdminAccount? @relation(fields: [userId], references: [id], onDelete: Cascade, map: "Session_admin_fk")
@@ -222,7 +228,7 @@ model Session {
 
 model Service {
   id                     String             @id @default(cuid())
-  name                   String
+  name                   String             @db.Text
   description            String?            @db.Text
   priceCents             Int                @default(0)
   isFree                 Boolean            @default(false)
@@ -242,8 +248,8 @@ model Service {
 model WeeklyAvailability {
   id        String   @id @default(cuid())
   dayOfWeek Int      // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
-  startTime String   // "08:00"
-  endTime   String   // "18:00"
+  startTime String   @db.Text // "08:00"
+  endTime   String   @db.Text // "18:00"
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -253,10 +259,10 @@ model AvailabilityException {
   id                 String    @id @default(cuid())
   date               DateTime
   endDate            DateTime?
-  startTime          String?
-  endTime            String?
+  startTime          String?   @db.Text
+  endTime            String?   @db.Text
   isBlocked          Boolean   @default(true)
-  reason             String?
+  reason             String?   @db.Text
   isYearlyRecurring  Boolean   @default(false)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -277,11 +283,11 @@ model Appointment {
   isAdminOverride    Boolean           @default(false)
   cancellationReason String?           @db.Text
   cancelledAt        DateTime?
-  cancelledBy        String?
+  cancelledBy        String?           @db.Text
   isLateCancellation Boolean           @default(false)
   noShowRecordedAt   DateTime?
   noShowHandled      Boolean           @default(false)
-  meetingUrlSnapshot String?
+  meetingUrlSnapshot String?           @db.Text
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
@@ -296,7 +302,7 @@ model Appointment {
 
 model AppointmentHold {
   id           String              @id @default(cuid())
-  holdToken    String              @unique
+  holdToken    String              @unique @db.VarChar(512)
   patientId    String?
   patient      Patient?            @relation(fields: [patientId], references: [id], onDelete: Cascade)
   serviceId    String
@@ -306,8 +312,8 @@ model AppointmentHold {
   startAt      DateTime
   endAt        DateTime
   expiresAt    DateTime
-  ownerSession String?
-  reason       String?             // BOOKING_DRAFT, PACKAGE_PROPOSAL
+  ownerSession String?             @db.VarChar(255)
+  reason       String?             @db.VarChar(255) // BOOKING_DRAFT, PACKAGE_PROPOSAL
   createdAt    DateTime            @default(now())
 
   @@index([expiresAt])
@@ -318,7 +324,7 @@ model AppointmentPackage {
   id              String                  @id @default(cuid())
   patientId       String
   patient         Patient                 @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  title           String
+  title           String                  @db.Text
   description     String?                 @db.Text
   totalPriceCents Int                     @default(0)
   status          PackageAcceptanceStatus @default(PROPOSED)
@@ -345,17 +351,17 @@ model Payment {
   status             PaymentStatus  @default(PENDING)
   method             PaymentMethod  @default(ONLINE_SIMULATED)
   isSimulated        Boolean        @default(true)
-  gatewayProvider    String?
-  gatewayPaymentId   String?
-  gatewayStatus      String?
+  gatewayProvider    String?        @db.VarChar(255)
+  gatewayPaymentId   String?        @db.VarChar(512)
+  gatewayStatus      String?        @db.Text
   pixQrCode          String?        @db.Text
   pixQrCodeBase64    String?        @db.Text
   checkoutUrl        String?        @db.Text
   metadataJson       String?        @db.Text
-  externalReference  String?
-  idempotencyKey     String?        @unique
+  externalReference  String?        @db.Text
+  idempotencyKey     String?        @unique @db.VarChar(512)
   confirmedAt        DateTime?
-  confirmedBy        String?
+  confirmedBy        String?        @db.Text
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
 
@@ -373,7 +379,7 @@ model PaymentAttempt {
   paymentId   String
   payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   amountCents Int
-  rawStatus   String
+  rawStatus   String   @db.Text
   rawResponse String?  @db.Text
   createdAt   DateTime @default(now())
 }
@@ -383,26 +389,26 @@ model Refund {
   paymentId       String
   payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   amountCents     Int
-  reason          String?
-  gatewayRefundId String?
-  gatewayStatus   String?
+  reason          String?  @db.Text
+  gatewayRefundId String?  @db.Text
+  gatewayStatus   String?  @db.Text
   refundedAt      DateTime @default(now())
-  refundedBy      String
+  refundedBy      String   @db.Text
 }
 
 model GatewayConfiguration {
   id                     String    @id @default(cuid())
   slotNumber             Int       @unique
-  providerKey            String    @unique
-  name                   String
+  providerKey            String    @unique @db.VarChar(255)
+  name                   String    @db.Text
   isEnabled              Boolean   @default(false)
   isSandbox              Boolean   @default(true)
   isDefault              Boolean   @default(false)
-  environment            String    @default("SANDBOX")
+  environment            String    @default("SANDBOX") @db.VarChar(255)
   configDataEncrypted    String?   @db.Text
-  webhookUrl             String?
+  webhookUrl             String?   @db.Text
   webhookSecretEncrypted String?   @db.Text
-  healthStatus           String    @default("NOT_CONFIGURED")
+  healthStatus           String    @default("NOT_CONFIGURED") @db.VarChar(255)
   healthMessage          String?   @db.Text
   lastCheckedAt          DateTime?
   lastTestedAt           DateTime?
@@ -414,12 +420,12 @@ model GatewayConfiguration {
 
 model PaymentWebhookEvent {
   id              String   @id @default(cuid())
-  provider        String
-  eventId         String
-  eventType       String
+  provider        String   @db.VarChar(255)
+  eventId         String   @db.VarChar(255)
+  eventType       String   @db.Text
   paymentId       String?
   payloadJson     String   @db.Text
-  processedStatus String   @default("PROCESSED")
+  processedStatus String   @default("PROCESSED") @db.VarChar(255)
   errorMessage    String?  @db.Text
   receivedAt      DateTime @default(now())
 
@@ -430,7 +436,7 @@ model PaymentWebhookEvent {
 
 model AnamnesisTemplate {
   id          String   @id @default(cuid())
-  title       String
+  title       String   @db.Text
   description String?  @db.Text
   version     Int      @default(1)
   fieldsJson  String   @db.Text
@@ -484,21 +490,21 @@ model ClinicalRecordRevision {
   contentSnapshot    String         @db.MediumText
   moodRatingSnapshot Int?
   revisedAt          DateTime       @default(now())
-  revisedBy          String
+  revisedBy          String         @db.Text
 }
 
 model StoredFile {
   id               String            @id @default(cuid())
-  title            String?
-  originalName     String
+  title            String?           @db.Text
+  originalName     String            @db.Text
   description      String?           @db.Text
-  storedFileName   String            @unique
-  mimeType         String
+  storedFileName   String            @unique @db.VarChar(512)
+  mimeType         String            @db.Text
   sizeBytes        Int
-  category         String            // CLINICAL_NOTE_EXPORT, PATIENT_DOCUMENT, SYSTEM_BACKUP
+  category         String            @db.VarChar(255) // CLINICAL_NOTE_EXPORT, PATIENT_DOCUMENT, SYSTEM_BACKUP
   clinicalRecordId String?
   clinicalRecord   ClinicalRecord?   @relation(fields: [clinicalRecordId], references: [id], onDelete: SetNull)
-  uploadedBy       String
+  uploadedBy       String            @db.Text
   createdAt        DateTime          @default(now())
 
   shares           StoredFileShare[]
@@ -522,11 +528,11 @@ model VideoMeeting {
   id              String      @id @default(cuid())
   appointmentId   String      @unique
   appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
-  provider        String      @default("JITSI")
-  roomName        String      @unique
-  psiEntryToken   String      @unique
+  provider        String      @default("JITSI") @db.VarChar(255)
+  roomName        String      @unique @db.VarChar(512)
+  psiEntryToken   String      @unique @db.VarChar(512)
   conferenceUrl   String?     @db.Text
-  calendarEventId String?
+  calendarEventId String?     @db.Text
   createdAt       DateTime    @default(now())
 }
 
@@ -534,7 +540,7 @@ model NotificationTemplate {
   id           String              @id @default(cuid())
   type         NotificationType
   channel      NotificationChannel
-  subject      String?
+  subject      String?             @db.Text
   bodyTemplate String              @db.Text
   isActive     Boolean             @default(true)
   updatedAt    DateTime            @updatedAt
@@ -544,28 +550,28 @@ model NotificationTemplate {
 
 model NotificationDelivery {
   id                    String              @id @default(cuid())
-  recipient             String
+  recipient             String              @db.Text
   channel               NotificationChannel
   templateType          NotificationType
-  status                String              // DELIVERED, ACCEPTED, FAILED, SIMULATED, QUEUED, PROCESSING, WHATSAPP_OPENED, UNKNOWN
+  status                String              @db.VarChar(255) // DELIVERED, ACCEPTED, FAILED, SIMULATED, QUEUED, PROCESSING, WHATSAPP_OPENED, UNKNOWN
   simulated             Boolean             @default(true)
   errorDetails          String?             @db.Text
-  idempotencyKey        String?             @unique
+  idempotencyKey        String?             @unique @db.VarChar(512)
   sentAt                DateTime            @default(now())
 
   // Metadados estendidos de auditoria e monitoramento (Phase 2/2)
-  messageType           String?             // APPOINTMENT_REMINDER, APPOINTMENT_CONFIRMED, PASSWORD_RESET, etc.
-  recipientReference    String?             // ID do paciente ou usuário
-  maskedRecipient       String?             // Destinatário ofuscado para LGPD (ex: c***@email.com)
-  subjectOrCategory     String?             // Assunto ou categoria da mensagem
-  provider              String?             @default("SYSTEM") // SMTP, WHATSAPP_API, WA_ME, SYSTEM
-  providerMessageId     String?             // Message-ID retornado pelo provedor para correlação
+  messageType           String?             @db.Text // APPOINTMENT_REMINDER, APPOINTMENT_CONFIRMED, PASSWORD_RESET, etc.
+  recipientReference    String?             @db.Text // ID do paciente ou usuário
+  maskedRecipient       String?             @db.Text // Destinatário ofuscado para LGPD (ex: c***@email.com)
+  subjectOrCategory     String?             @db.Text // Assunto ou categoria da mensagem
+  provider              String?             @default("SYSTEM") @db.VarChar(255) // SMTP, WHATSAPP_API, WA_ME, SYSTEM
+  providerMessageId     String?             @db.Text // Message-ID retornado pelo provedor para correlação
   attemptCount          Int                 @default(1)
   attemptedAt           DateTime?           // Data/hora da última tentativa
   acceptedAt            DateTime?           // Data/hora da aceitação pelo servidor/provedor
   deliveredAt           DateTime?           // Data/hora da confirmação de entrega via webhook
   failedAt              DateTime?           // Data/hora da falha
-  errorCode             String?             // Código técnico do erro
+  errorCode             String?             @db.Text // Código técnico do erro
   sanitizedErrorMessage String?             @db.Text // Detalhe higienizado do erro (sem senhas/tokens)
   relatedAppointmentId  String?             // ID da consulta relacionada, se aplicável
   metadataJson          String?             @db.Text // Carga serializada para reenvio e diagnóstico
@@ -581,84 +587,84 @@ model NotificationDelivery {
 
 model SiteSettings {
   id             String   @id @default("default")
-  clinicName     String   @default("Consultório de Psicologia & Psiquiatria")
-  tagline        String   @default("Atendimento ético, acolhedor e humanizado.")
+  clinicName     String   @default("Consultório de Psicologia & Psiquiatria") @db.VarChar(512)
+  tagline        String   @default("Atendimento ético, acolhedor e humanizado.") @db.VarChar(512)
   aboutText      String   @db.Text
-  heroTitle      String   @default("Cuidando da sua saúde mental com excelência")
-  heroSubtitle   String   @default("Agende sua consulta presencial ou online com praticidade e total sigilo.")
-  logoUrl           String?
-  logoHorizontalUrl String?
-  faviconUrl        String?
-  themeName         String   @default("VERDE")
-  primaryColor      String   @default("#0d9488")
-  secondaryColor    String   @default("#0f766e")
-  accentColor       String?  @default("#f59e0b")
-  buttonColor       String?  @default("#0d9488")
-  backgroundColor   String?  @default("#f8fafc")
-  textColor         String?  @default("#0f172a")
-  address        String?
-  phone          String?
-  whatsappNumber String?
-  email          String?
-  instagram      String?
+  heroTitle      String   @default("Cuidando da sua saúde mental com excelência") @db.VarChar(512)
+  heroSubtitle   String   @default("Agende sua consulta presencial ou online com praticidade e total sigilo.") @db.VarChar(512)
+  logoUrl           String?  @db.Text
+  logoHorizontalUrl String?  @db.Text
+  faviconUrl        String?  @db.Text
+  themeName         String   @default("VERDE") @db.VarChar(255)
+  primaryColor      String   @default("#0d9488") @db.VarChar(255)
+  secondaryColor    String   @default("#0f766e") @db.VarChar(255)
+  accentColor       String?  @default("#f59e0b") @db.VarChar(255)
+  buttonColor       String?  @default("#0d9488") @db.VarChar(255)
+  backgroundColor   String?  @default("#f8fafc") @db.VarChar(255)
+  textColor         String?  @default("#0f172a") @db.VarChar(255)
+  address        String?  @db.Text
+  phone          String?  @db.Text
+  whatsappNumber String?  @db.Text
+  email          String?  @db.Text
+  instagram      String?  @db.Text
   customHtml     String?  @db.Text // [DEPRECATED] Mantido no banco para migração segura sem perda de dados legados; funcionalidade descontinuada
 
   // Minisite Media Slots (Desktop Hero, Mobile Hero & Shared About)
-  heroMediaType          String   @default("IMAGE") // IMAGE, FRAME_ANIMATION, VIDEO
+  heroMediaType          String   @default("IMAGE") @db.VarChar(255) // IMAGE, FRAME_ANIMATION, VIDEO
   heroMediaUrl           String?  @db.Text
   heroPosterUrl          String?  @db.Text
   heroFps                Int      @default(24)
   heroPlaybackSpeed      Float    @default(1) // 0.5, 1, 2
   heroLoop               Boolean  @default(true)
   heroAutoplay           Boolean  @default(true)
-  heroPlaybackMode       String   @default("AUTOMATIC") // AUTOMATIC, SCROLL
-  heroPlaybackDirection  String   @default("FORWARD") // FORWARD, ALTERNATE
-  heroPositioning        String   @default("center") // center, cover, contain, top, bottom
+  heroPlaybackMode       String   @default("AUTOMATIC") @db.VarChar(255) // AUTOMATIC, SCROLL
+  heroPlaybackDirection  String   @default("FORWARD") @db.VarChar(255) // FORWARD, ALTERNATE
+  heroPositioning        String   @default("center") @db.VarChar(255) // center, cover, contain, top, bottom
   heroFrameCount         Int      @default(0)
   heroFramesJson         String?  @db.MediumText
-  heroBgMode             String   @default("AUTO") // AUTO, MANUAL
-  heroBgDetectedColor    String?
-  heroBgCustomColor      String?
-  heroBgStatus           String   @default("IDLE") // IDLE, SUCCESS, FAILED, FALLBACK
+  heroBgMode             String   @default("AUTO") @db.VarChar(255) // AUTO, MANUAL
+  heroBgDetectedColor    String?  @db.Text
+  heroBgCustomColor      String?  @db.Text
+  heroBgStatus           String   @default("IDLE") @db.VarChar(255) // IDLE, SUCCESS, FAILED, FALLBACK
   heroBgMediaRef         String?  @db.Text
 
-  heroMobileMediaType         String   @default("IMAGE") // IMAGE, FRAME_ANIMATION, VIDEO
+  heroMobileMediaType         String   @default("IMAGE") @db.VarChar(255) // IMAGE, FRAME_ANIMATION, VIDEO
   heroMobileMediaUrl          String?  @db.Text
   heroMobilePosterUrl         String?  @db.Text
   heroMobileFps               Int      @default(24)
   heroMobilePlaybackSpeed     Float    @default(1) // 0.5, 1, 2
   heroMobileLoop              Boolean  @default(true)
   heroMobileAutoplay          Boolean  @default(true)
-  heroMobilePlaybackMode      String   @default("AUTOMATIC") // AUTOMATIC, SCROLL
-  heroMobilePlaybackDirection String   @default("FORWARD") // FORWARD, ALTERNATE
-  heroMobilePositioning       String   @default("center") // center, cover, contain, top, bottom
+  heroMobilePlaybackMode      String   @default("AUTOMATIC") @db.VarChar(255) // AUTOMATIC, SCROLL
+  heroMobilePlaybackDirection String   @default("FORWARD") @db.VarChar(255) // FORWARD, ALTERNATE
+  heroMobilePositioning       String   @default("center") @db.VarChar(255) // center, cover, contain, top, bottom
   heroMobileFrameCount        Int      @default(0)
   heroMobileFramesJson        String?  @db.MediumText
-  heroMobileBgDetectedColor   String?
-  heroMobileBgStatus          String   @default("IDLE") // IDLE, SUCCESS, FAILED, FALLBACK
+  heroMobileBgDetectedColor   String?  @db.Text
+  heroMobileBgStatus          String   @default("IDLE") @db.VarChar(255) // IDLE, SUCCESS, FAILED, FALLBACK
   heroMobileBgMediaRef        String?  @db.Text
 
-  aboutMediaType         String   @default("IMAGE") // IMAGE, FRAME_ANIMATION, VIDEO
+  aboutMediaType         String   @default("IMAGE") @db.VarChar(255) // IMAGE, FRAME_ANIMATION, VIDEO
   aboutMediaUrl          String?  @db.Text
   aboutPosterUrl         String?  @db.Text
   aboutFps               Int      @default(24)
   aboutPlaybackSpeed     Float    @default(1) // 0.5, 1, 2
   aboutLoop              Boolean  @default(true)
   aboutAutoplay          Boolean  @default(true)
-  aboutPlaybackMode      String   @default("AUTOMATIC") // AUTOMATIC, SCROLL
-  aboutPlaybackDirection String   @default("FORWARD") // FORWARD, ALTERNATE
-  aboutPositioning       String   @default("center") // center, cover, contain, top, bottom
+  aboutPlaybackMode      String   @default("AUTOMATIC") @db.VarChar(255) // AUTOMATIC, SCROLL
+  aboutPlaybackDirection String   @default("FORWARD") @db.VarChar(255) // FORWARD, ALTERNATE
+  aboutPositioning       String   @default("center") @db.VarChar(255) // center, cover, contain, top, bottom
   aboutFrameCount        Int      @default(0)
   aboutFramesJson        String?  @db.MediumText
 
   // Minisite Phase 4/5: Icons, Location & WhatsApp
   benefitsJson           String?  @db.MediumText // Array JSON dos benefícios do Hero: [{ id, icon, customIconUrl, title, subtitle, isVisible, order }]
-  addressNumber          String?
-  addressComplement      String?
-  addressNeighborhood    String?
-  addressCity            String?
-  addressState           String?
-  addressPostalCode      String?
+  addressNumber          String?  @db.Text
+  addressComplement      String?  @db.Text
+  addressNeighborhood    String?  @db.Text
+  addressCity            String?  @db.Text
+  addressState           String?  @db.Text
+  addressPostalCode      String?  @db.Text
   googleMapsUrl          String?  @db.Text
   googleMapsEmbedUrl     String?  @db.Text
   showLocation           Boolean  @default(true) // Permite profissionais 100% online ocultarem o bloco físico
@@ -671,118 +677,138 @@ model SiteSettings {
 
 model ProfessionalProfile {
   id          String   @id @default("default")
-  fullName    String   @default("Dr(a). Profissional PSI")
-  displayName String?
-  title       String   @default("Psicólogo(a) Clínico(a)")
-  crpCrm      String   @default("CRP 06/123456")
+  fullName    String   @default("Dr(a). Profissional PSI") @db.VarChar(512)
+  displayName String?  @db.Text
+  title       String   @default("Psicólogo(a) Clínico(a)") @db.VarChar(512)
+  crpCrm      String   @default("CRP 06/123456") @db.VarChar(512)
   bio         String   @db.Text
-  avatarUrl   String?
+  avatarUrl   String?  @db.Text
   updatedAt   DateTime @updatedAt
 }
 
 model LegalPage {
   id          String    @id // "privacy", "terms", "cookies", "lgpd", "ethics"
-  title       String
+  title       String    @db.Text
   description String?   @db.Text
   contentHtml String    @db.MediumText
-  version     String    @default("1.0")
+  version     String    @default("1.0") @db.VarChar(255)
   isPublished Boolean   @default(true)
   publishedAt DateTime?
   updatedAt   DateTime  @updatedAt
 }
 
 model SystemSettings {
-  id                           String   @id @default("default")
-  timezone                     String   @default("America/Sao_Paulo")
-  minBookingNoticeHours        Int      @default(24)
-  maxBookingHorizonDays        Int      @default(30)
-  holdExpiryMinutes            Int      @default(60)
-  defaultCancellationNoticeDays Int      @default(3)
+  id                           String             @id @default("default")
+  timezone                     String             @default("America/Sao_Paulo") @db.VarChar(255)
+  minBookingNoticeHours        Int                @default(24)
+  maxBookingHorizonDays        Int                @default(30)
+  holdExpiryMinutes            Int                @default(60)
+  defaultCancellationNoticeDays Int               @default(3)
   allowPatientReschedule       Boolean            @default(true)
   defaultBufferMinutes         Int                @default(10)
   defaultModality              Modality           @default(BOTH)
   defaultConfirmationPolicy    ConfirmationPolicy @default(AUTOMATIC)
-  activeVideoProvider          String             @default("PEERJS")
-  jitsiDomain                  String   @default("meet.jit.si")
-  enableOnlinePayment          Boolean  @default(true)
-  enableInPersonPayment        Boolean  @default(true)
-  enableWhatsAppPayment        Boolean  @default(true)
-  smtpHost                     String?
+  activeVideoProvider          String             @default("PEERJS") @db.VarChar(255)
+  jitsiDomain                  String             @default("meet.jit.si") @db.VarChar(255)
+  enableOnlinePayment          Boolean            @default(true)
+  enableInPersonPayment        Boolean            @default(true)
+  enableWhatsAppPayment        Boolean            @default(true)
+  smtpHost                     String?            @db.Text
   smtpPort                     Int?
-  smtpUser                     String?
-  smtpPass                     String?  @db.Text
-  smtpFrom                     String?
-  smtpEnabled                  Boolean  @default(false)
-  smtpEncryption               String   @default("TLS")
-  smtpSenderName               String?
-  emailMode                    String   @default("DEFAULT") // DEFAULT, CUSTOM
-  smtpReplyTo                  String?
-  emailHealthStatus            String   @default("NOT_CONFIGURED")
-  emailHealthMessage           String?  @db.Text
+  smtpUser                     String?            @db.Text
+  smtpPass                     String?            @db.Text
+  smtpFrom                     String?            @db.Text
+  smtpEnabled                  Boolean            @default(false)
+  smtpEncryption               String             @default("TLS") @db.VarChar(255)
+  smtpSenderName               String?            @db.Text
+  emailMode                    String             @default("DEFAULT") @db.VarChar(255) // DEFAULT, CUSTOM
+  smtpReplyTo                  String?            @db.Text
+  emailHealthStatus            String             @default("NOT_CONFIGURED") @db.VarChar(255)
+  emailHealthMessage           String?            @db.Text
   emailLastCheckedAt           DateTime?
   emailLastTestedAt            DateTime?
-  emailDisabledRecoveryStrategy String  @default("ADMIN_ASSISTED") // ADMIN_ASSISTED, SMS
-  smsEnabled                   Boolean  @default(false)
-  smsProvider                  String   @default("TEXTBEE")
-  textbeeHostingMode           String   @default("CLOUD") // CLOUD, SELF_HOSTED
-  textbeeApiUrl                String?
-  textbeeApiKey                String?  @db.Text
-  textbeeDeviceId              String?
-  smsHealthStatus              String   @default("NOT_CONFIGURED")
-  smsHealthMessage             String?  @db.Text
+  emailDisabledRecoveryStrategy String            @default("ADMIN_ASSISTED") @db.VarChar(255) // ADMIN_ASSISTED, SMS
+  smsEnabled                   Boolean            @default(false)
+  smsProvider                  String             @default("TEXTBEE") @db.VarChar(255)
+  textbeeHostingMode           String             @default("CLOUD") @db.VarChar(255) // CLOUD, SELF_HOSTED
+  textbeeApiUrl                String?            @db.Text
+  textbeeApiKey                String?            @db.Text
+  textbeeDeviceId              String?            @db.Text
+  smsHealthStatus              String             @default("NOT_CONFIGURED") @db.VarChar(255)
+  smsHealthMessage             String?            @db.Text
   smsLastCheckedAt             DateTime?
   smsLastTestedAt              DateTime?
-  whatsappApiUrl               String?
-  whatsappApiToken             String?  @db.Text
-  whatsappEnabled              Boolean  @default(false)
-  whatsappInstanceId           String?
-  whatsappProvider             String   @default("GENERIC") // META_OFFICIAL, OPENWA, GENERIC (legado)
-  whatsappSenderNumber         String?
-  whatsappMetaPhoneNumberId    String?
-  whatsappMetaWabaId           String?
-  whatsappMetaAccessToken      String?  @db.Text
-  whatsappMetaVerifyToken      String?
-  whatsappMetaAppSecret        String?  @db.Text
-  whatsappMetaTemplateName     String?
-  whatsappMetaTemplateLanguage String   @default("pt_BR")
-  openWaApiUrl                 String?
-  openWaApiKey                 String?  @db.Text
-  openWaSessionId              String?  @default("default")
-  openWaConnectedNumber        String?
-  whatsappHealthStatus         String   @default("NOT_CONFIGURED")
-  whatsappHealthMessage        String?  @db.Text
+  whatsappApiUrl               String?            @db.Text
+  whatsappApiToken             String?            @db.Text
+  whatsappEnabled              Boolean            @default(false)
+  whatsappInstanceId           String?            @db.Text
+  whatsappProvider             String             @default("GENERIC") @db.VarChar(255) // META_OFFICIAL, OPENWA, GENERIC (legado)
+  whatsappSenderNumber         String?            @db.Text
+  whatsappMetaPhoneNumberId    String?            @db.Text
+  whatsappMetaWabaId           String?            @db.Text
+  whatsappMetaAccessToken      String?            @db.Text
+  whatsappMetaVerifyToken      String?            @db.Text
+  whatsappMetaAppSecret        String?            @db.Text
+  whatsappMetaTemplateName     String?            @db.Text
+  whatsappMetaTemplateLanguage String             @default("pt_BR") @db.VarChar(255)
+  openWaApiUrl                 String?            @db.Text
+  openWaApiKey                 String?            @db.Text
+  openWaSessionId              String?            @default("default") @db.VarChar(255)
+  openWaConnectedNumber        String?            @db.Text
+  whatsappHealthStatus         String             @default("NOT_CONFIGURED") @db.VarChar(255)
+  whatsappHealthMessage        String?            @db.Text
   whatsappLastCheckedAt        DateTime?
   whatsappLastTestedAt         DateTime?
-  googleMeetClientId           String?
-  googleMeetClientSecret       String?
-  googleMeetRefreshToken       String?  @db.Text
-  googleMeetAccessToken        String?  @db.Text
+  googleMeetClientId           String?            @db.Text
+  googleMeetClientSecret       String?            @db.Text
+  googleMeetRefreshToken       String?            @db.Text
+  googleMeetAccessToken        String?            @db.Text
   googleMeetTokenExpiresAt     DateTime?
-  googleMeetAccountEmail       String?
+  googleMeetAccountEmail       String?            @db.Text
   googleMeetConnectedAt        DateTime?
-  googleMeetStatus             String?
-  peerJsServerHost             String?
+  googleMeetStatus             String?            @db.Text
+  peerJsServerHost             String?            @db.Text
   peerJsServerPort             Int?
-  peerJsPath                   String?  @default("/peerjs")
-  peerJsSecure                 Boolean  @default(true)
-  peerJsStunServer             String?
-  peerJsTurnServer             String?
-  peerJsTurnUser               String?
-  peerJsTurnSecret             String?
+  peerJsPath                   String?            @default("/peerjs") @db.VarChar(255)
+  peerJsSecure                 Boolean            @default(true)
+  peerJsStunServer             String?            @db.Text
+  peerJsTurnServer             String?            @db.Text
+  peerJsTurnUser               String?            @db.Text
+  peerJsTurnSecret             String?            @db.Text
   peerJsLastTestedAt           DateTime?
-  peerJsTestStatus             String?
-  updatedAt                    DateTime @updatedAt
+  peerJsTestStatus             String?            @db.Text
+  autoHealthMonitorEnabled     Boolean            @default(true)
+  autoHealthCheckIntervalHours Int                @default(12)
+  autoHealthLastRunAt          DateTime?
+  autoHealthLastStatus         String?            @db.VarChar(255)
+  autoHealthLastSummary        String?            @db.Text
+  preferredVideoProvider       String?            @db.VarChar(255)
+  autoBackupEnabled            Boolean            @default(false)
+  autoBackupFrequency          String             @default("WEEKLY") @db.VarChar(32) // DAILY, WEEKLY, MONTHLY
+  maxBackupsRetained           Int                @default(10)
+  autoBackupLastRunAt          DateTime?
+  updatedAt                    DateTime           @updatedAt
+}
+
+model SupportMonitoringConfig {
+  id              String   @id @default("default")
+  contactName     String   @default("") @db.VarChar(191)
+  contactPhone    String   @default("") @db.VarChar(64)
+  contactEmail    String   @default("") @db.VarChar(191)
+  apiPasswordHash String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model AuditLog {
   id         String   @id @default(cuid())
   userId     String?
-  userRole   String?
-  action     String
-  resource   String
-  resourceId String?
+  userRole   String?  @db.Text
+  action     String   @db.VarChar(255)
+  resource   String   @db.Text
+  resourceId String?  @db.Text
   details    String?  @db.Text
-  ipAddress  String?
+  ipAddress  String?  @db.Text
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
@@ -791,9 +817,9 @@ model AuditLog {
 
 model TechnicalAccessLog {
   id        String   @id @default(cuid())
-  endpoint  String
-  ipAddress String?
-  userAgent String?
+  endpoint  String   @db.Text
+  ipAddress String?  @db.Text
+  userAgent String?  @db.Text
   success   Boolean
   createdAt DateTime @default(now())
 
@@ -802,10 +828,10 @@ model TechnicalAccessLog {
 
 model BackupJob {
   id             String   @id @default(cuid())
-  filename       String
+  filename       String   @db.Text
   sizeBytes      Int
-  checksumSha256 String
-  status         String
+  checksumSha256 String   @db.Text
+  status         String   @db.Text
   details        String?  @db.Text
   createdAt      DateTime @default(now())
 }
@@ -813,15 +839,15 @@ model BackupJob {
 model Notification {
   id                String    @id @default(cuid())
   recipientId       String
-  recipientRole     String
-  eventType         String
-  title             String
+  recipientRole     String    @db.VarChar(255)
+  eventType         String    @db.VarChar(255)
+  title             String    @db.Text
   message           String    @db.Text
-  targetUrl         String?
+  targetUrl         String?   @db.Text
   isRead            Boolean   @default(false)
   readAt            DateTime?
-  relatedEntityType String?
-  relatedEntityId   String?
+  relatedEntityType String?   @db.VarChar(255)
+  relatedEntityId   String?   @db.VarChar(255)
   createdAt         DateTime  @default(now())
 
   @@index([recipientId, createdAt])
@@ -831,10 +857,10 @@ model Notification {
 
 model SharedNotificationTemplate {
   id           String   @id @default(cuid())
-  eventType    String   @unique
-  title        String
+  eventType    String   @unique @db.VarChar(255)
+  title        String   @db.Text
   body         String   @db.Text
-  deliveryMode String   @default("APP_ONLY")
+  deliveryMode String   @default("APP_ONLY") @db.VarChar(255)
   updatedAt    DateTime @updatedAt
 }
 
@@ -866,7 +892,7 @@ enum FormAssignmentStatus {
 
 model FormTemplate {
   id           String             @id @default(cuid())
-  title        String
+  title        String             @db.Text
   description  String?            @db.Text
   instructions String?            @db.Text
   status       FormTemplateStatus @default(DRAFT)
@@ -887,7 +913,7 @@ model FormQuestion {
   type        FormQuestionType
   label       String           @db.Text
   description String?          @db.Text
-  placeholder String?
+  placeholder String?          @db.Text
   isRequired  Boolean          @default(false)
   orderIndex  Int              @default(0)
   options     Json?
@@ -910,7 +936,7 @@ model PatientFormAssignment {
   expiresAt    DateTime?
   submittedAt  DateTime?
   notes        String?              @db.Text
-  pdfPath      String?
+  pdfPath      String?              @db.Text
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
 
@@ -921,4 +947,3 @@ model PatientFormAssignment {
   @@index([templateId])
   @@index([createdAt])
 }
-

@@ -99,7 +99,7 @@ export interface BackupManifest {
   schemaDigest: string;
   createdAt: string;
   installationId: string;
-  backupType: "MANUAL" | "PRE_RESTORE_SNAPSHOT" | "IMPORTED";
+  backupType: "MANUAL" | "AUTOMATIC" | "PRE_RESTORE_SNAPSHOT" | "IMPORTED";
   categories: string[];
   tableCounts: Record<string, number>;
   fileCount: number;
@@ -781,7 +781,7 @@ export async function createFullBackupArchive({
 }: {
   db?: PrismaClient;
   roots?: BackupStorageRoots;
-  backupType?: "MANUAL" | "PRE_RESTORE_SNAPSHOT";
+  backupType?: "MANUAL" | "AUTOMATIC" | "PRE_RESTORE_SNAPSHOT";
   customFilename?: string;
   includeUnusedSiteMedia?: boolean;
 } & BackupProgressCallbacks): Promise<{
@@ -1281,7 +1281,12 @@ export async function createFullBackupArchive({
       schemaDigest,
       installationId,
       backupType,
-      origin: backupType === "PRE_RESTORE_SNAPSHOT" ? "SAFETY_SNAPSHOT" : "GENERATED",
+      origin:
+        backupType === "PRE_RESTORE_SNAPSHOT"
+          ? "SAFETY_SNAPSHOT"
+          : backupType === "AUTOMATIC"
+          ? "SCHEDULED"
+          : "GENERATED",
       isLegacy: false,
       categories,
       tableCounts,
@@ -1670,6 +1675,13 @@ export async function startTrackedBackupJob({
         })
         .catch(() => {});
 
+      await enforceBackupRetentionPolicy({
+        db,
+        roots,
+        adminUserId,
+        ipAddress,
+      }).catch(() => {});
+
       await syncPersist({
         status: "COMPLETED",
         stageKey: "FINALIZING",
@@ -1958,6 +1970,8 @@ export async function classifyBackupJob(
     ? "Legado (Somente Manifesto JSON)"
     : metadata.backupType === "PRE_RESTORE_SNAPSHOT"
     ? "Snapshot de Segurança (.zip)"
+    : metadata.backupType === "AUTOMATIC" || metadata.origin === "SCHEDULED"
+    ? "Backup Automático (.zip)"
     : metadata.origin === "IMPORTED"
     ? "Backup Importado (.zip)"
     : "Backup Completo (.zip)";
@@ -2065,6 +2079,103 @@ export async function deleteBackupArchiveAndRecord({
   };
 }
 
+/**
+ * Aplica a política de retenção configurada (maxBackupsRetained em SystemSettings),
+ * removendo automaticamente os backups mais antigos do disco e do banco de dados.
+ */
+export async function enforceBackupRetentionPolicy({
+  db = defaultPrisma,
+  roots = getDefaultStorageRoots(),
+  maxBackupsRetained,
+  adminUserId = null,
+  ipAddress = "127.0.0.1",
+}: {
+  db?: PrismaClient;
+  roots?: BackupStorageRoots;
+  maxBackupsRetained?: number;
+  adminUserId?: string | null;
+  ipAddress?: string;
+} = {}): Promise<{
+  maxRetained: number;
+  removedCount: number;
+  removedFilenames: string[];
+}> {
+  let limit = maxBackupsRetained;
+  if (typeof limit !== "number" || !Number.isFinite(limit)) {
+    const sys = await db.systemSettings
+      .findUnique({
+        where: { id: "default" },
+        select: { maxBackupsRetained: true },
+      })
+      .catch(() => null);
+    limit = sys?.maxBackupsRetained ?? 10;
+  }
+
+  const maxRetained = Math.max(1, Math.min(100, Math.floor(limit)));
+
+  const allJobs = await db.backupJob.findMany({
+    orderBy: { createdAt: "desc" },
+  });
+
+  // Nunca remove um backup que esteja ativamente em restauração ou processamento
+  const eligible = allJobs.filter(
+    (j) => j.status !== "RESTORING" && j.status !== "PROCESSING"
+  );
+
+  if (eligible.length <= maxRetained) {
+    return { maxRetained, removedCount: 0, removedFilenames: [] };
+  }
+
+  const toRemove = eligible.slice(maxRetained);
+  const removedFilenames: string[] = [];
+
+  for (const job of toRemove) {
+    try {
+      const safePath = resolveSafeBackupFilePath(roots.backupDir, job.filename);
+      await fs.unlink(safePath).catch((err: unknown) => {
+        const code = (err as NodeJS.ErrnoException)?.code;
+        if (code !== "ENOENT") {
+          console.warn(`[BackupRetention] Falha ao remover arquivo ${job.filename}:`, err);
+        }
+      });
+    } catch {
+      // ignora nome inválido para não travar a limpeza do registro antigo
+    }
+
+    await db.backupJob
+      .delete({ where: { id: job.id } })
+      .then(() => {
+        removedFilenames.push(job.filename);
+      })
+      .catch(() => {});
+  }
+
+  if (removedFilenames.length > 0) {
+    await db.auditLog
+      .create({
+        data: {
+          userId: adminUserId,
+          userRole: adminUserId ? "ADMIN" : "SYSTEM",
+          action: "BACKUP_RETENTION_PRUNED",
+          resource: "BackupJob",
+          details: JSON.stringify({
+            maxRetained,
+            removedCount: removedFilenames.length,
+            removedFilenames,
+          }),
+          ipAddress,
+        },
+      })
+      .catch(() => {});
+  }
+
+  return {
+    maxRetained,
+    removedCount: removedFilenames.length,
+    removedFilenames,
+  };
+}
+
 // ============================================================================
 // UNIT E — VALIDAÇÃO SEGURA DE IMPORTAÇÃO E RESTAURAÇÃO EM 5 FASES (A - E)
 // ============================================================================
@@ -2147,6 +2258,8 @@ const TABLE_DATE_FIELDS: Record<PersistentTableKey, readonly string[]> = {
     "googleMeetTokenExpiresAt",
     "googleMeetConnectedAt",
     "peerJsLastTestedAt",
+    "autoHealthLastRunAt",
+    "autoBackupLastRunAt",
     "updatedAt",
   ],
   auditLogs: ["createdAt"],

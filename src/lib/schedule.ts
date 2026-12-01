@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { expireStaleOnlinePayments } from "./payments/expiration";
 import { provisionVideoMeeting } from "./video-provider";
 import { toLocalDateString, zonedTimeToUtc, formatTime } from "./utils";
 
@@ -100,16 +101,14 @@ export async function getAvailableSlotsForDate({
   const [year, month, day] = dateStr.split("-").map(Number);
   const dayOfWeek = new Date(Date.UTC(year, month - 1, day, 12, 0, 0)).getUTCDay();
 
-  // 1. Busca disponibilidade semanal configurada
+  // 1. Busca disponibilidade semanal configurada e ordena horários em memória após descriptografia
   const weeklyRules = await prisma.weeklyAvailability.findMany({
     where: {
       dayOfWeek,
       isActive: true,
     },
-    orderBy: {
-      startTime: "asc",
-    },
   });
+  weeklyRules.sort((a, b) => a.startTime.localeCompare(b.startTime));
 
   if (weeklyRules.length === 0) {
     return [];
@@ -177,6 +176,9 @@ export async function getAvailableSlotsForDate({
   if (hasFullDayBlock) {
     return [];
   }
+
+  // Libera horários de pagamentos online expirados (> 30 min) antes de calcular slots livres
+  await expireStaleOnlinePayments().catch(() => {});
 
   // 3. Busca agendamentos existentes no entorno do dia que não estejam cancelados
   const existingAppointments = await prisma.appointment.findMany({
@@ -328,7 +330,7 @@ export async function createAtomicHold({
   patientId,
   packageId,
   holdToken,
-  holdExpiryMinutes = 60,
+  holdExpiryMinutes = 30,
   reason = "BOOKING_DRAFT",
 }: {
   serviceId: string;
@@ -341,6 +343,9 @@ export async function createAtomicHold({
   reason?: string;
 }) {
   const expiresAt = new Date(Date.now() + holdExpiryMinutes * 60000);
+
+  // Libera horários de pagamentos online expirados (> 30 min) antes de reservar
+  await expireStaleOnlinePayments().catch(() => {});
 
   return prisma.$transaction(async (tx) => {
     // 1. Limpa holds expirados para desocupar a agenda
@@ -429,8 +434,11 @@ export async function createAtomicAppointment({
   isAdminOverride?: boolean;
   holdToken?: string;
 }) {
+  // Libera horários de pagamentos online expirados (> 30 min) antes de reservar
+  await expireStaleOnlinePayments().catch(() => {});
+
   return prisma.$transaction(async (tx) => {
-    // Se não for override explícito do admin, verifica conflito de agendamento
+    // Nunca permite agendar em cima de um horário já ocupado (mesmo para solicitações administrativas)
     const conflicting = await tx.appointment.findFirst({
       where: {
         status: { notIn: ["CANCELLED", "LATE_CANCELLED"] },
@@ -439,11 +447,25 @@ export async function createAtomicAppointment({
       },
     });
 
-    if (conflicting && !isAdminOverride) {
+    if (conflicting) {
       throw new Error("HORARIO_JA_OCUPADO");
     }
 
-    // Cria o agendamento
+    // Verifica também reservas temporárias ativas (Holds) de outros fluxos/pacotes
+    const conflictingHold = await tx.appointmentHold.findFirst({
+      where: {
+        expiresAt: { gt: new Date() },
+        startAt: { lt: endAt },
+        endAt: { gt: startAt },
+        ...(holdToken ? { holdToken: { not: holdToken } } : {}),
+      },
+    });
+
+    if (conflictingHold) {
+      throw new Error("HORARIO_JA_OCUPADO");
+    }
+
+    // Cria o agendamento (encaixe com sobrescrita de horário ocupado é desabilitado)
     const appointment = await tx.appointment.create({
       data: {
         patientId,
@@ -453,7 +475,7 @@ export async function createAtomicAppointment({
         endAt,
         modality,
         status,
-        isAdminOverride,
+        isAdminOverride: false,
       },
       include: {
         patient: true,
@@ -587,6 +609,9 @@ export async function rescheduleAppointmentAtomic({
 
   const defaultBuffer = settings?.defaultBufferMinutes ?? 10;
 
+  // Libera horários de pagamentos online expirados (> 30 min) antes de reservar
+  await expireStaleOnlinePayments().catch(() => {});
+
   return prisma.$transaction(async (tx) => {
     const current = await tx.appointment.findUnique({
       where: { id: appointmentId },
@@ -706,15 +731,18 @@ export async function rescheduleAppointmentAtomic({
       },
     });
 
-    const prevReminders = await tx.notificationDelivery.findMany({
+    const prevDeliveries = await tx.notificationDelivery.findMany({
       where: {
-        OR: [
-          { idempotencyKey: { startsWith: `reminder_24h_${appointmentId}` } },
-          { idempotencyKey: { startsWith: `reminder_2h_${appointmentId}` } },
-        ],
+        relatedAppointmentId: appointmentId,
       },
       select: { id: true, idempotencyKey: true },
     });
+    const prevReminders = prevDeliveries.filter(
+      (rem) =>
+        typeof rem.idempotencyKey === "string" &&
+        (rem.idempotencyKey.startsWith(`reminder_24h_${appointmentId}`) ||
+          rem.idempotencyKey.startsWith(`reminder_2h_${appointmentId}`))
+    );
 
     for (const rem of prevReminders) {
       await tx.notificationDelivery.update({

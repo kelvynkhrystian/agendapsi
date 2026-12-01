@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { isSystemAnamnesisForm } from "@/lib/forms-system";
 
 const updateQuestionSchema = z.object({
   id: z.string().optional(),
@@ -64,6 +65,7 @@ export async function GET(
         instructions: form.instructions,
         status: form.status,
         version: form.version,
+        isSystem: isSystemAnamnesisForm(form),
         createdAt: form.createdAt.toISOString(),
         updatedAt: form.updatedAt.toISOString(),
         assignmentsCount: form._count.assignments,
@@ -116,6 +118,16 @@ export async function PUT(
     }
 
     const { title, description, instructions, status, questions } = parsed.data;
+
+    if (isSystemAnamnesisForm({ id, title: existing.title }) && status === "ARCHIVED") {
+      return NextResponse.json(
+        {
+          error:
+            "A Ficha de Anamnese é o questionário padrão permanente do sistema e não pode ser arquivada.",
+        },
+        { status: 400 }
+      );
+    }
 
     // Se já havia atribuições associadas, incrementa a versão do modelo para histórico seguro
     const nextVersion = existing._count.assignments > 0 ? existing.version + 1 : existing.version;
@@ -183,6 +195,17 @@ export async function DELETE(
 
     if (!existing) {
       return NextResponse.json({ error: "Formulário não encontrado." }, { status: 404 });
+    }
+
+    // Formulário padrão de Anamnese do sistema é estritamente protegido contra exclusão ou arquivamento
+    if (isSystemAnamnesisForm({ id, title: existing.title })) {
+      return NextResponse.json(
+        {
+          error:
+            "A Ficha de Anamnese é o questionário padrão permanente do sistema e não pode ser excluída nem arquivada.",
+        },
+        { status: 403 }
+      );
     }
 
     // Se possui atribuições a pacientes, não permite exclusão física destrutiva para preservar dados clínicos

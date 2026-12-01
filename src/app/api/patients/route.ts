@@ -45,15 +45,6 @@ export async function GET(req: NextRequest) {
     const patients = await prisma.patient.findMany({
       where: {
         ...(typeof activeFilter === "boolean" ? { isActive: activeFilter } : {}),
-        ...(search
-          ? {
-              OR: [
-                { fullName: { contains: search } },
-                { email: { contains: search } },
-                { phone: { contains: search } },
-              ],
-            }
-          : {}),
       },
       include: {
         guardians: true,
@@ -64,10 +55,21 @@ export async function GET(req: NextRequest) {
           },
         },
       },
-      orderBy: { fullName: "asc" },
     });
 
-    const safePatients = patients.map(({ passwordHash: _hash, ...safe }) => safe);
+    const normalizedSearch = search.toLowerCase();
+    const filteredPatients = normalizedSearch
+      ? patients.filter(
+          (p) =>
+            p.fullName.toLowerCase().includes(normalizedSearch) ||
+            p.email.toLowerCase().includes(normalizedSearch) ||
+            p.phone.toLowerCase().includes(normalizedSearch)
+        )
+      : patients;
+
+    filteredPatients.sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"));
+
+    const safePatients = filteredPatients.map(({ passwordHash: _hash, ...safe }) => safe);
     return NextResponse.json(safePatients);
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {

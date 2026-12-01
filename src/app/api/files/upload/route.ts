@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { dispatchNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
+import { validatePrivateDocumentMagicBytes } from "@/lib/file-validation";
 
 const ALLOWED_MIME_TYPES = [
   "application/pdf",
@@ -35,6 +36,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Nenhum arquivo enviado." }, { status: 400 });
     }
 
+    if (file.size === 0) {
+      return NextResponse.json({ error: "O arquivo enviado está vazio." }, { status: 400 });
+    }
+
     if (file.size > MAX_FILE_SIZE_BYTES) {
       return NextResponse.json(
         { error: "O tamanho do arquivo excede o limite máximo permitido de 25 MB." },
@@ -42,11 +47,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+    if (file.type && !ALLOWED_MIME_TYPES.includes(file.type)) {
       return NextResponse.json(
         { error: "Formato de arquivo não permitido. Apenas PDFs, imagens (JPG, PNG, WEBP) e documentos Word são aceitos." },
         { status: 400 }
       );
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    let validatedFile;
+    try {
+      validatedFile = validatePrivateDocumentMagicBytes(buffer, file.type, file.name);
+    } catch (validationErr: unknown) {
+      const msg =
+        validationErr instanceof Error
+          ? validationErr.message
+          : "Assinatura binária de arquivo inválida.";
+      return NextResponse.json({ error: msg }, { status: 400 });
     }
 
     // Valida se o paciente existe quando patientId é informado
@@ -60,27 +77,26 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Sanitiza nome original para evitar path traversal
+    // Sanitiza nome original e força a extensão validada pelos magic bytes para evitar spoofing/path traversal
     const originalName = path.basename(file.name).replace(/[^a-zA-Z0-9._-]/g, "_");
-    const ext = path.extname(originalName) || ".dat";
+    const ext = validatedFile.extension;
     const storedFileName = `${Date.now()}_${Math.random().toString(36).substring(2, 12)}${ext}`;
 
     const storageDir = path.resolve(process.cwd(), process.env.STORAGE_DIR || "storage/uploads");
     await fs.mkdir(storageDir, { recursive: true });
 
     const targetPath = path.join(storageDir, storedFileName);
-    const buffer = Buffer.from(await file.arrayBuffer());
     await fs.writeFile(targetPath, buffer);
 
-    // Registra no banco
+    // Registra no banco com o MIME type verificado pela assinatura binária real
     const storedFile = await prisma.storedFile.create({
       data: {
         title: title || originalName,
         description,
         originalName,
         storedFileName,
-        mimeType: file.type,
-        sizeBytes: file.size,
+        mimeType: validatedFile.mimeType,
+        sizeBytes: buffer.length,
         category,
         uploadedBy: adminSession.userId,
       },

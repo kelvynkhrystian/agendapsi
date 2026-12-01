@@ -17,6 +17,8 @@ const createAppointmentSchema = z.object({
   isAdminOverride: z.boolean().default(false),
   holdToken: z.string().optional(),
   isFreeOneOff: z.boolean().default(false),
+  paymentStatusChoice: z.enum(["PENDING", "PAID", "WAITING", "FREE"]).optional(),
+  paymentMethod: z.string().optional().default("IN_PERSON"),
 });
 
 export async function GET(req: NextRequest) {
@@ -189,7 +191,7 @@ export async function POST(req: NextRequest) {
       endAt,
       modality: data.modality,
       status: data.status,
-      isAdminOverride: session.role === "ADMIN" ? data.isAdminOverride : false,
+      isAdminOverride: false,
       holdToken: data.holdToken,
     });
 
@@ -253,11 +255,81 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json(appointment, { status: 201 });
+    // Criação ou vínculo de cobrança/pagamento para o agendamento
+    const isFree = data.isFreeOneOff || data.paymentStatusChoice === "FREE";
+    const paymentChoice = data.paymentStatusChoice || (isFree ? "FREE" : "PENDING");
+    const amountCents = isFree ? 0 : (service?.priceCents || 0);
+
+    let paymentStatus: "PENDING" | "APPROVED" = "PENDING";
+    let paymentMethod = data.paymentMethod || "IN_PERSON";
+    let confirmedAt: Date | null = null;
+    let confirmedBy: string | null = null;
+
+    if (paymentChoice === "PAID") {
+      paymentStatus = "APPROVED";
+      confirmedAt = new Date();
+      confirmedBy = session.userId;
+    } else if (paymentChoice === "FREE") {
+      paymentStatus = "APPROVED";
+      paymentMethod = "IN_PERSON";
+      confirmedAt = new Date();
+      confirmedBy = session.userId;
+    } else if (paymentChoice === "WAITING") {
+      paymentStatus = "PENDING";
+      paymentMethod = "WHATSAPP_ARRANGED";
+    } else {
+      paymentStatus = "PENDING";
+    }
+
+    const validMethods = [
+      "IN_PERSON",
+      "PIX",
+      "CREDIT_CARD",
+      "WHATSAPP_ARRANGED",
+      "MERCADO_PAGO",
+      "PAGBANK",
+      "INFINITEPAY",
+      "ONLINE_SIMULATED",
+    ];
+    const safeMethod = validMethods.includes(paymentMethod) ? paymentMethod : "IN_PERSON";
+
+    const createdPayment = await prisma.payment.create({
+      data: {
+        appointmentId: appointment.id,
+        patientId: data.patientId,
+        amountCents,
+        status: paymentStatus,
+        method: safeMethod as any,
+        isSimulated: false,
+        confirmedAt,
+        confirmedBy,
+      },
+    });
+
+    if (patient && paymentStatus === "APPROVED" && paymentChoice === "PAID") {
+      await dispatchNotification({
+        recipientId: patient.id,
+        recipientRole: "PATIENT",
+        eventType: "PAYMENT_APPROVED",
+        targetUrl: "/paciente/financeiro",
+        relatedEntityType: "Payment",
+        relatedEntityId: createdPayment.id,
+        vars: {
+          patientName,
+          valueCents: amountCents,
+        },
+        idempotencyKey: `payment-approved-${createdPayment.id}`,
+      });
+    }
+
+    return NextResponse.json({ ...appointment, payment: createdPayment }, { status: 201 });
   } catch (error: unknown) {
-    if (error instanceof Error && error.message.includes("CONFLITO_AGENDA")) {
+    if (
+      error instanceof Error &&
+      (error.message.includes("CONFLITO_AGENDA") || error.message.includes("HORARIO_JA_OCUPADO"))
+    ) {
       return NextResponse.json(
-        { error: "Conflito de agenda: o horário selecionado já está ocupado ou reservado." },
+        { error: "Este horário já está ocupado ou reservado na agenda. Escolha outro horário disponível." },
         { status: 409 }
       );
     }

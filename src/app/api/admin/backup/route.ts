@@ -6,6 +6,7 @@ import {
   classifyBackupJob,
   collectStorageOverview,
   createFullBackupArchive,
+  enforceBackupRetentionPolicy,
   getDefaultStorageRoots,
   getTrackedBackupJobStatus,
   isBackupJobActive,
@@ -13,6 +14,7 @@ import {
   listClassifiedBackups,
   startTrackedBackupJob,
 } from "@/lib/backup";
+import { getBackupScheduleConfig } from "@/lib/auto-backup";
 import { isMediaCleanupInProgress } from "@/lib/site-media-cleanup";
 
 const backupPostSchema = z
@@ -25,13 +27,14 @@ export async function GET() {
   try {
     await requireAdmin();
     const roots = getDefaultStorageRoots();
-    const [backups, storageStats, restoreInProgress, activeBackupJob, mediaCleanupInProgress] =
+    const [backups, storageStats, restoreInProgress, activeBackupJob, mediaCleanupInProgress, scheduleConfig] =
       await Promise.all([
         listClassifiedBackups(prisma, roots),
         collectStorageOverview(prisma, roots),
         isRestoreInProgress(roots),
         getTrackedBackupJobStatus(roots),
         isMediaCleanupInProgress({ backupDir: roots.backupDir, lockFilePath: roots.lockFilePath }),
+        getBackupScheduleConfig(prisma),
       ]);
 
     return NextResponse.json(
@@ -41,6 +44,7 @@ export async function GET() {
         restoreInProgress,
         activeBackupJob,
         mediaCleanupInProgress,
+        scheduleConfig,
       },
       { headers: { "Cache-Control": "no-store" } }
     );
@@ -139,6 +143,13 @@ export async function POST(req: NextRequest) {
         ipAddress,
       },
     });
+
+    await enforceBackupRetentionPolicy({
+      db: prisma,
+      roots,
+      adminUserId: adminSession.userId,
+      ipAddress,
+    }).catch(() => {});
 
     const enriched = await classifyBackupJob(created.backupJob, roots);
 

@@ -2375,89 +2375,90 @@ export default function AdminPatientDetailPage({
                 </div>
               </div>
 
-              {deletionInfo.hasProtectedRecords ? (
-                <div className="space-y-3">
-                  <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl space-y-1.5 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-                    <div className="font-bold flex items-center gap-1.5">
-                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                      <span>Retenção Legal Obrigatória (CFP / CFM)</span>
-                    </div>
-                    <p>{deletionInfo.explanation}</p>
-                    <p className="text-[11px] text-amber-800 dark:text-amber-300 pt-1 border-t border-amber-200/60 dark:border-amber-800/60">
-                      O arquivamento desativa o acesso do paciente, revoga sessões ativas e o remove da listagem ativa, mantendo o histórico clínico e fiscal legalmente seguro.
-                    </p>
+              <div className="space-y-4 pt-1">
+                {/* Opção 1: Inativar Conta */}
+                <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-500/10 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-xs text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                      <Archive className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      <span>Opção 1: Deixar Conta Inativa (Recomendado)</span>
+                    </span>
+                    <Badge variant="warning" className="text-[10px]">Preserva Prontuários</Badge>
                   </div>
-
-                  <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 pt-3 border-t border-[#E5E5E5] dark:border-[#393939]">
+                  <p className="text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
+                    Bloqueia o login e o agendamento do paciente, revoga sessões ativas e o oculta da listagem ativa. Todos os prontuários e históricos são mantidos protegidos para guarda legal do CFP/CFM (20 anos). Pode ser reativada a qualquer momento com 1 clique.
+                  </p>
+                  <div className="pt-1 flex justify-end">
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
-                      disabled={isProcessingPatient}
-                      onClick={() => setIsDeletePatientModalOpen(false)}
-                      className="w-full sm:w-auto"
-                    >
-                      Cancelar
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="destructive"
                       size="sm"
                       isLoading={isProcessingPatient}
                       onClick={() => handleConfirmDeleteOrArchivePatient("ARCHIVE")}
-                      className="w-full sm:w-auto gap-1.5"
+                      className="border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950 gap-1.5 text-xs font-semibold"
                     >
                       <Archive className="h-3.5 w-3.5" />
-                      <span>Arquivar Paciente</span>
+                      <span>Deixar Conta Inativa</span>
                     </Button>
                   </div>
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  <p className="text-xs text-[#525252] dark:text-[#D0D0D0] leading-relaxed">
-                    {deletionInfo.explanation}
+
+                {/* Opção 2: Apagar Definitivamente */}
+                <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-500/10 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-xs text-red-900 dark:text-red-200 flex items-center gap-1.5">
+                      <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
+                      <span>Opção 2: Apagar Definitivamente a Conta</span>
+                    </span>
+                    <Badge variant="destructive" className="text-[10px]">Irreversível</Badge>
+                  </div>
+                  <p className="text-xs text-red-950 dark:text-red-200 leading-relaxed">
+                    Exclui permanentemente a conta do paciente e todos os seus registros do sistema. Esta decisão fica sob inteira responsabilidade do profissional titular.
                   </p>
 
-                  <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-xl space-y-2 text-xs">
-                    <p className="text-red-800 dark:text-red-300 font-semibold">
-                      Ação irreversível. Para confirmar a exclusão permanente deste paciente, digite <strong>EXCLUIR</strong> abaixo:
-                    </p>
+                  <div className="space-y-1.5 pt-1">
+                    <label className="text-[11px] font-semibold text-red-900 dark:text-red-200 block">
+                      Digite <strong>APAGAR</strong> para autorizar a exclusão definitiva:
+                    </label>
                     <Input
-                      placeholder='Digite "EXCLUIR"'
+                      placeholder='Digite "APAGAR"'
                       value={confirmationInput}
                       onChange={(e) => setConfirmationInput(e.target.value)}
-                      className="bg-white dark:bg-[#141414]"
+                      className="bg-white dark:bg-[#141414] h-9 text-xs"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 pt-3 border-t border-[#E5E5E5] dark:border-[#393939]">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isProcessingPatient}
-                      onClick={() => setIsDeletePatientModalOpen(false)}
-                      className="w-full sm:w-auto"
-                    >
-                      Cancelar
-                    </Button>
-
+                  <div className="flex items-center justify-end gap-2 pt-1">
                     <Button
                       type="button"
                       variant="destructive"
                       size="sm"
                       isLoading={isProcessingPatient}
-                      disabled={confirmationInput.trim() !== "EXCLUIR"}
+                      disabled={
+                        confirmationInput.trim().toUpperCase() !== "APAGAR" &&
+                        confirmationInput.trim().toUpperCase() !== "EXCLUIR"
+                      }
                       onClick={() => handleConfirmDeleteOrArchivePatient("PERMANENT")}
-                      className="w-full sm:w-auto gap-1.5"
+                      className="gap-1.5 text-xs font-semibold"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>Excluir</span>
+                      <span>Apagar Conta Definitivamente</span>
                     </Button>
                   </div>
                 </div>
-              )}
+
+                <div className="flex justify-end pt-2 border-t border-[#E5E5E5] dark:border-[#333333]">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isProcessingPatient}
+                    onClick={() => setIsDeletePatientModalOpen(false)}
+                  >
+                    Fechar / Cancelar
+                  </Button>
+                </div>
+              </div>
             </>
           ) : (
             <div className="py-4 text-center text-xs text-red-500">

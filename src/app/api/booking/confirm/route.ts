@@ -5,14 +5,26 @@ import { requireAuth } from "@/lib/auth";
 import { createAtomicAppointment } from "@/lib/schedule";
 import { dispatchNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
-import { getPaymentProvider, getDecryptedGatewayCredentials } from "@/lib/payments/registry";
+import { getPaymentProvider, getDecryptedGatewayCredentials, getActivePaymentOptions } from "@/lib/payments/registry";
 import { PaymentProviderKey } from "@/lib/payments/types";
+import { isSimulatedPaymentAllowed } from "@/lib/file-validation";
+import { PAYMENT_OUTAGE_MESSAGE } from "@/lib/health-monitor";
 
 const confirmBookingSchema = z.object({
   holdToken: z.string().min(8),
   modality: z.enum(["PRESENTIAL", "ONLINE", "BOTH"]),
-  paymentMethod: z.string().optional().default("ONLINE_SIMULATED"),
-  gatewayProvider: z.enum(["MERCADO_PAGO", "ASAAS", "PAGBANK", "IN_PERSON", "ONLINE_SIMULATED"]).optional(),
+  paymentMethod: z.string().optional().default("IN_PERSON"),
+  gatewayProvider: z
+    .enum([
+      "MERCADO_PAGO",
+      "ASAAS",
+      "PAGBANK",
+      "INFINITEPAY",
+      "PIX_DIRECT",
+      "IN_PERSON",
+      "ONLINE_SIMULATED",
+    ])
+    .optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -46,6 +58,59 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const isFree = hold.service.isFree || hold.service.priceCents === 0;
+    const chosenProvider = (
+      result.data.gatewayProvider ||
+      (paymentMethod === "IN_PERSON"
+        ? "IN_PERSON"
+        : paymentMethod === "MERCADO_PAGO"
+        ? "MERCADO_PAGO"
+        : paymentMethod === "ASAAS"
+        ? "ASAAS"
+        : paymentMethod === "PAGBANK"
+        ? "PAGBANK"
+        : paymentMethod === "INFINITEPAY"
+        ? "INFINITEPAY"
+        : paymentMethod === "PIX_DIRECT"
+        ? "PIX_DIRECT"
+        : paymentMethod === "ONLINE_SIMULATED"
+        ? "ONLINE_SIMULATED"
+        : "IN_PERSON")
+    ) as PaymentProviderKey | "ONLINE_SIMULATED";
+
+    // Bloqueia pagamento simulado em ambiente de produção antes de criar qualquer agendamento
+    if (!isFree && chosenProvider === "ONLINE_SIMULATED" && !isSimulatedPaymentAllowed()) {
+      return NextResponse.json(
+        {
+          error:
+            "O método de pagamento simulado está desativado em produção. Selecione um meio de pagamento ativo.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // Valida se há pelo menos uma forma de pagamento ativa e se o provedor escolhido está habilitado
+    if (!isFree && chosenProvider !== "ONLINE_SIMULATED") {
+      const activeOptions = await getActivePaymentOptions();
+      if (activeOptions.length === 0) {
+        return NextResponse.json(
+          { error: PAYMENT_OUTAGE_MESSAGE, paymentUnavailable: true },
+          { status: 503 }
+        );
+      }
+
+      const isChosenActive = activeOptions.some((opt) => opt.provider === chosenProvider);
+      if (!isChosenActive) {
+        return NextResponse.json(
+          {
+            error:
+              "A forma de pagamento selecionada ficou indisponível no momento. Atualize a página e escolha outra opção ativa.",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     // Define status inicial baseado na política de confirmação do serviço
     const policy = hold.service.confirmationPolicy;
     let initialStatus: "PENDING_CONFIRMATION" | "CONFIRMED" = "CONFIRMED";
@@ -66,24 +131,11 @@ export async function POST(req: NextRequest) {
     });
 
     // Se o serviço não for gratuito, cria o pagamento
-    const isFree = hold.service.isFree || hold.service.priceCents === 0;
     let payment = null;
     let paymentInstructions = "";
+    let paymentError: string | null = null;
 
     if (!isFree) {
-      const chosenProvider = (
-        result.data.gatewayProvider ||
-        (paymentMethod === "IN_PERSON"
-          ? "IN_PERSON"
-          : paymentMethod === "MERCADO_PAGO"
-          ? "MERCADO_PAGO"
-          : paymentMethod === "ASAAS"
-          ? "ASAAS"
-          : paymentMethod === "PAGBANK"
-          ? "PAGBANK"
-          : "ONLINE_SIMULATED")
-      ) as PaymentProviderKey | "ONLINE_SIMULATED";
-
       if (chosenProvider === "ONLINE_SIMULATED") {
         payment = await prisma.payment.create({
           data: {
@@ -149,28 +201,46 @@ export async function POST(req: NextRequest) {
                 },
                 amountCents: hold.service.priceCents,
                 description: `Agendamento - ${hold.service.name}`,
-                returnUrl: `${req.nextUrl.origin}/paciente`,
+                returnUrl: `${req.nextUrl.origin}/paciente/financeiro`,
               },
-              gatewayData.credentials,
+              {
+                ...gatewayData.credentials,
+                checkoutMode: "CHECKOUT",
+                ...(gatewayData.instructions ? { instructions: gatewayData.instructions } : {}),
+              },
               gatewayData.environment,
               webhookUrl
             );
 
             if (payResult.success) {
+              const isFakeSandboxPix = Boolean(payResult.pixQrCode?.includes("00000000000"));
+              const safePixQrCode =
+                payResult.checkoutUrl || isFakeSandboxPix ? null : payResult.pixQrCode || null;
+              const safePixQrCodeBase64 =
+                payResult.checkoutUrl || isFakeSandboxPix ? null : payResult.pixQrCodeBase64 || null;
+
               payment = await prisma.payment.update({
                 where: { id: payment.id },
                 data: {
                   gatewayPaymentId: payResult.gatewayPaymentId,
                   gatewayStatus: payResult.gatewayStatus,
-                  pixQrCode: payResult.pixQrCode,
-                  pixQrCodeBase64: payResult.pixQrCodeBase64,
+                  pixQrCode: safePixQrCode,
+                  pixQrCodeBase64: safePixQrCodeBase64,
                   checkoutUrl: payResult.checkoutUrl,
                 },
               });
               paymentInstructions = payResult.instructions || "";
+            } else {
+              paymentError =
+                payResult.error ||
+                "Não foi possível gerar o link de pagamento agora. Você pode pagar em Meus Pacotes & Faturas.";
             }
           } catch (payErr) {
             console.error(`Erro ao gerar cobrança no ${chosenProvider}:`, payErr);
+            paymentError =
+              payErr instanceof Error && payErr.message
+                ? `Não foi possível abrir o checkout agora (${payErr.message}). Você pode concluir o pagamento em Meus Pacotes & Faturas.`
+                : "Não foi possível abrir o checkout agora. Você pode concluir o pagamento em Meus Pacotes & Faturas.";
           }
         }
       }
@@ -242,6 +312,7 @@ export async function POST(req: NextRequest) {
           ? {
               ...payment,
               instructions: paymentInstructions,
+              paymentError,
             }
           : null,
         message:

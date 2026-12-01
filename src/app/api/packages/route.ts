@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAdmin } from "@/lib/auth";
@@ -74,21 +75,52 @@ export async function POST(req: NextRequest) {
 
     // Validação e criação atômica em transação
     const createdPackage = await prisma.$transaction(async (tx) => {
-      // 1. Verifica se algum dos horários colide com agendamentos existentes
-      for (const slot of data.slots) {
-        const start = new Date(slot.startAt);
-        const end = new Date(slot.endAt);
+      // 1. Verifica sobreposição interna entre horários do próprio pacote e conflitos na agenda
+      const parsedIntervals = data.slots.map((slot) => ({
+        rawStartAt: slot.startAt,
+        start: new Date(slot.startAt),
+        end: new Date(slot.endAt),
+      }));
 
+      for (let i = 0; i < parsedIntervals.length; i++) {
+        for (let j = i + 1; j < parsedIntervals.length; j++) {
+          if (
+            intervalsOverlap(
+              parsedIntervals[i].start,
+              parsedIntervals[i].end,
+              parsedIntervals[j].start,
+              parsedIntervals[j].end
+            )
+          ) {
+            throw new Error(`HORARIO_DUPLICADO_${parsedIntervals[j].rawStartAt}`);
+          }
+        }
+      }
+
+      const now = new Date();
+      for (const item of parsedIntervals) {
         const conflictingAppt = await tx.appointment.findFirst({
           where: {
-            status: { notIn: ["CANCELLED"] },
-            startAt: { lt: end },
-            endAt: { gt: start },
+            status: { notIn: ["CANCELLED", "LATE_CANCELLED"] },
+            startAt: { lt: item.end },
+            endAt: { gt: item.start },
           },
         });
 
         if (conflictingAppt) {
-          throw new Error(`HORARIO_COLIDE_${slot.startAt}`);
+          throw new Error(`HORARIO_COLIDE_${item.rawStartAt}`);
+        }
+
+        const conflictingHold = await tx.appointmentHold.findFirst({
+          where: {
+            expiresAt: { gt: now },
+            startAt: { lt: item.end },
+            endAt: { gt: item.start },
+          },
+        });
+
+        if (conflictingHold) {
+          throw new Error(`HORARIO_COLIDE_${item.rawStartAt}`);
         }
       }
 
@@ -106,7 +138,7 @@ export async function POST(req: NextRequest) {
 
       // 3. Cria holds temporários vinculados ao pacote para proteger a agenda
       for (const slot of data.slots) {
-        const token = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        const token = crypto.randomBytes(16).toString("hex");
         await tx.appointmentHold.create({
           data: {
             holdToken: token,
@@ -172,9 +204,15 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(createdPackage, { status: 201 });
   } catch (error: unknown) {
+    if (error instanceof Error && error.message.startsWith("HORARIO_DUPLICADO")) {
+      return NextResponse.json(
+        { error: "Há horários duplicados ou sobrepostos dentro do mesmo pacote. Escolha horários distintos." },
+        { status: 409 }
+      );
+    }
     if (error instanceof Error && error.message.startsWith("HORARIO_COLIDE")) {
       return NextResponse.json(
-        { error: "Um ou mais horários selecionados colidem com a agenda existente." },
+        { error: "Um ou mais horários selecionados já estão ocupados ou reservados na agenda." },
         { status: 409 }
       );
     }

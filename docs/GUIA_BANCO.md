@@ -16,7 +16,7 @@ Este guia prático foi criado para permitir que desenvolvedores, operadores e pr
 | **Consultas Agendadas** | `Appointment` | `Appointment` | `Patient` (N:1), `Service` (N:1), `VideoMeeting` (1:1) | `src/lib/appointments.ts`, `src/app/admin/agenda/page.tsx` |
 | **Pré-reservas (Hold 15 min)** | `AppointmentHold` | `AppointmentHold` | `Service` (N:1), `Patient` (N:1) | `src/lib/availability.ts`, `src/app/api/appointments/hold/route.ts` |
 | **Pacotes de Sessões** | `AppointmentPackage` | `AppointmentPackage` | `Patient` (N:1), `Appointment` (1:N), `Payment` (1:1) | `src/app/admin/pacotes/page.tsx`, `src/app/paciente/pacotes/page.tsx` |
-| **Cobranças e Pagamentos** | `Payment`, `PaymentAttempt`, `Refund` | `Payment`, `PaymentAttempt`, `Refund` | `Appointment` (1:1), `Patient` (N:1) | `src/lib/payments.ts`, `src/app/admin/financeiro/page.tsx` |
+| **Cobranças, Gateways e Pagamentos** | `Payment`, `PaymentAttempt`, `Refund`, `GatewayConfiguration`, `PaymentWebhookEvent` | `Payment`, `PaymentAttempt`, `Refund`, `GatewayConfiguration`, `PaymentWebhookEvent` | `Appointment` (1:1), `Patient` (N:1) | `src/lib/payments/`, `src/app/admin/financeiro/page.tsx`, `src/app/admin/integracoes/page.tsx` |
 | **Anamnese (Fichas e Respostas)** | `AnamnesisTemplate`, `AnamnesisSubmission` | `AnamnesisTemplate`, `AnamnesisSubmission` | `Patient` (N:1), `AnamnesisTemplate` (N:1) | `src/app/admin/anamnese/page.tsx`, `src/app/paciente/anamnese/page.tsx` |
 | **Prontuários e Evoluções** | `ClinicalRecord`, `ClinicalRecordRevision` | `ClinicalRecord`, `ClinicalRecordRevision` | `Patient` (N:1), `Appointment` (1:1), `StoredFile` (1:N) | `src/app/admin/prontuarios/page.tsx` (ADMIN EXCLUSIVO) |
 | **Arquivos e Anexos (Metadados)**| `StoredFile`, `StoredFileShare` | `StoredFile`, `StoredFileShare` | `ClinicalRecord` (N:1), `Patient` (N:1) | `src/app/api/files/[id]/download/route.ts`, `storage/uploads/` |
@@ -24,9 +24,10 @@ Este guia prático foi criado para permitir que desenvolvedores, operadores e pr
 | **Notificações no App (Sininho)**| `Notification` | `Notification` | `recipientId` -> `AdminAccount` ou `Patient` | `src/components/NotificationBell.tsx`, `/api/notifications` |
 | **Templates de Mensagens** | `SharedNotificationTemplate`, `NotificationTemplate` | `SharedNotificationTemplate`, `NotificationTemplate` | Isoladas por tipo de evento | `src/app/admin/configuracoes/page.tsx?tab=mensagens` |
 | **Configurações da Clínica / Site** | `SiteSettings`, `ProfessionalProfile` | `SiteSettings`, `ProfessionalProfile` | Singleton com `id = "default"` | `src/app/admin/minisite/page.tsx`, `src/app/admin/configuracoes/page.tsx?tab=aparencia` |
-| **Configurações Técnicas e Integrações (E-mail/SMS/WhatsApp)** | `SystemSettings` | `SystemSettings` | Singleton com `id = "default"` | `src/app/admin/integracoes/page.tsx` |
+| **Configurações Técnicas, Monitor 12h e Integrações (E-mail/SMS/WhatsApp)** | `SystemSettings` | `SystemSettings` | Singleton com `id = "default"` | `src/app/admin/integracoes/page.tsx`, `src/lib/health-monitor.ts` |
+| **Suporte e Acesso à API Técnica** | `SupportMonitoringConfig` | `SupportMonitoringConfig` | Singleton `id = "default"` (única tabela com contato em claro e apenas senha criptografada) | `src/app/admin/configuracoes/page.tsx`, `src/app/api/technical/status/route.ts` |
 | **Trilha de Auditoria (LGPD)** | `AuditLog`, `TechnicalAccessLog` | `AuditLog`, `TechnicalAccessLog` | `userId` -> Autor da ação | `src/app/admin/auditoria/page.tsx` |
-| **Backups do Sistema** | `BackupJob` | `BackupJob` | Isolada por execução | `src/app/admin/backup/page.tsx`, `storage/backups/` |
+| **Backups do Sistema e Agendamento** | `BackupJob`, `SystemSettings` | `BackupJob`, `SystemSettings` | Isolada por execução; retenção automática via `maxBackupsRetained` | `src/app/admin/arquivos/page.tsx`, `src/lib/auto-backup.ts`, `storage/backups/` |
 
 ---
 
@@ -50,7 +51,7 @@ Na tabela **`Patient`** (modelo Prisma `Patient`).
 
 ### 4. Onde ficam as senhas?
 As senhas em texto puro **nunca são armazenadas**. O que fica gravado no banco é o **hash criptográfico seguro gerado pelo algoritmo bcrypt (10 rounds)**:
-- Para o profissional: campo `passwordHash` na tabela `AdminAccount`.
+- Para o profissional: campo `passwordHash` na tabela `AdminAccount`, além dos campos opcionais de 2FA (`twoFactorEnabled`, `twoFactorSecret`, `twoFactorRecoveryCodes` criptografados em repouso e `twoFactorEnabledAt`).
 - Para o paciente: campo `passwordHash` na tabela `Patient`.
 - Para o primeiro acesso do paciente via agendamento público: pode existir temporariamente uma senha inicial no campo `tempPassword` até a definição da senha definitiva.
 - **Arquivo de referência:** `src/lib/auth.ts` (funções `hashPassword` e `verifyPassword`).
@@ -77,12 +78,13 @@ Na tabela **`Service`** (modelo Prisma `Service`).
 - Armazena o nome da consulta (`name`), preço em centavos (`priceCents`), duração em minutos (`durationMinutes`), intervalo de respiro (`bufferMinutes`) e modalidade permitida (`modality`: `PRESENTIAL`, `ONLINE` ou `BOTH`).
 - **Arquivo de referência:** `src/app/admin/servicos/page.tsx`.
 
-### 9. Onde ficam os pagamentos?
-Na tabela **`Payment`** (modelo Prisma `Payment`).
+### 9. Onde ficam os pagamentos e gateways?
+Na tabela **`Payment`** (modelo Prisma `Payment`) e em **`GatewayConfiguration`**.
 - O valor da cobrança é gravado no campo `amountCents` (inteiro em centavos de Real: R$ 150,00 = 15000).
+- Os meios suportados em `PaymentMethod` incluem `MERCADO_PAGO`, `PAGBANK` (PagBank / PagSeguro), `INFINITEPAY`, `PIX_DIRECT` (Pix Direto Taxa 0% via BR Code EMVCo para qualquer banco), `ASAAS`, `IN_PERSON`, `WHATSAPP_ARRANGED` e `ONLINE_SIMULATED` (apenas dev).
 - Cada pagamento se conecta a uma consulta avulsa (`appointmentId`) ou a um pacote de sessões (`packageId`).
-- As tentativas de processamento ficam em **`PaymentAttempt`** e eventuais estornos em **`Refund`**.
-- **Arquivo de referência:** `src/lib/payments.ts`, `src/app/admin/financeiro/page.tsx`.
+- As credenciais criptografadas dos gateways ficam em **`GatewayConfiguration`**, os eventos de webhook em **`PaymentWebhookEvent`**, as tentativas em **`PaymentAttempt`** e eventuais estornos em **`Refund`**.
+- **Arquivo de referência:** `src/lib/payments/registry.ts`, `src/app/admin/financeiro/page.tsx`, `src/app/admin/integracoes/page.tsx`.
 
 ### 10. Onde ficam as notificações?
 Em duas tabelas, dependendo do tipo:

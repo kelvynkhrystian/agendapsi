@@ -1,7 +1,8 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
-import { getGoogleOAuthUrl } from "@/lib/google-calendar";
+import { requireAdmin, signScopedToken } from "@/lib/auth";
+import { getGoogleOAuthUrl, resolveGoogleRedirectUri } from "@/lib/google-calendar";
 
 export async function GET(req: NextRequest) {
   try {
@@ -21,12 +22,15 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const appUrl = process.env.APP_URL || "http://localhost:3000";
-    const redirectUri = `${appUrl}/api/admin/integrations/google/callback`;
+    const redirectUri = resolveGoogleRedirectUri(req.nextUrl.origin);
 
-    // State CSRF seguro contendo o ID do admin e token aleatório
-    const csrfToken = Math.random().toString(36).substring(2, 15);
-    const state = `${session.userId}:${csrfToken}`;
+    // State CSRF assinado criptograficamente (validade 10 min, isolado por propósito)
+    const nonce = crypto.randomBytes(16).toString("hex");
+    const state = await signScopedToken(
+      { adminId: session.userId, nonce },
+      "google_oauth_state",
+      "10m"
+    );
 
     const authUrl = getGoogleOAuthUrl({
       clientId,
@@ -41,7 +45,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.redirect(authUrl);
   } catch (error: unknown) {
-    if (error instanceof Error && error.message === "FORBIDDEN") {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao gerar URL de autorização Google:", error);

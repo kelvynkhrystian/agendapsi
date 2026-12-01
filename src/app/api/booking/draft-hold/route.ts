@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
       endAt: new Date(endAt),
       patientId: session?.role === "PATIENT" ? session.userId : undefined,
       holdToken,
-      holdExpiryMinutes: 60,
+      holdExpiryMinutes: 30,
       reason: "BOOKING_DRAFT",
     });
 

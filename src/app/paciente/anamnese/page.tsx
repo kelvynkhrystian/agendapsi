@@ -6,7 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
-import { CheckCircle2, Clock, FileCheck2, ShieldCheck, Send } from "pulsoicon-react";
+import { StepProgress } from "@/components/ui/step-progress";
+import {
+  CheckCircle2,
+  Clock,
+  FileCheck2,
+  ShieldCheck,
+  Send,
+  ArrowLeft,
+  ArrowRight,
+} from "pulsoicon-react";
 
 interface QuestionField {
   id: string;
@@ -39,6 +48,38 @@ export default function PatientAnamnesisPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [currentStep, setCurrentStep] = useState(1);
+
+  // Lei da Conectividade Uniforme + Lei de Miller: divide em blocos de 3 perguntas + revisão final
+  const QUESTIONS_PER_STEP = 3;
+  const questionGroups: QuestionField[][] = [];
+  for (let i = 0; i < fields.length; i += QUESTIONS_PER_STEP) {
+    questionGroups.push(fields.slice(i, i + QUESTIONS_PER_STEP));
+  }
+  const totalQuestionSteps = Math.max(1, questionGroups.length);
+  const reviewStepId = totalQuestionSteps + 1;
+  const wizardSteps = [
+    ...Array.from({ length: totalQuestionSteps }, (_, idx) => ({
+      id: idx + 1,
+      label: totalQuestionSteps === 1 ? "Perguntas" : `Parte ${idx + 1}`,
+      shortLabel: totalQuestionSteps === 1 ? "Ficha" : `P.${idx + 1}`,
+    })),
+    { id: reviewStepId, label: "Revisão e Envio", shortLabel: "Enviar" },
+  ];
+  const answeredCount = fields.filter((f) => (answers[f.id] || "").trim().length > 0).length;
+
+  const handleAdvanceStep = () => {
+    setError(null);
+    const groupFields = questionGroups[currentStep - 1] || [];
+    const missingRequired = groupFields.find(
+      (f) => f.required && !(answers[f.id] || "").trim()
+    );
+    if (missingRequired) {
+      setError(`Por favor, responda a questão obrigatória: "${missingRequired.label}".`);
+      return;
+    }
+    setCurrentStep((prev) => Math.min(reviewStepId, prev + 1));
+  };
 
   const fetchAnamnesis = () => {
     setIsLoading(true);
@@ -186,77 +227,177 @@ export default function PatientAnamnesisPage() {
 
       {template ? (
         <Card className="border-[#E5E5E5] dark:border-[#393939] shadow-xs">
-          <CardHeader className="border-b border-[#E5E5E5] dark:border-[#393939]">
-            <CardTitle className="text-lg font-bold">{template.title}</CardTitle>
-            <CardDescription className="text-xs">
-              {template.description || "Responda com sinceridade. Todas as informações estão protegidas por sigilo profissional."}
-            </CardDescription>
+          <CardHeader className="border-b border-[#E5E5E5] dark:border-[#393939] space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <CardTitle className="text-lg font-bold">{template.title}</CardTitle>
+                <CardDescription className="text-xs mt-0.5">
+                  {template.description || "Responda com sinceridade. Todas as informações estão protegidas por sigilo profissional."}
+                </CardDescription>
+              </div>
+              {fields.length > 0 && (
+                <Badge variant="default" className="text-[11px] tabular-nums">
+                  {answeredCount} de {fields.length} respondidas
+                </Badge>
+              )}
+            </div>
+
+            {fields.length > 0 && (
+              <StepProgress
+                steps={wizardSteps}
+                currentStep={currentStep}
+                onStepClick={(stepId) => {
+                  if (stepId < currentStep) {
+                    setError(null);
+                    setCurrentStep(stepId);
+                  }
+                }}
+                variant="compact"
+                className="mb-0 pt-1"
+              />
+            )}
           </CardHeader>
 
           <CardContent className="pt-6">
             <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-              {fields.map((field) => (
-                <div key={field.id} className="space-y-3 p-4 sm:p-6 rounded-2xl border border-[#E5E5E5] dark:border-[#393939] bg-[#F8F8F8]/60 dark:bg-[#141414]/60">
-                  <label className="block font-semibold text-sm text-[#171717] dark:text-[#F5F5F5]">
-                    {field.label} {field.required && <span className="text-red-500">*</span>}
-                  </label>
+              {currentStep < reviewStepId ? (
+                <>
+                  {(questionGroups[currentStep - 1] || []).map((field) => (
+                    <div
+                      key={field.id}
+                      className="space-y-3 p-4 sm:p-5 rounded-2xl border border-[#E5E5E5] dark:border-[#393939] bg-[#F8F8F8]/60 dark:bg-[#141414]/60"
+                    >
+                      <label className="block font-semibold text-sm text-[#171717] dark:text-[#F5F5F5]">
+                        {field.label} {field.required && <span className="text-red-500">*</span>}
+                      </label>
 
-                  {field.type === "textarea" ? (
-                    <textarea
-                      rows={4}
-                      className="flex w-full rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] p-3.5 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] focus:ring-2 focus:ring-[#525252]/40 focus:border-[#525252] outline-none leading-relaxed transition-all shadow-2xs"
-                      placeholder="Sua resposta..."
-                      value={answers[field.id] || ""}
-                      onChange={(e) => handleAnswerChange(field.id, e.target.value)}
-                      required={field.required}
-                    />
-                  ) : field.type === "radio" && field.options ? (
-                    <div className="space-y-2.5 pt-1">
-                      {field.options.map((opt) => (
-                        <label
-                          key={opt}
-                          className="flex items-center gap-2.5 cursor-pointer text-[#404040] dark:text-[#CCCCCC] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors"
-                        >
-                          <input
-                            type="radio"
-                            name={field.id}
-                            value={opt}
-                            checked={answers[field.id] === opt}
-                            onChange={(e) => handleAnswerChange(field.id, e.target.value)}
-                            required={field.required}
-                            className="accent-[var(--primary)]"
-                          />
-                          <span>{opt}</span>
-                        </label>
+                      {field.type === "textarea" ? (
+                        <textarea
+                          rows={4}
+                          className="flex w-full rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] p-3.5 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] focus:ring-2 focus:ring-[#525252]/40 focus:border-[#525252] outline-none leading-relaxed transition-all shadow-2xs"
+                          placeholder="Sua resposta..."
+                          value={answers[field.id] || ""}
+                          onChange={(e) => handleAnswerChange(field.id, e.target.value)}
+                          required={field.required}
+                        />
+                      ) : field.type === "radio" && field.options ? (
+                        <div className="space-y-2.5 pt-1">
+                          {field.options.map((opt) => (
+                            <label
+                              key={opt}
+                              className="flex items-center gap-2.5 cursor-pointer text-[#404040] dark:text-[#CCCCCC] hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors"
+                            >
+                              <input
+                                type="radio"
+                                name={field.id}
+                                value={opt}
+                                checked={answers[field.id] === opt}
+                                onChange={(e) => handleAnswerChange(field.id, e.target.value)}
+                                required={field.required}
+                                className="accent-[var(--primary)]"
+                              />
+                              <span>{opt}</span>
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <input
+                          type="text"
+                          className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] px-3.5 py-2 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] focus:ring-2 focus:ring-[#525252]/40 focus:border-[#525252] outline-none transition-all shadow-2xs"
+                          placeholder="Sua resposta..."
+                          value={answers[field.id] || ""}
+                          onChange={(e) => handleAnswerChange(field.id, e.target.value)}
+                          required={field.required}
+                        />
+                      )}
+                    </div>
+                  ))}
+
+                  <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#393939] flex items-center justify-between gap-3">
+                    {currentStep > 1 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setError(null);
+                          setCurrentStep((prev) => Math.max(1, prev - 1));
+                        }}
+                        className="gap-1.5 text-xs"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>Voltar</span>
+                      </Button>
+                    ) : (
+                      <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
+                        Etapa {currentStep} de {wizardSteps.length}
+                      </span>
+                    )}
+
+                    <Button
+                      type="button"
+                      onClick={handleAdvanceStep}
+                      className="gap-1.5 text-xs"
+                    >
+                      <span>{currentStep === totalQuestionSteps ? "Revisar respostas" : "Próxima etapa"}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl border border-[#E5E5E5] dark:border-[#393939] bg-[#F8F8F8] dark:bg-[#141414] space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#171717] dark:text-[#F5F5F5]">
+                        Resumo das suas respostas
+                      </span>
+                      <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6] tabular-nums">
+                        {answeredCount}/{fields.length} preenchidas
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[#E5E5E5] dark:divide-[#2A2A2A]">
+                      {fields.map((field) => (
+                        <div key={field.id} className="py-2.5 first:pt-0 last:pb-0 space-y-0.5">
+                          <p className="text-[11px] font-semibold text-[#525252] dark:text-[#A6A6A6]">
+                            {field.label}
+                          </p>
+                          <p className="text-xs text-[#171717] dark:text-[#F5F5F5] whitespace-pre-wrap">
+                            {(answers[field.id] || "").trim() || (
+                              <span className="italic text-[#737373]">Não respondida</span>
+                            )}
+                          </p>
+                        </div>
                       ))}
                     </div>
-                  ) : (
-                    <input
-                      type="text"
-                      className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] px-3.5 py-2 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] focus:ring-2 focus:ring-[#525252]/40 focus:border-[#525252] outline-none transition-all shadow-2xs"
-                      placeholder="Sua resposta..."
-                      value={answers[field.id] || ""}
-                      onChange={(e) => handleAnswerChange(field.id, e.target.value)}
-                      required={field.required}
-                    />
-                  )}
+                  </div>
+
+                  <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#393939] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setError(null);
+                        setCurrentStep(totalQuestionSteps);
+                      }}
+                      className="w-full sm:w-auto gap-1.5 text-xs"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Editar respostas</span>
+                    </Button>
+
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="w-full sm:w-auto gap-2 text-xs shrink-0"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>{isSubmitting ? "Enviando..." : "Enviar Ficha de Anamnese"}</span>
+                    </Button>
+                  </div>
+                  <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] text-center sm:text-right">
+                    Após o envio, as respostas ficam protegidas por sigilo profissional.
+                  </p>
                 </div>
-              ))}
-
-              <div className="pt-5 border-t border-[#E5E5E5] dark:border-[#393939] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  Após o envio, as respostas não poderão ser editadas diretamente.
-                </span>
-
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full sm:w-auto gap-2 text-xs shrink-0"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>{isSubmitting ? "Enviando..." : "Enviar Ficha de Anamnese"}</span>
-                </Button>
-              </div>
+              )}
             </form>
           </CardContent>
         </Card>

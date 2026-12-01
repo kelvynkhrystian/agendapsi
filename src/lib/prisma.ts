@@ -1,16 +1,20 @@
 import { PrismaClient } from "@prisma/client";
+import { createEncryptedPrismaClient } from "./db-encryption";
 
 declare global {
   // eslint-disable-next-line no-var
-  var prisma: PrismaClient | undefined;
+  var __psiEncryptedPrismaV1: PrismaClient | undefined;
 }
 
-export const prisma =
-  global.prisma ||
-  new PrismaClient({
+function buildPrismaClient(): PrismaClient {
+  const baseClient = new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
+  return createEncryptedPrismaClient(baseClient) as unknown as PrismaClient;
+}
+
+export const prisma: PrismaClient = global.__psiEncryptedPrismaV1 || buildPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
-  global.prisma = prisma;
+  global.__psiEncryptedPrismaV1 = prisma;
 }

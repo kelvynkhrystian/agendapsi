@@ -2,8 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 const crypto = require("crypto");
 
-test("Monitoramento Técnico GET: Rejeição de requisições sem Bearer Token válido", () => {
-  const configuredSecret = "secret_bearer_token_123456";
+test("Monitoramento Técnico GET: Rejeição de requisições sem credencial válida", () => {
+  const configuredSecret = "senha_suporte_segura_2026";
 
   function validateTechnicalAccess(authHeader) {
     if (!authHeader) return { status: 401, error: "TOKEN_MISSING" };
@@ -13,45 +13,77 @@ test("Monitoramento Técnico GET: Rejeição de requisições sem Bearer Token v
     return { status: 200 };
   }
 
-  // 1. Sem token
+  // 1. Sem credencial
   assert.strictEqual(validateTechnicalAccess(null).status, 401);
 
-  // 2. Token incorreto
-  assert.strictEqual(validateTechnicalAccess("Bearer wrong_token").status, 401);
+  // 2. Senha incorreta
+  assert.strictEqual(validateTechnicalAccess("Bearer senha_errada").status, 401);
 
-  // 3. Token correto
+  // 3. Senha correta
   assert.strictEqual(validateTechnicalAccess(`Bearer ${configuredSecret}`).status, 200);
 });
 
-test("Monitoramento Técnico GET: Garantia de não vazamento de dados sensíveis ou senhas", () => {
-  // Simula payload gerado pelo endpoint /api/technical/status
+test("Monitoramento Técnico GET: Garantia estrita de zero dados de pacientes, agendamentos, transações ou segredos", () => {
   const technicalPayload = {
-    installationId: "psi-standalone-instance-default",
-    version: "1.0.0",
-    timestamp: new Date().toISOString(),
-    adminContact: {
-      name: "Dra. Helena Martins",
-      email: "adminpsi@localhost.test",
-      phone: "99999999999",
-      crpCrm: "CRP 06/184920",
+    installation: {
+      applicationVersion: "1.0.0",
+      installationId: "psi-standalone-instance-default",
+      timestamp: new Date().toISOString(),
+      applicationStatus: "OPERATIONAL",
+      databaseStatus: "OPERATIONAL",
+      encryptionAtRest: "AES-256-GCM",
     },
-    patientMetrics: {
-      totalPatients: 15, // Somente agregado numérico!
+    supportContact: {
+      name: "Dr. Rômulo Mafra",
+      phone: "(11) 99999-9999",
+      email: "suporte@consultorio.com.br",
+      configured: true,
     },
     storage: {
-      fileCount: 4,
-      totalBytes: 1048576,
-      diskAvailableBytes: null, // "not available" honesto
+      status: "OPERATIONAL",
+      availableDiskSpaceBytes: 39552606208,
+    },
+    payments: {
+      overallStatus: "OPERATIONAL",
+      ok: true,
+      activeProviders: ["IN_PERSON"],
+      activeProviderNames: ["Pagamento Presencial"],
+      defaultProvider: "IN_PERSON",
+      gateways: [
+        {
+          provider: "IN_PERSON",
+          name: "Pagamento Presencial",
+          enabled: true,
+          isDefault: true,
+          environment: "PRODUCTION",
+          configured: true,
+          ok: true,
+          status: "OPERATIONAL",
+          healthStatus: "CONNECTED",
+          message: null,
+        },
+      ],
+    },
+    integrations: {
+      email: { enabled: false, configured: false, ok: true, status: "DISABLED" },
+      sms: { enabled: false, configured: false, ok: true, status: "DISABLED" },
+      whatsapp: { enabled: false, configured: false, ok: true, status: "DISABLED" },
+      video: { activeProvider: "PEERJS", ok: true, status: "OPERATIONAL" },
     },
   };
 
   const payloadString = JSON.stringify(technicalPayload);
 
-  // Invariantes estritas de segurança:
+  // Invariantes estritas de privacidade e segurança:
   assert.strictEqual(payloadString.includes("passwordHash"), false, "Nunca deve conter hashes de senha");
-  assert.strictEqual(payloadString.includes("clinicalRecord"), false, "Nunca deve conter anotações de prontuário");
-  assert.strictEqual(payloadString.includes("cpf"), false, "Não deve expor CPFs de pacientes");
-  assert.strictEqual(payloadString.includes("patientsList"), false, "Não deve conter listagem individual de pacientes");
+  assert.strictEqual(payloadString.includes("apiPassword"), false, "Nunca deve expor senha da API");
+  assert.strictEqual(payloadString.includes("clinicalRecord"), false, "Nunca deve conter prontuários");
+  assert.strictEqual(payloadString.includes("totalPatients"), false, "Não deve expor dados ou contagem de pacientes");
+  assert.strictEqual(payloadString.includes("totalAppointments"), false, "Não deve expor dados ou contagem de agendamentos");
+  assert.strictEqual(payloadString.includes("totalPayments"), false, "Não deve expor métricas financeiras");
+  assert.strictEqual(payloadString.includes("cpf"), false, "Não deve expor CPFs");
+  assert.strictEqual(payloadString.includes("secret"), false, "Não deve expor segredos");
+  assert.strictEqual(payloadString.includes("token"), false, "Não deve expor tokens");
 });
 
 test("Backup e Integridade: Cálculo de checksum SHA256 e manifest estruturado", () => {
@@ -73,98 +105,57 @@ test("Backup e Integridade: Cálculo de checksum SHA256 e manifest estruturado",
   assert.strictEqual(typeof checksum, "string");
   assert.strictEqual(checksum.length, 64, "Checksum SHA256 deve ter 64 caracteres hexadecimais");
 
-  // Verificação de integridade: alteração de 1 bit altera o checksum
   const tamperedJson = json.replace("10", "11");
   const tamperedChecksum = crypto.createHash("sha256").update(tamperedJson).digest("hex");
   assert.notStrictEqual(checksum, tamperedChecksum, "Qualquer adulteração deve invalidar a integridade do backup");
 });
 
-test("Monitoramento Técnico GET: Grupos de resposta estruturados e métricas reais (Phase 3)", () => {
-  // Simula o payload estruturado completo gerado pelo endpoint atualizado
+test("Monitoramento Técnico GET: Estrutura operacional de contato de suporte, pagamentos e integrações", () => {
   const payload = {
     installation: {
       applicationVersion: "1.0.0",
       installationId: "psi-standalone-instance-default",
       timestamp: new Date().toISOString(),
       applicationStatus: "OPERATIONAL",
+      databaseStatus: "OPERATIONAL",
+      encryptionAtRest: "AES-256-GCM",
     },
-    administrator: {
-      name: "Dra. Helena Martins",
-      email: "adminpsi@localhost.test",
-      phone: "99999999999",
+    supportContact: {
+      name: "Dr. Rômulo Mafra",
+      phone: "(11) 99999-9999",
+      email: "suporte@consultorio.com.br",
+      configured: true,
     },
     storage: {
-      totalFileSizeBytes: 227307,
-      totalFileCount: 3,
-      usageMB: 0.22,
+      status: "OPERATIONAL",
       availableDiskSpaceBytes: 39552606208,
     },
-    application: {
-      totalPatients: 3,
-      totalAppointments: 9,
-      totalServices: 4,
+    payments: {
+      overallStatus: "OPERATIONAL",
+      ok: true,
+      activeProviders: ["IN_PERSON", "MERCADO_PAGO"],
+      defaultProvider: "MERCADO_PAGO",
+      gateways: [
+        { provider: "IN_PERSON", enabled: true, ok: true, status: "OPERATIONAL" },
+        { provider: "MERCADO_PAGO", enabled: true, ok: true, status: "OPERATIONAL" },
+      ],
     },
     integrations: {
-      emailStatus: "DISABLED",
-      whatsappStatus: "DISABLED",
-      paymentGatewayStatus: "SIMULATED_ACTIVE",
-      videoProvider: "JITSI",
-    },
-    payments: {
-      totalPayments: 3,
-      pendingPayments: 1,
-      approvedPayments: 2,
-      integrationStatus: "ONLINE_SIMULATED",
+      email: { enabled: true, configured: true, ok: true, status: "OPERATIONAL" },
+      sms: { enabled: false, configured: false, ok: true, status: "DISABLED" },
+      whatsapp: { enabled: true, configured: true, ok: true, status: "OPERATIONAL" },
+      video: { activeProvider: "PEERJS", ok: true, status: "OPERATIONAL" },
     },
   };
 
-  // 1. Grupo installation
-  assert.ok(payload.installation);
-  assert.strictEqual(typeof payload.installation.applicationVersion, "string");
-  assert.strictEqual(typeof payload.installation.installationId, "string");
-  assert.strictEqual(typeof payload.installation.timestamp, "string");
-  assert.strictEqual(payload.installation.applicationStatus, "OPERATIONAL");
-
-  // 2. Grupo administrator
-  assert.ok(payload.administrator);
-  assert.strictEqual(typeof payload.administrator.name, "string");
-  assert.strictEqual(typeof payload.administrator.email, "string");
-  assert.strictEqual(typeof payload.administrator.phone, "string");
-
-  // 3. Grupo storage
-  assert.ok(payload.storage);
-  assert.strictEqual(typeof payload.storage.totalFileSizeBytes, "number");
-  assert.strictEqual(typeof payload.storage.totalFileCount, "number");
-  assert.strictEqual(typeof payload.storage.usageMB, "number");
-  assert.ok(
-    payload.storage.availableDiskSpaceBytes === null ||
-      typeof payload.storage.availableDiskSpaceBytes === "number"
-  );
-
-  // 4. Grupo application
-  assert.ok(payload.application);
-  assert.strictEqual(typeof payload.application.totalPatients, "number");
-  assert.strictEqual(typeof payload.application.totalAppointments, "number");
-  assert.strictEqual(typeof payload.application.totalServices, "number");
-
-  // 5. Grupo integrations
-  assert.ok(payload.integrations);
-  assert.strictEqual(typeof payload.integrations.emailStatus, "string");
-  assert.strictEqual(typeof payload.integrations.whatsappStatus, "string");
-  assert.strictEqual(typeof payload.integrations.paymentGatewayStatus, "string");
-  assert.strictEqual(typeof payload.integrations.videoProvider, "string");
-
-  // 6. Grupo payments
-  assert.ok(payload.payments);
-  assert.strictEqual(typeof payload.payments.totalPayments, "number");
-  assert.strictEqual(typeof payload.payments.pendingPayments, "number");
-  assert.strictEqual(typeof payload.payments.approvedPayments, "number");
-  assert.strictEqual(typeof payload.payments.integrationStatus, "string");
-
-  // 7. Invariantes de segurança e não vazamento
-  const str = JSON.stringify(payload);
-  assert.strictEqual(str.includes("password"), false);
-  assert.strictEqual(str.includes("token"), false);
-  assert.strictEqual(str.includes("secret"), false);
-  assert.strictEqual(str.includes("clinical"), false);
+  assert.strictEqual(payload.installation.encryptionAtRest, "AES-256-GCM");
+  assert.strictEqual(typeof payload.supportContact.name, "string");
+  assert.strictEqual(typeof payload.supportContact.phone, "string");
+  assert.strictEqual(typeof payload.supportContact.email, "string");
+  assert.strictEqual(payload.payments.ok, true);
+  assert.ok(Array.isArray(payload.payments.gateways) && payload.payments.gateways.length === 2);
+  assert.strictEqual(payload.integrations.email.ok, true);
+  assert.strictEqual(payload.integrations.sms.status, "DISABLED");
+  assert.strictEqual(payload.integrations.whatsapp.ok, true);
+  assert.strictEqual(payload.integrations.video.activeProvider, "PEERJS");
 });

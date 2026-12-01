@@ -7,16 +7,22 @@ export async function GET() {
   try {
     await requirePatient();
 
-    const site = await prisma.siteSettings.findUnique({
-      where: { id: "default" },
-      select: {
-        whatsappNumber: true,
-        phone: true,
-        clinicName: true,
-      },
-    });
+    const [site, adminAccount] = await Promise.all([
+      prisma.siteSettings.findUnique({
+        where: { id: "default" },
+        select: {
+          whatsappNumber: true,
+          phone: true,
+          clinicName: true,
+        },
+      }),
+      prisma.adminAccount.findFirst({
+        orderBy: { createdAt: "asc" },
+        select: { phone: true },
+      }),
+    ]);
 
-    const rawNumber = site?.whatsappNumber || site?.phone || null;
+    const rawNumber = adminAccount?.phone || site?.whatsappNumber || site?.phone || null;
     const normalized = normalizeWhatsAppNumber(rawNumber);
 
     const defaultMessage =

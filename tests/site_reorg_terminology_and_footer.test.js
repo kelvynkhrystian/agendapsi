@@ -32,8 +32,8 @@ test("1. Terminologia UI: 'MiniSite' substituído por 'Site' preservando rotas e
   assert.ok(adminSitePage.includes("Site & Presença Digital"));
   assert.ok(adminSitePage.includes("Visualizar Site"));
   assert.ok(adminSitePage.includes("Salvar") || adminSitePage.includes("Salvar Alterações"));
-  assert.ok(adminSettings.includes("Imagens & Animações do Site"));
-  assert.ok(adminSettings.includes("Salvar Mídias do Site"));
+  assert.ok(adminSitePage.includes("Imagens & Animações do Site"));
+  assert.ok(adminSitePage.includes("Salvar Mídias do Site"));
   assert.ok(adminInfoPages.includes("no Site público"));
   assert.ok(legalView.includes("Retornar ao Site"));
   assert.ok(mediaSettingsApi.includes("Configurações de mídia do Site salvas com sucesso!"));
@@ -145,11 +145,12 @@ test("4. Conformidade ética CFP, não duplicação de módulos e ausência de c
   const publicHomePage = readFile("src", "app", "page.tsx");
   const adminApiRoute = readFile("src", "app", "api", "admin", "site", "settings", "route.ts");
 
-  // Referências a módulos autoritativos únicos
+  // Referências a módulos autoritativos e isolamento do Site (cores/logo continuam globais em Aparência)
   assert.ok(adminSitePage.includes('href="/admin/servicos"'));
   assert.ok(adminSitePage.includes('href="/admin/paginas-informativas"'));
-  assert.ok(adminSitePage.includes('href="/admin/configuracoes?tab=profile"'));
   assert.ok(adminSitePage.includes('href="/admin/configuracoes?tab=appearance"'));
+  assert.ok(adminSitePage.includes('label="E-mail Público do Site"'));
+  assert.ok(adminSitePage.includes('label="WhatsApp Público do Site (com DDD)"'));
 
   // Sem campo inseguro de customHtml
   assert.ok(!adminSitePage.includes("customHtml"));

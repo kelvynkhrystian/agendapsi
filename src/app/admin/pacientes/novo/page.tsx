@@ -15,8 +15,11 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
+import { StepProgress } from "@/components/ui/step-progress";
+import { normalizeBrazilianPhoneInput, normalizeCpfInput } from "@/lib/ux-helpers";
 import {
   ArrowLeft,
+  ArrowRight,
   User,
   Phone,
   Mail,
@@ -54,9 +57,27 @@ export default function AdminNovoPacientePage() {
   const [guardianEmail, setGuardianEmail] = useState("");
   const [guardianRelationship, setGuardianRelationship] = useState("Mãe");
 
-  // Estado do Formulário
+  // Estado do Formulário (3 etapas conectadas — Lei da Conectividade Uniforme)
+  const [formStep, setFormStep] = useState<1 | 2 | 3>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const handleGoToPatientStep = (targetStep: 1 | 2 | 3) => {
+    setErrorMessage(null);
+    if (targetStep >= 2 && !fullName.trim()) {
+      setErrorMessage("Informe o nome completo do paciente antes de avançar.");
+      setFormStep(1);
+      return;
+    }
+    if (targetStep === 3) {
+      if (!email.trim() || !phone.trim()) {
+        setErrorMessage("Informe o e-mail e o telefone/WhatsApp do paciente antes de avançar.");
+        setFormStep(2);
+        return;
+      }
+    }
+    setFormStep(targetStep);
+  };
   const [createdPatient, setCreatedPatient] = useState<{
     id: string;
     fullName: string;
@@ -275,247 +296,330 @@ export default function AdminNovoPacientePage() {
           </CardContent>
         </Card>
       ) : (
-        /* ================= FORMULÁRIO COMPLETO EM PÁGINA ================= */
+        /* ================= FORMULÁRIO EM 3 ETAPAS CONECTADAS ================= */
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* SEÇÃO 1: DADOS PESSOAIS */}
-          <Card className="shadow-xs">
-            <CardHeader className="p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <User className="h-4 w-4 text-[var(--primary)]" />
-                <span>Dados Pessoais</span>
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Informações de identificação civil do paciente
-              </CardDescription>
-            </CardHeader>
+          <StepProgress
+            steps={[
+              { id: 1, label: "Dados Pessoais", shortLabel: "Pessoais" },
+              { id: 2, label: "Contato e Endereço", shortLabel: "Contato" },
+              { id: 3, label: isMinor ? "Responsável e Envio" : "Revisão e Envio", shortLabel: "Revisão" },
+            ]}
+            currentStep={formStep}
+            onStepClick={(stepId) => {
+              if (stepId < formStep) handleGoToPatientStep(stepId as 1 | 2 | 3);
+            }}
+            className="max-w-lg mx-auto"
+          />
 
-            <CardContent className="p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <Input
-                    label="Nome Completo *"
-                    placeholder="Ex: Maria Carolina da Silva"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                  />
-                </div>
+          {/* ETAPA 1: DADOS PESSOAIS */}
+          {formStep === 1 && (
+            <Card className="shadow-xs">
+              <CardHeader className="p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
+                <CardTitle className="text-base font-bold flex items-center gap-2">
+                  <User className="h-4 w-4 text-[var(--primary)]" />
+                  <span>Dados Pessoais</span>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Informações de identificação civil do paciente
+                </CardDescription>
+              </CardHeader>
 
-                <Input
-                  label="CPF"
-                  placeholder="000.000.000-00"
-                  value={cpf}
-                  onChange={(e) => setCpf(e.target.value)}
-                  helperText="Recomendado para emissão de recibos e declarações"
-                />
-
-                <Input
-                  label="Data de Nascimento"
-                  type="date"
-                  value={birthDate}
-                  onChange={(e) => handleBirthDateChange(e.target.value)}
-                  helperText="Menores de 18 anos exigem responsável legal cadastrado"
-                />
-
-                <Select
-                  label="Identidade de Gênero"
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                >
-                  <option value="">Selecione (opcional)...</option>
-                  <option value="Feminino">Feminino</option>
-                  <option value="Masculino">Masculino</option>
-                  <option value="Não-binário">Não-binário</option>
-                  <option value="Outro">Outro</option>
-                  <option value="Prefiro não informar">Prefiro não informar</option>
-                </Select>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* SEÇÃO 2: CONTATO & LOCALIZAÇÃO */}
-          <Card className="shadow-xs">
-            <CardHeader className="p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Phone className="h-4 w-4 text-[var(--primary)]" />
-                <span>Contato e Localização</span>
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Canais de comunicação para lembretes e atendimento
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent className="p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Input
-                  label="E-mail *"
-                  type="email"
-                  placeholder="paciente@exemplo.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  helperText="Utilizado para login no portal do paciente e envio de lembretes"
-                />
-
-                <Input
-                  label="Telefone / WhatsApp *"
-                  placeholder="(11) 99999-9999"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  required
-                  helperText="Número para confirmações de sessão e contato direto"
-                />
-
-                <div className="sm:col-span-2">
-                  <Input
-                    label="Endereço Residencial"
-                    placeholder="Rua, número, complemento, bairro, cidade - UF"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    helperText="Opcional. Exigido por alguns conselhos para emissão de laudos"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <Input
-                    label="Contato de Emergência"
-                    placeholder="Nome do contato e telefone (ex: João Silva - 11 98888-8888)"
-                    value={emergencyContact}
-                    onChange={(e) => setEmergencyContact(e.target.value)}
-                  />
-                </div>
-
-                <div className="sm:col-span-2 pt-2 border-t border-[#E5E5E5] dark:border-[#333333]">
-                  <label className="flex items-start gap-2.5 cursor-pointer text-xs text-[#404040] dark:text-[#D0D0D0]">
-                    <input
-                      type="checkbox"
-                      checked={smsOptIn}
-                      onChange={(e) => setSmsOptIn(e.target.checked)}
-                      className="mt-0.5 rounded border-[#E5E5E5] dark:border-[#525252] accent-[var(--primary)] h-4 w-4 shrink-0 cursor-pointer"
+              <CardContent className="p-5 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Nome Completo *"
+                      placeholder="Ex: Maria Carolina da Silva"
+                      value={fullName}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        setErrorMessage(null);
+                      }}
+                      required
                     />
-                    <span>
-                      <strong>Recebimento de lembretes por SMS autorizado (opcional):</strong> Marque apenas se o paciente consentiu explicitamente em receber SMS.
-                    </span>
-                  </label>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* SEÇÃO 3: PROTEÇÃO AO MENOR DE IDADE */}
-          <Card className={`shadow-xs transition-colors ${isMinor ? "border-amber-400/60 dark:border-amber-700/60" : ""}`}>
-            <CardHeader className="p-4 sm:p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <CardTitle className="text-base font-bold flex items-center gap-2">
-                    <HeartHandshake className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                    <span>Proteção e Atendimento de Menor de Idade</span>
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Em conformidade com a Resolução CFP e o Estatuto da Criança e do Adolescente (ECA)
-                  </CardDescription>
-                </div>
-
-                <label className="flex items-center gap-2 cursor-pointer bg-[#F8F8F8] dark:bg-[#141414] px-3 py-2 sm:py-1.5 rounded-xl border border-[#E5E5E5] dark:border-[#333333] w-fit">
-                  <input
-                    type="checkbox"
-                    checked={isMinor}
-                    onChange={(e) => setIsMinor(e.target.checked)}
-                    className="rounded border-[#E5E5E5] text-[var(--primary)] focus:ring-[var(--primary)] h-4 w-4 cursor-pointer"
-                  />
-                  <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                    Paciente menor de 18 anos
-                  </span>
-                </label>
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-5">
-              {isMinor ? (
-                <div className="space-y-4">
-                  <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
-                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                    <span>
-                      O atendimento clínico a crianças e adolescentes exige obrigatoriamente a identificação e o consentimento de pelo menos um responsável legal cadastrado.
-                    </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="sm:col-span-2">
-                      <Input
-                        label="Nome Completo do Responsável Legal *"
-                        placeholder="Nome do pai, mãe ou tutor"
-                        value={guardianFullName}
-                        onChange={(e) => setGuardianFullName(e.target.value)}
-                        required={isMinor}
+                  <Input
+                    label="CPF"
+                    placeholder="000.000.000-00"
+                    value={cpf}
+                    onChange={(e) => setCpf(normalizeCpfInput(e.target.value))}
+                    helperText="Recomendado para emissão de recibos e declarações"
+                  />
+
+                  <Input
+                    label="Data de Nascimento"
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => handleBirthDateChange(e.target.value)}
+                    helperText="Menores de 18 anos exigem responsável legal cadastrado"
+                  />
+
+                  <Select
+                    label="Identidade de Gênero"
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                  >
+                    <option value="">Selecione (opcional)...</option>
+                    <option value="Feminino">Feminino</option>
+                    <option value="Masculino">Masculino</option>
+                    <option value="Não-binário">Não-binário</option>
+                    <option value="Outro">Outro</option>
+                    <option value="Prefiro não informar">Prefiro não informar</option>
+                  </Select>
+                </div>
+
+                <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#333333] flex flex-col-reverse sm:flex-row items-center justify-between gap-2.5">
+                  <Button type="button" variant="ghost" onClick={handleCancel} className="w-full sm:w-auto">
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => handleGoToPatientStep(2)}
+                    className="w-full sm:w-auto gap-1.5"
+                  >
+                    <span>Avançar para Contato</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* ETAPA 2: CONTATO & LOCALIZAÇÃO */}
+          {formStep === 2 && (
+            <Card className="shadow-xs">
+              <CardHeader className="p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
+                <CardTitle className="text-base font-bold flex items-center gap-2">
+                  <Phone className="h-4 w-4 text-[var(--primary)]" />
+                  <span>Contato e Localização</span>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Canais de comunicação para lembretes e atendimento
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="p-5 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="E-mail *"
+                    type="email"
+                    placeholder="paciente@exemplo.com"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setErrorMessage(null);
+                    }}
+                    required
+                    helperText="Utilizado para login no portal do paciente e envio de lembretes"
+                  />
+
+                  <Input
+                    label="Telefone / WhatsApp *"
+                    placeholder="(11) 99999-9999"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(normalizeBrazilianPhoneInput(e.target.value));
+                      setErrorMessage(null);
+                    }}
+                    required
+                    helperText="Aceita números colados com ou sem +55"
+                  />
+
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Endereço Residencial"
+                      placeholder="Rua, número, complemento, bairro, cidade - UF"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      helperText="Opcional. Exigido por alguns conselhos para emissão de laudos"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Contato de Emergência"
+                      placeholder="Nome do contato e telefone (ex: João Silva - 11 98888-8888)"
+                      value={emergencyContact}
+                      onChange={(e) => setEmergencyContact(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 pt-2 border-t border-[#E5E5E5] dark:border-[#333333]">
+                    <label className="flex items-start gap-2.5 cursor-pointer text-xs text-[#404040] dark:text-[#D0D0D0]">
+                      <input
+                        type="checkbox"
+                        checked={smsOptIn}
+                        onChange={(e) => setSmsOptIn(e.target.checked)}
+                        className="mt-0.5 rounded border-[#E5E5E5] dark:border-[#525252] accent-[var(--primary)] h-4 w-4 shrink-0 cursor-pointer"
                       />
+                      <span>
+                        <strong>Recebimento de lembretes por SMS autorizado (opcional):</strong> Marque apenas se o paciente consentiu explicitamente em receber SMS.
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#333333] flex flex-col-reverse sm:flex-row items-center justify-between gap-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleGoToPatientStep(1)}
+                    className="w-full sm:w-auto gap-1.5"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Voltar</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => handleGoToPatientStep(3)}
+                    className="w-full sm:w-auto gap-1.5"
+                  >
+                    <span>Revisar e Finalizar</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* ETAPA 3: PROTEÇÃO AO MENOR + REVISÃO FINAL */}
+          {formStep === 3 && (
+            <div className="space-y-5">
+              <Card className={`shadow-xs transition-colors ${isMinor ? "border-amber-400/60 dark:border-amber-700/60" : ""}`}>
+                <CardHeader className="p-4 sm:p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <CardTitle className="text-base font-bold flex items-center gap-2">
+                        <HeartHandshake className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>Proteção e Atendimento de Menor de Idade</span>
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        Em conformidade com a Resolução CFP e o Estatuto da Criança e do Adolescente (ECA)
+                      </CardDescription>
                     </div>
 
-                    <Input
-                      label="CPF do Responsável *"
-                      placeholder="000.000.000-00"
-                      value={guardianCpf}
-                      onChange={(e) => setGuardianCpf(e.target.value)}
-                      required={isMinor}
-                    />
-
-                    <Input
-                      label="Telefone do Responsável *"
-                      placeholder="(11) 99999-9999"
-                      value={guardianPhone}
-                      onChange={(e) => setGuardianPhone(e.target.value)}
-                      required={isMinor}
-                    />
-
-                    <Select
-                      label="Grau de Parentesco *"
-                      value={guardianRelationship}
-                      onChange={(e) => setGuardianRelationship(e.target.value)}
-                      required={isMinor}
-                    >
-                      <option value="Mãe">Mãe</option>
-                      <option value="Pai">Pai</option>
-                      <option value="Tutor(a) Legal">Tutor(a) Legal</option>
-                      <option value="Avô / Avó">Avô / Avó</option>
-                      <option value="Outro Responsável Legal">Outro Responsável Legal</option>
-                    </Select>
-
-                    <Input
-                      label="E-mail do Responsável (Opcional)"
-                      type="email"
-                      placeholder="responsavel@exemplo.com"
-                      value={guardianEmail}
-                      onChange={(e) => setGuardianEmail(e.target.value)}
-                    />
+                    <label className="flex items-center gap-2 cursor-pointer bg-[#F8F8F8] dark:bg-[#141414] px-3 py-2 sm:py-1.5 rounded-xl border border-[#E5E5E5] dark:border-[#333333] w-fit">
+                      <input
+                        type="checkbox"
+                        checked={isMinor}
+                        onChange={(e) => setIsMinor(e.target.checked)}
+                        className="rounded border-[#E5E5E5] text-[var(--primary)] focus:ring-[var(--primary)] h-4 w-4 cursor-pointer"
+                      />
+                      <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                        Paciente menor de 18 anos
+                      </span>
+                    </label>
                   </div>
-                </div>
-              ) : (
-                <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-                  Paciente maior de idade (18+ anos). O consentimento é prestado diretamente pelo titular.
-                </p>
-              )}
-            </CardContent>
-          </Card>
+                </CardHeader>
 
-          {/* ================= BOTÕES DE AÇÃO ================= */}
-          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-4 border-t border-[#E5E5E5] dark:border-[#333333]">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleCancel}
-              className="w-full sm:w-auto"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              isLoading={isSubmitting}
-              className="w-full sm:w-auto gap-2 shadow-xs"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              <span>Salvar e Cadastrar Paciente</span>
-            </Button>
-          </div>
+                <CardContent className="p-5">
+                  {isMinor ? (
+                    <div className="space-y-4">
+                      <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                        <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <span>
+                          O atendimento clínico a crianças e adolescentes exige obrigatoriamente a identificação e o consentimento de pelo menos um responsável legal cadastrado.
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="sm:col-span-2">
+                          <Input
+                            label="Nome Completo do Responsável Legal *"
+                            placeholder="Nome do pai, mãe ou tutor"
+                            value={guardianFullName}
+                            onChange={(e) => setGuardianFullName(e.target.value)}
+                            required={isMinor}
+                          />
+                        </div>
+
+                        <Input
+                          label="CPF do Responsável *"
+                          placeholder="000.000.000-00"
+                          value={guardianCpf}
+                          onChange={(e) => setGuardianCpf(normalizeCpfInput(e.target.value))}
+                          required={isMinor}
+                        />
+
+                        <Input
+                          label="Telefone do Responsável *"
+                          placeholder="(11) 99999-9999"
+                          value={guardianPhone}
+                          onChange={(e) => setGuardianPhone(normalizeBrazilianPhoneInput(e.target.value))}
+                          required={isMinor}
+                        />
+
+                        <Select
+                          label="Grau de Parentesco *"
+                          value={guardianRelationship}
+                          onChange={(e) => setGuardianRelationship(e.target.value)}
+                          required={isMinor}
+                        >
+                          <option value="Mãe">Mãe</option>
+                          <option value="Pai">Pai</option>
+                          <option value="Tutor(a) Legal">Tutor(a) Legal</option>
+                          <option value="Avô / Avó">Avô / Avó</option>
+                          <option value="Outro Responsável Legal">Outro Responsável Legal</option>
+                        </Select>
+
+                        <Input
+                          label="E-mail do Responsável (Opcional)"
+                          type="email"
+                          placeholder="responsavel@exemplo.com"
+                          value={guardianEmail}
+                          onChange={(e) => setGuardianEmail(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
+                      Paciente maior de idade (18+ anos). O consentimento é prestado diretamente pelo titular.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Resumo antes da confirmação */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#333333] space-y-2 text-xs">
+                <span className="font-semibold text-[#171717] dark:text-[#F5F5F5] block pb-1">
+                  Resumo do Cadastro
+                </span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#737373] dark:text-[#A6A6A6]">Paciente:</span>
+                  <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">{fullName}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#737373] dark:text-[#A6A6A6]">E-mail:</span>
+                  <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">{email}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#737373] dark:text-[#A6A6A6]">WhatsApp:</span>
+                  <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">{phone}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-2 border-t border-[#E5E5E5] dark:border-[#333333]">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleGoToPatientStep(2)}
+                  className="w-full sm:w-auto gap-1.5"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>Voltar</span>
+                </Button>
+                <Button
+                  type="submit"
+                  isLoading={isSubmitting}
+                  className="w-full sm:w-auto gap-2 shadow-xs"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Salvar e Cadastrar Paciente</span>
+                </Button>
+              </div>
+            </div>
+          )}
         </form>
       )}
 

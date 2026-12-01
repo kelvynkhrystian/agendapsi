@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowRight,
   Plus,
   Trash2,
   ChevronUp,
@@ -30,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
+import { StepProgress } from "@/components/ui/step-progress";
 
 export type QuestionType =
   | "SHORT_TEXT"
@@ -149,6 +151,31 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isTypePickerOpen, setIsTypePickerOpen] = useState(false);
+  const [builderStep, setBuilderStep] = useState<1 | 2 | 3>(1);
+
+  const handleGoToStep = (targetStep: 1 | 2 | 3) => {
+    setErrorMessage(null);
+    if (targetStep >= 2 && !title.trim()) {
+      setErrorMessage("Informe o título do formulário antes de avançar para as perguntas.");
+      setBuilderStep(1);
+      return;
+    }
+    if (targetStep === 3) {
+      if (questions.length === 0) {
+        setErrorMessage("Adicione pelo menos uma pergunta ou seção antes de revisar.");
+        setBuilderStep(2);
+        return;
+      }
+      for (let i = 0; i < questions.length; i++) {
+        if (!questions[i].label.trim()) {
+          setErrorMessage(`A questão nº ${i + 1} precisa ter um enunciado antes de avançar.`);
+          setBuilderStep(2);
+          return;
+        }
+      }
+    }
+    setBuilderStep(targetStep);
+  };
 
   // Adicionar nova pergunta
   const handleAddQuestion = (type: QuestionType) => {
@@ -326,110 +353,137 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-16">
-      {/* CABEÇALHO SUPERIOR COM BOTÕES DE AÇÃO */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border/40 sticky top-0 bg-background/95 backdrop-blur-sm z-10 pt-2">
-        <div className="flex items-center gap-3">
-          <Link href="/admin/formularios">
-            <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-foreground">
+    <div className="space-y-5 max-w-4xl mx-auto pb-16">
+      {/* CABEÇALHO SUPERIOR RESPONSIVO */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#2A2A2A]">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link href="/admin/formularios" className="shrink-0">
+            <Button variant="ghost" size="icon" className="h-9 w-9 text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5]">
               <ArrowLeft className="w-5 h-5" />
             </Button>
           </Link>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
               {isEditing ? "Editar Formulário" : "Novo Formulário"}
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-[#737373] dark:text-[#A6A6A6] truncate">
               {isEditing
                 ? `Versão v${initialData?.version || 1} • Configuração e perguntas`
-                : "Construa o questionário que será respondido pelos seus pacientes"}
+                : "Construa o questionário em 3 etapas guiadas"}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/admin/formularios">
-            <Button variant="outline" size="sm" className="text-xs">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+          <Link href="/admin/formularios" className="w-full sm:w-auto">
+            <Button variant="outline" size="sm" className="text-xs w-full sm:w-auto justify-center">
               Cancelar
             </Button>
           </Link>
 
           <Button
             type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsPreviewOpen(true)}
-            className="gap-1.5 text-xs"
-            disabled={questions.length === 0}
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>Pré-visualizar</span>
-          </Button>
-
-          <Button
-            type="button"
             size="sm"
             onClick={() => handleSave("PUBLISHED")}
-            disabled={isSaving}
-            className="gap-1.5 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-xs"
+            disabled={isSaving || !title.trim() || questions.length === 0}
+            className="gap-1.5 text-xs font-medium shadow-xs w-full sm:w-auto justify-center"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>{isSaving ? "Salvando..." : "Salvar Formulário"}</span>
+            <span>{isSaving ? "Salvando..." : "Salvar"}</span>
           </Button>
         </div>
       </div>
 
+      {/* LEI DA CONECTIVIDADE UNIFORME: 3 ETAPAS CONECTADAS */}
+      <StepProgress
+        steps={[
+          { id: 1, label: "Identificação", shortLabel: "Dados" },
+          { id: 2, label: "Perguntas", shortLabel: "Perguntas" },
+          { id: 3, label: "Revisão e Salvar", shortLabel: "Revisão" },
+        ]}
+        currentStep={builderStep}
+        allowForwardClick={isEditing || (title.trim().length > 0 && questions.length > 0)}
+        onStepClick={(stepId) => handleGoToStep(stepId as 1 | 2 | 3)}
+        className="max-w-lg mx-auto"
+      />
+
       {errorMessage && (
-        <div className="p-4 rounded-xl border border-destructive/20 bg-destructive/10 text-destructive text-sm flex items-center gap-3">
+        <div className="p-4 rounded-xl border border-red-300 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-sm flex items-center gap-3">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}
 
-      {/* DADOS BÁSICOS DO FORMULÁRIO */}
-      <Card className="border border-border/60 bg-card/80 shadow-xs">
-        <CardContent className="p-5 space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground uppercase tracking-wider">
-              Título do Formulário <span className="text-destructive">*</span>
-            </label>
-            <Input
-              placeholder="Ex: Escala de Ansiedade (GAD-7), Histórico Clínico Inicial..."
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="text-base font-medium bg-background"
-            />
-          </div>
+      {/* ETAPA 1: DADOS BÁSICOS DO FORMULÁRIO */}
+      {builderStep === 1 && (
+        <Card className="border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] shadow-xs">
+          <CardContent className="p-5 sm:p-6 space-y-5">
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                Identificação do Questionário
+              </h2>
+              <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
+                Defina o nome e as orientações que o paciente verá antes de responder.
+              </p>
+            </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground uppercase tracking-wider">
-              Descrição do Formulário (Opcional)
-            </label>
-            <textarea
-              placeholder="Breve resumo ou finalidade deste questionário para organização interna..."
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-          </div>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#404040] dark:text-[#E5E5E5]">
+                Título do Formulário <span className="text-red-500">*</span>
+              </label>
+              <Input
+                placeholder="Ex: Escala de Ansiedade (GAD-7), Histórico Clínico Inicial..."
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setErrorMessage(null);
+                }}
+                className="text-sm font-medium bg-white dark:bg-[#121212] border-[#E5E5E5] dark:border-[#2E2E2E] text-[#171717] dark:text-[#F5F5F5]"
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground uppercase tracking-wider">
-              Instruções para o Paciente (Opcional)
-            </label>
-            <textarea
-              placeholder="Orientações que serão exibidas no topo do formulário quando o paciente for responder (ex: 'Responda com base nas últimas 2 semanas')..."
-              rows={2}
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-          </div>
-        </CardContent>
-      </Card>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#404040] dark:text-[#E5E5E5]">
+                Descrição do Formulário (Opcional)
+              </label>
+              <textarea
+                placeholder="Breve resumo ou finalidade deste questionário para organização interna..."
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full rounded-xl border border-[#E5E5E5] dark:border-[#2E2E2E] bg-white dark:bg-[#121212] px-3.5 py-2.5 text-sm text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 focus-visible:border-[var(--primary)]"
+              />
+            </div>
 
-      {/* LISTA DE QUESTÕES */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#404040] dark:text-[#E5E5E5]">
+                Instruções para o Paciente (Opcional)
+              </label>
+              <textarea
+                placeholder="Orientações que serão exibidas no topo do formulário quando o paciente for responder (ex: 'Responda com base nas últimas 2 semanas')..."
+                rows={3}
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                className="w-full rounded-xl border border-[#E5E5E5] dark:border-[#2E2E2E] bg-white dark:bg-[#121212] px-3.5 py-2.5 text-sm text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 focus-visible:border-[var(--primary)]"
+              />
+            </div>
+
+            <div className="pt-3 border-t border-[#E5E5E5] dark:border-[#262626] flex items-center justify-end">
+              <Button
+                type="button"
+                onClick={() => handleGoToStep(2)}
+                className="gap-1.5 text-xs w-full sm:w-auto justify-center"
+              >
+                <span>Avançar para Perguntas</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ETAPA 2: LISTA DE QUESTÕES */}
+      {builderStep === 2 && (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
@@ -683,7 +737,136 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
             </Button>
           </div>
         )}
+
+        {/* Navegação da Etapa 2 */}
+        <div className="pt-4 border-t border-border/40 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleGoToStep(1)}
+            className="gap-1.5 text-xs w-full sm:w-auto justify-center"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Voltar para Identificação</span>
+          </Button>
+          <Button
+            type="button"
+            onClick={() => handleGoToStep(3)}
+            className="gap-1.5 text-xs w-full sm:w-auto justify-center"
+          >
+            <span>Revisar e Publicar</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Button>
+        </div>
       </div>
+      )}
+
+      {/* ETAPA 3: REVISÃO, PRÉVIA E PUBLICAÇÃO */}
+      {builderStep === 3 && (
+        <Card className="border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] shadow-xs">
+          <CardContent className="p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#262626]">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold text-[#171717] dark:text-[#F5F5F5]">{title}</h2>
+                {description && <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">{description}</p>}
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge variant="outline" className="text-xs tabular-nums">
+                  {questions.length} {questions.length === 1 ? "item" : "itens"}
+                </Badge>
+                <Badge variant="success" className="text-xs tabular-nums">
+                  {questions.filter((q) => q.isRequired && q.type !== "INFO_SECTION").length} obrigatória(s)
+                </Badge>
+              </div>
+            </div>
+
+            {instructions && (
+              <div className="p-3.5 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs text-[#525252] dark:text-[#A6A6A6]">
+                <strong className="block text-[#171717] dark:text-[#F5F5F5] mb-1">Instruções exibidas ao paciente:</strong>
+                {instructions}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#737373] dark:text-[#A6A6A6] uppercase tracking-wider">
+                  Prévia das Questões
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsPreviewOpen(true)}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Prévia interativa completa</span>
+                </Button>
+              </div>
+
+              <div className="space-y-2.5">
+                {questions.map((q, idx) => {
+                  const typeCfg = QUESTION_TYPES_CONFIG.find((t) => t.type === q.type);
+                  return (
+                    <div
+                      key={q.id}
+                      className="p-3.5 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#F8F8F8] dark:bg-[#141414] flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                          {idx + 1}. {q.label}
+                          {q.isRequired && q.type !== "INFO_SECTION" && (
+                            <span className="text-red-500 ml-1">*</span>
+                          )}
+                        </p>
+                        {q.description && (
+                          <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">{q.description}</p>
+                        )}
+                      </div>
+                      <Badge variant="outline" className="text-[10px] shrink-0">
+                        {typeCfg?.label || q.type}
+                      </Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#262626] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleGoToStep(2)}
+                className="gap-1.5 text-xs w-full sm:w-auto justify-center"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Editar Perguntas</span>
+              </Button>
+
+              <div className="grid grid-cols-1 sm:flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isSaving}
+                  onClick={() => handleSave("DRAFT")}
+                  className="text-xs w-full sm:w-auto justify-center"
+                >
+                  Salvar como Rascunho
+                </Button>
+                <Button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => handleSave("PUBLISHED")}
+                  className="gap-1.5 text-xs w-full sm:w-auto justify-center"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{isSaving ? "Salvando..." : "Salvar e Publicar"}</span>
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* MODAL SELETOR DE TIPO DE PERGUNTA */}
       <Modal

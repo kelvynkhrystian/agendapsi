@@ -49,6 +49,7 @@ test("Remarcação de Consultas — 1. Contratos de Segurança, Autorização e 
 function compileTsLibsToTempDir(tempDir) {
   const ts = require("typescript");
   const files = [
+    "src/lib/db-encryption.ts",
     "src/lib/prisma.ts",
     "src/lib/translations.ts",
     "src/lib/utils.ts",

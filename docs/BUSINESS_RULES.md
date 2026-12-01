@@ -18,9 +18,9 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 - **Políticas Globais de Agendamento:** Fuso horário padrão do consultório (`timezone`), antecedência mínima para reserva (`minBookingNoticeHours`), horizonte máximo de abertura da agenda (`maxBookingHorizonDays`), prazo de cancelamento sem penalidade (`defaultCancellationNoticeDays`), buffer padrão entre sessões (`defaultBufferMinutes`), modalidade padrão (`defaultModality`) e política de confirmação (`defaultConfirmationPolicy`) são centralizados na aba **Configurações Gerais** (`/admin/servicos` -> aba Configurações Gerais) e persistidos na tabela `SystemSettings`. Novos serviços herdam automaticamente esses padrões.
 
 ### 1.3 Reserva Temporária (*Draft Hold*)
-- Ao selecionar um horário na etapa 2 do agendamento público, o sistema cria um registro `AppointmentHold` com validade de **15 minutos**.
+- Ao selecionar um horário na etapa 2 do agendamento público, o sistema cria um registro `AppointmentHold` com validade de **30 minutos** (meia hora), garantindo tempo hábil para o paciente concluir o pagamento no checkout do gateway escolhido.
 - Enquanto o hold estiver ativo, o slot é considerado ocupado para outros usuários.
-- Se a confirmação não for concluída em 15 minutos, o hold expira automaticamente e o horário volta a ficar visível.
+- Se a confirmação não for concluída em 30 minutos, o hold expira automaticamente e o horário volta a ficar visível.
 
 ### 1.3 Contato via WhatsApp
 - O botão "Dúvidas / Agendar via WhatsApp" disponível no MiniSite público gera um link formatado com mensagem descritiva para o aplicativo do WhatsApp.
@@ -83,9 +83,19 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 
 - Todos os valores monetários são expressos como inteiros em centavos de Real (`Int` BRL cents), eliminando imprecisões de ponto flutuante:
   $$\text{R\$} 150,00 \implies 15000$$
-- **FakePaymentProvider:** Simulador seguro para desenvolvimento e testes com geração de chave de idempotência (`idempotencyKey`). Impede cobranças duplicadas em caso de repetição de requisição.
+- **Gateways Multi-Provedor (`src/lib/payments/`):** O consultório pode ativar simultaneamente um ou mais provedores em `/admin/integracoes?tab=pagamentos`:
+  - **Mercado Pago (`MERCADO_PAGO`):** Pix dinâmico (`/v1/payments`) ou Checkout Pro (`/checkout/preferences` com Pix + Cartão) e validação obrigatória de assinatura `x-signature` (HMAC-SHA256 com `timingSafeEqual`).
+  - **PagBank / PagSeguro (`PAGBANK`):** API v4 (`/orders` Pix ou `/checkouts` com Pix + Cartão) e validação de assinatura `x-authenticity-token` (SHA-256).
+  - **InfinitePay (`INFINITEPAY`):** Checkout Integrado oficial (`api.infinitepay.io/invoices/public/checkout/links`) via InfiniteTag (`handle`) e revalidação ativa via `POST /payment_check` no webhook.
+  - **Pix Direto — Taxa 0% (`PIX_DIRECT`):** Emissão offline de QR Code oficial do Banco Central (**BR Code EMVCo** + CRC16-CCITT `0x1021`) + Pix Copia e Cola usando qualquer Chave Pix de qualquer banco brasileiro (PF ou PJ), com taxa zero e conciliação manual pelo profissional em `/admin/financeiro`.
+  - **Asaas (`ASAAS`)** e **Pagamento Presencial (`IN_PERSON`)**.
+- **Bloqueio de Simulador em Produção:** O método `ONLINE_SIMULATED` é bloqueado em `NODE_ENV=production` para impedir confirmações artificiais.
 - **Estorno (*Refund*):** Transiciona o pagamento para `REFUNDED` e cancela a consulta vinculada, registrando data, valor estornado e identificador no log de auditoria.
-- **Conciliação Manual:** O profissional pode confirmar pagamentos realizados por meios externos (PIX em conta física, dinheiro ou cartão na maquininha).
+- **Conciliação Manual:** O profissional pode confirmar pagamentos realizados por meios externos (`IN_PERSON`, `PIX_DIRECT`, `WHATSAPP_ARRANGED`).
+- **Monitor Automático de Disponibilidade (12h) e Contingência:** Quando `SystemSettings.autoHealthMonitorEnabled` está ativo (padrão: a cada 12 horas, via `src/lib/health-monitor.ts`, `src/instrumentation.ts` e `/api/cron/health-monitor`), o sistema verifica todos os meios de pagamento habilitados e o provedor de vídeo ativo:
+  - **Pagamentos:** qualquer gateway habilitado que falhar na verificação ao vivo é desativado automaticamente (`isEnabled = false`, `healthStatus = "ERROR"`), promovendo outro gateway saudável para padrão se necessário, com alerta ao administrador. Se **todos** os meios de pagamento (inclusive `IN_PERSON`) estiverem desativados/indisponíveis, o agendamento público (`/agendar`) exibe aviso claro de indisponibilidade de pagamento com direcionamento direto ao **WhatsApp** do consultório, e `/api/booking/confirm` rejeita cobranças pagas com HTTP `503`.
+  - **Chamadas de Vídeo (Failover em Cascata):** se o provedor de vídeo ativo falhar na verificação ao vivo, aplica-se failover automático exclusivo para consultas futuras seguindo a cascata `GOOGLE_MEET -> JITSI -> PEERJS` (sala integrada nativa do PSI), preservando intactas todas as consultas históricas e notificando o administrador.
+- **Agendamento Automático e Retenção de Backups:** O administrador pode configurar em `/admin/arquivos` (`PUT /api/admin/backup/settings`) a execução automática de backups completos (`.zip`) com frequência **Diária** (`DAILY`), **Semanal** (`WEEKLY`) ou **Mensal** (`MONTHLY`), além da quantidade máxima de backups mantidos no servidor (`maxBackupsRetained`, de `1` a `100`). Ao ultrapassar o limite configurado, os backups mais antigos são removidos automaticamente tanto do diretório privado `storage/backups/` quanto da tabela `BackupJob` (sem remover backups em restauração ativa), com auditoria em `AuditLog` (`BACKUP_RETENTION_PRUNED`).
 
 ---
 
@@ -235,5 +245,21 @@ A ação de reenvio de mensagens (`POST /api/admin/message-logs/[id]/resend`) po
 
 ### 11.5 Exportação Profissional em PDF
 - Respostas submetidas podem ser exportadas em PDF formatado no padrão A4 com cabeçalho contendo identificação visual do profissional (logo, nome, CRP/CRM), dados do paciente, data de preenchimento, paginação e corpo estruturado com perguntas e respostas.
+
+---
+
+## 12. Blindagem de Produção, Validação Binária de Uploads e 2FA Administrativo
+
+### 12.1 Bloqueio de Pagamento Simulado em Produção
+- O método `ONLINE_SIMULATED` nunca é aceito em ambiente de produção (`NODE_ENV === "production"`) na rota `/api/booking/confirm`, que rejeita tentativas com HTTP `403` antes de criar qualquer agendamento ou registro financeiro.
+
+### 12.2 Validação de Assinatura Binária (*Magic Bytes*) em Documentos Privados
+- Todo documento enviado para `/api/files/upload` tem sua assinatura binária verificada no servidor (PDF `%PDF-`, JPEG, PNG, WebP, DOC OLE e DOCX OpenXML) antes da gravação no armazenamento privado (`storage/uploads/`), impedindo falsificação de `Content-Type` ou extensão.
+
+### 12.3 Autenticação em Dois Fatores (2FA TOTP) para Contas Administrativas
+- A conta titular (`AdminAccount`) suporta 2FA via TOTP padrão RFC 6238 (compatível com Google Authenticator, Authy, Microsoft Authenticator e 1Password) com 8 códigos de recuperação de uso único.
+- O segredo `twoFactorSecret` e os hashes bcrypt de `twoFactorRecoveryCodes` ficam criptografados em repouso (AES-256-GCM).
+- Quando `twoFactorEnabled === true`, o login em `/api/auth/login` emite apenas um desafio assinado de curta duração (5 minutos) sem criar sessão, exigindo validação do código TOTP ou código de recuperação em `/api/auth/login/2fa` (com rate-limit e trava contra força bruta). A desativação do 2FA exige confirmação de senha atual + código 2FA válido.
+
 
 

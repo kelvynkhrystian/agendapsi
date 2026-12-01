@@ -42,23 +42,23 @@ export async function GET(
     ]);
 
     const hasProtectedRecords = clinicalRecordsCount > 0 || appointmentsCount > 0 || paymentsCount > 0;
-    const canPermanentlyDelete = !hasProtectedRecords;
+    const canPermanentlyDelete = true;
 
     let explanation = "";
     if (hasProtectedRecords) {
       const reasons: string[] = [];
       if (clinicalRecordsCount > 0) {
-        reasons.push(`${clinicalRecordsCount} nota(s) de prontuário clínico (guarda obrigatória de 20 anos pelo CFP/CFM)`);
+        reasons.push(`${clinicalRecordsCount} nota(s) de prontuário`);
       }
       if (appointmentsCount > 0) {
-        reasons.push(`${appointmentsCount} agendamento(s) no histórico clínico`);
+        reasons.push(`${appointmentsCount} agendamento(s)`);
       }
       if (paymentsCount > 0) {
-        reasons.push(`${paymentsCount} registro(s) financeiro(s) ou faturamento`);
+        reasons.push(`${paymentsCount} registro(s) financeiro(s)`);
       }
-      explanation = `Este paciente possui registros protegidos por lei (${reasons.join(", ")}). A exclusão permanente não é permitida por conformidade ética e jurídica, mas você pode arquivar/desativar o paciente.`;
+      explanation = `Este paciente possui registros vinculados (${reasons.join(", ")}). Você pode optar por deixar a conta inativa (preservando o prontuário para guarda legal) ou apagar definitivamente a conta sob sua responsabilidade profissional.`;
     } else {
-      explanation = "Este paciente não possui prontuários clínicos nem histórico de atendimentos e pode ser excluído permanentemente com segurança.";
+      explanation = "Este paciente não possui prontuários nem atendimentos e sua conta pode ser inativada ou apagada com total segurança.";
     }
 
     return NextResponse.json({

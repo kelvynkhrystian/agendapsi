@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { buildRevenueSeries, resolveSafeTz } from "@/lib/analytics-series";
+import { getActivePaymentOptions } from "@/lib/payments/registry";
+import {
+  expireStaleOnlinePayments,
+  getOnlinePaymentExpiresAt,
+  isOnlineCheckoutMethod,
+} from "@/lib/payments/expiration";
 
 export async function GET(req: NextRequest) {
   try {
@@ -23,14 +29,21 @@ export async function GET(req: NextRequest) {
     if (status) where.status = status;
     if (method) where.method = method;
 
-    const [payments, systemSettings] = await Promise.all([
+    // Expira faturas online não pagas após 30 minutos e libera horários na agenda
+    await expireStaleOnlinePayments().catch((err) =>
+      console.warn("[Payments] Aviso ao expirar faturas online pendentes:", err)
+    );
+
+    const [payments, systemSettings, activePaymentOptions] = await Promise.all([
       prisma.payment.findMany({
         where,
         include: {
           patient: { select: { fullName: true, email: true, phone: true } },
           appointment: {
             select: {
+              id: true,
               startAt: true,
+              status: true,
               service: { select: { name: true } },
             },
           },
@@ -40,7 +53,12 @@ export async function GET(req: NextRequest) {
         orderBy: { createdAt: "desc" },
       }),
       prisma.systemSettings.findFirst({ select: { timezone: true } }),
+      getActivePaymentOptions(),
     ]);
+
+    const onlineGateways = activePaymentOptions.filter(
+      (opt) => opt.provider !== "IN_PERSON"
+    );
 
     const tz = resolveSafeTz(systemSettings?.timezone);
     const now = new Date();
@@ -96,7 +114,25 @@ export async function GET(req: NextRequest) {
       },
       PAGBANK: {
         method: "PAGBANK",
-        label: "PagBank",
+        label: "PagBank / PagSeguro",
+        totalCents: 0,
+        realApprovedCents: 0,
+        simulatedApprovedCents: 0,
+        pendingCents: 0,
+        count: 0,
+      },
+      INFINITEPAY: {
+        method: "INFINITEPAY",
+        label: "InfinitePay",
+        totalCents: 0,
+        realApprovedCents: 0,
+        simulatedApprovedCents: 0,
+        pendingCents: 0,
+        count: 0,
+      },
+      PIX_DIRECT: {
+        method: "PIX_DIRECT",
+        label: "Pix Direto (Taxa 0%)",
         totalCents: 0,
         realApprovedCents: 0,
         simulatedApprovedCents: 0,
@@ -193,9 +229,19 @@ export async function GET(req: NextRequest) {
       referenceDate: now,
     });
 
+    const enrichedPayments = payments.map((p) => ({
+      ...p,
+      paymentExpiresAt:
+        (p.status === "PENDING" || p.status === "REJECTED") &&
+        isOnlineCheckoutMethod(p.method)
+          ? getOnlinePaymentExpiresAt(p.createdAt).toISOString()
+          : null,
+    }));
+
     return NextResponse.json({
       timezone: tz,
-      payments,
+      payments: enrichedPayments,
+      onlineGateways,
       totals: {
         realApprovedCents: totalRealApprovedCents,
         simulatedApprovedCents: totalSimulatedApprovedCents,

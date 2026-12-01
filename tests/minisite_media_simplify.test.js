@@ -191,6 +191,10 @@ test("5. Schema Prisma, UI Admin e Card Reutilizável implementam os 3 blocos si
     "utf8"
   );
   const adminSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/app/admin/minisite/page.tsx"),
+    "utf8"
+  );
+  const configSrc = fs.readFileSync(
     path.join(process.cwd(), "src/app/admin/configuracoes/page.tsx"),
     "utf8"
   );
@@ -215,12 +219,13 @@ test("5. Schema Prisma, UI Admin e Card Reutilizável implementam os 3 blocos si
   );
   assert.ok(!cardSrc.includes("FPS") && !cardSrc.includes('type="range"'), "Slider técnico de FPS não deve existir na UI");
 
-  // Admin Page
+  // Admin Site Page (mídias do Hero e Sobre Mim isoladas dentro do menu Site)
   assert.ok(adminSrc.includes('title="Hero — Desktop"'));
   assert.ok(adminSrc.includes('title="Hero — Mobile"'));
   assert.ok(adminSrc.includes('title="Sobre Mim"'));
   assert.ok(adminSrc.includes("Salvar Mídias do Site"));
   assert.ok(!adminSrc.includes("Salvar Mídias do MiniSite"), "Rótulo antigo 'Salvar Mídias do MiniSite' deve ter sido substituído por 'Site'");
+  assert.ok(!configSrc.includes("MiniSiteMediaSlotCard"), "Slots de mídia do Site devem estar isolados em /admin/minisite e fora de Configurações");
   assert.ok(
     !adminSrc.includes("Fase 3: Mídias Dinâmicas") &&
       !adminSrc.includes("Modo de Reprodução") &&

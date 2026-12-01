@@ -127,10 +127,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       success: true,
-      message: `E-mail de teste enviado e aceito pelo servidor para ${masked}.`,
+      message: res.isSandboxRelay
+        ? `E-mail de teste capturado na caixa temporária de demonstração (Ethereal) para ${masked}. Para entregas reais na caixa de entrada do Gmail/Hotmail, conecte seu Gmail gratuito (500/dia) ou SMTP da Hostinger em SMTP Personalizado.`
+        : `E-mail de teste enviado e aceito pelo servidor para ${masked}.`,
       healthStatus: res.healthStatus,
       healthMeta,
       providerMessageId: res.providerMessageId || null,
+      previewUrl: res.previewUrl || null,
+      isSandboxRelay: Boolean(res.isSandboxRelay),
       checkedAt: now.toISOString(),
       testedAt: now.toISOString(),
     });

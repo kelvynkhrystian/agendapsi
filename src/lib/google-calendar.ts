@@ -18,6 +18,23 @@ const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo";
 const GOOGLE_CALENDAR_API_BASE = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
 /**
+ * Resolve a origem canônica da aplicação para manter `redirect_uri` 100% consistente
+ * entre o botão "Conectar Google", o callback OAuth e o Google Cloud Console.
+ */
+export function resolveGoogleAppOrigin(requestOrigin?: string): string {
+  const raw =
+    process.env.APP_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    requestOrigin?.trim() ||
+    "http://localhost:3000";
+  return raw.replace(/\/+$/, "");
+}
+
+export function resolveGoogleRedirectUri(requestOrigin?: string): string {
+  return `${resolveGoogleAppOrigin(requestOrigin)}/api/admin/integrations/google/callback`;
+}
+
+/**
  * Monta a URL de autorização OAuth 2.0 do Google
  */
 export function getGoogleOAuthUrl({
@@ -130,8 +147,8 @@ export async function getValidGoogleAccessToken(): Promise<string> {
     throw new Error("Configurações do sistema não encontradas.");
   }
 
-  const clientId = settings.googleMeetClientId;
-  const clientSecret = settings.googleMeetClientSecret;
+  const clientId = settings.googleMeetClientId || process.env.GOOGLE_CLIENT_ID || null;
+  const clientSecret = settings.googleMeetClientSecret || process.env.GOOGLE_CLIENT_SECRET || null;
   const refreshToken = settings.googleMeetRefreshToken;
 
   if (!clientId || !clientSecret || !refreshToken) {
@@ -163,16 +180,29 @@ export async function getValidGoogleAccessToken(): Promise<string> {
 
   if (!refreshRes.ok) {
     const errText = await refreshRes.text();
-    // Se a permissão foi revogada ou refresh_token inválido
-    await prisma.systemSettings.update({
-      where: { id: "default" },
-      data: {
-        googleMeetStatus: "REVOKED",
-      },
-    });
+    let oauthErrorCode = "";
+    try {
+      const parsedErr = JSON.parse(errText);
+      oauthErrorCode = String(parsedErr?.error || "");
+    } catch {
+      oauthErrorCode = "";
+    }
+
+    // Só marca como REVOKED se o Google revogou/invalidou definitivamente o refresh_token (invalid_grant)
+    if (oauthErrorCode === "invalid_grant") {
+      await prisma.systemSettings.update({
+        where: { id: "default" },
+        data: {
+          googleMeetStatus: "REVOKED",
+        },
+      });
+      throw new Error(
+        "A permissão da sua conta Google foi revogada ou expirou (invalid_grant). Reconecte sua conta em Configurações > Consultas Virtuais."
+      );
+    }
 
     throw new Error(
-      `A permissão da sua conta Google foi revogada ou expirou (${errText}). Por favor, reconecte sua conta em Configurações > Consultas Virtuais.`
+      `Falha temporária ao renovar token do Google (HTTP ${refreshRes.status}): ${oauthErrorCode || errText.slice(0, 180)}`
     );
   }
 
@@ -204,7 +234,7 @@ export async function createGoogleMeetConference({
   description,
   startAt,
   endAt,
-  timeZone = "UTC",
+  timeZone = "America/Sao_Paulo",
 }: {
   appointmentId: string;
   summary: string;
@@ -262,19 +292,38 @@ export async function createGoogleMeetConference({
   const calendarEventId = event.id;
 
   // Extrai o link do Google Meet
-  let meetUrl = event.hangoutLink;
-  if (!meetUrl && event.conferenceData?.entryPoints) {
-    const videoEp = event.conferenceData.entryPoints.find(
-      (ep: any) => ep.entryPointType === "video"
-    );
-    if (videoEp?.uri) {
-      meetUrl = videoEp.uri;
+  const extractMeetUrl = (ev: any): string | undefined => {
+    if (ev?.hangoutLink) return ev.hangoutLink;
+    if (Array.isArray(ev?.conferenceData?.entryPoints)) {
+      const videoEp = ev.conferenceData.entryPoints.find(
+        (ep: any) => ep.entryPointType === "video"
+      );
+      if (videoEp?.uri) return videoEp.uri;
+    }
+    return undefined;
+  };
+
+  let meetUrl = extractMeetUrl(event);
+
+  // Caso o Google Calendar retorne status "pending" na criação assíncrona do Meet, faz 1 consulta de confirmação
+  if (
+    !meetUrl &&
+    calendarEventId &&
+    event?.conferenceData?.createRequest?.status?.statusCode === "pending"
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    const retryRes = await fetch(`${GOOGLE_CALENDAR_API_BASE}/${calendarEventId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (retryRes.ok) {
+      const refreshedEvent = await retryRes.json();
+      meetUrl = extractMeetUrl(refreshedEvent);
     }
   }
 
   if (!meetUrl) {
     throw new Error(
-      "O Google Calendar criou o evento, mas não retornou um link de videoconferência do Google Meet válido."
+      "O Google Calendar criou o evento, mas não retornou um link de videoconferência do Google Meet válido. Verifique se o Google Meet está habilitado na sua conta Google."
     );
   }
 

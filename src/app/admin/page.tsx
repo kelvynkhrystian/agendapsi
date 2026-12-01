@@ -314,6 +314,23 @@ export default function AdminDashboardPage() {
   const revenueDeltaPct = monthSummary?.revenueDeltaPct ?? 0;
   const hasPrevRevenue = (monthSummary?.prevMonthRealCents ?? 0) > 0;
 
+  // Princípio de Pareto (80/20): identifica o próximo atendimento ativo para acesso em 1 clique
+  const nowMs = Date.now();
+  const nextActiveToday = (data.todayAppointments || []).find(
+    (a) =>
+      a.status !== "CANCELLED" &&
+      a.status !== "LATE_CANCELLED" &&
+      a.status !== "COMPLETED" &&
+      new Date(a.endAt).getTime() >= nowMs
+  );
+  const nextSpotlightAppt =
+    nextActiveToday ||
+    (data.nextAppointments || []).find(
+      (a) => a.status !== "CANCELLED" && a.status !== "LATE_CANCELLED" && a.status !== "COMPLETED"
+    ) ||
+    null;
+  const isSpotlightToday = Boolean(nextActiveToday);
+
   return (
     <div key="dashboard-ready" ref={pageRef} className="space-y-4 sm:space-y-5">
       {/* ================= 1. GREETING & PAGE HEADER ================= */}
@@ -354,6 +371,66 @@ export default function AdminDashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* ================= PRÓXIMO ATENDIMENTO EM 1 CLIQUE (PRINCÍPIO DE PARETO 80/20) ================= */}
+      {nextSpotlightAppt && (
+        <div className="rounded-2xl border border-[var(--primary)]/30 bg-white dark:bg-[#191919] px-4 py-3.5 sm:px-5 sm:py-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-xl bg-[var(--primary)]/12 text-[var(--primary)] border border-[var(--primary)]/20 flex items-center justify-center shrink-0">
+              <Clock className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-semibold text-[var(--primary)]">
+                  {isSpotlightToday ? "Próximo atendimento de hoje" : "Próximo atendimento na agenda"}
+                </span>
+                <span className="text-[11px] font-mono tabular-nums text-[#525252] dark:text-[#A6A6A6]">
+                  {isSpotlightToday
+                    ? `${formatTime(nextSpotlightAppt.startAt, data.timezone)} às ${formatTime(nextSpotlightAppt.endAt, data.timezone)}`
+                    : `${formatDate(nextSpotlightAppt.startAt, data.timezone)} · ${formatTime(nextSpotlightAppt.startAt, data.timezone)}`}
+                </span>
+              </div>
+              <p className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5] truncate mt-0.5">
+                {nextSpotlightAppt.patient.fullName}{" "}
+                <span className="font-normal text-[#737373] dark:text-[#A6A6A6]">
+                  — {nextSpotlightAppt.service.name} ({nextSpotlightAppt.modality === "PRESENTIAL" ? "Presencial" : "Online"})
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+            {"meetingUrlSnapshot" in nextSpotlightAppt &&
+            typeof nextSpotlightAppt.meetingUrlSnapshot === "string" &&
+            nextSpotlightAppt.meetingUrlSnapshot ? (
+              <a
+                href={nextSpotlightAppt.meetingUrlSnapshot}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full sm:w-auto"
+              >
+                <Button size="sm" className="w-full sm:w-auto gap-1.5 text-xs justify-center">
+                  <Video className="h-3.5 w-3.5" />
+                  <span>Abrir Teleconsulta</span>
+                </Button>
+              </a>
+            ) : (
+              <Link href="/admin/agenda" className="w-full sm:w-auto">
+                <Button size="sm" className="w-full sm:w-auto gap-1.5 text-xs justify-center">
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>Ver na Agenda</span>
+                </Button>
+              </Link>
+            )}
+            <Link href="/admin/prontuarios" className="w-full sm:w-auto">
+              <Button variant="outline" size="sm" className="w-full sm:w-auto gap-1.5 text-xs justify-center">
+                <span>Prontuários</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* ================= 2. BENTO KPI ROW (4 CARDS) ================= */}
       <div ref={kpiGridRef} className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">

@@ -18,6 +18,7 @@ const professionalSectionSchema = z.object({
   displayName: z.string().optional().nullable(),
   crpCrm: z.string().optional().nullable(),
   title: z.string().optional().nullable(),
+  phone: z.string().optional().nullable(),
 });
 
 const contactSectionSchema = z.object({
@@ -90,6 +91,7 @@ export async function GET() {
         displayName: profile?.displayName || profile?.fullName || adminAccount?.name || "Dr(a). Profissional PSI",
         crpCrm: profile?.crpCrm || adminAccount?.crpCrm || "",
         title: profile?.title || "Psicólogo(a) Clínico(a)",
+        phone: adminAccount?.phone || "",
         adminEmail: adminAccount?.email || adminSession.email,
       },
       contact: {
@@ -150,11 +152,17 @@ export async function PUT(req: NextRequest) {
         );
       }
       const data = parsed.data;
+      const hasDisplayNameField = body && Object.prototype.hasOwnProperty.call(body, "displayName");
+      const hasPhoneField = body && Object.prototype.hasOwnProperty.call(body, "phone");
+      const normalizedAdminPhone = hasPhoneField
+        ? normalizeWhatsAppNumber(data.phone) || (data.phone || "").trim()
+        : undefined;
+
       await prisma.professionalProfile.upsert({
         where: { id: "default" },
         update: {
           fullName: data.fullName.trim(),
-          displayName: (data.displayName || "").trim() || null,
+          ...(hasDisplayNameField ? { displayName: (data.displayName || "").trim() || null } : {}),
           crpCrm: (data.crpCrm || "").trim() || "CRP",
           title: (data.title || "").trim() || "Psicólogo(a) Clínico(a)",
         },
@@ -177,6 +185,7 @@ export async function PUT(req: NextRequest) {
           data: {
             name: data.fullName.trim(),
             ...(data.crpCrm ? { crpCrm: data.crpCrm.trim() } : {}),
+            ...(hasPhoneField ? { phone: normalizedAdminPhone || "" } : {}),
           },
         });
       }
@@ -291,7 +300,7 @@ export async function PUT(req: NextRequest) {
       prisma.professionalProfile.findUnique({ where: { id: "default" } }),
       prisma.adminAccount.findFirst({
         orderBy: { createdAt: "asc" },
-        select: { email: true, name: true, crpCrm: true },
+        select: { email: true, name: true, crpCrm: true, phone: true },
       }),
     ]);
 
@@ -316,6 +325,7 @@ export async function PUT(req: NextRequest) {
         displayName: updatedProfile?.displayName || updatedProfile?.fullName || firstAdmin?.name || "Dr(a). Profissional PSI",
         crpCrm: updatedProfile?.crpCrm || firstAdmin?.crpCrm || "",
         title: updatedProfile?.title || "Psicólogo(a) Clínico(a)",
+        phone: firstAdmin?.phone || "",
         adminEmail: firstAdmin?.email || adminSession.email,
       },
       contact: {

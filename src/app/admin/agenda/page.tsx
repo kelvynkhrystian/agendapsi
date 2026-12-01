@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useMemo, useRef } from "react";
+import React, { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
 import { animateTabContent } from "@/lib/animation/gsap";
 import {
@@ -10,7 +10,7 @@ import {
   formatAppointmentStatus,
   formatModality,
   toLocalDateString,
-  zonedTimeToUtc,
+  formatBRL,
 } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +26,11 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
+import { StepProgress } from "@/components/ui/step-progress";
+import {
+  BookingDateTimePicker,
+  type Slot,
+} from "@/components/booking/booking-date-time-picker";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -46,9 +51,11 @@ import {
   ListFilter,
   Check,
   Filter,
+  ArrowLeft,
   ArrowRight,
   MapPin,
   Sparkles,
+  CreditCard,
 } from "pulsoicon-react";
 
 interface RescheduleHistoryItem {
@@ -95,6 +102,12 @@ interface AppointmentItem {
     durationMinutes: number;
     priceCents: number;
   };
+  payment?: {
+    id: string;
+    status: string;
+    amountCents: number;
+    method: string;
+  } | null;
 }
 
 interface ServiceOption {
@@ -193,18 +206,62 @@ export default function AdminAgendaPage() {
     animateTabContent(calendarContainerRef.current);
   }, [viewMode]);
 
-  // Modal Novo Agendamento
+  // Modal Novo Agendamento (3 etapas conectadas — mesmo seletor visual de /agendar)
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [createStep, setCreateStep] = useState<1 | 2 | 3>(1);
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [appointmentDate, setAppointmentDate] = useState("");
-  const [appointmentTime, setAppointmentTime] = useState("09:00");
-  const [appointmentDuration, setAppointmentDuration] = useState(60);
   const [appointmentModality, setAppointmentModality] = useState<"PRESENTIAL" | "ONLINE" | "BOTH">("ONLINE");
-  const [isAdminOverride, setIsAdminOverride] = useState(false);
+  const [createSlots, setCreateSlots] = useState<Slot[]>([]);
+  const [selectedCreateSlot, setSelectedCreateSlot] = useState<Slot | null>(null);
+  const [isLoadingCreateSlots, setIsLoadingCreateSlots] = useState(false);
+  const [createSlotError, setCreateSlotError] = useState<string | null>(null);
+  const [createAutoNotice, setCreateAutoNotice] = useState<string | null>(null);
   const [isFreeOneOff, setIsFreeOneOff] = useState(false);
+  const [paymentStatusChoice, setPaymentStatusChoice] = useState<"PENDING" | "PAID" | "WAITING" | "FREE">("PENDING");
+  const [paymentMethodChoice, setPaymentMethodChoice] = useState<string>("IN_PERSON");
   const [modalError, setModalError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isModalOpen) {
+      setCreateStep(1);
+      setModalError(null);
+      setSelectedCreateSlot(null);
+      setCreateSlotError(null);
+      setCreateAutoNotice(null);
+      setPaymentStatusChoice("PENDING");
+      setPaymentMethodChoice("IN_PERSON");
+      setIsFreeOneOff(false);
+    }
+  }, [isModalOpen]);
+
+  // Abertura automática ao clicar no botão da barra lateral ou via URL ?novo=true
+  useEffect(() => {
+    const checkUrlParam = () => {
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("novo") === "true" || params.get("novo") === "1") {
+          setIsModalOpen(true);
+          const url = new URL(window.location.href);
+          url.searchParams.delete("novo");
+          window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""));
+        }
+      }
+    };
+
+    checkUrlParam();
+
+    const handleOpenModal = () => {
+      setIsModalOpen(true);
+    };
+
+    window.addEventListener("psi:open-new-appointment", handleOpenModal);
+    return () => {
+      window.removeEventListener("psi:open-new-appointment", handleOpenModal);
+    };
+  }, []);
 
   // Modal Detalhes e Ações no Agendamento
   const [selectedAppt, setSelectedAppt] = useState<AppointmentItem | null>(null);
@@ -309,46 +366,110 @@ export default function AdminAgendaPage() {
     setMiniCalMonth(next);
   };
 
-  // Criação de agendamento manual
+  const loadCreateSlots = useCallback(
+    async (dateStr: string, serviceId: string, autoAdvance = false) => {
+      if (!dateStr || !serviceId) {
+        setCreateSlots([]);
+        return;
+      }
+
+      setIsLoadingCreateSlots(true);
+      setCreateSlotError(null);
+      setSelectedCreateSlot(null);
+      if (!autoAdvance) setCreateAutoNotice(null);
+
+      const fetchOneDay = async (d: string): Promise<Slot[]> => {
+        const res = await fetch(
+          `/api/availability/slots?date=${encodeURIComponent(d)}&serviceId=${encodeURIComponent(
+            serviceId
+          )}&forAdmin=true`
+        );
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          throw new Error(data?.error || "Não foi possível carregar os horários disponíveis.");
+        }
+        return Array.isArray(data) ? data : [];
+      };
+
+      try {
+        const firstSlots = await fetchOneDay(dateStr);
+        if (!firstSlots.some((s) => s.available) && autoAdvance) {
+          const [y, m, d] = dateStr.split("-").map(Number);
+          const base = new Date(y, m - 1, d, 12, 0, 0);
+          for (let offset = 1; offset <= 14; offset++) {
+            const candidate = new Date(base);
+            candidate.setDate(candidate.getDate() + offset);
+            const candidateStr = toLocalDateString(candidate, clinicTimezone);
+            const candidateSlots = await fetchOneDay(candidateStr);
+            if (candidateSlots.some((s) => s.available)) {
+              setAppointmentDate(candidateStr);
+              setCreateSlots(candidateSlots);
+              setCreateAutoNotice(
+                `Exibindo o próximo dia com horários livres (${candidateStr.split("-").reverse().join("/")}).`
+              );
+              return;
+            }
+          }
+        }
+        setCreateSlots(firstSlots);
+      } catch (err: unknown) {
+        setCreateSlots([]);
+        setCreateSlotError(
+          err instanceof Error ? err.message : "Erro de comunicação ao buscar horários disponíveis."
+        );
+      } finally {
+        setIsLoadingCreateSlots(false);
+      }
+    },
+    [clinicTimezone]
+  );
+
+  // Criação de agendamento manual (respeitando estritamente os horários disponíveis)
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError(null);
     setIsSubmitting(true);
 
-    if (!selectedPatientId || !selectedServiceId || !appointmentDate || !appointmentTime) {
-      setModalError("Preencha todos os campos obrigatórios.");
+    if (!selectedPatientId || !selectedServiceId || !selectedCreateSlot) {
+      setModalError("Selecione paciente, serviço, data e um horário disponível.");
       setIsSubmitting(false);
       return;
     }
 
     try {
-      const startAt = zonedTimeToUtc(appointmentDate, appointmentTime);
-      const endAt = new Date(startAt.getTime() + appointmentDuration * 60000);
-
       const res = await fetch("/api/appointments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           patientId: selectedPatientId,
           serviceId: selectedServiceId,
-          startAt: startAt.toISOString(),
-          endAt: endAt.toISOString(),
+          startAt: selectedCreateSlot.startAt,
+          endAt: selectedCreateSlot.endAt,
           modality: appointmentModality,
           status: "CONFIRMED",
-          isAdminOverride,
-          isFreeOneOff,
+          isFreeOneOff: paymentStatusChoice === "FREE",
+          paymentStatusChoice,
+          paymentMethod: paymentMethodChoice,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
         setModalError(data.error || "Não foi possível criar o agendamento.");
+        if (res.status === 409) {
+          setSelectedCreateSlot(null);
+          setCreateStep(2);
+          if (appointmentDate && selectedServiceId) {
+            loadCreateSlots(appointmentDate, selectedServiceId, false);
+          }
+        }
         setIsSubmitting(false);
         return;
       }
 
       setIsModalOpen(false);
       setIsSubmitting(false);
+      setAgendaFeedback("Agendamento criado com sucesso.");
       fetchAppointments();
     } catch {
       setModalError("Erro de comunicação com o servidor.");
@@ -716,13 +837,13 @@ export default function AdminAgendaPage() {
       )}
 
       {/* ================= 2. WORKSPACE LAYOUT: MAIN CALENDAR + SIDEBAR ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start lg:items-stretch">
         {/* ================= COLUNA PRINCIPAL: AGENDA (3 COLUNAS) ================= */}
-        <div ref={calendarContainerRef} className="lg:col-span-3 space-y-4">
+        <div ref={calendarContainerRef} className="lg:col-span-3 flex flex-col space-y-4">
           {/* VISUALIZAÇÃO: SEMANA (WEEK VIEW) */}
           {viewMode === "week" && (
-            <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#191919] shadow-xs overflow-hidden">
-              <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[#E5E5E5] dark:divide-[#333333]">
+            <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#191919] shadow-xs overflow-hidden flex-1 flex flex-col">
+              <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[#E5E5E5] dark:divide-[#333333] flex-1">
                 {weekDays.map((day, dayIdx) => {
                   const isToday = new Date().toDateString() === day.toDateString();
                   const isSelected = selectedDayDate.toDateString() === day.toDateString();
@@ -735,7 +856,7 @@ export default function AdminAgendaPage() {
                   return (
                     <div
                       key={dayIdx}
-                      className={`flex flex-col min-h-0 md:min-h-[460px] transition-colors ${
+                      className={`flex flex-col min-h-0 md:min-h-[560px] lg:min-h-[570px] h-full transition-colors ${
                         isToday
                           ? "bg-[var(--primary)]/[0.03] dark:bg-[#292929]/30"
                           : "bg-white dark:bg-[#202020]"
@@ -776,7 +897,7 @@ export default function AdminAgendaPage() {
                       </div>
 
                       {/* Lista de Consultas do dia */}
-                      <div className="flex-1 p-2 space-y-2 md:overflow-y-auto md:max-h-[540px]">
+                      <div className="flex-1 p-2 space-y-2 md:overflow-y-auto md:max-h-[640px]">
                         {dayAppointments.length > 0 ? (
                           dayAppointments.map((appt) => {
                             const isCancelled =
@@ -850,7 +971,7 @@ export default function AdminAgendaPage() {
                             );
                           })
                         ) : (
-                          <div className="h-full min-h-0 md:min-h-[120px] flex flex-row md:flex-col items-center justify-center gap-1.5 md:gap-0 text-[11px] text-[#9CA3AF] dark:text-[#71717A] py-3 md:py-8">
+                          <div className="h-full min-h-0 md:min-h-[220px] flex flex-row md:flex-col items-center justify-center gap-1.5 md:gap-0 text-[11px] text-[#9CA3AF] dark:text-[#71717A] py-3 md:py-8">
                             <Clock className="h-3.5 w-3.5 md:h-4 md:w-4 md:mb-1 opacity-50" />
                             <span>Livre</span>
                           </div>
@@ -1234,82 +1355,22 @@ export default function AdminAgendaPage() {
                 </span>
               </div>
 
-              {/* Seleção de Novo Dia */}
-              <div>
-                <Input
-                  label="Novo Dia"
-                  type="date"
-                  min={toLocalDateString(new Date())}
-                  value={rescheduleDate}
-                  onChange={(e) => handleRescheduleDateChange(e.target.value)}
-                />
-              </div>
-
-              {/* Grade de Horários Disponíveis */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-heading font-semibold uppercase tracking-wide text-[#525252] dark:text-[#D0D0D0]">
-                    Horários Disponíveis
-                  </span>
-                  {rescheduleDate && !isLoadingRescheduleSlots && rescheduleSlots.length > 0 && (
-                    <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                      {rescheduleSlots.filter((s) => s.available).length} livre(s)
-                    </span>
-                  )}
-                </div>
-
-                {isLoadingRescheduleSlots ? (
-                  <div className="py-6 text-center text-xs text-[#737373] dark:text-[#A6A6A6] rounded-xl border border-dashed border-[#E5E5E5] dark:border-[#333333]">
-                    Verificando disponibilidade da agenda...
-                  </div>
-                ) : rescheduleSlots.length === 0 ? (
-                  <div className="py-5 px-4 text-center text-xs text-[#737373] dark:text-[#A6A6A6] rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414]">
-                    Nenhum horário disponível para o dia selecionado (dia sem expediente ou data bloqueada).
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-52 overflow-y-auto pr-1">
-                      {rescheduleSlots.map((slot) => {
-                        const isSelected =
-                          selectedRescheduleSlot?.startAt === slot.startAt;
-                        const labelTime = formatTime(slot.startAt, clinicTimezone);
-
-                        return (
-                          <button
-                            key={slot.startAt}
-                            type="button"
-                            disabled={!slot.available || isSubmittingReschedule}
-                            onClick={() => {
-                              setSelectedRescheduleSlot(slot);
-                              setRescheduleError(null);
-                            }}
-                            title={
-                              slot.available
-                                ? `Selecionar ${labelTime}`
-                                : slot.reason || "Horário indisponível"
-                            }
-                            className={`py-2 px-2.5 rounded-xl border font-mono text-xs font-semibold transition-all ${
-                              !slot.available
-                                ? "bg-[#F3F4F6] text-[#9CA3AF] border-[#E5E5E5] dark:bg-[#141414] dark:text-[#666666] dark:border-[#2C2C2C] opacity-60 cursor-not-allowed line-through"
-                                : isSelected
-                                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] border-[var(--button-bg,var(--primary))] dark:bg-[var(--dark-accent,var(--primary))] dark:text-white shadow-xs cursor-pointer"
-                                : "bg-white text-[#171717] border-[#E5E5E5] hover:border-[var(--primary)] hover:bg-[var(--primary)]/[0.05] dark:bg-[#191919] dark:text-[#F5F5F5] dark:border-[#333333] dark:hover:border-[#525252] dark:hover:bg-[#292929] cursor-pointer"
-                            }`}
-                          >
-                            {labelTime}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {rescheduleSlots.every((s) => !s.available) && (
-                      <p className="text-xs text-amber-700 dark:text-amber-300">
-                        Todos os horários desta data estão ocupados ou indisponíveis. Selecione outro dia.
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
+              {/* Seletor visual de dia e horários disponíveis (mesmo design de /agendar) */}
+              <BookingDateTimePicker
+                selectedDate={rescheduleDate}
+                onSelectDate={(nextDate) => handleRescheduleDateChange(nextDate)}
+                slots={rescheduleSlots}
+                selectedSlot={selectedRescheduleSlot}
+                onSelectSlot={(slot) => {
+                  setSelectedRescheduleSlot(slot);
+                  setRescheduleError(null);
+                }}
+                isLoadingSlots={isLoadingRescheduleSlots}
+                slotError={null}
+                timezone={clinicTimezone}
+                maxWeeks={8}
+                compact
+              />
 
               {/* Resumo de Confirmação */}
               {selectedRescheduleSlot && (
@@ -1399,6 +1460,22 @@ export default function AdminAgendaPage() {
                   <Badge variant={selectedAppt.status === "CONFIRMED" ? "success" : "default"}>
                     {formatAppointmentStatus(selectedAppt.status)}
                   </Badge>
+                </div>
+                <div>
+                  <span className="text-xs text-[#737373] dark:text-[#A6A6A6] block">Pagamento:</span>
+                  {selectedAppt.payment ? (
+                    <Badge variant={selectedAppt.payment.status === "APPROVED" ? "success" : "warning"}>
+                      {selectedAppt.payment.status === "APPROVED"
+                        ? selectedAppt.payment.amountCents === 0
+                          ? "Cortesia (Gratuito)"
+                          : `Pago (${formatBRL(selectedAppt.payment.amountCents)})`
+                        : `A pagar (${formatBRL(selectedAppt.payment.amountCents)})`}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline">
+                      {formatBRL(selectedAppt.service.priceCents)}
+                    </Badge>
+                  )}
                 </div>
                 {selectedAppt.modality === "PRESENTIAL" && selectedAppt.establishment?.address && (
                   <div className="sm:col-span-2 pt-1 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
@@ -1521,126 +1598,470 @@ export default function AdminAgendaPage() {
         </Modal>
       )}
 
-      {/* ================= MODAL: CRIAR AGENDAMENTO ================= */}
+      {/* ================= MODAL: CRIAR AGENDAMENTO (3 ETAPAS CONECTADAS) ================= */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Novo Agendamento no Consultório"
         description="Agende uma consulta diretamente com validação atômica de horários"
+        maxWidth={createStep === 2 ? "lg" : "md"}
       >
         <form onSubmit={handleCreateAppointment} className="space-y-4 text-xs sm:text-sm">
+          <StepProgress
+            variant="compact"
+            steps={[
+              { id: 1, label: "Paciente e Serviço", shortLabel: "Paciente" },
+              { id: 2, label: "Data e Horário", shortLabel: "Horário" },
+              { id: 3, label: "Revisão", shortLabel: "Revisão" },
+            ]}
+            currentStep={createStep}
+            onStepClick={(stepId) => {
+              if (stepId < createStep) {
+                setModalError(null);
+                setCreateStep(stepId as 1 | 2 | 3);
+              }
+            }}
+          />
+
           {modalError && <Alert variant="destructive">{modalError}</Alert>}
 
-          <div className="space-y-3">
-            <Select
-              label="Paciente *"
-              value={selectedPatientId}
-              onChange={(e) => setSelectedPatientId(e.target.value)}
-              required
-            >
-              <option value="">Selecione o paciente...</option>
-              {patients.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.fullName}
-                </option>
-              ))}
-            </Select>
-
-            <Select
-              label="Serviço *"
-              value={selectedServiceId}
-              onChange={(e) => {
-                setSelectedServiceId(e.target.value);
-                const s = services.find((srv) => srv.id === e.target.value);
-                if (s) {
-                  setAppointmentDuration(s.durationMinutes);
-                  setAppointmentModality(s.modality === "BOTH" ? "ONLINE" : s.modality);
-                }
-              }}
-              required
-            >
-              <option value="">Selecione o procedimento...</option>
-              {services.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.durationMinutes} min)
-                </option>
-              ))}
-            </Select>
-
-            <Input
-              label="Data da Consulta *"
-              type="date"
-              value={appointmentDate}
-              onChange={(e) => setAppointmentDate(e.target.value)}
-              required
-            />
-
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                label="Horário Inicial *"
-                type="time"
-                value={appointmentTime}
-                onChange={(e) => setAppointmentTime(e.target.value)}
+          {createStep === 1 && (
+            <div className="space-y-3.5">
+              <Select
+                label="Paciente *"
+                value={selectedPatientId}
+                onChange={(e) => {
+                  setSelectedPatientId(e.target.value);
+                  setModalError(null);
+                }}
                 required
-              />
+              >
+                <option value="">Selecione o paciente...</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.fullName}
+                  </option>
+                ))}
+              </Select>
 
-              <Input
-                label="Duração (min) *"
-                type="number"
-                min={15}
-                step={5}
-                value={appointmentDuration}
-                onChange={(e) => setAppointmentDuration(Number(e.target.value))}
+              <Select
+                label="Serviço *"
+                value={selectedServiceId}
+                onChange={(e) => {
+                  setSelectedServiceId(e.target.value);
+                  setModalError(null);
+                  setSelectedCreateSlot(null);
+                  const s = services.find((srv) => srv.id === e.target.value);
+                  if (s) {
+                    setAppointmentModality(s.modality === "BOTH" ? "ONLINE" : s.modality);
+                  }
+                }}
                 required
-              />
+              >
+                <option value="">Selecione o procedimento...</option>
+                {services.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.durationMinutes} min)
+                  </option>
+                ))}
+              </Select>
+
+              {/* CONDIÇÃO DE PAGAMENTO DA SESSÃO */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                    Condição de Pagamento
+                  </span>
+                  {selectedServiceId && (
+                    <span className="font-mono text-xs text-[var(--primary)] font-bold">
+                      {formatBRL(services.find((s) => s.id === selectedServiceId)?.priceCents || 0)}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {/* OPÇÃO 1: A PAGAR (Default) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentStatusChoice("PENDING");
+                      setIsFreeOneOff(false);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentStatusChoice === "PENDING"
+                        ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] dark:bg-[var(--primary)]/15 font-semibold ring-1 ring-[var(--primary)]"
+                        : "border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] text-[#525252] dark:text-[#A6A6A6] hover:border-[#CCCCCC] dark:hover:border-[#444444]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <CreditCard className="h-4 w-4 shrink-0 text-current" />
+                      {paymentStatusChoice === "PENDING" && <Check className="h-3.5 w-3.5" />}
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold block text-[#171717] dark:text-[#F5F5F5]">A pagar</span>
+                      <span className="text-[10px] text-[#737373] dark:text-[#8C8C8C] leading-tight block mt-0.5">
+                        Fatura no painel
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* OPÇÃO 2: PAGO */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentStatusChoice("PAID");
+                      setIsFreeOneOff(false);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentStatusChoice === "PAID"
+                        ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 dark:bg-emerald-500/15 font-semibold ring-1 ring-emerald-500"
+                        : "border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] text-[#525252] dark:text-[#A6A6A6] hover:border-[#CCCCCC] dark:hover:border-[#444444]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <CheckCircle className="h-4 w-4 shrink-0 text-current" />
+                      {paymentStatusChoice === "PAID" && <Check className="h-3.5 w-3.5" />}
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold block text-[#171717] dark:text-[#F5F5F5]">Pago</span>
+                      <span className="text-[10px] text-[#737373] dark:text-[#8C8C8C] leading-tight block mt-0.5">
+                        Já quitado
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* OPÇÃO 3: EM ESPERA */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentStatusChoice("WAITING");
+                      setIsFreeOneOff(false);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentStatusChoice === "WAITING"
+                        ? "border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 dark:bg-amber-500/15 font-semibold ring-1 ring-amber-500"
+                        : "border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] text-[#525252] dark:text-[#A6A6A6] hover:border-[#CCCCCC] dark:hover:border-[#444444]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <Clock className="h-4 w-4 shrink-0 text-current" />
+                      {paymentStatusChoice === "WAITING" && <Check className="h-3.5 w-3.5" />}
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold block text-[#171717] dark:text-[#F5F5F5]">Em espera</span>
+                      <span className="text-[10px] text-[#737373] dark:text-[#8C8C8C] leading-tight block mt-0.5">
+                        A combinar
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* OPÇÃO 4: CORTESIA */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentStatusChoice("FREE");
+                      setIsFreeOneOff(true);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentStatusChoice === "FREE"
+                        ? "border-purple-500 bg-purple-500/10 text-purple-600 dark:text-purple-400 dark:bg-purple-500/15 font-semibold ring-1 ring-purple-500"
+                        : "border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] text-[#525252] dark:text-[#A6A6A6] hover:border-[#CCCCCC] dark:hover:border-[#444444]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <Sparkles className="h-4 w-4 shrink-0 text-current" />
+                      {paymentStatusChoice === "FREE" && <Check className="h-3.5 w-3.5" />}
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold block text-[#171717] dark:text-[#F5F5F5]">Cortesia</span>
+                      <span className="text-[10px] text-[#737373] dark:text-[#8C8C8C] leading-tight block mt-0.5">
+                        Sessão gratuita
+                      </span>
+                    </div>
+                  </button>
+                </div>
+
+                {/* FORMA DE RECEBIMENTO SE JÁ ESTIVER PAGO */}
+                {paymentStatusChoice === "PAID" && (
+                  <div className="pt-2">
+                    <Select
+                      label="Forma de Pagamento Recebida"
+                      value={paymentMethodChoice}
+                      onChange={(e) => setPaymentMethodChoice(e.target.value)}
+                    >
+                      <option value="IN_PERSON">Presencial no Consultório (Dinheiro ou Cartão)</option>
+                      <option value="PIX">Pix (Transferência Direta)</option>
+                      <option value="CREDIT_CARD">Cartão de Crédito</option>
+                    </Select>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-2">
+                <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto justify-center">
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    if (!selectedPatientId) {
+                      setModalError("Selecione o paciente para avançar.");
+                      return;
+                    }
+                    if (!selectedServiceId) {
+                      setModalError("Selecione o serviço para avançar.");
+                      return;
+                    }
+                    const todayStr = toLocalDateString(new Date(), clinicTimezone);
+                    const initialDate =
+                      appointmentDate && appointmentDate >= todayStr ? appointmentDate : todayStr;
+                    setAppointmentDate(initialDate);
+                    setModalError(null);
+                    setCreateStep(2);
+                    loadCreateSlots(initialDate, selectedServiceId, true);
+                  }}
+                  className="w-full sm:w-auto justify-center gap-1.5"
+                >
+                  <span>Continuar</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
+          )}
 
-            <Select
-              label="Modalidade *"
-              value={appointmentModality}
-              onChange={(e) => setAppointmentModality(e.target.value as "PRESENTIAL" | "ONLINE" | "BOTH")}
-            >
-              <option value="ONLINE">Online (Teleconsulta)</option>
-              <option value="PRESENTIAL">Presencial no Consultório</option>
-              <option value="BOTH">Híbrido</option>
-            </Select>
-          </div>
+          {createStep === 2 && (() => {
+            const serviceObj = services.find((s) => s.id === selectedServiceId);
 
-          {/* Opções de Encaixe e Cortesia */}
-          <div className="p-3.5 bg-[#F8F8F8] dark:bg-[#141414] rounded-2xl space-y-2 border border-[#E5E5E5] dark:border-[#333333]">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isAdminOverride}
-                onChange={(e) => setIsAdminOverride(e.target.checked)}
-                className="rounded border-[#E5E5E5] text-[var(--primary)] focus:ring-[var(--primary)] h-4 w-4"
-              />
-              <span className="text-xs sm:text-sm font-medium text-[#171717] dark:text-[#F5F5F5]">
-                Encaixe com liberação especial de disponibilidade (fora da grade padrão)
-              </span>
-            </label>
+            return (
+              <div className="space-y-4">
+                {/* Formato de atendimento (Online / Presencial) igual ao /agendar */}
+                {serviceObj?.modality === "BOTH" ? (
+                  <div className="bg-white dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] rounded-2xl p-3 space-y-2">
+                    <span className="block text-xs font-semibold text-[#404040] dark:text-[#D0D0D0]">
+                      Formato de atendimento:
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAppointmentModality("ONLINE")}
+                        className={`py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          appointmentModality === "ONLINE"
+                            ? "bg-[var(--primary)] text-white shadow-xs"
+                            : "bg-[#F8F8F8] dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-[#525252] dark:text-[#D0D0D0] hover:border-[var(--primary)]/40"
+                        }`}
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        <span>Online (Vídeo)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAppointmentModality("PRESENTIAL")}
+                        className={`py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          appointmentModality === "PRESENTIAL"
+                            ? "bg-[var(--primary)] text-white shadow-xs"
+                            : "bg-[#F8F8F8] dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-[#525252] dark:text-[#D0D0D0] hover:border-[var(--primary)]/40"
+                        }`}
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        <span>Presencial</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : serviceObj ? (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-[#525252] dark:text-[#A6A6A6]">
+                      {serviceObj.name}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                      {appointmentModality === "ONLINE" ? (
+                        <Video className="h-3.5 w-3.5 text-[var(--primary)]" />
+                      ) : (
+                        <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" />
+                      )}
+                      <span>
+                        {formatModality(appointmentModality)} · {serviceObj.durationMinutes} min
+                      </span>
+                    </span>
+                  </div>
+                ) : null}
 
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isFreeOneOff}
-                onChange={(e) => setIsFreeOneOff(e.target.checked)}
-                className="rounded border-[#E5E5E5] text-[var(--primary)] focus:ring-[var(--primary)] h-4 w-4"
-              />
-              <span className="text-xs sm:text-sm font-medium text-[#171717] dark:text-[#F5F5F5]">
-                Tornar esta sessão específica gratuita (cortesia pontual)
-              </span>
-            </label>
-          </div>
+                {/* Seletor Semanal e Grade de Horários igual ao /agendar */}
+                <BookingDateTimePicker
+                  selectedDate={appointmentDate}
+                  onSelectDate={(nextDate) => {
+                    setAppointmentDate(nextDate);
+                    setCreateAutoNotice(null);
+                    setModalError(null);
+                    loadCreateSlots(nextDate, selectedServiceId, false);
+                  }}
+                  slots={createSlots}
+                  selectedSlot={selectedCreateSlot}
+                  onSelectSlot={(slot) => {
+                    setSelectedCreateSlot(slot);
+                    setModalError(null);
+                  }}
+                  isLoadingSlots={isLoadingCreateSlots}
+                  slotError={createSlotError}
+                  timezone={clinicTimezone}
+                  autoSelectedNotice={createAutoNotice}
+                  maxWeeks={8}
+                  compact
+                />
 
-          <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto justify-center">
-              Cancelar
-            </Button>
-            <Button type="submit" isLoading={isSubmitting} className="w-full sm:w-auto justify-center">
-              Confirmar Agendamento
-            </Button>
-          </div>
+                {/* Resumo imediato do dia e horário selecionado */}
+                {selectedCreateSlot && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                      <span>Horário selecionado</span>
+                    </span>
+                    <span className="font-heading font-bold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
+                      {formatDate(selectedCreateSlot.startAt, clinicTimezone)} às{" "}
+                      {formatTime(selectedCreateSlot.startAt, clinicTimezone)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2.5 pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setModalError(null);
+                      setCreateStep(1);
+                    }}
+                    className="w-full sm:w-auto justify-center gap-1.5"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Voltar</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={!selectedCreateSlot}
+                    onClick={() => {
+                      if (!selectedCreateSlot) {
+                        setModalError("Escolha um dia e um horário disponível para avançar.");
+                        return;
+                      }
+                      setModalError(null);
+                      setCreateStep(3);
+                    }}
+                    className="w-full sm:w-auto justify-center gap-1.5"
+                  >
+                    <span>Revisar</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
+
+          {createStep === 3 && (() => {
+            const patientObj = patients.find((p) => p.id === selectedPatientId);
+            const serviceObj = services.find((s) => s.id === selectedServiceId);
+
+            return (
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#333333] space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#737373] dark:text-[#A6A6A6]">Paciente</span>
+                    <span className="font-semibold text-[#171717] dark:text-[#F5F5F5] text-right">
+                      {patientObj?.fullName || "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#737373] dark:text-[#A6A6A6]">Serviço</span>
+                    <span className="font-semibold text-[#171717] dark:text-[#F5F5F5] text-right">
+                      {serviceObj?.name || "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#737373] dark:text-[#A6A6A6]">Data e Horário</span>
+                    <span className="font-heading font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
+                      {selectedCreateSlot
+                        ? `${formatDate(selectedCreateSlot.startAt, clinicTimezone)} às ${formatTime(
+                            selectedCreateSlot.startAt,
+                            clinicTimezone
+                          )} (${serviceObj?.durationMinutes || 60} min)`
+                        : "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#737373] dark:text-[#A6A6A6]">Modalidade</span>
+                    <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">
+                      {formatModality(appointmentModality)}
+                    </span>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C] flex items-center justify-between gap-2">
+                    <span className="text-[#737373] dark:text-[#A6A6A6]">Pagamento</span>
+                    {paymentStatusChoice === "PENDING" && (
+                      <div className="text-right">
+                        <Badge variant="warning">
+                          A pagar • {serviceObj ? formatBRL(serviceObj.priceCents) : "—"}
+                        </Badge>
+                        <p className="text-[10px] text-[#737373] dark:text-[#8C8C8C] mt-0.5">
+                          Disponível em faturas no painel do paciente
+                        </p>
+                      </div>
+                    )}
+                    {paymentStatusChoice === "PAID" && (
+                      <div className="text-right">
+                        <Badge variant="success">
+                          Pago • {serviceObj ? formatBRL(serviceObj.priceCents) : "—"}
+                        </Badge>
+                        <p className="text-[10px] text-[#737373] dark:text-[#8C8C8C] mt-0.5">
+                          Quitado (
+                          {paymentMethodChoice === "PIX"
+                            ? "Pix"
+                            : paymentMethodChoice === "CREDIT_CARD"
+                            ? "Cartão de Crédito"
+                            : "Presencial"}
+                          )
+                        </p>
+                      </div>
+                    )}
+                    {paymentStatusChoice === "WAITING" && (
+                      <div className="text-right">
+                        <Badge variant="warning">
+                          Em espera • {serviceObj ? formatBRL(serviceObj.priceCents) : "—"}
+                        </Badge>
+                        <p className="text-[10px] text-[#737373] dark:text-[#8C8C8C] mt-0.5">
+                          A combinar com o paciente
+                        </p>
+                      </div>
+                    )}
+                    {paymentStatusChoice === "FREE" && (
+                      <div className="text-right">
+                        <Badge variant="success">Cortesia • R$ 0,00</Badge>
+                        <p className="text-[10px] text-[#737373] dark:text-[#8C8C8C] mt-0.5">
+                          Sessão gratuita sem cobrança
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2.5 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setModalError(null);
+                      setCreateStep(2);
+                    }}
+                    className="w-full sm:w-auto justify-center gap-1.5"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Voltar</span>
+                  </Button>
+                  <Button type="submit" isLoading={isSubmitting} className="w-full sm:w-auto justify-center">
+                    Confirmar Agendamento
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
         </form>
       </Modal>
     </div>

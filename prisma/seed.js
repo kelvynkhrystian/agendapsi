@@ -1,10 +1,26 @@
 const { PrismaClient } = require("@prisma/client");
 const bcrypt = require("bcryptjs");
+const path = require("path");
+const { execFileSync } = require("child_process");
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log("Iniciando seed do banco de dados PSI...");
+
+  // Se o banco já possui administrador e configurações provisionados (inclusive criptografados),
+  // evita duplicidade e apenas garante criptografia idempotente dos registros existentes.
+  const [existingAdmins, existingSites] = await Promise.all([
+    prisma.adminAccount.count(),
+    prisma.siteSettings.count(),
+  ]);
+  if (existingAdmins > 0 && existingSites > 0) {
+    console.log("Banco PSI já provisionado; garantindo criptografia em repouso (idempotente)...");
+    execFileSync(process.execPath, [path.join(__dirname, "..", "scripts", "encrypt-existing-db.mjs")], {
+      stdio: "inherit",
+    });
+    return;
+  }
 
   // 1. Administrador de Desenvolvimento
   const adminPasswordHash = await bcrypt.hash("adminpsi", 10);
@@ -275,6 +291,11 @@ async function main() {
     },
   });
   console.log("Paciente menor provisionado:", minorPatient.email);
+
+  // Garante que todos os registros recém-criados pelo seed fiquem 100% criptografados em repouso
+  execFileSync(process.execPath, [path.join(__dirname, "..", "scripts", "encrypt-existing-db.mjs")], {
+    stdio: "inherit",
+  });
 
   console.log("Seed concluído com sucesso!");
 }

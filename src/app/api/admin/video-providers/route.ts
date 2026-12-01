@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { resolveGoogleRedirectUri } from "@/lib/google-calendar";
 
 const updateVideoProvidersSchema = z.object({
   activeVideoProvider: z.enum(["JITSI", "PEERJS", "GOOGLE_MEET"]),
@@ -18,7 +19,7 @@ const updateVideoProvidersSchema = z.object({
   googleMeetClientSecret: z.string().optional().nullable(),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await requireAdmin();
 
@@ -37,14 +38,18 @@ export async function GET() {
       peerJsStatus = "OPERATIONAL";
     }
 
-    // 2. Google Meet Status & Funcionalidade (OAuth 2.0 / Google Calendar)
-    const hasGoogleCredentials = Boolean(sys?.googleMeetClientId && sys?.googleMeetClientSecret);
+    // 2. Google Meet Status & Funcionalidade (OAuth 2.0 / Google Calendar — respeita fallback de .env)
+    const effectiveGoogleClientId = sys?.googleMeetClientId || process.env.GOOGLE_CLIENT_ID || "";
+    const effectiveGoogleClientSecret =
+      sys?.googleMeetClientSecret || process.env.GOOGLE_CLIENT_SECRET || "";
+    const hasGoogleCredentials = Boolean(effectiveGoogleClientId && effectiveGoogleClientSecret);
     const hasGoogleRefreshToken = Boolean(sys?.googleMeetRefreshToken);
     const isGoogleConnected = sys?.googleMeetStatus === "CONNECTED" && hasGoogleRefreshToken;
     const isGoogleMeetFunctional = hasGoogleCredentials && isGoogleConnected;
+    const googleRedirectUri = resolveGoogleRedirectUri(req.nextUrl.origin);
 
     let googleMeetStatus = "CONFIG_REQUIRED";
-    if (!sys?.googleMeetClientId || !sys?.googleMeetClientSecret) {
+    if (!hasGoogleCredentials) {
       googleMeetStatus = "CONFIG_REQUIRED";
     } else if (sys?.googleMeetStatus === "REVOKED") {
       googleMeetStatus = "REVOKED";
@@ -100,12 +105,13 @@ export async function GET() {
         isFunctional: isGoogleMeetFunctional,
         isActive: activeProvider === "GOOGLE_MEET",
         config: {
-          clientId: sys?.googleMeetClientId || "",
-          hasClientSecret: Boolean(sys?.googleMeetClientSecret),
-          clientSecret: sys?.googleMeetClientSecret ? "••••••••" : "",
+          clientId: effectiveGoogleClientId,
+          hasClientSecret: Boolean(effectiveGoogleClientSecret),
+          clientSecret: effectiveGoogleClientSecret ? "••••••••" : "",
           accountEmail: sys?.googleMeetAccountEmail || null,
           connectedAt: sys?.googleMeetConnectedAt || null,
           status: sys?.googleMeetStatus || null,
+          redirectUri: googleRedirectUri,
         },
       },
     ];
@@ -165,10 +171,13 @@ export async function PUT(req: NextRequest) {
 
     // Regra da Phase 2: Bloqueia Google Meet não funcional
     if (activeVideoProvider === "GOOGLE_MEET") {
-      const hasId = Boolean(googleMeetClientId || existing?.googleMeetClientId);
+      const hasId = Boolean(
+        googleMeetClientId || existing?.googleMeetClientId || process.env.GOOGLE_CLIENT_ID
+      );
       const hasSecret = Boolean(
         (googleMeetClientSecret && googleMeetClientSecret !== "••••••••") ||
-          existing?.googleMeetClientSecret
+          existing?.googleMeetClientSecret ||
+          process.env.GOOGLE_CLIENT_SECRET
       );
       const isConnected = existing?.googleMeetStatus === "CONNECTED" && Boolean(existing?.googleMeetRefreshToken);
 
@@ -206,6 +215,7 @@ export async function PUT(req: NextRequest) {
       where: { id: "default" },
       update: {
         activeVideoProvider,
+        preferredVideoProvider: activeVideoProvider,
         jitsiDomain: jitsiDomain || existing?.jitsiDomain || "meet.jit.si",
         peerJsServerHost: peerJsServerHost !== undefined ? peerJsServerHost : (existing?.peerJsServerHost || null),
         peerJsServerPort: peerJsServerPort !== undefined ? peerJsServerPort : (existing?.peerJsServerPort || 9000),
@@ -221,6 +231,7 @@ export async function PUT(req: NextRequest) {
       create: {
         id: "default",
         activeVideoProvider,
+        preferredVideoProvider: activeVideoProvider,
         jitsiDomain: jitsiDomain || "meet.jit.si",
         peerJsServerHost: peerJsServerHost || null,
         peerJsServerPort: peerJsServerPort || 9000,

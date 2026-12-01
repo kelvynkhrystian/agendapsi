@@ -179,15 +179,15 @@ export async function DELETE(
       patient._count.appointments > 0 ||
       patient._count.payments > 0;
 
-    // Ação: ARQUIVAR / DESATIVAR
-    if (action === "ARCHIVE") {
+    // Ação: INATIVAR / ARQUIVAR CONTA
+    if (action === "ARCHIVE" || action === "INACTIVATE") {
       await prisma.$transaction(async (tx) => {
         await tx.patient.update({
           where: { id },
           data: { isActive: false },
         });
 
-        // Revoga sessões ativas do paciente para impedir login
+        // Revoga sessões ativas do paciente para impedir login imediato
         await tx.session.deleteMany({
           where: { userId: id },
         });
@@ -210,8 +210,9 @@ export async function DELETE(
               email: patient.email,
               clinicalRecordsCount: patient._count.clinicalRecords,
               appointmentsCount: patient._count.appointments,
+              note: "Conta inativada pelo profissional.",
             }),
-            ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
+            ipAddress: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1",
           },
         });
       });
@@ -219,12 +220,12 @@ export async function DELETE(
       return NextResponse.json({
         success: true,
         action: "ARCHIVED",
-        message: "Paciente arquivado com sucesso. O acesso ao consultório foi desativado e os registros clínicos foram preservados.",
+        message: "Conta do paciente inativada com sucesso. O login e os agendamentos foram suspensos, e os registros clínicos foram preservados com segurança.",
       });
     }
 
-    // Ação: RESTAURAR
-    if (action === "RESTORE") {
+    // Ação: REATIVAR / RESTAURAR CONTA
+    if (action === "RESTORE" || action === "ACTIVATE") {
       await prisma.patient.update({
         where: { id },
         data: { isActive: true },
@@ -240,34 +241,69 @@ export async function DELETE(
           details: JSON.stringify({
             fullName: patient.fullName,
             email: patient.email,
+            note: "Conta reativada pelo profissional.",
           }),
-          ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
+          ipAddress: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1",
         },
       });
 
       return NextResponse.json({
         success: true,
         action: "RESTORED",
-        message: "Paciente restaurado com sucesso para a lista ativa.",
+        message: "Conta do paciente reativada com sucesso para a lista ativa.",
       });
     }
 
-    // Ação: EXCLUSÃO PERMANENTE
-    if (hasProtectedRecords) {
-      return NextResponse.json(
-        {
-          error:
-            "Não é permitido excluir permanentemente este paciente pois existem registros clínicos ou financeiros protegidos por lei (CFP/CFM e normas fiscais). Utilize a opção de Arquivar.",
-          canPermanentlyDelete: false,
-          hasProtectedRecords: true,
-        },
-        { status: 400 }
-      );
-    }
-
-    // Exclusão física permanente segura de registros secundários órfãos e da conta
+    // Ação: APAGAR / EXCLUSÃO PERMANENTE (Autorizado pelo Psicólogo)
     await prisma.$transaction(async (tx) => {
+      // 1. Exclui revisões e prontuários clínicos vinculados
+      const records = await tx.clinicalRecord.findMany({
+        where: { patientId: id },
+        select: { id: true },
+      });
+      const recordIds = records.map((r) => r.id);
+      if (recordIds.length > 0) {
+        await tx.clinicalRecordRevision.deleteMany({
+          where: { recordId: { in: recordIds } },
+        });
+        await tx.clinicalRecord.deleteMany({
+          where: { patientId: id },
+        });
+      }
+
+      // 2. Exclui reembolsos e pagamentos vinculados
+      const payments = await tx.payment.findMany({
+        where: { patientId: id },
+        select: { id: true },
+      });
+      const paymentIds = payments.map((p) => p.id);
+      if (paymentIds.length > 0) {
+        await tx.refund.deleteMany({
+          where: { paymentId: { in: paymentIds } },
+        });
+        await tx.payment.deleteMany({
+          where: { patientId: id },
+        });
+      }
+
+      // 3. Exclui videoMeetings e agendamentos vinculados
+      const appointments = await tx.appointment.findMany({
+        where: { patientId: id },
+        select: { id: true },
+      });
+      const appointmentIds = appointments.map((a) => a.id);
+      if (appointmentIds.length > 0) {
+        await tx.videoMeeting.deleteMany({
+          where: { appointmentId: { in: appointmentIds } },
+        });
+        await tx.appointment.deleteMany({
+          where: { patientId: id },
+        });
+      }
+
+      // 4. Exclui registros secundários e permissões
       await tx.storedFileShare.deleteMany({ where: { patientId: id } });
+      await tx.patientFormAssignment.deleteMany({ where: { patientId: id } });
       await tx.anamnesisSubmission.deleteMany({ where: { patientId: id } });
       await tx.appointmentPackage.deleteMany({ where: { patientId: id } });
       await tx.appointmentHold.deleteMany({ where: { patientId: id } });
@@ -278,10 +314,12 @@ export async function DELETE(
       await tx.session.deleteMany({ where: { userId: id } });
       await tx.notification.deleteMany({ where: { recipientId: id } });
 
+      // 5. Exclui a conta do paciente
       await tx.patient.delete({
         where: { id },
       });
 
+      // 6. Registra auditoria com justificativa de exclusão permanente solicitada
       await tx.auditLog.create({
         data: {
           userId: adminSession.userId,
@@ -292,8 +330,9 @@ export async function DELETE(
           details: JSON.stringify({
             fullName: patient.fullName,
             email: patient.email,
+            reason: "Exclusão permanente realizada pelo profissional titular.",
           }),
-          ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
+          ipAddress: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1",
         },
       });
     });
@@ -301,7 +340,7 @@ export async function DELETE(
     return NextResponse.json({
       success: true,
       action: "DELETED",
-      message: "Paciente excluído permanentemente com sucesso.",
+      message: "Conta do paciente e registros associados excluídos permanentemente com sucesso.",
     });
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message.includes("FORBIDDEN"))) {

@@ -14,6 +14,8 @@ import {
   HelpCircle,
   MapPin,
   ChevronRight,
+  Brain,
+  Sparkles,
 } from "pulsoicon-react";
 import { extractFirstName, getUserInitials } from "@/lib/header-profile";
 
@@ -46,6 +48,7 @@ export function BookingHeader({
   logoUrl,
   clinicName = "Consultório de Psicologia",
   professionalName,
+  crpCrm,
   shouldShowLocation = false,
   visibleSections,
   currentUser = null,
@@ -152,7 +155,9 @@ export function BookingHeader({
 
   const mobileNavItems = [
     { id: "inicio", label: "Início", icon: Home },
+    ...(visibleSections?.atendimentos !== false ? [{ id: "atendimentos", label: "Atendimentos", icon: Brain }] : []),
     { id: "sobre", label: "Sobre Mim", icon: Heart },
+    ...(visibleSections?.diferenciais !== false ? [{ id: "diferenciais", label: "Diferenciais", icon: Sparkles }] : []),
     ...(visibleSections?.comoFunciona !== false ? [{ id: "como-funciona", label: "Como Funciona", icon: HelpCircle }] : []),
     ...(shouldShowLocation ? [{ id: "localizacao", label: "Localização", icon: MapPin }] : []),
   ];
@@ -219,8 +224,16 @@ export function BookingHeader({
           </Link>
         </div>
 
-        {/* LADO DIREITO: Botão Menu Hambúrguer */}
-        <div className="flex items-center justify-end shrink-0 w-10">
+        {/* LADO DIREITO: Selo CRP/CRM + Botão Menu Hambúrguer */}
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+          {crpCrm && (
+            <span
+              className="inline-flex max-w-[120px] items-center justify-center truncate rounded-full bg-[var(--primary)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-2.5 sm:px-3 py-1 text-[10px] sm:text-[11px] leading-tight"
+              title={crpCrm}
+            >
+              {crpCrm}
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}
@@ -300,12 +313,28 @@ export function BookingHeader({
               >
                 Início
               </Link>
+              {visibleSections?.atendimentos !== false && (
+                <Link
+                  href="/#atendimentos"
+                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
+                >
+                  Atendimentos
+                </Link>
+              )}
               <Link
                 href="/#sobre"
                 className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
               >
                 Sobre Mim
               </Link>
+              {visibleSections?.diferenciais !== false && (
+                <Link
+                  href="/#diferenciais"
+                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
+                >
+                  Diferenciais
+                </Link>
+              )}
               {visibleSections?.comoFunciona !== false && (
                 <Link
                   href="/#como-funciona"
@@ -327,6 +356,14 @@ export function BookingHeader({
 
           {/* LADO DIREITO: Botão de Login / Perfil — Fundo Branco Sólido, Contorno Laranja e Letras Laranjas */}
           <div className="flex items-center justify-end gap-2.5 shrink-0">
+            {crpCrm && (
+              <span
+                className="hidden lg:inline-flex items-center justify-center rounded-full bg-[var(--primary)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-3 py-1 text-xs leading-tight"
+                title={crpCrm}
+              >
+                {crpCrm}
+              </span>
+            )}
             {user ? (
               <div
                 data-testid="booking-profile-pill"

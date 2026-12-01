@@ -104,6 +104,8 @@ export default function AdminFinancePage() {
   const [refundType, setRefundType] = useState<"FULL" | "PARTIAL">("FULL");
   const [refundAmountStr, setRefundAmountStr] = useState("");
   const [refundReason, setRefundReason] = useState("");
+  const [confirmManualRefund, setConfirmManualRefund] = useState(false);
+  const [requiresManualRefund, setRequiresManualRefund] = useState(false);
   const [isRefunding, setIsRefunding] = useState(false);
   const [refundError, setRefundError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -153,6 +155,10 @@ export default function AdminFinancePage() {
     setRefundPayment(p);
     setRefundType("FULL");
     setRefundReason("");
+    setConfirmManualRefund(false);
+    setRequiresManualRefund(
+      (p.gatewayProvider || p.method) === "INFINITEPAY"
+    );
     setRefundError(null);
     const totalRefunded = p.refunds.reduce((acc, r) => acc + r.amountCents, 0);
     const available = p.amountCents - totalRefunded;
@@ -192,11 +198,15 @@ export default function AdminFinancePage() {
         body: JSON.stringify({
           amountCents: centsToRefund,
           reason: refundReason,
+          confirmManualRefund,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
+        if (data.requiresManualRefund) {
+          setRequiresManualRefund(true);
+        }
         setRefundError(data.error || "Não foi possível processar o estorno no provedor de pagamento.");
         setIsRefunding(false);
         return;
@@ -204,6 +214,8 @@ export default function AdminFinancePage() {
 
       setRefundPayment(null);
       setRefundReason("");
+      setConfirmManualRefund(false);
+      setRequiresManualRefund(false);
       setIsRefunding(false);
       setActionMessage("Estorno processado com sucesso!");
       fetchPayments();
@@ -408,9 +420,12 @@ export default function AdminFinancePage() {
               onChange={(e) => setMethodFilter(e.target.value)}
             >
               <option value="ALL">Todos os Meios</option>
-              <option value="ONLINE_SIMULATED">Online Simulado</option>
+              <option value="MERCADO_PAGO">Mercado Pago</option>
+              <option value="PAGBANK">PagBank / PagSeguro</option>
+              <option value="INFINITEPAY">InfinitePay</option>
               <option value="IN_PERSON">Presencial</option>
               <option value="WHATSAPP_ARRANGED">Combinado WhatsApp</option>
+              <option value="ONLINE_SIMULATED">Online Simulado</option>
             </select>
           </div>
         </div>
@@ -719,18 +734,56 @@ export default function AdminFinancePage() {
                 />
               </div>
 
-              <Alert variant="warning" className="py-2.5 text-[11px]">
-                O estorno será processado diretamente junto ao provedor <strong>{providerName}</strong>. Esta ação não pode ser desfeita.
-              </Alert>
+              {(() => {
+                const rawProv = refundPayment.gatewayProvider || refundPayment.method;
+                const isAutomaticApi = rawProv === "MERCADO_PAGO" || rawProv === "PAGBANK";
+                const isManualApp = rawProv === "INFINITEPAY" || requiresManualRefund;
+                return (
+                  <>
+                    <div className="space-y-2.5">
+                      <Alert variant="warning" className="py-2.5 text-[11px]">
+                        {isManualApp ? (
+                          <>
+                            <strong>Estorno pelo aplicativo {providerName} (Manual):</strong> o <strong>{providerName}</strong> <strong>não estorna pelo Kagenda</strong>. O estorno precisa ser solicitado manualmente no aplicativo ou painel do <strong>{providerName}</strong> — esta tela serve apenas para confirmar e registrar o estorno no histórico financeiro.
+                          </>
+                        ) : isAutomaticApi ? (
+                          <>
+                            <strong>Estorno automático via API ({providerName}):</strong> ao confirmar, o Kagenda envia a ordem de devolução diretamente ao <strong>{providerName}</strong> e atualiza o status financeiro. Esta ação não pode ser desfeita.
+                          </>
+                        ) : (
+                          <>
+                            <strong>Estorno manual ({providerName}):</strong> este botão não devolve o dinheiro automaticamente — realize a devolução diretamente ao paciente (Pix, dinheiro ou maquininha) e confirme abaixo apenas para registrar no histórico do Kagenda.
+                          </>
+                        )}
+                      </Alert>
 
-              <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-2">
-                <Button type="button" variant="ghost" onClick={() => setRefundPayment(null)} className="w-full sm:w-auto">
-                  Cancelar
-                </Button>
-                <Button type="submit" variant="destructive" isLoading={isRefunding} className="w-full sm:w-auto">
-                  Confirmar e Processar Estorno
-                </Button>
-              </div>
+                      {isManualApp && (
+                        <label className="flex items-start gap-2 p-2.5 rounded-xl border border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 cursor-pointer text-[11px] text-slate-700 dark:text-slate-200">
+                          <input
+                            type="checkbox"
+                            checked={confirmManualRefund}
+                            onChange={(e) => setConfirmManualRefund(e.target.checked)}
+                            className="mt-0.5 accent-[var(--primary)]"
+                            required
+                          />
+                          <span>
+                            Estou ciente de que o <strong>{providerName}</strong> não estorna pelo Kagenda e confirmo que já solicitei (ou vou solicitar agora) o estorno manualmente no aplicativo/painel do <strong>{providerName}</strong>.
+                          </span>
+                        </label>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-2">
+                      <Button type="button" variant="ghost" onClick={() => setRefundPayment(null)} className="w-full sm:w-auto">
+                        Cancelar
+                      </Button>
+                      <Button type="submit" variant="destructive" isLoading={isRefunding} className="w-full sm:w-auto">
+                        {isAutomaticApi ? "Confirmar e Processar Estorno" : "Confirmar e Registrar Estorno"}
+                      </Button>
+                    </div>
+                  </>
+                );
+              })()}
             </form>
           </Modal>
         );

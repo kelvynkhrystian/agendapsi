@@ -116,6 +116,16 @@ export async function PATCH(
           where: { id: appointment.payment.id },
           data: { status: "REFUNDED" },
         });
+      } else if (
+        finalStatus.includes("CANCELLED") &&
+        appointment.payment &&
+        appointment.payment.status === "PENDING"
+      ) {
+        // Se a consulta foi cancelada e a fatura ainda estava pendente, cancela a fatura automaticamente
+        await tx.payment.update({
+          where: { id: appointment.payment.id },
+          data: { status: "CANCELLED", gatewayStatus: "CANCELLED" },
+        });
       }
 
       // Registro de Auditoria

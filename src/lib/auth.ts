@@ -57,12 +57,61 @@ export async function signToken(payload: SessionPayload, expiresIn = "7d"): Prom
 }
 
 /**
- * Verifica e decodifica um token JWT
+ * Verifica e decodifica um token JWT de sessão autenticada
  */
 export async function verifyToken(token: string): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
+    if (
+      payload.purpose !== undefined ||
+      typeof payload.userId !== "string" ||
+      typeof payload.role !== "string"
+    ) {
+      return null;
+    }
     return payload as unknown as SessionPayload;
+  } catch {
+    return null;
+  }
+}
+
+async function getScopedSecret(purpose: string): Promise<Uint8Array> {
+  const suffix = new TextEncoder().encode(`:scoped:${purpose}`);
+  const combined = new Uint8Array(JWT_SECRET.length + suffix.length);
+  combined.set(JWT_SECRET, 0);
+  combined.set(suffix, JWT_SECRET.length);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", combined);
+  return new Uint8Array(digest);
+}
+
+/**
+ * Assina um token JWT curto com propósito e chave derivada isolados (ex: desafio 2FA ou setup 2FA)
+ */
+export async function signScopedToken(
+  payload: Record<string, unknown>,
+  purpose: string,
+  expiresIn: string
+): Promise<string> {
+  const scopedSecret = await getScopedSecret(purpose);
+  return new SignJWT({ ...payload, purpose })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(expiresIn)
+    .sign(scopedSecret);
+}
+
+/**
+ * Verifica um token JWT com propósito específico, rejeitando tokens de sessão ou de outros fluxos
+ */
+export async function verifyScopedToken<T extends Record<string, unknown>>(
+  token: string,
+  expectedPurpose: string
+): Promise<T | null> {
+  try {
+    const scopedSecret = await getScopedSecret(expectedPurpose);
+    const { payload } = await jwtVerify(token, scopedSecret);
+    if (payload.purpose !== expectedPurpose) return null;
+    return payload as unknown as T;
   } catch {
     return null;
   }

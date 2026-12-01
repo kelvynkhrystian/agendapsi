@@ -27,8 +27,11 @@ const DAY_NAMES = [
 export async function GET() {
   try {
     const rules = await prisma.weeklyAvailability.findMany({
-      orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
+      orderBy: [{ dayOfWeek: "asc" }],
     });
+    rules.sort((a, b) =>
+      a.dayOfWeek !== b.dayOfWeek ? a.dayOfWeek - b.dayOfWeek : a.startTime.localeCompare(b.startTime)
+    );
     return NextResponse.json(rules);
   } catch (error) {
     console.error("Erro ao buscar horários semanais:", error);
@@ -109,8 +112,11 @@ export async function POST(req: NextRequest) {
     });
 
     const updated = await prisma.weeklyAvailability.findMany({
-      orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
+      orderBy: [{ dayOfWeek: "asc" }],
     });
+    updated.sort((a, b) =>
+      a.dayOfWeek !== b.dayOfWeek ? a.dayOfWeek - b.dayOfWeek : a.startTime.localeCompare(b.startTime)
+    );
 
     return NextResponse.json(updated);
   } catch (error: unknown) {

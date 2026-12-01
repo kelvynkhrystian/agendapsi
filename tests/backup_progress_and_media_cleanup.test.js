@@ -10,6 +10,7 @@ const AdmZip = require("adm-zip");
 function compileProjectLibsToTempDir(tempDir) {
   const ts = require("typescript");
   const files = [
+    "src/lib/db-encryption.ts",
     "src/lib/prisma.ts",
     "src/lib/translations.ts",
     "src/lib/site-media-cleanup.ts",

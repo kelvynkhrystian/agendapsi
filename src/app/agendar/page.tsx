@@ -4,7 +4,13 @@ import React, { Suspense, useEffect, useState, useRef, useTransition } from "rea
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import gsap from "gsap";
-import { formatBRL, formatDate, toLocalDateString } from "@/lib/utils";
+import { cn, formatBRL, formatDate, toLocalDateString } from "@/lib/utils";
+import {
+  formatCountdown,
+  buildGoogleCalendarUrl,
+  buildAppointmentIcsContent,
+  downloadIcsFile,
+} from "@/lib/ux-helpers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,6 +31,7 @@ import {
   ArrowLeft,
   Check,
   CreditCard,
+  Loader2,
   ShieldCheck,
   Stethoscope,
   Video,
@@ -42,7 +49,16 @@ import {
   AlertTriangle,
   QrCode,
   Copy,
+  CalendarPlus,
+  Download,
+  FileText,
+  Star,
+  Store,
 } from "pulsoicon-react";
+import {
+  PaymentProviderLogo,
+  PixBadgeIcon,
+} from "@/components/payments/payment-provider-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +80,7 @@ interface SiteSettingsData {
   themeName?: string;
   primaryColor?: string;
   whatsappNumber?: string;
+  address?: string | null;
 }
 
 interface ProfileData {
@@ -121,7 +138,7 @@ function getServiceIcon(service: Service) {
 }
 
 interface PaymentOption {
-  provider: "MERCADO_PAGO" | "ASAAS" | "PAGBANK" | "IN_PERSON";
+  provider: "MERCADO_PAGO" | "PAGBANK" | "INFINITEPAY" | "IN_PERSON";
   name: string;
   isDefault: boolean;
   instructions?: string | null;
@@ -145,30 +162,30 @@ function getProviderMeta(provider: string) {
   switch (provider) {
     case "MERCADO_PAGO":
       return {
-        title: "Mercado Pago (Pix e Cartão)",
-        desc: "Pagamento instantâneo via Pix ou cartão com confirmação imediata.",
+        title: "Mercado Pago",
+        desc: "Pagamento instantâneo via Pix ou Cartão de Crédito/Débito.",
         badge: "Online",
         badgeColor: "bg-sky-50 text-sky-700",
         icon: CreditCard,
         iconColor: "text-sky-600",
       };
-    case "ASAAS":
-      return {
-        title: "Asaas (Pix Automático)",
-        desc: "Pagamento seguro com geração de QR Code Pix imediato.",
-        badge: "Online",
-        badgeColor: "bg-blue-50 text-blue-700",
-        icon: QrCode,
-        iconColor: "text-blue-600",
-      };
     case "PAGBANK":
       return {
-        title: "PagBank (Pix e Cartão)",
-        desc: "Pagamento pelo PagBank com Pix instantâneo.",
+        title: "PagBank / PagSeguro",
+        desc: "Pagamento seguro via Pix instantâneo ou Cartão pelo PagBank / PagSeguro.",
         badge: "Online",
         badgeColor: "bg-emerald-50 text-emerald-700",
         icon: CreditCard,
         iconColor: "text-emerald-600",
+      };
+    case "INFINITEPAY":
+      return {
+        title: "InfinitePay",
+        desc: "Checkout rápido InfinitePay com Pix sem taxa e Cartão em até 12x.",
+        badge: "Online",
+        badgeColor: "bg-violet-50 text-violet-700",
+        icon: CreditCard,
+        iconColor: "text-violet-600",
       };
     case "IN_PERSON":
     default:
@@ -198,18 +215,32 @@ function BookingPageContent() {
 
   // Estados de seleção do agendamento
   const [services, setServices] = useState<Service[]>([]);
+  const [isLoadingServices, setIsLoadingServices] = useState(true);
+  const [modalityFilter, setModalityFilter] = useState<"ALL" | "ONLINE" | "PRESENTIAL">("ALL");
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedModality, setSelectedModality] = useState<"PRESENTIAL" | "ONLINE" | "BOTH">("ONLINE");
   const [selectedDate, setSelectedDate] = useState<string>("");
+  const [autoSelectedNotice, setAutoSelectedNotice] = useState<string | null>(null);
+  const autoAdvancedForServiceRef = useRef<string | null>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [holdToken, setHoldToken] = useState<string>("");
+  const [holdExpiresAt, setHoldExpiresAt] = useState<number | null>(null);
+  const [holdRemainingMs, setHoldRemainingMs] = useState<number | null>(null);
 
   // Configurações de Gateways e Pagamento
   const [availableGateways, setAvailableGateways] = useState<PaymentOption[]>([]);
   const [selectedGateway, setSelectedGateway] = useState<string>("IN_PERSON");
+  const [isPaymentUnavailable, setIsPaymentUnavailable] = useState(false);
+  const [paymentOutageMessage, setPaymentOutageMessage] = useState<string | null>(null);
   const [confirmedPayment, setConfirmedPayment] = useState<ConfirmedPaymentData | null>(null);
+  const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false);
   const [copiedPix, setCopiedPix] = useState(false);
+  const [paymentFilter, setPaymentFilter] = useState<"ALL" | "PIX" | "CARD" | "IN_PERSON">("ALL");
+
+  // Detecção de indisponibilidade geral de pagamentos para contingência
+  const isPaidService = Boolean(selectedService && !selectedService.isFree && selectedService.priceCents > 0);
+  const allPaymentsOffline = isPaidService && (isPaymentUnavailable || availableGateways.length === 0);
 
   // Sessão do paciente
   const [currentUser, setCurrentUser] = useState<{ id: string; fullName?: string; name?: string; email?: string } | null>(null);
@@ -249,7 +280,8 @@ function BookingPageContent() {
           setServices(data);
         }
       })
-      .catch((err) => console.error("Erro ao buscar serviços:", err));
+      .catch((err) => console.error("Erro ao buscar serviços:", err))
+      .finally(() => setIsLoadingServices(false));
 
     fetch("/api/auth/me")
       .then((r) => r.json())
@@ -269,9 +301,27 @@ function BookingPageContent() {
           if (defaultGw) {
             setSelectedGateway(defaultGw.provider);
           }
+          setIsPaymentUnavailable(false);
+          setPaymentOutageMessage(null);
+        } else {
+          setAvailableGateways([]);
+          setSelectedGateway("");
+          setIsPaymentUnavailable(true);
+          setPaymentOutageMessage(
+            data.message ||
+              "Estamos com problemas no pagamento no momento. Entre em contato pelo WhatsApp do consultório para concluir seu agendamento."
+          );
         }
       })
-      .catch((err) => console.error("Erro ao carregar opções de pagamento:", err));
+      .catch((err) => {
+        console.error("Erro ao carregar opções de pagamento:", err);
+        setAvailableGateways([]);
+        setSelectedGateway("");
+        setIsPaymentUnavailable(true);
+        setPaymentOutageMessage(
+          "Estamos com problemas no pagamento no momento. Entre em contato pelo WhatsApp do consultório para concluir seu agendamento."
+        );
+      });
 
     // Recupera rascunho de agendamento salvo no sessionStorage (se houver)
     const savedDraft = sessionStorage.getItem("psi_booking_draft");
@@ -283,11 +333,31 @@ function BookingPageContent() {
         if (parsed.date) setSelectedDate(parsed.date);
         if (parsed.slot) setSelectedSlot(parsed.slot);
         if (parsed.holdToken) setHoldToken(parsed.holdToken);
+        if (typeof parsed.holdExpiresAt === "number" && parsed.holdExpiresAt > Date.now()) {
+          setHoldExpiresAt(parsed.holdExpiresAt);
+        }
       } catch (e) {
         console.error("Falha ao recuperar rascunho:", e);
       }
     }
   }, []);
+
+  // Contador regressivo da reserva temporária (Efeito Zeigarnik + Lei de Parkinson)
+  useEffect(() => {
+    if (!holdExpiresAt || isConfirmed || (step !== 3 && step !== 4)) {
+      setHoldRemainingMs(null);
+      return;
+    }
+
+    const updateTimer = () => {
+      const remaining = Math.max(0, holdExpiresAt - Date.now());
+      setHoldRemainingMs(remaining);
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [holdExpiresAt, isConfirmed, step]);
 
   // Pré-seleciona o serviço se fornecido via query param (?serviceId=...)
   useEffect(() => {
@@ -301,8 +371,11 @@ function BookingPageContent() {
     }
   }, [searchParams, services]);
 
-  // Animação GSAP suave de transição entre passos (respeitando prefers-reduced-motion)
+  // Animação GSAP suave e retorno ao topo ao trocar de etapa (evita ocultar o Stepper atrás do header)
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    }
     if (!stepContainerRef.current) return;
     const prefersReduced =
       typeof window !== "undefined" &&
@@ -322,35 +395,85 @@ function BookingPageContent() {
   }, [step, isConfirmed]);
 
   // Consulta horários disponíveis quando serviço e data forem selecionados
+  // Lei de Tesler: se hoje não tiver horários livres, avança automaticamente para o 1º dia livre (até 7 dias)
   useEffect(() => {
+    // Apenas consulta e atualiza horários enquanto estiver na etapa 2 (Data e Horário)
+    if (step !== 2) return;
+
     if (selectedService && selectedDate) {
+      let cancelled = false;
       setIsLoadingSlots(true);
-      setSelectedSlot(null);
       setSlotError(null);
 
       fetch(`/api/availability/slots?date=${selectedDate}&serviceId=${selectedService.id}`)
         .then(async (r) => {
+          if (cancelled) return;
           const data = await r.json();
           if (!r.ok) {
             setSlotError(data.error || "Não foi possível verificar a disponibilidade para esta data.");
             setSlots([]);
-          } else {
-            setSlots(Array.isArray(data) ? data : []);
+            setIsLoadingSlots(false);
+            return;
           }
-          setIsLoadingSlots(false);
+
+          const fetchedSlots: Slot[] = Array.isArray(data) ? data : [];
+          const hasAvailable = fetchedSlots.some((s) => s.available);
+
+          if (
+            !hasAvailable &&
+            step === 2 &&
+            autoAdvancedForServiceRef.current !== selectedService.id
+          ) {
+            autoAdvancedForServiceRef.current = selectedService.id;
+            const [y, m, d] = selectedDate.split("-").map(Number);
+            const base = new Date(y, m - 1, d, 12, 0, 0);
+
+            for (let offset = 1; offset <= 7; offset++) {
+              const probe = new Date(base);
+              probe.setDate(base.getDate() + offset);
+              const probeStr = toLocalDateString(probe, "America/Sao_Paulo");
+              try {
+                const probeRes = await fetch(
+                  `/api/availability/slots?date=${probeStr}&serviceId=${selectedService.id}`
+                );
+                if (!probeRes.ok || cancelled) continue;
+                const probeData: Slot[] = await probeRes.json();
+                if (Array.isArray(probeData) && probeData.some((s) => s.available)) {
+                  if (!cancelled) {
+                    setAutoSelectedNotice(
+                      "Sem horários livres hoje — selecionamos automaticamente o próximo dia disponível."
+                    );
+                    setSelectedDate(probeStr);
+                  }
+                  return;
+                }
+              } catch {
+                // ignora falha individual de busca antecipada
+              }
+            }
+          }
+
+          if (!cancelled) {
+            setSlots(fetchedSlots);
+            setIsLoadingSlots(false);
+          }
         })
         .catch((e) => {
+          if (cancelled) return;
           console.error(e);
           setSlotError("Erro de comunicação com o servidor ao consultar horários.");
           setSlots([]);
           setIsLoadingSlots(false);
         });
+
+      return () => {
+        cancelled = true;
+      };
     } else {
       setSlots([]);
-      setSelectedSlot(null);
       setSlotError(null);
     }
-  }, [selectedService, selectedDate]);
+  }, [selectedService?.id, selectedDate, step]);
 
   // Comportamento do botão Voltar do cabeçalho
   const handleBack = () => {
@@ -420,6 +543,22 @@ function BookingPageContent() {
         setIsLoading(false);
         return;
       }
+
+      const expiresAtMs = data.expiresAt
+        ? Math.min(new Date(data.expiresAt).getTime(), Date.now() + 30 * 60 * 1000)
+        : Date.now() + 30 * 60 * 1000;
+      setHoldExpiresAt(expiresAtMs);
+      sessionStorage.setItem(
+        "psi_booking_draft",
+        JSON.stringify({
+          service: selectedService,
+          date: selectedDate,
+          slot: selectedSlot,
+          modality: selectedModality,
+          holdToken: token,
+          holdExpiresAt: expiresAtMs,
+        })
+      );
 
       setIsLoading(false);
       setStep(3);
@@ -502,6 +641,12 @@ function BookingPageContent() {
       sessionStorage.removeItem("psi_booking_draft");
       setIsLoading(false);
       setIsConfirmed(true);
+
+      // Se for pagamento online com checkout oficial, redireciona direto para o checkout!
+      if (data.payment?.checkoutUrl && typeof window !== "undefined") {
+        setIsRedirectingToCheckout(true);
+        window.location.assign(data.payment.checkoutUrl);
+      }
     } catch {
       setError("Erro ao finalizar o agendamento. Tente novamente.");
       setIsLoading(false);
@@ -530,8 +675,16 @@ function BookingPageContent() {
         logoUrl={site?.logoUrl}
         clinicName={site?.clinicName}
         professionalName={profile?.displayName || profile?.fullName}
+        crpCrm={profile?.crpCrm}
         shouldShowLocation={site?.showLocation}
-        visibleSections={sectionsConfig}
+        visibleSections={{
+          atendimentos: sectionsConfig ? sectionsConfig.atendimentos?.isVisible !== false : true,
+          diferenciais: sectionsConfig
+            ? sectionsConfig.diferenciais?.isVisible !== false &&
+              (sectionsConfig.diferenciais?.items?.length ?? 1) > 0
+            : true,
+          comoFunciona: sectionsConfig ? sectionsConfig.comoFunciona?.isVisible !== false : true,
+        }}
         currentUser={
           currentUser
             ? {
@@ -544,9 +697,66 @@ function BookingPageContent() {
       />
 
       {/* 2. Container Principal de Agendamento (Mobile-First) */}
-      <main className="pt-20 sm:pt-22 md:pt-24 pb-12 sm:pb-16 px-3.5 sm:px-6 max-w-xl mx-auto w-full flex-1 relative z-10 flex flex-col justify-start">
-        {/* Stepper Horizontal (Oculto após confirmação de sucesso) */}
-        {!isConfirmed && <BookingStepper currentStep={step} />}
+      <main className="pt-24 sm:pt-28 pb-28 sm:pb-16 px-3.5 sm:px-6 max-w-xl mx-auto w-full flex-1 relative z-10 flex flex-col justify-start">
+        {/* Stepper Horizontal Conectado (Lei da Conectividade Uniforme) */}
+        {!isConfirmed && (
+          <BookingStepper
+            currentStep={step}
+            onStepClick={(target) => {
+              if (target < step) {
+                setError(null);
+                setStep(target);
+              }
+            }}
+          />
+        )}
+
+        {/* Contador regressivo de reserva temporária nas etapas 3 e 4 (Zeigarnik + Parkinson) */}
+        {!isConfirmed && (step === 3 || step === 4) && holdRemainingMs !== null && (
+          <div
+            className={`mb-5 px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 text-xs transition-colors ${
+              holdRemainingMs === 0
+                ? "bg-rose-50 border-rose-200 text-rose-800"
+                : holdRemainingMs <= 3 * 60 * 1000
+                ? "bg-amber-50 border-amber-200 text-amber-900"
+                : "bg-slate-50 border-slate-200/90 text-slate-700"
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Clock
+                className={`w-4 h-4 shrink-0 ${
+                  holdRemainingMs === 0
+                    ? "text-rose-600"
+                    : holdRemainingMs <= 3 * 60 * 1000
+                    ? "text-amber-600"
+                    : "text-[var(--primary)]"
+                }`}
+              />
+              {holdRemainingMs === 0 ? (
+                <span className="font-medium">A reserva temporária expirou.</span>
+              ) : (
+                <span>
+                  Horário reservado para você por{" "}
+                  <strong className="font-mono tabular-nums">
+                    {formatCountdown(holdRemainingMs)}
+                  </strong>
+                </span>
+              )}
+            </div>
+            {holdRemainingMs === 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHoldExpiresAt(null);
+                  setStep(2);
+                }}
+                className="text-xs font-semibold text-rose-700 hover:underline shrink-0 cursor-pointer"
+              >
+                Escolher novamente
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Mensagem de Erro Global */}
         {error && (
@@ -606,12 +816,14 @@ function BookingPageContent() {
                 </div>
               )}
 
-              {/* Informações de Pagamento e Pix Copia e Cola */}
+              {/* Informações de Pagamento (sem QR Code fake — direciona ao Checkout oficial) */}
               {confirmedPayment && (
                 <div className="space-y-3">
-                  {confirmedPayment.pixQrCode && (
+                  {confirmedPayment.pixQrCode &&
+                    !confirmedPayment.pixQrCode.includes("00000000000") &&
+                    !confirmedPayment.checkoutUrl && (
                     <div className="p-4 sm:p-5 bg-amber-50/70 border border-amber-200/90 rounded-2xl text-left space-y-3">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
                           <QrCode className="w-4 h-4 text-amber-700" />
                           <span>Pagamento Instantâneo via Pix</span>
@@ -672,23 +884,37 @@ function BookingPageContent() {
                   )}
 
                   {confirmedPayment.checkoutUrl && (
-                    <div className="p-4 bg-sky-50/80 border border-sky-200 rounded-2xl text-left space-y-2">
-                      <span className="text-xs font-bold text-sky-900 block">Link de Pagamento do Gateway</span>
-                      <p className="text-[11px] text-sky-700">
-                        Você também pode concluir o pagamento diretamente pelo ambiente seguro:
-                      </p>
+                    <div className="pt-1 space-y-2">
+                      {isRedirectingToCheckout && (
+                        <p className="text-xs font-medium text-slate-600 flex items-center justify-center gap-2">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)]" />
+                          <span>Redirecionando para o checkout de pagamento...</span>
+                        </p>
+                      )}
                       <a
                         href={confirmedPayment.checkoutUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2.5 rounded-xl shadow-xs transition-colors"
+                        className="w-full inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wide text-white bg-[var(--primary)] hover:opacity-95 px-5 py-3.5 rounded-2xl shadow-xs transition-opacity"
                       >
-                        Abrir Pagamento Seguro <ArrowRight className="w-3.5 h-3.5" />
+                        Pagar <ArrowRight className="w-4 h-4" />
                       </a>
                     </div>
                   )}
 
-                  {confirmedPayment.instructions && (
+                  {!confirmedPayment.checkoutUrl && (confirmedPayment as any).paymentError && (
+                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-left space-y-2">
+                      <p className="text-xs text-amber-900 leading-relaxed">
+                        {(confirmedPayment as any).paymentError}
+                      </p>
+                      <a
+                        href="/paciente/financeiro"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--primary)] hover:underline"
+                      >
+                        Ir para Minhas Faturas <ArrowRight className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  )}
+
+                  {!confirmedPayment.checkoutUrl && confirmedPayment.instructions && (
                     <div className="p-4 bg-slate-50 border border-slate-200/90 rounded-2xl text-left space-y-1">
                       <span className="text-xs font-bold text-slate-800 block">Instruções de Pagamento</span>
                       <p className="text-xs text-slate-600 leading-relaxed">{confirmedPayment.instructions}</p>
@@ -696,6 +922,79 @@ function BookingPageContent() {
                   )}
                 </div>
               )}
+
+              {/* Regra do Pico-Fim: Adicionar ao Calendário em 1 clique + Próximos Passos */}
+              {selectedService && selectedSlot && (() => {
+                const calTitle = `${selectedService.name} — ${profile?.displayName || profile?.fullName || site?.clinicName || "Consultório"}`;
+                const calLocation =
+                  selectedModality === "ONLINE"
+                    ? "Teleconsulta Online (link disponível no Portal do Paciente)"
+                    : site?.address || "Consultório Presencial";
+                const calDescription = `Consulta agendada via ${site?.clinicName || "PSI"}. Modalidade: ${
+                  selectedModality === "ONLINE" ? "Online (Vídeo)" : "Presencial"
+                }.`;
+                const gcalUrl = buildGoogleCalendarUrl({
+                  title: calTitle,
+                  description: calDescription,
+                  location: calLocation,
+                  startAtIso: selectedSlot.startAt,
+                  endAtIso: selectedSlot.endAt,
+                });
+
+                return (
+                  <div className="space-y-3 text-left">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <a
+                        href={gcalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs"
+                      >
+                        <CalendarPlus className="w-4 h-4 text-[var(--primary)] shrink-0" />
+                        <span>Google Calendar</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const ics = buildAppointmentIcsContent({
+                            title: calTitle,
+                            description: calDescription,
+                            location: calLocation,
+                            startAtIso: selectedSlot.startAt,
+                            endAtIso: selectedSlot.endAt,
+                          });
+                          downloadIcsFile(`consulta-${selectedDate}.ics`, ics);
+                        }}
+                        className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs cursor-pointer"
+                      >
+                        <Download className="w-4 h-4 text-[var(--primary)] shrink-0" />
+                        <span>Apple / Outlook (.ics)</span>
+                      </button>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-[var(--primary)]/[0.04] border border-[var(--primary)]/20 space-y-2">
+                      <span className="text-xs font-bold text-slate-900 block">
+                        O que fazer agora
+                      </span>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {selectedModality === "ONLINE"
+                          ? "O link privativo da sala de vídeo ficará disponível em Minhas Consultas antes do início da sessão."
+                          : site?.address
+                          ? `Atendimento presencial em: ${site.address}. Chegue com alguns minutos de antecedência.`
+                          : "Confira o endereço e orientações completas no Portal do Paciente."}
+                      </p>
+                      <Link
+                        href="/paciente/anamnese"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--primary)] hover:underline pt-0.5"
+                      >
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                        <span>Adiantar Ficha de Anamnese antes da sessão</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Ações Finais */}
               <div className="space-y-2.5 pt-2">
@@ -724,105 +1023,179 @@ function BookingPageContent() {
                 </p>
               </div>
 
-              {/* Lista de Cards de Serviço */}
-              <div className="space-y-3 sm:space-y-3.5">
-                {services.map((service) => {
-                  const isSelected = selectedService?.id === service.id;
-                  const ServiceIcon = getServiceIcon(service);
+              {/* Filtro por modalidade quando houver muitos serviços (Lei de Hick) */}
+              {(() => {
+                const hasOnline = services.some((s) => s.modality === "ONLINE" || s.modality === "BOTH");
+                const hasPresential = services.some((s) => s.modality === "PRESENTIAL" || s.modality === "BOTH");
+                const showModalityFilter = services.length > 3 && hasOnline && hasPresential;
 
-                  return (
-                    <div
-                      key={service.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => handleSelectService(service)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleSelectService(service);
-                        }
-                      }}
-                      className={`w-full text-left p-4 sm:p-5 rounded-2xl border transition-all duration-200 cursor-pointer select-none ${
-                        isSelected
-                          ? "border-[var(--primary)] bg-[var(--primary)]/[0.04] shadow-sm ring-1 ring-[var(--primary)]"
-                          : "border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs"
-                      }`}
-                    >
-                      {/* Topo do Card: Ícone, Nome e Indicador de Seleção */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                              isSelected
-                                ? "bg-[var(--primary)] text-white shadow-xs"
-                                : "bg-slate-100 text-slate-600"
+                const filteredServices =
+                  modalityFilter === "ALL"
+                    ? services
+                    : services.filter(
+                        (s) => s.modality === modalityFilter || s.modality === "BOTH"
+                      );
+
+                const featuredServiceId =
+                  services.length >= 2
+                    ? (
+                        services.find((s) => /primeira|avalia|acolhimento/i.test(s.name)) ||
+                        services.find((s) => !s.isFree && s.priceCents > 0) ||
+                        services[0]
+                      )?.id
+                    : null;
+
+                return (
+                  <div className="space-y-3.5">
+                    {showModalityFilter && (
+                      <div className="flex items-center justify-center gap-1.5 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl w-fit mx-auto">
+                        {(
+                          [
+                            { id: "ALL", label: "Todos" },
+                            { id: "ONLINE", label: "Online" },
+                            { id: "PRESENTIAL", label: "Presencial" },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setModalityFilter(opt.id)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                              modalityFilter === opt.id
+                                ? "bg-white text-slate-900 shadow-xs"
+                                : "text-slate-600 hover:text-slate-900"
                             }`}
                           >
-                            <ServiceIcon className="w-5 h-5" />
-                          </div>
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
-                          <div className="min-w-0">
-                            <h3 className="font-semibold text-slate-900 text-sm sm:text-base leading-snug">
-                              {service.name}
-                            </h3>
+                    {/* Skeleton inicial (Limiar de Doherty) */}
+                    {isLoadingServices && services.length === 0 ? (
+                      <div className="space-y-3">
+                        {[1, 2, 3].map((idx) => (
+                          <div
+                            key={idx}
+                            className="h-28 rounded-2xl bg-slate-100 animate-pulse border border-slate-200/60"
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      /* Lista de Cards de Serviço */
+                      <div className="space-y-3 sm:space-y-3.5">
+                        {filteredServices.map((service) => {
+                          const isSelected = selectedService?.id === service.id;
+                          const isFeatured = featuredServiceId === service.id;
+                          const ServiceIcon = getServiceIcon(service);
 
-                            {/* Badge de Modalidade */}
-                            <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                              {service.modality === "ONLINE" && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
-                                  <Video className="w-3 h-3" /> Online
-                                </span>
+                          return (
+                            <div
+                              key={service.id}
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => handleSelectService(service)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  handleSelectService(service);
+                                }
+                              }}
+                              className={`w-full text-left p-4 sm:p-5 rounded-2xl border transition-all duration-200 cursor-pointer select-none ${
+                                isSelected
+                                  ? "border-[var(--primary)] bg-[var(--primary)]/[0.04] shadow-sm ring-1 ring-[var(--primary)]"
+                                  : isFeatured
+                                  ? "border-[var(--primary)]/35 bg-white hover:border-[var(--primary)]/60 hover:shadow-xs"
+                                  : "border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs"
+                              }`}
+                            >
+                              {/* Topo do Card: Ícone, Nome e Indicador de Seleção */}
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-start gap-3 min-w-0">
+                                  <div
+                                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                                      isSelected
+                                        ? "bg-[var(--primary)] text-white shadow-xs"
+                                        : "bg-slate-100 text-slate-600"
+                                    }`}
+                                  >
+                                    <ServiceIcon className="w-5 h-5" />
+                                  </div>
+
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <h3 className="font-semibold text-slate-900 text-sm sm:text-base leading-snug">
+                                        {service.name}
+                                      </h3>
+                                      {isFeatured && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-0.5 rounded-full">
+                                          <Star className="w-3 h-3" /> Mais procurado
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {/* Badge de Modalidade */}
+                                    <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                      {service.modality === "ONLINE" && (
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+                                          <Video className="w-3 h-3" /> Online
+                                        </span>
+                                      )}
+                                      {service.modality === "PRESENTIAL" && (
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                          <MapPin className="w-3 h-3" /> Presencial
+                                        </span>
+                                      )}
+                                      {service.modality === "BOTH" && (
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                                          Online ou Presencial
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Indicador de Seleção (Círculo Preenchido com Check) */}
+                                <div
+                                  className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                                    isSelected
+                                      ? "bg-[var(--primary)] text-white shadow-xs"
+                                      : "border-2 border-slate-300 bg-white"
+                                  }`}
+                                >
+                                  {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.8]" />}
+                                </div>
+                              </div>
+
+                              {/* Descrição do Atendimento (quando houver) */}
+                              {service.description && (
+                                <p className="text-xs text-slate-500 mt-2 line-clamp-2 leading-relaxed">
+                                  {service.description}
+                                </p>
                               )}
-                              {service.modality === "PRESENTIAL" && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                                  <MapPin className="w-3 h-3" /> Presencial
+
+                              {/* Linha Inferior: Duração à esquerda e Preço à DIREITA na cor do tema */}
+                              <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
+                                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+                                  <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>{service.durationMinutes} minutos</span>
                                 </span>
-                              )}
-                              {service.modality === "BOTH" && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
-                                  Online ou Presencial
+
+                                <span className="text-base sm:text-lg font-bold text-[var(--primary)] tabular-nums">
+                                  {service.isFree || service.priceCents === 0
+                                    ? "Gratuito"
+                                    : formatBRL(service.priceCents)}
                                 </span>
-                              )}
+                              </div>
                             </div>
-                          </div>
-                        </div>
-
-                        {/* Indicador de Seleção (Círculo Preenchido com Check) */}
-                        <div
-                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                            isSelected
-                              ? "bg-[var(--primary)] text-white shadow-xs"
-                              : "border-2 border-slate-300 bg-white"
-                          }`}
-                        >
-                          {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.8]" />}
-                        </div>
+                          );
+                        })}
                       </div>
-
-                      {/* Descrição do Atendimento (quando houver) */}
-                      {service.description && (
-                        <p className="text-xs text-slate-500 mt-2 line-clamp-2 leading-relaxed">
-                          {service.description}
-                        </p>
-                      )}
-
-                      {/* Linha Inferior: Duração à esquerda e Preço à DIREITA na cor do tema */}
-                      <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
-                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{service.durationMinutes} minutos</span>
-                        </span>
-
-                        <span className="text-base sm:text-lg font-bold text-[var(--primary)]">
-                          {service.isFree || service.priceCents === 0
-                            ? "Gratuito"
-                            : formatBRL(service.priceCents)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Botão de Avanço */}
               <div className="pt-2">
@@ -886,12 +1259,16 @@ function BookingPageContent() {
               {/* Seletor Semanal e Grade de Horários */}
               <BookingDateTimePicker
                 selectedDate={selectedDate}
-                onSelectDate={setSelectedDate}
+                onSelectDate={(d) => {
+                  setAutoSelectedNotice(null);
+                  setSelectedDate(d);
+                }}
                 slots={slots}
                 selectedSlot={selectedSlot}
                 onSelectSlot={setSelectedSlot}
                 isLoadingSlots={isLoadingSlots}
                 slotError={slotError}
+                autoSelectedNotice={autoSelectedNotice}
               />
 
               {/* Opção Alternativa: Tirar dúvidas no WhatsApp */}
@@ -929,8 +1306,16 @@ function BookingPageContent() {
                 </Button>
               </div>
             </div>
-          ) : step === 3 && selectedService && selectedSlot ? (
+          ) : step === 3 ? (
             /* ================= ETAPA 3: IDENTIFICAÇÃO ================= */
+            !selectedService || !selectedSlot ? (
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-6 text-center space-y-4 shadow-xs">
+                <p className="text-sm text-slate-600">Por favor, selecione primeiro um serviço e um horário.</p>
+                <Button onClick={() => setStep(1)} className="rounded-xl text-xs font-semibold">
+                  Selecionar Serviço
+                </Button>
+              </div>
+            ) : (
             <div className="space-y-6">
               <div className="text-center space-y-1">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
@@ -1112,8 +1497,17 @@ function BookingPageContent() {
                 </div>
               )}
             </div>
-          ) : step === 4 && selectedService && selectedSlot ? (
+            )
+          ) : step === 4 ? (
             /* ================= ETAPA 4: PAGAMENTO E CONCLUSÃO ================= */
+            !selectedService || !selectedSlot ? (
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-6 text-center space-y-4 shadow-xs">
+                <p className="text-sm text-slate-600">Por favor, selecione primeiro um serviço e um horário.</p>
+                <Button onClick={() => setStep(1)} className="rounded-xl text-xs font-semibold">
+                  Selecionar Serviço
+                </Button>
+              </div>
+            ) : (
             <div className="space-y-6">
               <div className="text-center space-y-1">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
@@ -1184,82 +1578,210 @@ function BookingPageContent() {
                     Este atendimento é <strong>100% gratuito</strong>. Nenhuma cobrança financeira será realizada.
                   </span>
                 </div>
+              ) : isPaymentUnavailable || availableGateways.length === 0 ? (
+                <div className="p-5 sm:p-6 bg-amber-500/10 border border-amber-500/30 rounded-2xl space-y-4">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+                      <AlertTriangle className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Estamos com problemas no pagamento no momento
+                      </h3>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {paymentOutageMessage ||
+                          "No momento, todas as formas de pagamento automatizadas e presenciais estão temporariamente indisponíveis em nosso sistema. Por favor, entre em contato pelo WhatsApp do consultório para concluir seu agendamento."}
+                      </p>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const cleanPhone = (site?.whatsappNumber || "").replace(/\D/g, "");
+                    const targetPhone = cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`;
+                    const whatsappMsg = `Olá! Gostaria de agendar ${selectedService.name} para ${formatDateLong(selectedDate)} às ${selectedSlot.formattedTime}. O sistema indicou manutenção temporária nos pagamentos, então gostaria de concluir por aqui!`;
+                    const whatsappUrl = cleanPhone ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(whatsappMsg)}` : null;
+
+                    return whatsappUrl ? (
+                      <div className="pt-1">
+                        <a
+                          href={whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
+                        >
+                          <MessageSquare className="w-4 h-4 shrink-0" />
+                          <span>Entre em contato no WhatsApp</span>
+                        </a>
+                      </div>
+                    ) : null;
+                  })()}
+                </div>
               ) : (
                 <div className="space-y-3">
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Forma de Pagamento
-                  </h3>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                      Forma de Pagamento
+                    </h3>
+
+                    {/* Filtro por Método: Pix | Cartão | Presencial */}
+                    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl text-[11px] font-semibold text-slate-600 self-start sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentFilter("ALL")}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg transition-all",
+                          paymentFilter === "ALL" ? "bg-white text-slate-900 shadow-2xs font-bold" : "hover:text-slate-900"
+                        )}
+                      >
+                        Todas
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentFilter("PIX");
+                          const onlineGw = availableGateways.find((g) => g.provider !== "IN_PERSON");
+                          if (onlineGw) setSelectedGateway(onlineGw.provider);
+                        }}
+                        className={cn(
+                          "px-2 py-1 rounded-lg transition-all flex items-center gap-1",
+                          paymentFilter === "PIX" ? "bg-white text-emerald-700 shadow-2xs font-bold" : "hover:text-slate-900"
+                        )}
+                      >
+                        <PixBadgeIcon className="w-3 h-3" />
+                        <span>Pix</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentFilter("CARD");
+                          const onlineGw = availableGateways.find((g) => g.provider !== "IN_PERSON");
+                          if (onlineGw) setSelectedGateway(onlineGw.provider);
+                        }}
+                        className={cn(
+                          "px-2 py-1 rounded-lg transition-all flex items-center gap-1",
+                          paymentFilter === "CARD" ? "bg-white text-indigo-700 shadow-2xs font-bold" : "hover:text-slate-900"
+                        )}
+                      >
+                        <CreditCard className="w-3 h-3" />
+                        <span>Cartão</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentFilter("IN_PERSON");
+                          const inPersonGw = availableGateways.find((g) => g.provider === "IN_PERSON");
+                          if (inPersonGw) setSelectedGateway("IN_PERSON");
+                        }}
+                        className={cn(
+                          "px-2 py-1 rounded-lg transition-all flex items-center gap-1",
+                          paymentFilter === "IN_PERSON" ? "bg-white text-slate-900 shadow-2xs font-bold" : "hover:text-slate-900"
+                        )}
+                      >
+                        <Store className="w-3 h-3" />
+                        <span>Consultório</span>
+                      </button>
+                    </div>
+                  </div>
 
                   <div className="space-y-2.5">
-                    {(availableGateways.length > 0
-                      ? availableGateways
-                      : ([
-                          {
-                            provider: "IN_PERSON",
-                            name: "Pagamento Presencial no Consultório",
-                            isDefault: true,
-                            instructions:
-                              "Acerto realizado no início da consulta (Cartão, Dinheiro ou Pix)",
-                          },
-                        ] as PaymentOption[])
-                    ).map((gw) => {
-                      const isSelected = selectedGateway === gw.provider;
-                      const meta = getProviderMeta(gw.provider);
-                      const Icon = meta.icon;
+                    {availableGateways
+                      .filter((gw) => gw.provider !== ("ASAAS" as any) && gw.provider !== ("PIX_DIRECT" as any))
+                      .filter((gw) => {
+                        if (paymentFilter === "ALL") return true;
+                        if (paymentFilter === "PIX") return gw.provider !== "IN_PERSON";
+                        if (paymentFilter === "CARD") return gw.provider !== "IN_PERSON";
+                        if (paymentFilter === "IN_PERSON") return gw.provider === "IN_PERSON";
+                        return true;
+                      })
+                      .map((gw) => {
+                        const isSelected = selectedGateway === gw.provider;
+                        const meta = getProviderMeta(gw.provider);
 
-                      return (
-                        <div
-                          key={gw.provider}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => setSelectedGateway(gw.provider)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              setSelectedGateway(gw.provider);
-                            }
-                          }}
-                          className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex items-start gap-3 ${
-                            isSelected
-                              ? "border-[var(--primary)] bg-[var(--primary)]/[0.04] shadow-xs ring-1 ring-[var(--primary)]"
-                              : "border-slate-200 bg-white hover:border-slate-300"
-                          }`}
-                        >
+                        return (
                           <div
-                            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                            key={gw.provider}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setSelectedGateway(gw.provider)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setSelectedGateway(gw.provider);
+                              }
+                            }}
+                            className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex items-center justify-between gap-3.5 ${
                               isSelected
-                                ? "bg-[var(--primary)] text-white"
-                                : "border-2 border-slate-300 bg-white"
+                                ? "border-[var(--primary)] bg-[var(--primary)]/[0.04] shadow-xs ring-1 ring-[var(--primary)]"
+                                : "border-slate-200 bg-white hover:border-slate-300"
                             }`}
                           >
-                            {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
-                          </div>
+                            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                              {/* Radio Seleção */}
+                              <div
+                                className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                                  isSelected
+                                    ? "bg-[var(--primary)] text-white"
+                                    : "border-2 border-slate-300 bg-white"
+                                }`}
+                              >
+                                {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
+                              </div>
 
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <Icon className={`w-4 h-4 ${meta.iconColor} shrink-0`} />
-                              <span className="text-xs font-bold text-slate-900">
-                                {gw.name || meta.title}
-                              </span>
-                              {gw.isSandbox && (
-                                <span className="text-[9px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 rounded-md">
-                                  Sandbox
-                                </span>
-                              )}
+                              {/* Logo Original da Marca */}
+                              <PaymentProviderLogo provider={gw.provider} variant="icon" />
+
+                              {/* Informações e Badges Oficiais */}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-xs font-bold text-slate-900">
+                                    {gw.name || meta.title}
+                                  </span>
+                                  {gw.isSandbox && (
+                                    <span className="text-[9px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 rounded-md">
+                                      Sandbox
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                                  {gw.instructions || meta.desc}
+                                </p>
+
+                                {/* Badges oficiais com ícones */}
+                                <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                                  {gw.provider !== "IN_PERSON" ? (
+                                    <>
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                                        <PixBadgeIcon className="w-3 h-3" />
+                                        Pix Instantâneo
+                                      </span>
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-md">
+                                        <CreditCard className="w-3 h-3 text-slate-500" />
+                                        Cartão de Crédito
+                                      </span>
+                                      {gw.provider === "INFINITEPAY" && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-violet-700 bg-violet-50 border border-violet-200 px-1.5 py-0.5 rounded-md">
+                                          Apple Pay & G Pay
+                                        </span>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                                      <Store className="w-3 h-3" />
+                                      Acerto no Consultório
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                              {gw.instructions || meta.desc}
-                            </p>
-                          </div>
 
-                          {gw.isDefault && (
-                            <span className="text-[10px] font-bold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-0.5 rounded-full shrink-0">
-                              Padrão
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
+                            {gw.isDefault && (
+                              <span className="text-[10px] font-bold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-0.5 rounded-full shrink-0">
+                                Padrão
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
                   </div>
                 </div>
               )}
@@ -1268,12 +1790,25 @@ function BookingPageContent() {
               <div className="space-y-3 pt-2">
                 <Button
                   onClick={handleConfirmBooking}
-                  disabled={!currentUser}
+                  disabled={
+                    !currentUser ||
+                    (!selectedService.isFree &&
+                      selectedService.priceCents > 0 &&
+                      (isPaymentUnavailable || availableGateways.length === 0))
+                  }
                   isLoading={isLoading}
                   className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs"
                 >
                   Confirmar Agendamento
                 </Button>
+
+                {!selectedService.isFree &&
+                  selectedService.priceCents > 0 &&
+                  (isPaymentUnavailable || availableGateways.length === 0) && (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400 text-center font-medium">
+                      O agendamento online está temporariamente pausado pois os meios de pagamento estão em manutenção. Entre em contato via WhatsApp.
+                    </p>
+                  )}
 
                 <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -1281,9 +1816,93 @@ function BookingPageContent() {
                 </div>
               </div>
             </div>
+            )
           ) : null}
         </div>
       </main>
+
+      {/* Barra Sticky Mobile no Polegar (Lei de Fitts — 02/18) */}
+      {!isConfirmed && (step === 1 || step === 2 || step === 4) && (
+        <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg">
+          {step === 1 && (
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] text-slate-500 truncate">
+                  {selectedService ? selectedService.name : "Selecione um serviço"}
+                </p>
+                {selectedService && (
+                  <p className="text-sm font-bold text-[var(--primary)] tabular-nums">
+                    {selectedService.isFree || selectedService.priceCents === 0
+                      ? "Gratuito"
+                      : formatBRL(selectedService.priceCents)}
+                  </p>
+                )}
+              </div>
+              <Button
+                onClick={handleProceedToStep2}
+                disabled={!selectedService}
+                className="h-11 px-5 rounded-xl text-xs font-semibold shrink-0 gap-1.5"
+              >
+                <span>Continuar</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] text-slate-500 truncate">
+                  {selectedSlot
+                    ? `${formatDate(selectedDate)} às ${selectedSlot.formattedTime}`
+                    : "Escolha um horário livre"}
+                </p>
+                {selectedService && (
+                  <p className="text-xs font-semibold text-slate-900 truncate">
+                    {selectedService.name}
+                  </p>
+                )}
+              </div>
+              <Button
+                onClick={handleProceedToStep3}
+                disabled={!selectedDate || !selectedSlot}
+                isLoading={isLoading}
+                className="h-11 px-5 rounded-xl text-xs font-semibold shrink-0 gap-1.5"
+              >
+                <span>Continuar</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          )}
+
+          {step === 4 && selectedService && (
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] text-slate-500 truncate">Total da sessão</p>
+                <p className="text-sm font-bold text-[var(--primary)] tabular-nums">
+                  {selectedService.isFree || selectedService.priceCents === 0
+                    ? "Gratuito"
+                    : formatBRL(selectedService.priceCents)}
+                </p>
+              </div>
+              <Button
+                onClick={handleConfirmBooking}
+                disabled={
+                  !currentUser ||
+                  holdRemainingMs === 0 ||
+                  (!selectedService.isFree &&
+                    selectedService.priceCents > 0 &&
+                    (isPaymentUnavailable || availableGateways.length === 0))
+                }
+                isLoading={isLoading}
+                className="h-11 px-5 rounded-xl text-xs font-semibold shrink-0"
+              >
+                Confirmar
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 4. Rodapé Limpo e Minimalista */}
       <footer className="border-t border-slate-200/80 py-6 text-center text-xs text-slate-400 relative z-10 bg-white/60 backdrop-blur-xs">

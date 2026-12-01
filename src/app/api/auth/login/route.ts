@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { AUTH_COOKIE_NAME, signToken, verifyPassword } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { signTwoFactorChallengeToken } from "@/lib/two-factor";
 
 const loginSchema = z.object({
   email: z.string().email("E-mail inválido"),
@@ -85,11 +86,38 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Login bem-sucedido: zera falhas
+      // Login com senha válida: zera falhas anteriores
       await prisma.adminAccount.update({
         where: { id: admin.id },
         data: { failedLogins: 0, lockedUntil: null },
       });
+
+      // Se 2FA estiver ativo na conta Admin, emite desafio temporário (5 min) sem liberar sessão ainda
+      if (admin.twoFactorEnabled && admin.twoFactorSecret) {
+        const challengeToken = await signTwoFactorChallengeToken({
+          adminId: admin.id,
+          email: admin.email,
+        });
+
+        await prisma.auditLog.create({
+          data: {
+            userId: admin.id,
+            userRole: "ADMIN",
+            action: "ADMIN_2FA_CHALLENGE_ISSUED",
+            resource: "AdminAccount",
+            resourceId: admin.id,
+            ipAddress: clientIp,
+          },
+        });
+
+        return NextResponse.json({
+          success: true,
+          requiresTwoFactor: true,
+          challengeToken,
+          email: admin.email,
+          message: "Informe o código de 6 dígitos do seu aplicativo autenticador.",
+        });
+      }
 
       const token = await signToken({
         userId: admin.id,

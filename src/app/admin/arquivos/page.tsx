@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import {
   HardDrive,
   Download,
@@ -26,6 +27,9 @@ import {
   Loader2,
   Circle,
   XCircle,
+  Calendar,
+  Clock,
+  Save,
 } from "pulsoicon-react";
 
 const ACTIVE_BACKUP_JOB_STORAGE_KEY = "psi_active_backup_job_id";
@@ -198,6 +202,28 @@ interface RestoreResultData {
   reconfigureSecretsChecklist: string[];
 }
 
+type AutoBackupFrequency = "DAILY" | "WEEKLY" | "MONTHLY";
+
+interface BackupScheduleConfig {
+  autoBackupEnabled: boolean;
+  autoBackupFrequency: AutoBackupFrequency;
+  maxBackupsRetained: number;
+  autoBackupLastRunAt: string | null;
+  nextBackupAt: string | null;
+}
+
+const RETENTION_PRESETS = [3, 5, 7, 10, 15, 30] as const;
+
+const FREQUENCY_OPTIONS: Array<{
+  value: AutoBackupFrequency;
+  label: string;
+  description: string;
+}> = [
+  { value: "DAILY", label: "Diário", description: "A cada 24 horas" },
+  { value: "WEEKLY", label: "Semanal", description: "A cada 7 dias" },
+  { value: "MONTHLY", label: "Mensal", description: "A cada 30 dias" },
+];
+
 function formatBytesHuman(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
   if (bytes < 1024) return `${bytes} B`;
@@ -236,6 +262,19 @@ export default function AdminStoragePage() {
   const [mediaCleanupInProgress, setMediaCleanupInProgress] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  // Estado de agendamento automático e retenção máxima de backups
+  const [autoBackupEnabled, setAutoBackupEnabled] = useState(false);
+  const [autoBackupFrequency, setAutoBackupFrequency] = useState<AutoBackupFrequency>("WEEKLY");
+  const [maxBackupsRetained, setMaxBackupsRetained] = useState<number>(10);
+  const [autoBackupLastRunAt, setAutoBackupLastRunAt] = useState<string | null>(null);
+  const [nextBackupAt, setNextBackupAt] = useState<string | null>(null);
+  const [savedScheduleSnapshot, setSavedScheduleSnapshot] = useState<string>("");
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false);
+  const [scheduleFeedback, setScheduleFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   // Estado do modal de progresso e cancelamento seguro do backup
   const [backupProgressJob, setBackupProgressJob] = useState<BackupProgressJob | null>(null);
@@ -316,6 +355,22 @@ export default function AdminStoragePage() {
           if (data.storageStats) setStorageStats(data.storageStats);
           setRestoreInProgress(Boolean(data.restoreInProgress));
           setMediaCleanupInProgress(Boolean(data.mediaCleanupInProgress));
+
+          if (data.scheduleConfig) {
+            const cfg = data.scheduleConfig as BackupScheduleConfig;
+            setAutoBackupEnabled(Boolean(cfg.autoBackupEnabled));
+            setAutoBackupFrequency(cfg.autoBackupFrequency || "WEEKLY");
+            setMaxBackupsRetained(typeof cfg.maxBackupsRetained === "number" ? cfg.maxBackupsRetained : 10);
+            setAutoBackupLastRunAt(cfg.autoBackupLastRunAt ?? null);
+            setNextBackupAt(cfg.nextBackupAt ?? null);
+            setSavedScheduleSnapshot(
+              JSON.stringify({
+                autoBackupEnabled: Boolean(cfg.autoBackupEnabled),
+                autoBackupFrequency: cfg.autoBackupFrequency || "WEEKLY",
+                maxBackupsRetained: typeof cfg.maxBackupsRetained === "number" ? cfg.maxBackupsRetained : 10,
+              })
+            );
+          }
 
           const serverJob = data.activeBackupJob as BackupProgressJob | null | undefined;
           if (serverJob && (serverJob.status === "RUNNING" || serverJob.status === "CANCELLING")) {
@@ -827,6 +882,73 @@ export default function AdminStoragePage() {
     }
   };
 
+  const isScheduleDirty =
+    savedScheduleSnapshot !== "" &&
+    JSON.stringify({
+      autoBackupEnabled,
+      autoBackupFrequency,
+      maxBackupsRetained,
+    }) !== savedScheduleSnapshot;
+
+  const handleSaveSchedule = async () => {
+    const normalizedMax = Math.max(1, Math.min(100, Math.floor(Number(maxBackupsRetained) || 10)));
+    setMaxBackupsRetained(normalizedMax);
+    setIsSavingSchedule(true);
+    setScheduleFeedback(null);
+
+    try {
+      const res = await fetch("/api/admin/backup/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          autoBackupEnabled,
+          autoBackupFrequency,
+          maxBackupsRetained: normalizedMax,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setScheduleFeedback({
+          type: "error",
+          message: data?.error || "Não foi possível salvar as configurações de backup.",
+        });
+        return;
+      }
+
+      if (data.config) {
+        const cfg = data.config as BackupScheduleConfig;
+        setAutoBackupEnabled(Boolean(cfg.autoBackupEnabled));
+        setAutoBackupFrequency(cfg.autoBackupFrequency);
+        setMaxBackupsRetained(cfg.maxBackupsRetained);
+        setAutoBackupLastRunAt(cfg.autoBackupLastRunAt ?? null);
+        setNextBackupAt(cfg.nextBackupAt ?? null);
+        setSavedScheduleSnapshot(
+          JSON.stringify({
+            autoBackupEnabled: Boolean(cfg.autoBackupEnabled),
+            autoBackupFrequency: cfg.autoBackupFrequency,
+            maxBackupsRetained: cfg.maxBackupsRetained,
+          })
+        );
+      }
+
+      setScheduleFeedback({
+        type: "success",
+        message: data.message || "Configurações de backup automático salvas com sucesso.",
+      });
+
+      if (data.retention?.removedCount > 0) {
+        await fetchData({ silent: true });
+      }
+    } catch {
+      setScheduleFeedback({
+        type: "error",
+        message: "Erro de comunicação ao salvar as configurações de backup.",
+      });
+    } finally {
+      setIsSavingSchedule(false);
+    }
+  };
+
   const privateCount = storageStats.breakdown?.privateUploads.count ?? storageStats.storedFileRecordsCount;
   const mediaCount =
     (storageStats.breakdown?.minisiteMedia.count ?? 0) +
@@ -969,15 +1091,219 @@ export default function AdminStoragePage() {
             <Archive className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           </CardHeader>
           <CardContent className="p-3.5 sm:p-6 pt-0 sm:pt-0">
-            <div className="text-xl sm:text-2xl font-bold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
-              {backups.length}
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xl sm:text-2xl font-bold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
+                {backups.length}
+              </span>
+              <span className="text-xs font-medium text-[#737373] dark:text-[#8E8E8E]">
+                / máx. {maxBackupsRetained}
+              </span>
             </div>
             <p className="text-[11px] sm:text-xs text-[#737373] dark:text-[#A6A6A6] mt-1">
-              Armazenados fora da pasta pública com hash SHA-256
+              {autoBackupEnabled
+                ? `Backup automático ${
+                    autoBackupFrequency === "DAILY"
+                      ? "diário"
+                      : autoBackupFrequency === "MONTHLY"
+                      ? "mensal"
+                      : "semanal"
+                  } ativo`
+                : "Armazenados em área privada com rotação automática"}
             </p>
           </CardContent>
         </Card>
       </div>
+
+      {/* Agendamento Automático e Política de Retenção */}
+      <Card>
+        <CardHeader className="pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
+                <Calendar className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <CardTitle className="text-base">Agendamento Automático &amp; Retenção</CardTitle>
+                  <Badge variant={autoBackupEnabled ? "success" : "secondary"} size="sm">
+                    {autoBackupEnabled ? "Automático Ativo" : "Somente Manual"}
+                  </Badge>
+                </div>
+                <CardDescription className="text-xs mt-0.5">
+                  Defina a frequência dos backups automáticos e o número máximo de arquivos mantidos no servidor.
+                </CardDescription>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 self-start sm:self-center">
+              <span className="text-xs font-medium text-[#525252] dark:text-[#CCCCCC]">
+                {autoBackupEnabled ? "Ativado" : "Desativado"}
+              </span>
+              <ToggleSwitch
+                checked={autoBackupEnabled}
+                disabled={isSavingSchedule || restoreInProgress}
+                onChange={(checked) => {
+                  setAutoBackupEnabled(checked);
+                  setScheduleFeedback(null);
+                }}
+                label="Ativar ou desativar backup automático"
+              />
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-5 pt-0">
+          {scheduleFeedback && (
+            <Alert variant={scheduleFeedback.type === "success" ? "success" : "destructive"} className="text-xs">
+              {scheduleFeedback.message}
+            </Alert>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Frequência do Backup Automático */}
+            <div className="p-4 rounded-xl border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-[var(--primary)]" />
+                  <span>Frequência do Backup Automático</span>
+                </label>
+                {!autoBackupEnabled && (
+                  <span className="text-[10px] text-[#737373] dark:text-[#8E8E8E]">
+                    Ative o seletor acima para agendar
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {FREQUENCY_OPTIONS.map((opt) => {
+                  const isSelected = autoBackupFrequency === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={isSavingSchedule || restoreInProgress}
+                      onClick={() => {
+                        setAutoBackupFrequency(opt.value);
+                        if (!autoBackupEnabled) setAutoBackupEnabled(true);
+                        setScheduleFeedback(null);
+                      }}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        isSelected && autoBackupEnabled
+                          ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[#171717] dark:text-[#F5F5F5] shadow-2xs"
+                          : isSelected
+                          ? "border-[#D4D4D4] dark:border-[#3A3A3A] bg-white dark:bg-[#1E1E1E] text-[#525252] dark:text-[#CCCCCC]"
+                          : "border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#1B1B1B] text-[#737373] dark:text-[#A6A6A6] hover:border-[#D4D4D4] dark:hover:border-[#3A3A3A]"
+                      }`}
+                    >
+                      <div className="text-xs font-bold">{opt.label}</div>
+                      <div className="text-[10px] opacity-80 mt-0.5">{opt.description}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Quantidade Máxima de Backups Guardados */}
+            <div className="p-4 rounded-xl border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="max-backups-retained-input"
+                  className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-1.5"
+                >
+                  <Archive className="h-3.5 w-3.5 text-[var(--primary)]" />
+                  <span>Quantidade Máxima de Backups Guardados</span>
+                </label>
+                <span className="text-[10px] font-semibold text-[var(--primary)]">
+                  Até {maxBackupsRetained} arquivo(s)
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {RETENTION_PRESETS.map((preset) => {
+                  const isActive = maxBackupsRetained === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={isSavingSchedule || restoreInProgress}
+                      onClick={() => {
+                        setMaxBackupsRetained(preset);
+                        setScheduleFeedback(null);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                        isActive
+                          ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                          : "border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1B1B1B] text-[#525252] dark:text-[#CCCCCC] hover:border-[var(--primary)]/50"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+
+                <div className="flex items-center gap-1.5 ml-auto">
+                  <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">Outro:</span>
+                  <Input
+                    id="max-backups-retained-input"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={maxBackupsRetained}
+                    disabled={isSavingSchedule || restoreInProgress}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      setMaxBackupsRetained(Number.isNaN(val) ? 1 : Math.max(1, Math.min(100, val)));
+                      setScheduleFeedback(null);
+                    }}
+                    className="w-20 h-8 text-xs text-center font-semibold"
+                    aria-label="Quantidade máxima de backups guardados"
+                  />
+                </div>
+              </div>
+
+              <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] leading-relaxed">
+                Quando o limite for ultrapassado, os backups mais antigos são excluídos automaticamente para manter o disco sempre leve.
+              </p>
+            </div>
+          </div>
+
+          {/* Rodapé de status e botão Salvar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-[#E5E5E5] dark:border-[#262626]">
+            <div className="text-[11px] text-[#737373] dark:text-[#A6A6A6] flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                Último automático:{" "}
+                <strong className="text-[#171717] dark:text-[#E5E5E5]">
+                  {autoBackupLastRunAt ? formatDateTime(autoBackupLastRunAt) : "Ainda não executado"}
+                </strong>
+              </span>
+              {autoBackupEnabled && nextBackupAt && (
+                <>
+                  <span>•</span>
+                  <span>
+                    Próximo previsto:{" "}
+                    <strong className="text-[#171717] dark:text-[#E5E5E5]">
+                      {formatDateTime(nextBackupAt)}
+                    </strong>
+                  </span>
+                </>
+              )}
+            </div>
+
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleSaveSchedule}
+              isLoading={isSavingSchedule}
+              disabled={isSavingSchedule || restoreInProgress}
+              className="gap-1.5 text-xs shrink-0 self-start sm:self-auto"
+            >
+              {!isSavingSchedule && <Save className="h-3.5 w-3.5 shrink-0" />}
+              <span>{isScheduleDirty ? "Salvar Alterações" : "Salvar Configuração"}</span>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Histórico de Backups */}
       <Card>
@@ -1037,20 +1363,40 @@ export default function AdminStoragePage() {
                         <span>Criado em: {formatDateTime(b.createdAt)}</span>
                         <span>•</span>
                         <span>Tamanho: {formatBytesHuman(b.realSizeBytes || b.sizeBytes)}</span>
-                        <span>•</span>
-                        <span className="font-mono text-[10px]">
-                          SHA-256: {b.checksumSha256.slice(0, 16)}...
-                        </span>
+                        {typeof b.metadata?.patientCount === "number" && (
+                          <>
+                            <span>•</span>
+                            <span>{b.metadata.patientCount} paciente(s)</span>
+                          </>
+                        )}
+                        {typeof b.metadata?.appointmentCount === "number" && (
+                          <>
+                            <span>•</span>
+                            <span>{b.metadata.appointmentCount} agendamento(s)</span>
+                          </>
+                        )}
+                        {typeof b.metadata?.recordCount === "number" && (
+                          <>
+                            <span>•</span>
+                            <span>{b.metadata.recordCount} prontuário(s)</span>
+                          </>
+                        )}
                         {typeof b.metadata?.fileCount === "number" && (
                           <>
                             <span>•</span>
                             <span>{b.metadata.fileCount} arquivo(s) enviado(s)</span>
                           </>
                         )}
-                        {typeof b.metadata?.patientCount === "number" && (
+                        {!b.isLegacy && b.fileExists && (
                           <>
                             <span>•</span>
-                            <span>{b.metadata.patientCount} paciente(s)</span>
+                            <span
+                              className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium"
+                              title={`Assinatura criptográfica verificada (SHA-256: ${b.checksumSha256})`}
+                            >
+                              <ShieldCheck className="h-3 w-3 shrink-0" />
+                              <span>Integridade verificada</span>
+                            </span>
                           </>
                         )}
                       </div>

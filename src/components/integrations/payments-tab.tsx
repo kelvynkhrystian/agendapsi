@@ -13,19 +13,32 @@ import {
   CreditCard,
   ChevronRight,
   Loader2,
+  QrCode,
   RefreshCw,
   Store,
+  Sparkles,
+  ExternalLink,
+  Globe,
 } from "pulsoicon-react";
 import { cn } from "@/lib/utils";
 import type { GatewayConfigDTO, PaymentProviderKey } from "@/lib/payments/types";
+import { HealthMonitorCard } from "@/components/admin/health-monitor-card";
+import { PaymentProviderLogo } from "@/components/payments/payment-provider-logo";
+import { GATEWAYS_FEES_DATA } from "@/lib/payments/fees-info";
+import { GatewayFeeComparisonModal } from "@/components/payments/gateway-fee-card";
 
-// Ordem dos gateways: Presencial em primeiro, seguido pelos gateways online
+// Ordem dos gateways ativos oficiais com logos originais
 const GATEWAY_ORDER: PaymentProviderKey[] = [
-  "IN_PERSON",
+  "INFINITEPAY",
   "MERCADO_PAGO",
-  "ASAAS",
-  "PAGBANK",
+  "IN_PERSON",
 ];
+
+// Links diretos para login / portal dos gateways
+const GATEWAY_OFFICIAL_LINKS: Partial<Record<PaymentProviderKey, { url: string; label: string }>> = {
+  INFINITEPAY: { url: "https://app.infinitepay.io", label: "Conta InfinitePay" },
+  MERCADO_PAGO: { url: "https://www.mercadopago.com.br/developers/panel/app", label: "Painel Dev" },
+};
 
 export function PaymentsTab() {
   const router = useRouter();
@@ -34,6 +47,7 @@ export function PaymentsTab() {
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isComparisonOpen, setIsComparisonOpen] = useState(false);
 
   // Carrega configurações dos gateways
   const fetchGateways = useCallback(async () => {
@@ -85,11 +99,11 @@ export function PaymentsTab() {
         throw new Error(data.error || "Falha ao atualizar status do gateway.");
       }
 
-      const meta = PROVIDERS_META[providerKey];
+      const providerName = PROVIDERS_META[providerKey]?.name || providerKey;
       setFeedback(
         nextEnabled
-          ? `${meta.name} foi ativado com sucesso.`
-          : `${meta.name} foi desativado.`
+          ? `${providerName} foi ativado com sucesso.`
+          : `${providerName} foi desativado.`
       );
       await fetchGateways();
     } catch (err: unknown) {
@@ -109,7 +123,7 @@ export function PaymentsTab() {
     );
   }
 
-  // Lista ordenada dos gateways com Presencial em primeiro
+  // Lista ordenada dos gateways com logos oficiais originais
   const orderedGateways = GATEWAY_ORDER.map((key) => {
     const found = gateways.find((g) => g.providerKey === key);
     return {
@@ -117,7 +131,7 @@ export function PaymentsTab() {
       meta: PROVIDERS_META[key],
       data: found,
     };
-  });
+  }).filter((item): item is { key: PaymentProviderKey; meta: NonNullable<typeof item.meta>; data: typeof item.data } => Boolean(item.meta));
 
   return (
     <div className="space-y-6">
@@ -133,17 +147,30 @@ export function PaymentsTab() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={fetchGateways}
-          disabled={isLoading || isUpdating !== null}
-          className="h-9 text-xs gap-1.5 shrink-0 self-start sm:self-auto rounded-xl bg-[#1C1C1C] border-[#2E2E2E] text-[#D4D4D4] hover:text-white hover:bg-[#262626]"
-        >
-          <RefreshCw className={cn("h-3.5 w-3.5", isLoading && "animate-spin")} />
-          <span>Atualizar Status</span>
-        </Button>
+        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsComparisonOpen(true)}
+            className="h-9 text-xs gap-1.5 rounded-xl bg-[var(--primary)]/10 border-[var(--primary)]/30 text-[var(--primary)] hover:bg-[var(--primary)]/20 hover:text-white"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Comparar Taxas</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={fetchGateways}
+            disabled={isLoading || isUpdating !== null}
+            className="h-9 text-xs gap-1.5 rounded-xl bg-[#1C1C1C] border-[#2E2E2E] text-[#D4D4D4] hover:text-white hover:bg-[#262626]"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", isLoading && "animate-spin")} />
+            <span>Atualizar Status</span>
+          </Button>
+        </div>
       </div>
 
       {/* Alertas */}
@@ -159,8 +186,11 @@ export function PaymentsTab() {
         </Alert>
       )}
 
-      {/* Grid de 4 Cards em Linha no Desktop (lg:grid-cols-4) com Design Dark */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Monitor de Disponibilidade 12h (Específico de Pagamentos) */}
+      <HealthMonitorCard mode="payments" onRefreshParent={fetchGateways} />
+
+      {/* Grid Responsivo dos Gateways de Pagamento */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {orderedGateways.map(({ key, meta, data }) => {
           const isEnabled = data?.isEnabled ?? false;
           const isSandbox = data?.isSandbox ?? true;
@@ -185,17 +215,9 @@ export function PaymentsTab() {
               )}
             >
               <div className="space-y-4">
-                {/* Cabeçalho do Card: Ícone e Toggle Switch */}
+                {/* Cabeçalho do Card: Logo Original e Toggle Switch */}
                 <div className="flex items-center justify-between gap-3">
-                  <div
-                    className={cn(
-                      "w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 border border-[#2A2A2A]",
-                      meta.iconBg,
-                      meta.iconColor
-                    )}
-                  >
-                    {key === "IN_PERSON" ? <Store className="h-5 w-5" /> : meta.badgeCode}
-                  </div>
+                  <PaymentProviderLogo provider={key} variant="icon" />
 
                   {/* Toggle Switch (Mesmo componente e animação de Horários) */}
                   <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -208,7 +230,7 @@ export function PaymentsTab() {
                   </div>
                 </div>
 
-                {/* Nome do Gateway e Badges Lado a Lado (Ativo/Inativo e Teste/Oficial) */}
+                {/* Nome do Gateway e Badges Lado a Lado */}
                 <div className="space-y-1.5">
                   <h3 className="text-sm font-bold text-[#F5F5F5] group-hover:text-[var(--primary)] transition-colors truncate">
                     {meta.name}
@@ -216,7 +238,6 @@ export function PaymentsTab() {
 
                   {/* Badges de Status no Topo Lado a Lado */}
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {/* Badge: Ativo / Inativo */}
                     <span
                       className={cn(
                         "text-[10px] font-semibold px-2 py-0.5 rounded-md border shrink-0",
@@ -228,7 +249,6 @@ export function PaymentsTab() {
                       {isEnabled ? "Ativo" : "Inativo"}
                     </span>
 
-                    {/* Badge: Teste (no lugar de Sandbox) / Oficial (no lugar de Produção) */}
                     {key !== "IN_PERSON" && (
                       <span
                         className={cn(
@@ -248,17 +268,74 @@ export function PaymentsTab() {
                 <p className="text-xs text-[#8E8E8E] line-clamp-3 leading-relaxed">
                   {meta.shortDesc}
                 </p>
+
+                {/* Destaque de Taxas Atualizadas 2025/2026 */}
+                {GATEWAYS_FEES_DATA[key] && (
+                  <div className="pt-2 border-t border-[#222222] flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[10px] font-semibold text-[#A0A0A0] bg-[#1E1E1E] px-2 py-0.5 rounded-md border border-[#2D2D2D]">
+                      {GATEWAYS_FEES_DATA[key].summaryBadge}
+                    </span>
+                    {key === "INFINITEPAY" && (
+                      <span className="text-[9px] font-extrabold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                        PIX GRÁTIS
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Rodapé: Apenas ação limpa Configurar */}
-              <div className="pt-3 mt-4 border-t border-[#222222] flex items-center justify-between text-xs font-medium text-[#A3A3A3] group-hover:text-white transition-colors">
-                <span>Configurar</span>
-                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 text-[#777777] group-hover:text-white" />
+              {/* Rodapé: Link Direto para o Portal e Ação Configurar */}
+              <div className="pt-3 mt-4 border-t border-[#222222] flex items-center justify-between text-xs font-medium">
+                {GATEWAY_OFFICIAL_LINKS[key] ? (
+                  <a
+                    href={GATEWAY_OFFICIAL_LINKS[key]?.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1 text-[11px] text-[#888888] hover:text-[var(--primary)] transition-colors py-0.5"
+                    title={`Abrir ${GATEWAY_OFFICIAL_LINKS[key]?.label} em nova aba`}
+                  >
+                    <Globe className="w-3.5 h-3.5 text-[#666]" />
+                    <span>{GATEWAY_OFFICIAL_LINKS[key]?.label}</span>
+                    <ExternalLink className="w-2.5 h-2.5 opacity-60" />
+                  </a>
+                ) : (
+                  <span className="text-[11px] text-[#555]">Recebimento Direto</span>
+                )}
+
+                <div className="flex items-center gap-1 text-[#A3A3A3] group-hover:text-white transition-colors">
+                  <span>Configurar</span>
+                  <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 text-[#777777] group-hover:text-white" />
+                </div>
               </div>
             </div>
           );
         })}
       </div>
+
+      {/* Provedor em Breve */}
+      <div className="p-4 rounded-2xl border border-dashed border-[#2A2A2A] bg-[#121212]/70 flex items-center justify-between gap-4 opacity-75">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <PaymentProviderLogo provider="PAGBANK" variant="icon" className="grayscale opacity-70" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-bold text-[#D4D4D4]">PagBank / PagSeguro</span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/25">
+                Em breve
+              </span>
+            </div>
+            <p className="text-xs text-[#7A7A7A] mt-0.5">
+              Disponível em uma próxima atualização. Utilize InfinitePay, Mercado Pago ou Pagamento Presencial.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Modal de Comparativo Geral de Taxas */}
+      <GatewayFeeComparisonModal
+        isOpen={isComparisonOpen}
+        onClose={() => setIsComparisonOpen(false)}
+      />
     </div>
   );
 }

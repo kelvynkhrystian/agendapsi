@@ -7,6 +7,8 @@ function normalizeProviderKey(raw: string): PaymentProviderKey | null {
   if (clean === "mercadopago" || clean === "mp") return "MERCADO_PAGO";
   if (clean === "asaas") return "ASAAS";
   if (clean === "pagbank" || clean === "pagseguro") return "PAGBANK";
+  if (clean === "infinitepay" || clean === "infinitypay") return "INFINITEPAY";
+  if (clean === "pixdirect" || clean === "pixdireto") return "PIX_DIRECT";
   if (clean === "inperson" || clean === "presencial") return "IN_PERSON";
   return null;
 }
@@ -26,13 +28,19 @@ export async function POST(
     const rawBody = await req.text();
     const result = await processPaymentWebhook(providerKey, rawBody, req.headers);
 
+    if (providerKey === "INFINITEPAY" && !result.success) {
+      return NextResponse.json(result, { status: 400 });
+    }
+
     return NextResponse.json(result, { status: 200 });
   } catch (error: unknown) {
     console.error("Erro no processamento do webhook:", error);
-    // Retorna 200/500 conforme tolerância do gateway
+    // Conforme doc InfinitePay, responder 400 sinaliza erro para reenvio automático
+    const { provider } = await params.catch(() => ({ provider: "" }));
+    const isInfinitePay = normalizeProviderKey(provider) === "INFINITEPAY";
     return NextResponse.json(
       { success: false, message: "Erro interno no webhook.", error: String(error) },
-      { status: 500 }
+      { status: isInfinitePay ? 400 : 500 }
     );
   }
 }

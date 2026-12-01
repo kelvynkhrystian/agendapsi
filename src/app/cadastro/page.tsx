@@ -65,15 +65,6 @@ function RegisterContent() {
       })
       .catch(() => {});
 
-    // 2. Perfil profissional
-    fetch("/api/profile", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        setProfile(data);
-      })
-      .catch(() => {});
-
     return () => {
       active = false;
     };

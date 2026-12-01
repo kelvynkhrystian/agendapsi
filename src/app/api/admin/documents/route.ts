@@ -12,15 +12,6 @@ export async function GET(req: NextRequest) {
 
     const files = await prisma.storedFile.findMany({
       where: {
-        ...(search
-          ? {
-              OR: [
-                { title: { contains: search } },
-                { originalName: { contains: search } },
-                { description: { contains: search } },
-              ],
-            }
-          : {}),
         ...(category ? { category } : {}),
         ...(patientId
           ? {
@@ -53,7 +44,17 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(files, {
+    const normalizedSearch = search.toLowerCase();
+    const filteredFiles = normalizedSearch
+      ? files.filter(
+          (f) =>
+            (f.title || "").toLowerCase().includes(normalizedSearch) ||
+            (f.originalName || "").toLowerCase().includes(normalizedSearch) ||
+            (f.description || "").toLowerCase().includes(normalizedSearch)
+        )
+      : files;
+
+    return NextResponse.json(filteredFiles, {
       headers: {
         "Cache-Control": "private, no-cache, no-store, must-revalidate",
       },
