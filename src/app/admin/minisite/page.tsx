@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import { IconPickerModal } from "@/components/minisite/icon-picker-modal";
 import { MiniSiteMediaSlotCard } from "@/components/admin/minisite-media-slot-card";
+import { HeroBackgroundColorPanel } from "@/components/admin/hero-background-color-panel";
 import { useSiteMedia } from "@/components/admin/use-site-media";
 import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
 import {
@@ -1390,6 +1391,27 @@ export default function AdminMiniSitePage() {
                   onRemoveMedia={() => siteMedia.handleRemoveSlotMedia("hero_mobile")}
                 />
               </div>
+
+              <HeroBackgroundColorPanel
+                heroBgMode={siteMedia.heroBgMode}
+                onChangeMode={siteMedia.setHeroBgMode}
+                heroBgDetectedColor={siteMedia.heroBgDetectedColor}
+                onChangeHeroDetectedColor={(hex) => siteMedia.setHeroBgDetectedColor(hex)}
+                heroMobileBgDetectedColor={siteMedia.heroMobileBgDetectedColor}
+                onChangeHeroMobileDetectedColor={(hex) => siteMedia.setHeroMobileBgDetectedColor(hex)}
+                heroBgCustomColor={siteMedia.heroBgCustomColor}
+                onChangeHeroCustomColor={siteMedia.setHeroBgCustomColor}
+                hasDesktopMedia={Boolean(siteMedia.heroMediaUrl || siteMedia.heroFrames.length > 0)}
+                hasMobileMedia={Boolean(siteMedia.heroMobileMediaUrl || siteMedia.heroMobileFrames.length > 0)}
+                detectingColorSlot={siteMedia.detectingColorSlot}
+                onDetectColor={(slot) => siteMedia.handleDetectHeroColor(slot)}
+                isDirty={siteMedia.isHeroMediaDirty}
+                isSaving={siteMedia.isSavingMedia}
+                onSave={siteMedia.handleSaveMediaSettings}
+                previewName={professionalDisplayName || professionalName || undefined}
+                previewTitle={professionalTitle || undefined}
+                previewCrp={crpCrm || undefined}
+              />
             </div>
             {renderSectionSaveFooter("sec-1", "Início / Hero")}
           </CardContent>

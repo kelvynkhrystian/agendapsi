@@ -134,6 +134,7 @@ export function useSiteMedia() {
   const [aboutFrames, setAboutFrames] = useState<string[]>([]);
 
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+  const [detectingColorSlot, setDetectingColorSlot] = useState<"hero" | "hero_mobile" | null>(null);
   const [mediaFeedback, setMediaFeedback] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [isSavingMedia, setIsSavingMedia] = useState<boolean>(false);
@@ -430,6 +431,76 @@ export function useSiteMedia() {
     });
     ref.current = promise;
     return promise;
+  };
+
+  // Re-detecta manualmente a cor de fundo a partir da mídia atual (vídeo, imagem ou ZIP)
+  const handleDetectHeroColor = async (slot: "hero" | "hero_mobile") => {
+    setDetectingColorSlot(slot);
+    setMediaError(null);
+    setMediaFeedback(null);
+
+    const slotLabel = slot === "hero" ? "Hero — Desktop" : "Hero — Mobile";
+    const slotType = slot === "hero" ? heroMediaType : heroMobileMediaType;
+    const slotUrl = slot === "hero" ? heroMediaUrl : heroMobileMediaUrl;
+    const slotFrames = slot === "hero" ? heroFrames : heroMobileFrames;
+
+    try {
+      const hasMedia =
+        slotType === "FRAME_ANIMATION" ? slotFrames.length > 0 : Boolean(slotUrl);
+
+      if (!hasMedia) {
+        setMediaError(`Envie uma mídia em ${slotLabel} antes de detectar a cor de fundo.`);
+        return;
+      }
+
+      if (slotType === "VIDEO" && slotUrl) {
+        const detected = await extractAndAnalyzeVideoFrames(slotUrl, slot);
+        if (detected) {
+          if (slot === "hero") {
+            setHeroBgMode("AUTO");
+          }
+          setMediaFeedback(
+            `Cor de fundo detectada para ${slotLabel}: ${detected}. Clique em "Salvar Mídias do Site" para aplicar.`
+          );
+        } else {
+          setMediaError(`Não foi possível detectar a cor automaticamente no vídeo de ${slotLabel}.`);
+        }
+        return;
+      }
+
+      const res = await fetch("/api/admin/minisite/hero-color", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "analyze-current",
+          slot,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      const detected = data?.hex || data?.detectedColor || null;
+
+      if (res.ok && detected) {
+        if (slot === "hero") {
+          setHeroBgMode("AUTO");
+          setHeroBgDetectedColor(detected);
+          setHeroBgStatus(data?.status || "SUCCESS");
+        } else {
+          setHeroMobileBgDetectedColor(detected);
+          setHeroMobileBgStatus(data?.status || "SUCCESS");
+        }
+        setMediaFeedback(
+          `Cor de fundo detectada para ${slotLabel}: ${detected}. Clique em "Salvar Mídias do Site" para aplicar.`
+        );
+      } else {
+        setMediaError(
+          data?.error || `Não foi possível detectar a cor de fundo em ${slotLabel}.`
+        );
+      }
+    } catch {
+      setMediaError(`Erro de comunicação ao detectar cor de fundo de ${slotLabel}.`);
+    } finally {
+      setDetectingColorSlot(null);
+    }
   };
 
   const handleUploadSlotMedia = async (
@@ -795,6 +866,13 @@ export function useSiteMedia() {
     heroPlaybackDirection,
     heroPositioning,
     heroFrames,
+    heroBgMode,
+    setHeroBgMode,
+    heroBgDetectedColor,
+    setHeroBgDetectedColor,
+    heroBgCustomColor,
+    setHeroBgCustomColor,
+    heroBgStatus,
     // Hero Mobile
     heroMobileMediaType,
     heroMobileMediaUrl,
@@ -808,6 +886,9 @@ export function useSiteMedia() {
     heroMobilePlaybackDirection,
     heroMobilePositioning,
     heroMobileFrames,
+    heroMobileBgDetectedColor,
+    setHeroMobileBgDetectedColor,
+    heroMobileBgStatus,
     // Sobre Mim
     aboutMediaType,
     aboutMediaUrl,
@@ -823,6 +904,7 @@ export function useSiteMedia() {
     aboutFrames,
     // Status & Handlers
     uploadingSlot,
+    detectingColorSlot,
     mediaFeedback,
     setMediaFeedback,
     mediaError,
@@ -830,6 +912,7 @@ export function useSiteMedia() {
     isHeroMediaDirty,
     isAboutMediaDirty,
     isMediaDirty,
+    handleDetectHeroColor,
     handleUploadSlotMedia,
     handleRemoveSlotMedia,
     handleSaveMediaSettings,
