@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { AUTH_COOKIE_NAME, signToken, verifyPassword } from "@/lib/auth";
+import {
+  findAdminByEmailResilient,
+  findPatientByEmailResilient,
+  healAdminEncryption,
+  healPatientEncryption,
+} from "@/lib/auth-lookup";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { signTwoFactorChallengeToken } from "@/lib/two-factor";
 
@@ -36,10 +42,9 @@ export async function POST(req: NextRequest) {
     const { email, password } = result.data;
     const normalizedEmail = email.trim().toLowerCase();
 
-    // 1. Tenta autenticar como ADMIN
-    const admin = await prisma.adminAccount.findUnique({
-      where: { email: normalizedEmail },
-    });
+    // 1. Tenta autenticar como ADMIN (com fallback automático para registros legados/chave alternativa)
+    const adminLookup = await findAdminByEmailResilient(normalizedEmail);
+    const admin = adminLookup?.admin ?? null;
 
     if (admin) {
       // Verifica bloqueio por tentativas excessivas
@@ -86,11 +91,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Login com senha válida: zera falhas anteriores
+      // Login com senha válida: zera falhas anteriores e auto-migra criptografia se conta era legada
       await prisma.adminAccount.update({
         where: { id: admin.id },
         data: { failedLogins: 0, lockedUntil: null },
       });
+      if (adminLookup?.needsReencrypt) {
+        await healAdminEncryption(admin);
+      }
 
       // Se 2FA estiver ativo na conta Admin, emite desafio temporário (5 min) sem liberar sessão ainda
       if (admin.twoFactorEnabled && admin.twoFactorSecret) {
@@ -164,10 +172,9 @@ export async function POST(req: NextRequest) {
       return response;
     }
 
-    // 2. Tenta autenticar como PACIENTE
-    const patient = await prisma.patient.findUnique({
-      where: { email: normalizedEmail },
-    });
+    // 2. Tenta autenticar como PACIENTE (com fallback automático para registros legados/chave alternativa)
+    const patientLookup = await findPatientByEmailResilient(normalizedEmail);
+    const patient = patientLookup?.patient ?? null;
 
     if (patient) {
       if (!patient.isActive) {
@@ -228,11 +235,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Login bem-sucedido: zera falhas
+      // Login bem-sucedido: zera falhas e auto-migra criptografia se conta era legada
       await prisma.patient.update({
         where: { id: patient.id },
         data: { failedLogins: 0, lockedUntil: null },
       });
+      if (patientLookup?.needsReencrypt) {
+        await healPatientEncryption(patient);
+      }
 
       // Registrar auditoria de sucesso
       await prisma.auditLog.create({

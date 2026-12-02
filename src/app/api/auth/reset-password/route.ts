@@ -3,6 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
+import {
+  findAdminByEmailResilient,
+  findPatientByEmailResilient,
+} from "@/lib/auth-lookup";
 
 const resetPasswordSchema = z.object({
   email: z.string().email("E-mail inválido"),
@@ -47,9 +51,8 @@ export async function POST(req: NextRequest) {
     const now = new Date();
 
     if (resetRecord.role === "ADMIN") {
-      const admin = await prisma.adminAccount.findUnique({
-        where: { email: normalizedEmail },
-      });
+      const adminLookup = await findAdminByEmailResilient(normalizedEmail);
+      const admin = adminLookup?.admin ?? null;
 
       if (!admin) {
         return NextResponse.json({ error: "Conta não encontrada." }, { status: 404 });
@@ -59,6 +62,7 @@ export async function POST(req: NextRequest) {
         prisma.adminAccount.update({
           where: { id: admin.id },
           data: {
+            email: normalizedEmail,
             passwordHash: newHash,
             mustChangePassword: false,
             failedLogins: 0,
@@ -85,9 +89,8 @@ export async function POST(req: NextRequest) {
         }),
       ]);
     } else {
-      const patient = await prisma.patient.findUnique({
-        where: { email: normalizedEmail },
-      });
+      const patientLookup = await findPatientByEmailResilient(normalizedEmail);
+      const patient = patientLookup?.patient ?? null;
 
       if (!patient) {
         return NextResponse.json({ error: "Conta não encontrada." }, { status: 404 });
@@ -97,6 +100,7 @@ export async function POST(req: NextRequest) {
         prisma.patient.update({
           where: { id: patient.id },
           data: {
+            email: normalizedEmail,
             passwordHash: newHash,
             mustChangePassword: false,
             failedLogins: 0,

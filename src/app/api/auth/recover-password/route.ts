@@ -2,6 +2,11 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import {
+  findAdminByEmailResilient,
+  findPatientByEmailResilient,
+} from "@/lib/auth-lookup";
+import { hasAdminSetupCode } from "@/lib/admin-setup-code";
 import { sendNotification } from "@/lib/notifications";
 import { getEmailCapability } from "@/lib/integrations-email";
 import { isSmsRecoveryReady } from "@/lib/integrations-health";
@@ -57,6 +62,7 @@ export async function GET() {
       emailCanSend: info.emailCap.canSendRealEmails,
       recoveryStrategy: info.emailCap.enabled ? null : info.recoveryStrategy,
       smsRecoveryReady: info.smsRecoveryReady,
+      adminSetupCodeConfigured: hasAdminSetupCode(),
       clinicContact: info.clinicContact,
     });
   } catch (error) {
@@ -96,11 +102,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Busca paciente ou admin
-    const [patient, admin] = await Promise.all([
-      prisma.patient.findUnique({ where: { email: normalizedEmail } }),
-      prisma.adminAccount.findUnique({ where: { email: normalizedEmail } }),
+    // Busca paciente ou admin (com fallback automático para registros legados/chave alternativa)
+    const [patientLookup, adminLookup] = await Promise.all([
+      findPatientByEmailResilient(normalizedEmail),
+      findAdminByEmailResilient(normalizedEmail),
     ]);
+    const patient = patientLookup?.patient ?? null;
+    const admin = adminLookup?.admin ?? null;
 
     const targetUser = patient || admin;
     const userName = patient ? patient.fullName : admin ? admin.name : null;

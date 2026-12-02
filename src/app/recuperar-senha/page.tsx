@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { useToast } from "@/components/ui/feedback-provider";
 import { BookingHeader } from "@/components/booking/booking-header";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import {
@@ -15,6 +16,8 @@ import {
   Mail,
   CheckCircle2,
   AlertTriangle,
+  ShieldCheck,
+  Lock,
 } from "pulsoicon-react";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +27,7 @@ interface RecoveryAvailability {
   emailCanSend: boolean;
   recoveryStrategy: "ADMIN_ASSISTED" | "SMS" | null;
   smsRecoveryReady: boolean;
+  adminSetupCodeConfigured?: boolean;
   clinicContact: {
     clinicName: string;
     phone: string | null;
@@ -59,6 +63,7 @@ function buildWhatsAppHref(rawPhone: string): string {
 function RecoverPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { toast } = useToast();
 
   // Dados do consultório e do profissional
   const [site, setSite] = useState<SiteSettingsData | null>(null);
@@ -73,6 +78,16 @@ function RecoverPasswordContent() {
   const [message, setMessage] = useState<string | null>(null);
   const [devLink, setDevLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Redefinição emergencial do profissional titular via ADMIN_SETUP_CODE (.env)
+  const [showAdminReset, setShowAdminReset] = useState(false);
+  const [adminSetupCode, setAdminSetupCode] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminNewPassword, setAdminNewPassword] = useState("");
+  const [adminConfirmPassword, setAdminConfirmPassword] = useState("");
+  const [isResettingAdmin, setIsResettingAdmin] = useState(false);
+  const [adminResetError, setAdminResetError] = useState<string | null>(null);
+  const [adminResetSuccess, setAdminResetSuccess] = useState<string | null>(null);
 
   // Carrega configurações do site, perfil e disponibilidade de recuperação
   useEffect(() => {
@@ -147,6 +162,59 @@ function RecoverPasswordContent() {
 
   const fromParam = searchParams.get("from");
   const loginUrl = fromParam === "agendar" ? "/login?from=agendar" : "/login";
+
+  const handleAdminEmergencyReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminResetError(null);
+    setAdminResetSuccess(null);
+
+    if (adminNewPassword.length < 8) {
+      setAdminResetError("A nova senha deve ter no mínimo 8 caracteres.");
+      return;
+    }
+    if (adminNewPassword !== adminConfirmPassword) {
+      setAdminResetError("A confirmação de senha não confere.");
+      return;
+    }
+
+    setIsResettingAdmin(true);
+    try {
+      const res = await fetch("/api/auth/admin-emergency-reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          setupCode: adminSetupCode.trim(),
+          email: adminEmail.trim().toLowerCase(),
+          newPassword: adminNewPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.error || "Não foi possível redefinir o acesso administrativo.";
+        setAdminResetError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      const okMsg =
+        data.message ||
+        "Acesso administrativo redefinido com sucesso! Você já pode entrar no sistema.";
+      setAdminResetSuccess(okMsg);
+      toast.success(okMsg);
+      setAdminSetupCode("");
+      setAdminNewPassword("");
+      setAdminConfirmPassword("");
+      setTimeout(() => {
+        router.push("/login");
+      }, 1500);
+    } catch {
+      const msg = "Erro de comunicação ao redefinir o acesso administrativo.";
+      setAdminResetError(msg);
+      toast.error(msg);
+    } finally {
+      setIsResettingAdmin(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -369,6 +437,100 @@ function RecoverPasswordContent() {
                   {isSmsFallback ? "Enviar Recuperação via SMS" : "Enviar Instruções"}
                 </Button>
               </form>
+            </div>
+          )}
+
+          {/* Recuperação emergencial exclusiva do profissional titular via ADMIN_SETUP_CODE */}
+          {availability?.adminSetupCodeConfigured && (
+            <div className="pt-2 border-t border-slate-100 space-y-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAdminReset((prev) => !prev);
+                  setAdminResetError(null);
+                  setAdminResetSuccess(null);
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[var(--primary)] transition-colors py-1.5 px-3 rounded-xl hover:bg-black/5 cursor-pointer"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>
+                  {showAdminReset
+                    ? "Ocultar recuperação administrativa"
+                    : "Sou o profissional titular — redefinir com código do servidor"}
+                </span>
+              </button>
+
+              {showAdminReset && (
+                <form
+                  onSubmit={handleAdminEmergencyReset}
+                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 text-left animate-fade-in"
+                >
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5 text-[var(--primary)]" />
+                      <span>Redefinição do Titular (ADMIN_SETUP_CODE)</span>
+                    </p>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Use o código <code className="font-mono font-semibold text-slate-700">ADMIN_SETUP_CODE</code> configurado no arquivo <code className="font-mono">.env</code> do servidor para redefinir seu e-mail e senha sem perder nenhum dado do banco.
+                    </p>
+                  </div>
+
+                  {adminResetError && (
+                    <Alert variant="destructive" className="rounded-xl text-xs">
+                      {adminResetError}
+                    </Alert>
+                  )}
+                  {adminResetSuccess && (
+                    <Alert variant="success" className="rounded-xl text-xs">
+                      {adminResetSuccess}
+                    </Alert>
+                  )}
+
+                  <Input
+                    type="password"
+                    label="Código do Servidor (ADMIN_SETUP_CODE) *"
+                    value={adminSetupCode}
+                    onChange={(e) => setAdminSetupCode(e.target.value)}
+                    placeholder="Informe o código configurado na .env"
+                    required
+                  />
+                  <Input
+                    type="email"
+                    label="E-mail Administrativo *"
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    placeholder="seu.email@exemplo.com"
+                    required
+                  />
+                  <Input
+                    type="password"
+                    label="Nova Senha (mín. 8 caracteres) *"
+                    value={adminNewPassword}
+                    onChange={(e) => setAdminNewPassword(e.target.value)}
+                    placeholder="Mínimo de 8 caracteres"
+                    minLength={8}
+                    required
+                  />
+                  <Input
+                    type="password"
+                    label="Confirmar Nova Senha *"
+                    value={adminConfirmPassword}
+                    onChange={(e) => setAdminConfirmPassword(e.target.value)}
+                    placeholder="Repita a nova senha"
+                    minLength={8}
+                    required
+                  />
+
+                  <Button
+                    type="submit"
+                    isLoading={isResettingAdmin}
+                    disabled={isResettingAdmin}
+                    className="w-full h-10 rounded-xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] text-xs font-semibold"
+                  >
+                    {isResettingAdmin ? "Redefinindo acesso..." : "Redefinir Acesso Administrativo"}
+                  </Button>
+                </form>
+              )}
             </div>
           )}
 
