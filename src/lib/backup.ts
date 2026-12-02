@@ -3485,11 +3485,23 @@ export async function executeStagedBackupRestoration({
         );
       }
 
+      const archivedPrivateFileNames = new Set(
+        prepared.validated.uploads
+          .filter((item) => item.area === "private")
+          .map((item) => path.basename(item.relativePosixPath))
+      );
+
       for (const sFile of storedFilesList) {
-        const expectedDiskPath = path.resolve(
-          roots.privateUploadsDir,
-          path.basename(sFile.storedFileName)
-        );
+        const baseName = path.basename(sFile.storedFileName);
+        // Só exige presença em disco se o binário realmente estava contido no pacote .zip.
+        // Registros órfãos de metadados cujo arquivo físico já não existia antes do backup não devem abortar a restauração inteira.
+        if (!archivedPrivateFileNames.has(baseName)) {
+          console.warn(
+            `[PSI][Backup] Aviso: metadado StoredFile sem binário no pacote .zip ignorado na verificação pós-restauração (${baseName}).`
+          );
+          continue;
+        }
+        const expectedDiskPath = path.resolve(roots.privateUploadsDir, baseName);
         try {
           const st = await fs.stat(expectedDiskPath);
           if (!st.isFile()) {
