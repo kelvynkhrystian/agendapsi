@@ -49,6 +49,8 @@ interface MessageLogItem {
   errorCode?: string;
   errorDetails?: string;
   relatedAppointmentId?: string;
+  titlePreview?: string | null;
+  bodyPreview?: string | null;
 }
 
 interface SummaryLast7Days {
@@ -67,7 +69,13 @@ export default function AdminMessageLogsPage() {
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Filtros
-  const [channel, setChannel] = useState("ALL");
+  const [channel, setChannel] = useState(() => {
+    if (typeof window !== "undefined") {
+      const param = new URLSearchParams(window.location.search).get("channel")?.toUpperCase();
+      if (param === "EMAIL" || param === "SMS" || param === "WHATSAPP") return param;
+    }
+    return "ALL";
+  });
   const [status, setStatus] = useState("ALL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -79,8 +87,10 @@ export default function AdminMessageLogsPage() {
   const [totalRecords, setTotalRecords] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
-  // Estado de reenvio
+  // Estado de reenvio, limpeza e modal de visualização do e-mail enviado
   const [resendingId, setResendingId] = useState<string | null>(null);
+  const [isPurgingFake, setIsPurgingFake] = useState(false);
+  const [previewLog, setPreviewLog] = useState<MessageLogItem | null>(null);
 
   const fetchLogs = async () => {
     setIsLoading(true);
@@ -127,6 +137,25 @@ export default function AdminMessageLogsPage() {
     setEndDate("");
     setSearch("");
     setPage(1);
+  };
+
+  const handlePurgeFakeLogs = async () => {
+    setIsPurgingFake(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/message-logs", { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({ type: "error", text: data.error || "Não foi possível limpar os registros simulados." });
+      } else {
+        setFeedback({ type: "success", text: data.message || "Registros simulados removidos." });
+        fetchLogs();
+      }
+    } catch {
+      setFeedback({ type: "error", text: "Erro de comunicação ao limpar registros simulados." });
+    } finally {
+      setIsPurgingFake(false);
+    }
   };
 
   const handleResend = async (id: string) => {
@@ -392,13 +421,25 @@ export default function AdminMessageLogsPage() {
           <div>
             <CardTitle className="text-base">Histórico de Disparos</CardTitle>
             <CardDescription className="text-xs tabular-nums">
-              {totalRecords} registro(s) encontrado(s) no total.
+              {totalRecords} registro(s) reais encontrado(s) no total.
             </CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={fetchLogs} className="w-full sm:w-auto text-xs gap-1.5">
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Atualizar</span>
-          </Button>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isPurgingFake}
+              onClick={handlePurgeFakeLogs}
+              className="flex-1 sm:flex-none text-xs gap-1.5"
+              title="Remover definitivamente registros simulados ou de teste do banco"
+            >
+              <span>{isPurgingFake ? "Limpando..." : "Limpar simulados"}</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={fetchLogs} className="flex-1 sm:flex-none text-xs gap-1.5">
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Atualizar</span>
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
@@ -463,9 +504,18 @@ export default function AdminMessageLogsPage() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div className="grid grid-cols-3 gap-2 pt-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setPreviewLog(log)}
+                          className="w-full h-9 text-xs gap-1"
+                        >
+                          <Mail className="h-3.5 w-3.5" />
+                          <span>{isEmail ? "Ver e-mail" : "Ver msg"}</span>
+                        </Button>
                         <Link href={`/admin/lembretes/registros/${log.id}`} className="w-full">
-                          <Button variant="outline" size="sm" className="w-full h-9 text-xs gap-1.5">
+                          <Button variant="outline" size="sm" className="w-full h-9 text-xs gap-1">
                             <Eye className="h-3.5 w-3.5" />
                             <span>Detalhes</span>
                           </Button>
@@ -475,11 +525,11 @@ export default function AdminMessageLogsPage() {
                           size="sm"
                           disabled={resendingId === log.id}
                           onClick={() => handleResend(log.id)}
-                          className="w-full h-9 text-xs gap-1.5"
+                          className="w-full h-9 text-xs gap-1"
                           title="Reenviar esta mensagem"
                         >
                           <Send className="h-3.5 w-3.5" />
-                          <span>{resendingId === log.id ? "Reenviando..." : "Reenviar"}</span>
+                          <span>{resendingId === log.id ? "..." : "Reenviar"}</span>
                         </Button>
                       </div>
                     </div>
@@ -564,7 +614,18 @@ export default function AdminMessageLogsPage() {
                           </td>
 
                           {/* Ações */}
-                          <td className="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap space-x-2">
+                          <td className="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap space-x-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setPreviewLog(log)}
+                              className="h-8 text-xs px-2.5 gap-1.5"
+                              title="Visualizar o conteúdo enviado"
+                            >
+                              <Mail className="h-3.5 w-3.5 text-[var(--primary)]" />
+                              <span>{isEmail ? "Ver e-mail" : "Ver mensagem"}</span>
+                            </Button>
+
                             <Link href={`/admin/lembretes/registros/${log.id}`}>
                               <Button variant="ghost" size="sm" className="h-8 text-xs px-2.5 gap-1.5">
                                 <Eye className="h-3.5 w-3.5" />
@@ -625,6 +686,82 @@ export default function AdminMessageLogsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Modal: Visualizar E-mail / Mensagem Enviada */}
+      {previewLog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewLog(null)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-2xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#141414] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-[#E5E5E5] dark:border-[#262626] flex items-start justify-between gap-4">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Mail className="h-4 w-4 text-[var(--primary)] shrink-0" />
+                  <h3 className="text-sm font-bold text-[#171717] dark:text-[#F5F5F5] truncate">
+                    {previewLog.titlePreview || previewLog.subjectOrCategory}
+                  </h3>
+                </div>
+                <p className="text-[11px] text-[#737373] dark:text-[#999999] font-mono">
+                  Para: {previewLog.recipient} • Via: {previewLog.provider} • {formatDate(previewLog.sentAt)} às {formatTime(previewLog.sentAt)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewLog(null)}
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-[#737373] hover:text-[#171717] dark:hover:text-white hover:bg-[#F5F5F5] dark:hover:bg-[#222222] text-lg leading-none shrink-0"
+                aria-label="Fechar prévia"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="p-6 max-h-[65vh] overflow-y-auto space-y-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                {renderStatusBadge(previewLog)}
+                <span className="text-[11px] text-[#737373] dark:text-[#999999]">
+                  Tentativas: <strong>{previewLog.attemptCount}</strong>
+                </span>
+              </div>
+
+              <div className="rounded-xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-[#FAFAFA] dark:bg-[#1A1A1A] p-4 sm:p-5">
+                {previewLog.bodyPreview ? (
+                  <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#171717] dark:text-[#E5E5E5] leading-relaxed">
+                    {previewLog.bodyPreview}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-[#737373] dark:text-[#999999] italic">
+                    Este disparo foi registrado antes da gravação de prévia de conteúdo. Os novos e-mails enviados já exibem o texto completo aqui.
+                  </p>
+                )}
+              </div>
+
+              {previewLog.errorDetails && (
+                <Alert variant="destructive" className="text-xs">
+                  {previewLog.errorDetails}
+                </Alert>
+              )}
+            </div>
+
+            <div className="px-6 py-3.5 border-t border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#181818] flex items-center justify-between gap-3">
+              <Link href={`/admin/lembretes/registros/${previewLog.id}`}>
+                <Button variant="outline" size="sm" className="text-xs gap-1.5">
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Ver Detalhes Técnicos</span>
+                </Button>
+              </Link>
+              <Button variant="primary" size="sm" onClick={() => setPreviewLog(null)} className="text-xs">
+                Fechar
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

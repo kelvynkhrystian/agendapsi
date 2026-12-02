@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { EMAIL_PROVIDER_SLUG_MAP, type EmailProviderKey } from "@/lib/email/types";
+import { EMAIL_PROVIDERS_META, EMAIL_PROVIDER_SLUG_MAP, type EmailProviderKey } from "@/lib/email/types";
 import { getEmailProviderByKey, verifyOrTestEmailProvider } from "@/lib/email/registry";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
+import { maskRecipient } from "@/lib/notifications";
 
 const testProviderSchema = z.object({
   smtpHost: z.string().max(255).optional().nullable(),
@@ -60,12 +61,49 @@ export async function POST(
       );
     }
 
+    const recipientEmail = parsed.data.recipientEmail?.trim() || null;
     const result = await verifyOrTestEmailProvider(providerKey, {
       ...parsed.data,
-      recipientEmail: parsed.data.recipientEmail?.trim() || null,
+      recipientEmail,
     });
 
     const updatedProvider = await getEmailProviderByKey(providerKey);
+
+    // Quando um e-mail real de teste é disparado pela página do provedor, registra em NotificationDelivery com o conteúdo completo
+    if (recipientEmail) {
+      const meta = EMAIL_PROVIDERS_META[providerKey];
+      const testSubject = `[Teste de Integração] ${meta.name} conectado com sucesso`;
+      const testBody = `Olá!\n\nEste é um e-mail de teste disparado pelo roteador multi-provedor do Kagenda utilizando ${meta.name} (${updatedProvider?.smtpHost || meta.defaultSmtpHost}:${updatedProvider?.smtpPort || meta.defaultSmtpPort}).\n\nSe você recebeu esta mensagem, o provedor está pronto para uso em produção.`;
+      const now = new Date();
+      await prisma.notificationDelivery
+        .create({
+          data: {
+            recipient: recipientEmail,
+            maskedRecipient: maskRecipient(recipientEmail, "EMAIL"),
+            channel: "EMAIL",
+            templateType: "APPOINTMENT_CONFIRMED",
+            messageType: "INTEGRATION_TEST",
+            subjectOrCategory: testSubject,
+            status: result.ok ? "ACCEPTED" : "FAILED",
+            simulated: false,
+            provider: `EMAIL_${providerKey}`,
+            providerMessageId: result.providerMessageId || undefined,
+            attemptedAt: now,
+            acceptedAt: result.ok ? now : undefined,
+            failedAt: result.ok ? undefined : now,
+            attemptCount: 1,
+            errorCode: result.ok ? null : result.errorCode || "EMAIL_PROVIDER_TEST_FAILED",
+            sanitizedErrorMessage: result.ok ? null : result.message,
+            errorDetails: result.ok ? null : result.message,
+            metadataJson: JSON.stringify({
+              subject: testSubject,
+              message: testBody,
+              providerName: meta.name,
+            }),
+          },
+        })
+        .catch(() => undefined);
+    }
 
     await prisma.auditLog
       .create({

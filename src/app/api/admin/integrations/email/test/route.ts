@@ -39,16 +39,20 @@ export async function POST(req: NextRequest) {
     }
 
     const targetEmail = parsed.data.email;
+    const testSubject = "Teste de E-mail — Consultório PSI";
+    const testBody = `Olá!\n\nEste é um e-mail de teste real enviado pelo painel administrativo do PSI em ${new Date().toLocaleString(
+      "pt-BR"
+    )}.\n\nSe você recebeu esta mensagem, sua integração SMTP está operacional.`;
     const res = await sendEmailMessage(sys, {
       to: targetEmail,
-      subject: "Teste de E-mail — Consultório PSI",
-      text: `Olá!\n\nEste é um e-mail de teste real enviado pelo painel administrativo do PSI em ${new Date().toLocaleString(
-        "pt-BR"
-      )}.\n\nSe você recebeu esta mensagem, sua integração SMTP está operacional.`,
+      subject: testSubject,
+      text: testBody,
     });
 
     const now = new Date();
     const masked = maskRecipient(targetEmail, "EMAIL");
+    const providerLabel = (res as { providerName?: string }).providerName;
+    const isSandbox = Boolean(res.isSandboxRelay);
 
     // Registra histórico honesto na tabela de entregas quando a tentativa é executada
     if (res.healthStatus !== "DISABLED" && res.healthStatus !== "NOT_CONFIGURED") {
@@ -59,18 +63,23 @@ export async function POST(req: NextRequest) {
           channel: "EMAIL",
           templateType: "APPOINTMENT_CONFIRMED",
           messageType: "INTEGRATION_TEST",
-          subjectOrCategory: "E-mail de teste da integração",
-          status: res.ok ? "ACCEPTED" : "FAILED",
-          simulated: false,
+          subjectOrCategory: testSubject,
+          status: isSandbox ? "SIMULATED" : res.ok ? "ACCEPTED" : "FAILED",
+          simulated: isSandbox,
           provider: res.provider,
           providerMessageId: res.providerMessageId || undefined,
           attemptedAt: now,
-          acceptedAt: res.ok ? now : undefined,
+          acceptedAt: res.ok && !isSandbox ? now : undefined,
           failedAt: res.ok ? undefined : now,
           attemptCount: 1,
           errorCode: res.ok ? null : res.errorCode || "EMAIL_TEST_FAILED",
           sanitizedErrorMessage: res.ok ? null : res.sanitizedErrorMessage,
           errorDetails: res.ok ? null : res.sanitizedErrorMessage,
+          metadataJson: JSON.stringify({
+            subject: testSubject,
+            message: testBody,
+            providerName: providerLabel || null,
+          }),
         },
       });
     }
@@ -124,7 +133,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const providerLabel = (res as { providerName?: string }).providerName;
     return NextResponse.json({
       ok: true,
       success: true,

@@ -791,6 +791,8 @@ export async function sendNotification({
     });
     const doneAt = new Date();
 
+    const isSandbox = Boolean(emailRes.isSandboxRelay);
+    const providerName = (emailRes as { providerName?: string }).providerName || null;
     const record = await prisma.notificationDelivery.create({
       data: {
         recipient,
@@ -801,19 +803,24 @@ export async function sendNotification({
         subjectOrCategory: title,
         recipientReference: patientId,
         relatedAppointmentId,
-        status: emailRes.ok ? "ACCEPTED" : "FAILED",
-        simulated: false,
+        status: isSandbox ? "SIMULATED" : emailRes.ok ? "ACCEPTED" : "FAILED",
+        simulated: isSandbox,
         provider: emailRes.provider,
         providerMessageId: emailRes.providerMessageId || undefined,
         attemptedAt: doneAt,
-        acceptedAt: emailRes.ok ? doneAt : undefined,
+        acceptedAt: emailRes.ok && !isSandbox ? doneAt : undefined,
         failedAt: emailRes.ok ? undefined : doneAt,
         attemptCount: 1,
         errorCode: emailRes.ok ? null : emailRes.errorCode || "EMAIL_SEND_FAILED",
         sanitizedErrorMessage: emailRes.ok ? null : emailRes.sanitizedErrorMessage,
         errorDetails: emailRes.ok ? null : emailRes.sanitizedErrorMessage,
         idempotencyKey,
-        metadataJson: JSON.stringify({ subject: title, message: bodyText, variables }),
+        metadataJson: JSON.stringify({
+          subject: title,
+          message: bodyText,
+          providerName,
+          variables,
+        }),
       },
     });
 

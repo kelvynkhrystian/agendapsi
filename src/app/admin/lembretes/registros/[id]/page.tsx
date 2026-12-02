@@ -313,6 +313,35 @@ export default function AdminMessageDetailPage({
             </div>
           )}
 
+          {/* Conteúdo do E-mail / Mensagem Enviada */}
+          <div className="space-y-2.5 pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
+            <h3 className="font-semibold text-sm text-[#171717] dark:text-[#F5F5F5] flex items-center gap-2">
+              <Mail className="h-4 w-4 text-[var(--primary)]" />
+              <span>{isEmail ? "E-mail Enviado" : "Conteúdo da Mensagem Enviada"}</span>
+            </h3>
+            <div className="rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#141414] overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#1A1A1A] flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
+                <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                  Assunto: {log.titlePreview || log.subjectOrCategory}
+                </span>
+                <span className="font-mono text-[#737373] dark:text-[#A6A6A6]">
+                  Para: {log.recipient}
+                </span>
+              </div>
+              <div className="p-4">
+                {log.bodyPreview ? (
+                  <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#171717] dark:text-[#E5E5E5] leading-relaxed">
+                    {log.bodyPreview}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-[#737373] dark:text-[#A6A6A6] italic">
+                    Prévia de conteúdo indisponível para este registro legado. Todos os novos disparos salvam o texto completo.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* Linha do Tempo de Eventos de Entrega */}
           <div className="space-y-3 pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
             <h3 className="font-semibold text-sm text-[#171717] dark:text-[#F5F5F5] flex items-center gap-2">

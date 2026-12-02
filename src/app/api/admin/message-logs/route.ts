@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { NotificationChannel } from "@prisma/client";
+import {
+  formatFriendlyProviderName,
+  isFakeOrSimulatedDeliveryLog,
+  parseDeliveryMetadata,
+} from "@/lib/message-logs-filter";
 
 export async function GET(req: NextRequest) {
   try {
@@ -16,7 +21,9 @@ export async function GET(req: NextRequest) {
     const endDateParam = searchParams.get("endDate");
     const search = (searchParams.get("search") || "").trim();
 
-    const where: any = {};
+    const where: Record<string, unknown> = {
+      simulated: false,
+    };
 
     // 1. Filtro por Canal
     if (channelParam === "EMAIL" || channelParam === "WHATSAPP" || channelParam === "SMS") {
@@ -34,107 +41,107 @@ export async function GET(req: NextRequest) {
 
     // 3. Filtro por Intervalo de Datas
     if (startDateParam || endDateParam) {
-      where.sentAt = {};
+      const sentAtRange: Record<string, Date> = {};
       if (startDateParam) {
         const start = new Date(startDateParam);
         start.setHours(0, 0, 0, 0);
-        where.sentAt.gte = start;
+        sentAtRange.gte = start;
       }
       if (endDateParam) {
         const end = new Date(endDateParam);
         end.setHours(23, 59, 59, 999);
-        where.sentAt.lte = end;
+        sentAtRange.lte = end;
       }
+      where.sentAt = sentAtRange;
     }
 
-    // 4. Consulta paginada (com busca textual em memória após descriptografia transparente)
-    let logs;
-    let totalRecords: number;
+    // 4. Carrega registros reais (excluindo simulados, Ethereal/KAGENDA_DEFAULT e domínios de teste)
+    const allMatching = await prisma.notificationDelivery.findMany({
+      where,
+      orderBy: { sentAt: "desc" },
+    });
+
+    let realLogs = allMatching.filter((log) => !isFakeOrSimulatedDeliveryLog(log));
+
     if (search) {
-      const allMatching = await prisma.notificationDelivery.findMany({
-        where,
-        orderBy: { sentAt: "desc" },
-      });
       const q = search.toLowerCase();
-      const filtered = allMatching.filter(
-        (log) =>
+      realLogs = realLogs.filter((log) => {
+        const meta = parseDeliveryMetadata(log.metadataJson);
+        return (
           (log.recipient || "").toLowerCase().includes(q) ||
           (log.maskedRecipient || "").toLowerCase().includes(q) ||
           (log.subjectOrCategory || "").toLowerCase().includes(q) ||
           (log.messageType || "").toLowerCase().includes(q) ||
+          (log.provider || "").toLowerCase().includes(q) ||
+          (meta.subject || "").toLowerCase().includes(q) ||
+          (meta.body || "").toLowerCase().includes(q) ||
           (log.errorDetails || "").toLowerCase().includes(q) ||
           (log.sanitizedErrorMessage || "").toLowerCase().includes(q)
-      );
-      totalRecords = filtered.length;
-      logs = filtered.slice((page - 1) * pageSize, page * pageSize);
-    } else {
-      [logs, totalRecords] = await Promise.all([
-        prisma.notificationDelivery.findMany({
-          where,
-          orderBy: { sentAt: "desc" },
-          skip: (page - 1) * pageSize,
-          take: pageSize,
-        }),
-        prisma.notificationDelivery.count({ where }),
-      ]);
+        );
+      });
     }
 
-    // 6. Estatísticas consolidadas dos últimos 7 dias para o resumo
+    const totalRecords = realLogs.length;
+    const pagedLogs = realLogs.slice((page - 1) * pageSize, page * pageSize);
+
+    // 5. Estatísticas consolidadas dos últimos 7 dias (apenas disparos reais originais)
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     sevenDaysAgo.setHours(0, 0, 0, 0);
 
-    const [
-      total7Days,
-      accepted7Days,
-      delivered7Days,
-      failed7Days,
-      pending7Days,
-      simulated7Days,
-    ] = await Promise.all([
-      prisma.notificationDelivery.count({
-        where: { sentAt: { gte: sevenDaysAgo } },
-      }),
-      prisma.notificationDelivery.count({
-        where: { sentAt: { gte: sevenDaysAgo }, status: "ACCEPTED" },
-      }),
-      prisma.notificationDelivery.count({
-        where: { sentAt: { gte: sevenDaysAgo }, status: "DELIVERED" },
-      }),
-      prisma.notificationDelivery.count({
-        where: { sentAt: { gte: sevenDaysAgo }, status: "FAILED" },
-      }),
-      prisma.notificationDelivery.count({
-        where: { sentAt: { gte: sevenDaysAgo }, status: { in: ["PENDING", "QUEUED", "PROCESSING"] } },
-      }),
-      prisma.notificationDelivery.count({
-        where: { sentAt: { gte: sevenDaysAgo }, status: "SIMULATED" },
-      }),
-    ]);
+    const recentRows = await prisma.notificationDelivery.findMany({
+      where: {
+        sentAt: { gte: sevenDaysAgo },
+        simulated: false,
+      },
+      select: {
+        status: true,
+        simulated: true,
+        provider: true,
+        recipient: true,
+        maskedRecipient: true,
+      },
+    });
+
+    const realRecent = recentRows.filter((r) => !isFakeOrSimulatedDeliveryLog(r));
+
+    const total7Days = realRecent.length;
+    const accepted7Days = realRecent.filter((r) => r.status === "ACCEPTED").length;
+    const delivered7Days = realRecent.filter((r) => r.status === "DELIVERED").length;
+    const failed7Days = realRecent.filter((r) => r.status === "FAILED").length;
+    const pending7Days = realRecent.filter((r) =>
+      ["PENDING", "QUEUED", "PROCESSING"].includes(r.status)
+    ).length;
 
     return NextResponse.json({
       success: true,
-      logs: logs.map((log) => ({
-        id: log.id,
-        recipient: log.recipient,
-        maskedRecipient: log.maskedRecipient || log.recipient,
-        channel: log.channel,
-        templateType: log.templateType,
-        messageType: log.messageType || log.templateType,
-        subjectOrCategory: log.subjectOrCategory || `Notificação ${log.templateType}`,
-        status: log.status,
-        simulated: log.simulated,
-        provider: log.provider || (log.simulated ? "SIMULATED" : "SYSTEM"),
-        attemptCount: log.attemptCount || 1,
-        sentAt: log.sentAt,
-        attemptedAt: log.attemptedAt || log.sentAt,
-        acceptedAt: log.acceptedAt,
-        deliveredAt: log.deliveredAt,
-        failedAt: log.failedAt,
-        errorCode: log.errorCode,
-        errorDetails: log.sanitizedErrorMessage || log.errorDetails,
-        relatedAppointmentId: log.relatedAppointmentId,
-      })),
+      logs: pagedLogs.map((log) => {
+        const meta = parseDeliveryMetadata(log.metadataJson);
+        return {
+          id: log.id,
+          recipient: log.recipient,
+          maskedRecipient: log.maskedRecipient || log.recipient,
+          channel: log.channel,
+          templateType: log.templateType,
+          messageType: log.messageType || log.templateType,
+          subjectOrCategory: meta.subject || log.subjectOrCategory || `Notificação ${log.templateType}`,
+          status: log.status,
+          simulated: log.simulated,
+          provider: formatFriendlyProviderName(log.provider, meta.providerName),
+          rawProvider: log.provider || "SYSTEM",
+          attemptCount: log.attemptCount || 1,
+          sentAt: log.sentAt,
+          attemptedAt: log.attemptedAt || log.sentAt,
+          acceptedAt: log.acceptedAt,
+          deliveredAt: log.deliveredAt,
+          failedAt: log.failedAt,
+          errorCode: log.errorCode,
+          errorDetails: log.sanitizedErrorMessage || log.errorDetails,
+          relatedAppointmentId: log.relatedAppointmentId,
+          titlePreview: meta.subject || log.subjectOrCategory || null,
+          bodyPreview: meta.body || null,
+        };
+      }),
       pagination: {
         page,
         pageSize,
@@ -147,7 +154,7 @@ export async function GET(req: NextRequest) {
         delivered: delivered7Days,
         failed: failed7Days,
         pending: pending7Days,
-        simulated: simulated7Days,
+        simulated: 0,
       },
     });
   } catch (error: unknown) {
@@ -155,6 +162,62 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao listar logs de mensageria:", error);
+    return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
+  }
+}
+
+/**
+ * Remove permanentemente registros falsos/simulados/de teste (Ethereal, @localhost.test, SIMULATED) do banco.
+ */
+export async function DELETE() {
+  try {
+    const admin = await requireAdmin();
+
+    const all = await prisma.notificationDelivery.findMany({
+      select: {
+        id: true,
+        simulated: true,
+        status: true,
+        provider: true,
+        recipient: true,
+        maskedRecipient: true,
+      },
+    });
+
+    const fakeIds = all.filter((r) => isFakeOrSimulatedDeliveryLog(r)).map((r) => r.id);
+
+    if (fakeIds.length > 0) {
+      await prisma.notificationDelivery.deleteMany({
+        where: { id: { in: fakeIds } },
+      });
+
+      await prisma.auditLog
+        .create({
+          data: {
+            userId: admin.userId,
+            userRole: "ADMIN",
+            action: "MESSAGE_LOGS_FAKE_PURGED",
+            resource: "NotificationDelivery",
+            resourceId: "cleanup",
+            details: JSON.stringify({ deletedCount: fakeIds.length }),
+          },
+        })
+        .catch(() => undefined);
+    }
+
+    return NextResponse.json({
+      success: true,
+      deletedCount: fakeIds.length,
+      message:
+        fakeIds.length > 0
+          ? `${fakeIds.length} registro(s) simulado(s)/de teste removidos com sucesso.`
+          : "Nenhum registro simulado ou de teste encontrado.",
+    });
+  } catch (error: unknown) {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
+      return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
+    }
+    console.error("Erro ao limpar logs simulados:", error);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }
 }

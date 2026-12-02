@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { formatFriendlyProviderName, parseDeliveryMetadata } from "@/lib/message-logs-filter";
 
 export async function GET(
   req: NextRequest,
@@ -47,12 +48,7 @@ export async function GET(
     }
 
     // Parse seguro de metadados se houver
-    let parsedMetadata = null;
-    if (log.metadataJson) {
-      try {
-        parsedMetadata = JSON.parse(log.metadataJson);
-      } catch {}
-    }
+    const parsedMeta = parseDeliveryMetadata(log.metadataJson);
 
     return NextResponse.json({
       success: true,
@@ -63,10 +59,11 @@ export async function GET(
         channel: log.channel,
         templateType: log.templateType,
         messageType: log.messageType || log.templateType,
-        subjectOrCategory: log.subjectOrCategory || `Notificação ${log.templateType}`,
+        subjectOrCategory: parsedMeta.subject || log.subjectOrCategory || `Notificação ${log.templateType}`,
         status: log.status,
         simulated: log.simulated,
-        provider: log.provider || (log.simulated ? "SIMULATED" : "SYSTEM"),
+        provider: formatFriendlyProviderName(log.provider, parsedMeta.providerName),
+        rawProvider: log.provider || (log.simulated ? "SIMULATED" : "SYSTEM"),
         providerMessageId: log.providerMessageId,
         attemptCount: log.attemptCount || 1,
         sentAt: log.sentAt,
@@ -79,8 +76,8 @@ export async function GET(
         errorDetails: log.sanitizedErrorMessage || log.errorDetails,
         idempotencyKey: log.idempotencyKey,
         relatedAppointment,
-        bodyPreview: parsedMetadata?.message || parsedMetadata?.body || null,
-        titlePreview: parsedMetadata?.title || parsedMetadata?.subject || null,
+        bodyPreview: parsedMeta.body,
+        titlePreview: parsedMeta.subject || log.subjectOrCategory || null,
       },
     });
   } catch (error: unknown) {

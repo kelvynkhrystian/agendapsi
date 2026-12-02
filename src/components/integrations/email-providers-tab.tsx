@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   Check,
   ChevronRight,
+  History,
   Loader2,
   Mail,
   Plus,
@@ -296,6 +297,15 @@ export function EmailProvidersTab({
                   />
                 </div>
               )}
+
+              <Link
+                href="/admin/lembretes/registros?channel=EMAIL"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1A1A1A] text-[#171717] dark:text-[#F5F5F5] hover:border-[var(--primary)] hover:text-[var(--primary)] transition-colors"
+                title="Abrir histórico de e-mails enviados"
+              >
+                <History className="h-3.5 w-3.5 text-[var(--primary)]" />
+                <span>Registros</span>
+              </Link>
 
               <Button
                 type="button"
