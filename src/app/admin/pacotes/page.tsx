@@ -16,6 +16,7 @@ import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { StepProgress } from "@/components/ui/step-progress";
+import { useToast } from "@/components/ui/feedback-provider";
 import {
   BookingDateTimePicker,
   type Slot,
@@ -80,6 +81,7 @@ interface PackageSelectedSlot {
 }
 
 export default function AdminPackagesPage() {
+  const { toast } = useToast();
   const pathname = usePathname();
   const isEmbedded = pathname !== "/admin/pacotes";
   const [packages, setPackages] = useState<PackageItem[]>([]);
@@ -164,7 +166,9 @@ export default function AdminPackagesPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setDeleteError(data.error || "Não foi possível excluir o pacote.");
+        const msg = data.error || "Não foi possível excluir o pacote.";
+        setDeleteError(msg);
+        toast.error(msg);
         setIsDeleting(false);
         return;
       }
@@ -172,16 +176,19 @@ export default function AdminPackagesPage() {
       const deletedTitle = deletingPackage.title;
       setDeletingPackage(null);
       setIsDeleting(false);
-      setFeedbackMessage(
+      const okMsg =
         data.cancelledAppointments > 0
           ? `Pacote "${deletedTitle}" excluído e ${data.cancelledAppointments} agendamento(s) futuro(s) cancelado(s).`
           : data.freedHolds > 0
           ? `Proposta "${deletedTitle}" excluída e ${data.freedHolds} reserva(s) temporária(s) liberada(s) na agenda.`
-          : `Pacote "${deletedTitle}" excluído com sucesso.`
-      );
+          : `Pacote "${deletedTitle}" excluído com sucesso.`;
+      setFeedbackMessage(okMsg);
+      toast.success(okMsg);
       fetchPackages();
     } catch {
-      setDeleteError("Erro de comunicação ao tentar excluir o pacote.");
+      const msg = "Erro de comunicação ao tentar excluir o pacote.";
+      setDeleteError(msg);
+      toast.error(msg);
       setIsDeleting(false);
     }
   };

@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { StepProgress } from "@/components/ui/step-progress";
+import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   Briefcase,
   Settings,
@@ -27,6 +28,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Boxes,
+  Eye,
+  EyeOff,
 } from "pulsoicon-react";
 import { HorariosSettingsSection } from "@/components/admin/settings/HorariosSettingsSection";
 import AdminPackagesPage from "../pacotes/page";
@@ -65,6 +68,8 @@ function renderModalityIcon(modality: Service["modality"], className = "h-5 w-5"
 type ServiceTab = "services" | "packages" | "horarios" | "general";
 
 export default function AdminServicesPage() {
+  const confirm = useConfirm();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<ServiceTab>("services");
   const tabContentRef = useRef<HTMLDivElement>(null);
 
@@ -238,27 +243,117 @@ export default function AdminServicesPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        setServiceError(data.error || "Erro ao salvar serviço.");
+        const msg = data.error || "Erro ao salvar serviço.";
+        setServiceError(msg);
+        toast.error(msg);
         setIsSubmittingService(false);
         return;
       }
 
       setIsModalOpen(false);
       setIsSubmittingService(false);
+      toast.success(
+        editingService ? "Serviço atualizado com sucesso!" : "Novo serviço cadastrado com sucesso!"
+      );
       fetchServices();
     } catch {
-      setServiceError("Erro de conexão ao salvar serviço.");
+      const msg = "Erro de conexão ao salvar serviço.";
+      setServiceError(msg);
+      toast.error(msg);
       setIsSubmittingService(false);
     }
   };
 
-  const handleDeleteService = async (id: string) => {
-    if (!confirm("Deseja realmente desativar este serviço do catálogo público?")) return;
+  const handleToggleServiceActive = async (service: Service) => {
+    const nextActive = !service.isActive;
+    if (!nextActive) {
+      const ok = await confirm({
+        title: "Ocultar serviço do catálogo público?",
+        description: `O serviço "${service.name}" ficará inativo e não aparecerá para novos agendamentos, preservando o histórico existente.`,
+        confirmLabel: "Desativar serviço",
+        variant: "warning",
+      });
+      if (!ok) return;
+    }
+
     try {
-      await fetch(`/api/services/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/services/${service.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Não foi possível atualizar o status do serviço.");
+        return;
+      }
+      toast.success(
+        nextActive
+          ? `"${service.name}" reativado e visível no agendamento público.`
+          : `"${service.name}" desativado do catálogo público.`
+      );
       fetchServices();
-    } catch (e) {
-      console.error(e);
+    } catch {
+      toast.error("Erro de conexão ao atualizar status do serviço.");
+    }
+  };
+
+  const handleDeleteService = async (service: Service) => {
+    const ok = await confirm({
+      title: "Apagar serviço permanentemente?",
+      description: `Deseja excluir definitivamente o serviço "${service.name}" do sistema?`,
+      details:
+        "Esta ação não pode ser desfeita. Caso o serviço já possua agendamentos vinculados no histórico, o sistema impedirá a exclusão física e oferecerá apenas desativá-lo.",
+      confirmLabel: "Apagar permanentemente",
+      variant: "danger",
+    });
+    if (!ok) return;
+
+    try {
+      const res = await fetch(`/api/services/${service.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        toast.success(`Serviço "${service.name}" apagado permanentemente.`);
+        fetchServices();
+        return;
+      }
+
+      if (res.status === 409) {
+        if (service.isActive) {
+          const shouldDeactivate = await confirm({
+            title: "Serviço possui agendamentos no histórico",
+            description:
+              data.error ||
+              "Este serviço possui agendamentos vinculados e não pode ser apagado fisicamente.",
+            details: "Você pode desativá-lo agora para que deixe de aparecer no agendamento público.",
+            confirmLabel: "Desativar serviço",
+            variant: "warning",
+          });
+          if (shouldDeactivate) {
+            const deactRes = await fetch(`/api/services/${service.id}?mode=deactivate`, {
+              method: "DELETE",
+            });
+            if (deactRes.ok) {
+              toast.success(`Serviço "${service.name}" desativado do catálogo público.`);
+              fetchServices();
+            } else {
+              toast.error("Erro ao desativar serviço.");
+            }
+          }
+        } else {
+          toast.warning(
+            data.error ||
+              "Este serviço possui agendamentos vinculados e já está inativo no catálogo.",
+            "Não foi possível apagar"
+          );
+        }
+        return;
+      }
+
+      toast.error(data.error || "Erro ao apagar serviço.");
+    } catch {
+      toast.error("Erro de conexão ao apagar serviço.");
     }
   };
 
@@ -288,15 +383,21 @@ export default function AdminServicesPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        setGeneralError(data.error || "Erro ao salvar configurações gerais.");
+        const msg = data.error || "Erro ao salvar configurações gerais.";
+        setGeneralError(msg);
+        toast.error(msg);
       } else {
-        setGeneralFeedback("Configurações gerais de agendamento e serviços salvas com sucesso!");
+        const msg = "Configurações gerais de agendamento e serviços salvas com sucesso!";
+        setGeneralFeedback(msg);
+        toast.success(msg);
         if (syncExistingServices) {
           fetchServices();
         }
       }
     } catch {
-      setGeneralError("Erro de conexão ao salvar configurações gerais.");
+      const msg = "Erro de conexão ao salvar configurações gerais.";
+      setGeneralError(msg);
+      toast.error(msg);
     } finally {
       setIsSavingGeneral(false);
     }
@@ -528,6 +629,25 @@ export default function AdminServicesPage() {
                           <Button
                             variant="ghost"
                             size="sm"
+                            onClick={() => handleToggleServiceActive(service)}
+                            className="h-8 px-2.5 text-xs gap-1.5 rounded-lg bg-[#F8F8F8] dark:bg-[#222222] border border-[#E5E5E5] dark:border-[#2E2E2E] text-[#525252] dark:text-[#CCCCCC] hover:border-[var(--primary)]/50 hover:text-[var(--primary)]"
+                            title={service.isActive ? "Ocultar do catálogo" : "Reativar serviço"}
+                          >
+                            {service.isActive ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">Desativar</span>
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">Reativar</span>
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() => handleOpenEdit(service)}
                             className="h-8 px-3 text-xs gap-1.5 rounded-lg bg-[#F8F8F8] dark:bg-[#222222] border border-[#E5E5E5] dark:border-[#2E2E2E] text-[#404040] dark:text-[#E5E5E5] hover:border-[var(--primary)]/50 hover:text-[var(--primary)]"
                           >
@@ -537,10 +657,10 @@ export default function AdminServicesPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleDeleteService(service.id)}
+                            onClick={() => handleDeleteService(service)}
                             className="group/trash h-8 w-8 p-0 rounded-lg bg-[#F8F8F8] dark:bg-[#222222] border border-[#E5E5E5] dark:border-[#2E2E2E] text-[#737373] dark:text-[#A6A6A6] hover:text-red-600 dark:hover:text-red-400 hover:border-red-500/40 dark:hover:border-red-500/40 hover:bg-red-500/10 dark:hover:bg-red-500/10 transition-all duration-200 hover:scale-105 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs"
-                            title="Desativar serviço"
-                            aria-label="Desativar serviço"
+                            title="Apagar serviço"
+                            aria-label="Apagar serviço"
                           >
                             <Trash2 className="h-3.5 w-3.5 transition-transform duration-200 group-hover/trash:-rotate-12 group-hover/trash:scale-110" />
                           </Button>

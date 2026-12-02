@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
+import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import { PaymentProviderLogo } from "@/components/payments/payment-provider-logo";
 import {
   Boxes,
@@ -83,6 +84,8 @@ interface PayCheckoutState {
 }
 
 export default function PatientFinancePage() {
+  const confirm = useConfirm();
+  const { toast } = useToast();
   const [packages, setPackages] = useState<PackageProposal[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [onlineGateways, setOnlineGateways] = useState<OnlineGatewayOption[]>([]);
@@ -189,37 +192,52 @@ export default function PatientFinancePage() {
       const res = await fetch(`/api/packages/${id}/accept`, { method: "POST" });
       const data = await res.json();
       if (res.ok) {
-        setActionMessage(data.message || "Proposta aceita com sucesso!");
+        const msg = data.message || "Proposta aceita com sucesso!";
+        setActionMessage(msg);
+        toast.success(msg);
         fetchData();
       } else {
-        setActionError(data.error || "Não foi possível aceitar a proposta.");
+        const msg = data.error || "Não foi possível aceitar a proposta.";
+        setActionError(msg);
+        toast.error(msg);
       }
     } catch (e) {
       console.error(e);
-      setActionError("Erro ao aceitar proposta.");
+      const msg = "Erro ao aceitar proposta.";
+      setActionError(msg);
+      toast.error(msg);
     }
   };
 
   const handleRejectPackage = async (id: string) => {
-    if (
-      !confirm(
-        "Deseja realmente recusar esta proposta? Os horários reservados serão liberados."
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: "Recusar proposta de pacote?",
+      description:
+        "Ao recusar esta proposta, todos os horários reservados para este pacote serão liberados imediatamente.",
+      confirmLabel: "Recusar proposta",
+      variant: "danger",
+    });
+    if (!ok) return;
+
     try {
       setActionError(null);
       const res = await fetch(`/api/packages/${id}/reject`, { method: "POST" });
       const data = await res.json();
       if (res.ok) {
-        setActionMessage(data.message || "Proposta recusada.");
+        const msg = data.message || "Proposta recusada.";
+        setActionMessage(msg);
+        toast.success(msg);
         fetchData();
       } else {
-        setActionError(data.error || "Não foi possível recusar a proposta.");
+        const msg = data.error || "Não foi possível recusar a proposta.";
+        setActionError(msg);
+        toast.error(msg);
       }
     } catch (e) {
       console.error(e);
-      setActionError("Erro ao recusar proposta.");
+      const msg = "Erro ao recusar proposta.";
+      setActionError(msg);
+      toast.error(msg);
     }
   };
 

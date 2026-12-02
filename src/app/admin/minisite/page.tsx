@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
+import { useToast } from "@/components/ui/feedback-provider";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import { IconPickerModal } from "@/components/minisite/icon-picker-modal";
 import { MiniSiteMediaSlotCard } from "@/components/admin/minisite-media-slot-card";
@@ -88,6 +89,7 @@ const SECTION_NAV_ITEMS = [
 ];
 
 export default function AdminMiniSitePage() {
+  const { toast } = useToast();
   // Seção 1 & Dados Gerais
   const [clinicName, setClinicName] = useState("");
   const [tagline, setTagline] = useState("");
@@ -741,32 +743,38 @@ export default function AdminMiniSitePage() {
 
       const data = await res.json();
       if (!res.ok) {
+        const msg = data.error || `Erro ao salvar ${secName}.`;
         setSectionSaveFeedback({
           secId,
           type: "error",
-          message: data.error || `Erro ao salvar ${secName}.`,
+          message: msg,
         });
+        toast.error(msg);
         return;
       }
 
       if (secId === "sec-1" && siteMedia.isHeroMediaDirty) {
         const mediaSaved = await siteMedia.handleSaveMediaSettings();
         if (!mediaSaved) {
+          const msg = "Os textos foram salvos, mas houve erro ao salvar as mídias/cores do Hero. Tente novamente.";
           setSectionSaveFeedback({
             secId,
             type: "error",
-            message: "Os textos foram salvos, mas houve erro ao salvar as mídias/cores do Hero. Tente novamente.",
+            message: msg,
           });
+          toast.error(msg);
           return;
         }
       } else if (secId === "sec-3" && siteMedia.isAboutMediaDirty) {
         const mediaSaved = await siteMedia.handleSaveMediaSettings();
         if (!mediaSaved) {
+          const msg = "Os textos foram salvos, mas houve erro ao salvar a mídia de Sobre Mim. Tente novamente.";
           setSectionSaveFeedback({
             secId,
             type: "error",
-            message: "Os textos foram salvos, mas houve erro ao salvar a mídia de Sobre Mim. Tente novamente.",
+            message: msg,
           });
+          toast.error(msg);
           return;
         }
       }
@@ -858,17 +866,21 @@ export default function AdminMiniSitePage() {
         abandonedIconUrlsRef.current.clear();
       }
 
+      const okMsg = `Alterações de ${secName} salvas e publicadas com sucesso!`;
       setSectionSaveFeedback({
         secId,
         type: "success",
-        message: `Alterações de ${secName} salvas e publicadas com sucesso!`,
+        message: okMsg,
       });
+      toast.success(okMsg);
     } catch {
+      const msg = "Erro de comunicação ao salvar alterações.";
       setSectionSaveFeedback({
         secId,
         type: "error",
-        message: "Erro de comunicação ao salvar alterações.",
+        message: msg,
       });
+      toast.error(msg);
     } finally {
       setIsSavingSection(null);
     }

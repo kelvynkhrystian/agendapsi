@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import { formatDate, formatTime } from "@/lib/utils";
 import {
   BellRing,
@@ -63,6 +64,8 @@ interface SummaryLast7Days {
 }
 
 export default function AdminMessageLogsPage() {
+  const confirm = useConfirm();
+  const { toast } = useToast();
   const [logs, setLogs] = useState<MessageLogItem[]>([]);
   const [summary, setSummary] = useState<SummaryLast7Days | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -146,22 +149,32 @@ export default function AdminMessageLogsPage() {
       const res = await fetch("/api/admin/message-logs", { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) {
-        setFeedback({ type: "error", text: data.error || "Não foi possível limpar os registros simulados." });
+        const msg = data.error || "Não foi possível limpar os registros simulados.";
+        setFeedback({ type: "error", text: msg });
+        toast.error(msg);
       } else {
-        setFeedback({ type: "success", text: data.message || "Registros simulados removidos." });
+        const msg = data.message || "Registros simulados removidos.";
+        setFeedback({ type: "success", text: msg });
+        toast.success(msg);
         fetchLogs();
       }
     } catch {
-      setFeedback({ type: "error", text: "Erro de comunicação ao limpar registros simulados." });
+      const msg = "Erro de comunicação ao limpar registros simulados.";
+      setFeedback({ type: "error", text: msg });
+      toast.error(msg);
     } finally {
       setIsPurgingFake(false);
     }
   };
 
   const handleResend = async (id: string) => {
-    if (!confirm("Deseja reenviar esta mensagem agora? Uma nova tentativa será registrada.")) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Reenviar mensagem agora?",
+      description: "Uma nova tentativa de envio será registrada imediatamente para este destinatário.",
+      confirmLabel: "Reenviar agora",
+      variant: "primary",
+    });
+    if (!ok) return;
 
     setResendingId(id);
     setFeedback(null);
@@ -173,13 +186,19 @@ export default function AdminMessageLogsPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setFeedback({ type: "error", text: data.error || "Erro ao reenviar mensagem." });
+        const msg = data.error || "Erro ao reenviar mensagem.";
+        setFeedback({ type: "error", text: msg });
+        toast.error(msg);
       } else {
-        setFeedback({ type: "success", text: data.message || "Mensagem reenviada com sucesso!" });
+        const msg = data.message || "Mensagem reenviada com sucesso!";
+        setFeedback({ type: "success", text: msg });
+        toast.success(msg);
         fetchLogs();
       }
     } catch {
-      setFeedback({ type: "error", text: "Falha de comunicação com o servidor ao reenviar." });
+      const msg = "Falha de comunicação com o servidor ao reenviar.";
+      setFeedback({ type: "error", text: msg });
+      toast.error(msg);
     } finally {
       setResendingId(null);
     }

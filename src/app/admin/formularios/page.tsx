@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { useToast } from "@/components/ui/feedback-provider";
 import { formatDate } from "@/lib/utils";
 
 interface FormQuestion {
@@ -62,6 +63,7 @@ function getStatusPresentation(status: FormTemplate["status"]): {
 }
 
 export default function AdminFormsPage() {
+  const { toast } = useToast();
   const [forms, setForms] = useState<FormTemplate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -106,8 +108,11 @@ export default function AdminFormsPage() {
         throw new Error(errorData.error || "Erro ao duplicar formulário.");
       }
       await loadForms();
+      toast.success("Formulário duplicado com sucesso!");
     } catch (err: any) {
-      setActionError(err.message || "Erro ao duplicar formulário.");
+      const msg = err.message || "Erro ao duplicar formulário.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setDuplicatingId(null);
     }
@@ -116,7 +121,9 @@ export default function AdminFormsPage() {
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     if (deleteTarget.isSystem) {
-      setActionError("A Ficha de Anamnese é o modelo padrão permanente do sistema e não pode ser excluída.");
+      const msg = "A Ficha de Anamnese é o modelo padrão permanente do sistema e não pode ser excluída.";
+      setActionError(msg);
+      toast.warning(msg);
       setDeleteTarget(null);
       return;
     }
@@ -128,10 +135,19 @@ export default function AdminFormsPage() {
       if (!res.ok) {
         throw new Error(data.error || "Erro ao excluir formulário.");
       }
+      const wasArchived = deleteTarget.assignmentsCount > 0;
+      const formTitle = deleteTarget.title;
       setDeleteTarget(null);
       await loadForms();
+      toast.success(
+        wasArchived
+          ? `Formulário "${formTitle}" arquivado com sucesso.`
+          : `Formulário "${formTitle}" excluído permanentemente.`
+      );
     } catch (err: any) {
-      setActionError(err.message || "Erro ao excluir formulário.");
+      const msg = err.message || "Erro ao excluir formulário.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setIsDeleting(false);
     }

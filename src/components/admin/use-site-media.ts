@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/feedback-provider";
 
 export interface SiteMediaState {
   // Hero Desktop
@@ -85,6 +86,7 @@ function buildAboutMediaSnapshot(params: {
 
 export function useSiteMedia() {
   const router = useRouter();
+  const { toast } = useToast();
 
   const [heroMediaType, setHeroMediaType] = useState<string>("IMAGE");
   const [heroMediaUrl, setHeroMediaUrl] = useState<string | null>(null);
@@ -811,14 +813,20 @@ export function useSiteMedia() {
             aboutPlaybackSpeed,
           })
         );
-        setMediaFeedback("Configurações de mídia do Site salvas e publicadas com sucesso!");
+        const okMsg = "Configurações de mídia do Site salvas e publicadas com sucesso!";
+        setMediaFeedback(okMsg);
+        toast.success(okMsg);
         router.refresh();
         return true;
       }
-      setMediaError(data.error || "Erro ao salvar mídias.");
+      const errMsg = data.error || "Erro ao salvar mídias.";
+      setMediaError(errMsg);
+      toast.error(errMsg);
       return false;
     } catch {
-      setMediaError("Erro de rede ao salvar configurações de mídia.");
+      const errMsg = "Erro de rede ao salvar configurações de mídia.";
+      setMediaError(errMsg);
+      toast.error(errMsg);
       return false;
     } finally {
       setIsSavingMedia(false);

@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
+import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   ArrowLeft,
   User,
@@ -201,6 +202,8 @@ export default function AdminPatientDetailPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const confirm = useConfirm();
+  const { toast } = useToast();
   const [patient, setPatient] = useState<PatientDetail | null>(null);
   const [activeTab, setActiveTab] = useState<
     "overview" | "anamnesis" | "records" | "documents" | "forms" | "appointments" | "payments"
@@ -346,7 +349,7 @@ export default function AdminPatientDetailPage({
 
   const handleAssignForm = async () => {
     if (!selectedTemplateId) {
-      alert("Por favor, selecione um modelo de formulário publicado.");
+      toast.warning("Por favor, selecione um modelo de formulário publicado.");
       return;
     }
 
@@ -375,10 +378,12 @@ export default function AdminPatientDetailPage({
       }
 
       setIsAssignFormModalOpen(false);
-      setStatusMessage("Formulário atribuído e notificação gerada com sucesso!");
+      const okMsg = "Formulário atribuído e notificação gerada com sucesso!";
+      setStatusMessage(okMsg);
+      toast.success(okMsg);
       fetchFormAssignments();
     } catch (err: any) {
-      alert(err.message || "Erro ao atribuir formulário.");
+      toast.error(err.message || "Erro ao atribuir formulário.");
     } finally {
       setIsAssigningForm(false);
     }
@@ -391,25 +396,37 @@ export default function AdminPatientDetailPage({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao reenviar notificação.");
-      setStatusMessage("Lembrete do formulário reenviado com sucesso para o paciente.");
+      const okMsg = "Lembrete do formulário reenviado com sucesso para o paciente.";
+      setStatusMessage(okMsg);
+      toast.success(okMsg);
       fetchFormAssignments();
     } catch (err: any) {
-      alert(err.message || "Erro ao reenviar notificação.");
+      toast.error(err.message || "Erro ao reenviar notificação.");
     }
   };
 
   const handleCancelFormAssignment = async (assignmentId: string) => {
-    if (!confirm("Deseja realmente cancelar este envio de formulário para o paciente?")) return;
+    const ok = await confirm({
+      title: "Cancelar envio de formulário?",
+      description:
+        "O paciente não poderá mais responder este formulário atribuído e o convite será removido da fila dele.",
+      confirmLabel: "Cancelar envio",
+      variant: "danger",
+    });
+    if (!ok) return;
+
     try {
       const res = await fetch(`/api/admin/forms/assignments/${assignmentId}`, {
         method: "DELETE",
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao cancelar atribuição.");
-      setStatusMessage("Atribuição do formulário cancelada com sucesso.");
+      const okMsg = "Atribuição do formulário cancelada com sucesso.";
+      setStatusMessage(okMsg);
+      toast.success(okMsg);
       fetchFormAssignments();
     } catch (err: any) {
-      alert(err.message || "Erro ao cancelar.");
+      toast.error(err.message || "Erro ao cancelar atribuição.");
     }
   };
 
@@ -422,7 +439,7 @@ export default function AdminPatientDetailPage({
       const data = await res.json();
       setViewingAssignmentAnswers(data.assignment);
     } catch (err: any) {
-      alert(err.message || "Não foi possível carregar as respostas.");
+      toast.error(err.message || "Não foi possível carregar as respostas.");
     } finally {
       setIsLoadingAnswers(false);
     }
@@ -430,14 +447,18 @@ export default function AdminPatientDetailPage({
 
   const handleToggleActive = async () => {
     if (!patient) return;
-    const action = patient.isActive ? "desativar" : "reativar";
-    if (
-      !confirm(
-        `Deseja ${action} este paciente? O prontuário clínico permanecerá preservado em observância às exigências do Conselho Federal de Psicologia / Medicina.`
-      )
-    ) {
-      return;
-    }
+    const isDeactivating = patient.isActive;
+    const ok = await confirm({
+      title: isDeactivating ? "Desativar paciente?" : "Reativar paciente?",
+      description: isDeactivating
+        ? "O paciente perderá acesso ao portal e novos agendamentos serão bloqueados."
+        : "O paciente voltará a ter acesso ativo ao portal e poderá realizar agendamentos.",
+      details:
+        "O prontuário clínico permanecerá preservado em observância às exigências do Conselho Federal de Psicologia / Medicina.",
+      confirmLabel: isDeactivating ? "Desativar paciente" : "Reativar paciente",
+      variant: isDeactivating ? "warning" : "primary",
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch(`/api/patients/${id}`, {
@@ -446,11 +467,16 @@ export default function AdminPatientDetailPage({
         body: JSON.stringify({ isActive: !patient.isActive }),
       });
       if (res.ok) {
-        setStatusMessage(`Paciente ${patient.isActive ? "desativado" : "reativado"} com sucesso.`);
+        const okMsg = `Paciente ${patient.isActive ? "desativado" : "reativado"} com sucesso.`;
+        setStatusMessage(okMsg);
+        toast.success(okMsg);
         fetchPatient();
+      } else {
+        toast.error("Não foi possível atualizar o status do paciente.");
       }
     } catch (e) {
       console.error(e);
+      toast.error("Erro de comunicação ao atualizar status do paciente.");
     }
   };
 
@@ -730,9 +756,14 @@ export default function AdminPatientDetailPage({
 
   // Revogar Acesso a Documento (Task 3)
   const handleRevokeShare = async (shareId: string) => {
-    if (!confirm("Deseja realmente revogar o acesso do paciente a este documento? Ele não poderá mais visualizar ou baixar o arquivo.")) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Revogar acesso ao documento?",
+      description:
+        "O paciente não poderá mais visualizar nem baixar este arquivo pelo portal até que o acesso seja reativado.",
+      confirmLabel: "Revogar acesso",
+      variant: "danger",
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch(`/api/files/shares/${shareId}`, {
@@ -743,14 +774,20 @@ export default function AdminPatientDetailPage({
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || "Erro ao revogar acesso ao documento.");
+        const msg = data.error || "Erro ao revogar acesso ao documento.";
+        setErrorMessage(msg);
+        toast.error(msg);
         return;
       }
 
-      setStatusMessage("Acesso do paciente ao documento revogado com sucesso.");
+      const okMsg = "Acesso do paciente ao documento revogado com sucesso.";
+      setStatusMessage(okMsg);
+      toast.success(okMsg);
       fetchPatient();
     } catch {
-      setErrorMessage("Erro ao comunicar com o servidor.");
+      const msg = "Erro ao comunicar com o servidor.";
+      setErrorMessage(msg);
+      toast.error(msg);
     }
   };
 

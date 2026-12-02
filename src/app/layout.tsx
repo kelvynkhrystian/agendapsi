@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { Plus_Jakarta_Sans, Inter, Playfair_Display, Manrope } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { FeedbackProvider } from "@/components/ui/feedback-provider";
 import { prisma } from "@/lib/prisma";
 import { calculateContrastRatio, resolveAccessibleButtonBg } from "@/lib/theme-presets";
 import "./globals.css";
@@ -204,7 +205,9 @@ export default async function RootLayout({
             `,
           }}
         />
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <FeedbackProvider>{children}</FeedbackProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

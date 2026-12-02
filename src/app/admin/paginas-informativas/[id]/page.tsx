@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
+import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import { sanitizeCustomHtml } from "@/lib/sanitize";
 import {
   ArrowLeft,
@@ -52,6 +53,8 @@ export default function AdminEditarPaginaInformativaPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const confirm = useConfirm();
+  const { toast } = useToast();
 
   const [page, setPage] = useState<PageData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -144,9 +147,13 @@ export default function AdminEditarPaginaInformativaPage({
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || "Erro ao salvar página informativa.");
+        const msg = data.error || "Erro ao salvar página informativa.";
+        setErrorMessage(msg);
+        toast.error(msg);
       } else {
-        setSuccessMessage(data.message || "Página salva com sucesso!");
+        const msg = data.message || "Página salva com sucesso!";
+        setSuccessMessage(msg);
+        toast.success(msg);
         setIsPublished(publishState);
         setInitialContent(contentHtml);
         if (data.page) {
@@ -154,16 +161,23 @@ export default function AdminEditarPaginaInformativaPage({
         }
       }
     } catch {
-      setErrorMessage("Erro de conexão ao salvar alterações.");
+      const msg = "Erro de conexão ao salvar alterações.";
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleRestoreDefault = async () => {
-    if (!confirm("Deseja realmente restaurar o modelo de texto padrão oficial? Suas alterações manuais no texto serão substituídas.")) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Restaurar modelo padrão oficial?",
+      description:
+        "Suas alterações manuais no texto desta página serão substituídas pelo modelo jurídico oficial padrão.",
+      confirmLabel: "Restaurar padrão",
+      variant: "warning",
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch(`/api/admin/information-pages/${id}/restore-default`, {
@@ -176,10 +190,18 @@ export default function AdminEditarPaginaInformativaPage({
         setContentHtml(data.page.contentHtml);
         setVersion(data.page.version);
         setInitialContent(data.page.contentHtml);
-        setSuccessMessage("Modelo padrão restaurado com sucesso! Clique em 'Salvar Alterações' para consolidar.");
+        const msg = "Modelo padrão restaurado com sucesso! Clique em 'Salvar Alterações' para consolidar.";
+        setSuccessMessage(msg);
+        toast.success(msg);
+      } else {
+        const msg = data.error || "Erro ao restaurar modelo padrão.";
+        setErrorMessage(msg);
+        toast.error(msg);
       }
     } catch {
-      setErrorMessage("Erro ao restaurar modelo padrão.");
+      const msg = "Erro ao restaurar modelo padrão.";
+      setErrorMessage(msg);
+      toast.error(msg);
     }
   };
 

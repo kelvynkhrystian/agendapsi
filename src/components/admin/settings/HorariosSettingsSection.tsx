@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
+import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   Calendar,
   Plus,
@@ -60,6 +61,8 @@ const WEEKDAYS: { dayOfWeek: number; dayName: string; shortName: string }[] = [
 ];
 
 export function HorariosSettingsSection() {
+  const confirm = useConfirm();
+  const { toast } = useToast();
   // Estado da grade semanal
   const [schedule, setSchedule] = useState<DaySchedule[]>(() =>
     WEEKDAYS.map((w) => ({
@@ -479,19 +482,22 @@ export function HorariosSettingsSection() {
 
       const data = await res.json();
       if (!res.ok) {
-        setBlockedError(data.error || "Erro ao salvar período indisponível.");
+        const msg = data.error || "Erro ao salvar período indisponível.";
+        setBlockedError(msg);
+        toast.error(msg);
         return;
       }
 
       if (data.warning) {
         setBlockedWarning(data.warning);
+        toast.warning(data.warning);
       }
 
-      setBlockedFeedback(
-        editingBlockedId
-          ? "Período indisponível atualizado com sucesso!"
-          : "Novo período indisponível cadastrado com sucesso!"
-      );
+      const okMsg = editingBlockedId
+        ? "Período indisponível atualizado com sucesso!"
+        : "Novo período indisponível cadastrado com sucesso!";
+      setBlockedFeedback(okMsg);
+      toast.success(okMsg);
 
       // Recarrega lista
       const resRefresh = await fetch("/api/availability/exceptions");
@@ -502,27 +508,42 @@ export function HorariosSettingsSection() {
 
       setIsBlockedModalOpen(false);
     } catch {
-      setBlockedError("Erro ao comunicar com o servidor.");
+      const msg = "Erro ao comunicar com o servidor.";
+      setBlockedError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmittingBlocked(false);
     }
   };
 
   const handleDeleteBlocked = async (id: string) => {
-    if (!window.confirm("Deseja realmente remover este período indisponível?")) return;
+    const ok = await confirm({
+      title: "Remover período indisponível?",
+      description:
+        "Esta data ou faixa de horário voltará a ficar disponível na agenda pública de acordo com sua grade semanal.",
+      confirmLabel: "Remover bloqueio",
+      variant: "danger",
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch(`/api/availability/exceptions/${id}`, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json();
-        setBlockedError(data.error || "Erro ao remover período indisponível.");
+        const msg = data.error || "Erro ao remover período indisponível.";
+        setBlockedError(msg);
+        toast.error(msg);
         return;
       }
 
-      setBlockedFeedback("Período indisponível removido com sucesso!");
+      const okMsg = "Período indisponível removido com sucesso!";
+      setBlockedFeedback(okMsg);
+      toast.success(okMsg);
       setBlockedDates((prev) => prev.filter((d) => d.id !== id));
     } catch {
-      setBlockedError("Erro de comunicação ao remover bloqueio.");
+      const msg = "Erro de comunicação ao remover bloqueio.";
+      setBlockedError(msg);
+      toast.error(msg);
     }
   };
 

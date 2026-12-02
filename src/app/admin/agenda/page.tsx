@@ -27,6 +27,7 @@ import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StepProgress } from "@/components/ui/step-progress";
+import { useToast } from "@/components/ui/feedback-provider";
 import {
   BookingDateTimePicker,
   type Slot,
@@ -166,6 +167,7 @@ const HOURS = [
 ];
 
 export default function AdminAgendaPage() {
+  const { toast } = useToast();
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [services, setServices] = useState<ServiceOption[]>([]);
   const [patients, setPatients] = useState<PatientOption[]>([]);
@@ -536,7 +538,9 @@ export default function AdminAgendaPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setStatusActionError(data?.error || "Não foi possível apagar o agendamento.");
+        const msg = data?.error || "Não foi possível apagar o agendamento.";
+        setStatusActionError(msg);
+        toast.error(msg);
         return;
       }
 
@@ -545,10 +549,14 @@ export default function AdminAgendaPage() {
       setSelectedAppt(null);
       setIsConfirmingDelete(false);
       setIsRescheduling(false);
-      setAgendaFeedback(data?.message || "Agendamento apagado com sucesso.");
+      const okMsg = data?.message || "Agendamento apagado com sucesso.";
+      setAgendaFeedback(okMsg);
+      toast.success(okMsg);
       fetchAppointments();
     } catch {
-      setStatusActionError("Erro de comunicação ao apagar o agendamento.");
+      const msg = "Erro de comunicação ao apagar o agendamento.";
+      setStatusActionError(msg);
+      toast.error(msg);
     } finally {
       setIsDeletingAppt(false);
     }

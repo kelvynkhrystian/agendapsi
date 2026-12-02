@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
+import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   THEME_PRESETS,
   calculateContrastRatio,
@@ -80,6 +81,8 @@ function isValidHex6(value: string): boolean {
 
 export default function AdminSettingsPage() {
   const router = useRouter();
+  const confirm = useConfirm();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<
     "profile" | "appearance" | "video" | "security" | "info"
   >("profile");
@@ -1101,9 +1104,15 @@ export default function AdminSettingsPage() {
 
   // Desconectar Conta Google
   const handleDisconnectGoogle = async () => {
-    if (!confirm("Tem certeza que deseja desconectar a conta Google? O Google Meet deixará de gerar links para novas consultas.")) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Desconectar conta Google?",
+      description:
+        "O Google Meet deixará de gerar links automaticamente para novas consultas até que você reconecte sua conta.",
+      confirmLabel: "Desconectar",
+      variant: "danger",
+    });
+    if (!ok) return;
+
     setIsDisconnectingGoogle(true);
     setGoogleMeetFeedback(null);
     try {
@@ -1112,22 +1121,19 @@ export default function AdminSettingsPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setGoogleMeetFeedback({
-          success: true,
-          message: data.message || "Conta Google desconectada com sucesso.",
-        });
+        const msg = data.message || "Conta Google desconectada com sucesso.";
+        setGoogleMeetFeedback({ success: true, message: msg });
+        toast.success(msg);
         await refreshVideoProviders();
       } else {
-        setGoogleMeetFeedback({
-          success: false,
-          message: data.error || "Erro ao desconectar conta Google.",
-        });
+        const msg = data.error || "Erro ao desconectar conta Google.";
+        setGoogleMeetFeedback({ success: false, message: msg });
+        toast.error(msg);
       }
     } catch {
-      setGoogleMeetFeedback({
-        success: false,
-        message: "Erro de rede ao desconectar conta Google.",
-      });
+      const msg = "Erro de rede ao desconectar conta Google.";
+      setGoogleMeetFeedback({ success: false, message: msg });
+      toast.error(msg);
     } finally {
       setIsDisconnectingGoogle(false);
     }

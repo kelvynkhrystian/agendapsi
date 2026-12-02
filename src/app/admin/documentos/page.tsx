@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
+import { useToast } from "@/components/ui/feedback-provider";
 import { Input } from "@/components/ui/input";
 import {
   FileText,
@@ -108,6 +109,7 @@ const CATEGORIES = [
 ] as const;
 
 export default function AdminDocumentsPage() {
+  const { toast } = useToast();
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -154,23 +156,20 @@ export default function AdminDocumentsPage() {
       const data = await res.json();
 
       if (res.ok) {
-        setFeedback({
-          type: "success",
-          message: data.message || "Documento excluído com sucesso.",
-        });
+        const msg = data.message || "Documento excluído com sucesso.";
+        setFeedback({ type: "success", message: msg });
+        toast.success(msg);
         setDocuments((prev) => prev.filter((d) => d.id !== documentToDelete.id));
         setDocumentToDelete(null);
       } else {
-        setFeedback({
-          type: "error",
-          message: data.error || "Não foi possível excluir o documento.",
-        });
+        const msg = data.error || "Não foi possível excluir o documento.";
+        setFeedback({ type: "error", message: msg });
+        toast.error(msg);
       }
     } catch {
-      setFeedback({
-        type: "error",
-        message: "Erro de comunicação ao excluir o documento.",
-      });
+      const msg = "Erro de comunicação ao excluir o documento.";
+      setFeedback({ type: "error", message: msg });
+      toast.error(msg);
     } finally {
       setIsDeleting(false);
     }

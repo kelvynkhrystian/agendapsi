@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 
 const serviceUpdateSchema = z.object({
   name: z.string().min(2).optional(),
@@ -75,25 +76,93 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdmin();
-    const { id } = await params;
+    const admin = await requireAdmin();
+    if (await isRestoreInProgress()) {
+      return NextResponse.json({ error: RESTORE_MAINTENANCE_MESSAGE }, { status: 503 });
+    }
 
-    // Em vez de exclusão física destrutiva que pode quebrar relacionamentos com agendamentos anteriores, desativa
-    const deactivated = await prisma.service.update({
+    const { id } = await params;
+    const mode = req.nextUrl.searchParams.get("mode");
+
+    const existing = await prisma.service.findUnique({
       where: { id },
-      data: { isActive: false },
+      include: {
+        _count: {
+          select: { appointments: true },
+        },
+      },
     });
 
-    return NextResponse.json({ success: true, service: deactivated });
+    if (!existing) {
+      return NextResponse.json({ error: "Serviço não encontrado." }, { status: 404 });
+    }
+
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "127.0.0.1";
+
+    if (mode === "deactivate") {
+      const deactivated = await prisma.service.update({
+        where: { id },
+        data: { isActive: false },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          userId: admin.userId,
+          userRole: "ADMIN",
+          action: "DEACTIVATE_SERVICE",
+          resource: "Service",
+          resourceId: id,
+          ipAddress: clientIp,
+          details: JSON.stringify({ name: existing.name }),
+        },
+      });
+
+      return NextResponse.json({ success: true, mode: "deactivated", service: deactivated });
+    }
+
+    if (existing._count.appointments > 0) {
+      const count = existing._count.appointments;
+      return NextResponse.json(
+        {
+          error: `Este serviço possui ${count} ${
+            count === 1 ? "agendamento vinculado" : "agendamentos vinculados"
+          } no histórico e não pode ser apagado permanentemente para preservar registros clínicos e financeiros. Desative-o para ocultá-lo do site.`,
+          canDelete: false,
+          appointmentsCount: count,
+        },
+        { status: 409 }
+      );
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.appointmentHold.deleteMany({ where: { serviceId: id } });
+      await tx.service.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          userId: admin.userId,
+          userRole: "ADMIN",
+          action: "DELETE_SERVICE",
+          resource: "Service",
+          resourceId: id,
+          ipAddress: clientIp,
+          details: JSON.stringify({ name: existing.name }),
+        },
+      });
+    });
+
+    return NextResponse.json({ success: true, mode: "deleted", deletedId: id });
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
-    console.error("Erro ao desativar serviço:", error);
-    return NextResponse.json({ error: "Erro ao desativar serviço." }, { status: 500 });
+    console.error("Erro ao excluir serviço:", error);
+    return NextResponse.json({ error: "Erro ao excluir serviço." }, { status: 500 });
   }
 }
