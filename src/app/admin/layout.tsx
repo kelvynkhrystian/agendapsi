@@ -399,7 +399,7 @@ export default function AdminLayout({
                             damping: 36,
                             mass: 0.85,
                           }}
-                          className="pointer-events-none absolute inset-0 z-0 rounded-xl bg-[var(--button-bg,var(--primary))] dark:bg-[var(--button-bg,var(--primary))] shadow-sm dark:shadow-[0_8px_22px_-6px_rgba(234,88,12,0.5)]"
+                          className="pointer-events-none absolute inset-0 z-0 rounded-xl bg-[var(--button-bg,var(--primary))] dark:bg-[var(--button-bg,var(--primary))] shadow-sm"
                           style={{
                             background:
                               "linear-gradient(135deg, var(--button-bg, #CA4C0A) 0%, var(--primary, #EA580C) 100%)",

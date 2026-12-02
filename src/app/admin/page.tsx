@@ -436,7 +436,7 @@ export default function AdminDashboardPage() {
       <div ref={kpiGridRef} className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Card 1 — Receita deste Mês (Card Hero em Laranja/Tema) */}
         <div
-          className="relative overflow-hidden rounded-2xl p-3.5 sm:p-5 bg-[var(--button-bg,#CA4C0A)] text-white shadow-[0_14px_34px_-12px_rgba(234,88,12,0.45)] flex flex-col justify-between min-h-[120px] sm:min-h-[146px]"
+          className="relative overflow-hidden rounded-2xl p-3.5 sm:p-5 bg-[var(--button-bg,#CA4C0A)] text-white shadow-md flex flex-col justify-between min-h-[120px] sm:min-h-[146px]"
           style={{
             background:
               "linear-gradient(135deg, var(--button-bg, #CA4C0A) 0%, var(--primary, #EA580C) 100%)",

@@ -172,12 +172,12 @@ export default function InitialSetupPage() {
                         value={setupCode}
                         onChange={(e) => setSetupCode(e.target.value)}
                         required
-                        className="h-10 text-xs pr-10 bg-[#121212] border-[#2E2E2E]"
+                        className="h-10 text-sm pr-10 !bg-[#121212] !text-[#F5F5F5] placeholder:!text-[#8A8A8A] border-[#2E2E2E]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowCode((p) => !p)}
-                        className="absolute right-3 top-2.5 text-[#888] hover:text-white cursor-pointer"
+                        className="absolute right-3 top-2.5 text-[#A0A0A0] hover:text-white cursor-pointer"
                       >
                         {showCode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -186,8 +186,8 @@ export default function InitialSetupPage() {
 
                   {/* Credenciais de Login */}
                   <div className="space-y-3.5">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-[#D4D4D4] block">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-[#E5E5E5] block">
                         E-mail Administrativo de Acesso *
                       </label>
                       <Input
@@ -196,39 +196,39 @@ export default function InitialSetupPage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
-                        className="h-10 text-xs bg-[#121212] border-[#2E2E2E]"
+                        className="h-10 text-sm !bg-[#121212] !text-[#F5F5F5] placeholder:!text-[#8A8A8A] border-[#2E2E2E]"
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-[#D4D4D4] block">
-                          Senha Definitiva (mín. 8 caracteres) *
-                        </label>
-                        <div className="relative">
-                          <Input
-                            type={showPassword ? "text" : "password"}
-                            placeholder="Crie uma senha forte"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            required
-                            minLength={8}
-                            className="h-10 text-xs pr-10 bg-[#121212] border-[#2E2E2E]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword((p) => !p)}
-                            className="absolute right-3 top-2.5 text-[#888] hover:text-white cursor-pointer"
-                          >
-                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </button>
-                        </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-[#E5E5E5] block">
+                        Senha Definitiva (mín. 8 caracteres) *
+                      </label>
+                      <div className="relative">
+                        <Input
+                          type={showPassword ? "text" : "password"}
+                          placeholder="Crie uma senha forte"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          required
+                          minLength={8}
+                          className="h-10 text-sm pr-10 !bg-[#121212] !text-[#F5F5F5] placeholder:!text-[#8A8A8A] border-[#2E2E2E]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((p) => !p)}
+                          className="absolute right-3 top-2.5 text-[#A0A0A0] hover:text-white cursor-pointer"
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
                       </div>
+                    </div>
 
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-[#D4D4D4] block">
-                          Confirmar Senha *
-                        </label>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-[#E5E5E5] block">
+                        Confirmar Senha *
+                      </label>
+                      <div className="relative">
                         <Input
                           type={showPassword ? "text" : "password"}
                           placeholder="Repita a senha"
@@ -236,8 +236,15 @@ export default function InitialSetupPage() {
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           required
                           minLength={8}
-                          className="h-10 text-xs bg-[#121212] border-[#2E2E2E]"
+                          className="h-10 text-sm pr-10 !bg-[#121212] !text-[#F5F5F5] placeholder:!text-[#8A8A8A] border-[#2E2E2E]"
                         />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((p) => !p)}
+                          className="absolute right-3 top-2.5 text-[#A0A0A0] hover:text-white cursor-pointer"
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
                       </div>
                     </div>
                   </div>
