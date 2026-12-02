@@ -429,7 +429,7 @@ export default async function HomePage() {
                 frames={heroFrames}
                 fps={site?.heroFps ?? 24}
                 playbackSpeed={site?.heroPlaybackSpeed ?? 1}
-                loop={site?.heroLoop ?? true}
+                loop={false}
                 autoplay={site?.heroAutoplay ?? true}
                 waitForPreloader
                 playbackMode={site?.heroPlaybackMode || "AUTOMATIC"}
@@ -451,7 +451,7 @@ export default async function HomePage() {
                     frames={heroFrames}
                     fps={site?.heroFps ?? 24}
                     playbackSpeed={site?.heroPlaybackSpeed ?? 1}
-                    loop={site?.heroLoop ?? true}
+                    loop={false}
                     autoplay={site?.heroAutoplay ?? true}
                     waitForPreloader
                     playbackMode={site?.heroPlaybackMode || "AUTOMATIC"}
@@ -479,7 +479,7 @@ export default async function HomePage() {
                     frames={heroMobileFrames}
                     fps={site?.heroMobileFps ?? 24}
                     playbackSpeed={site?.heroMobilePlaybackSpeed ?? 1}
-                    loop={site?.heroMobileLoop ?? true}
+                    loop={false}
                     autoplay={site?.heroMobileAutoplay ?? true}
                     waitForPreloader
                     playbackMode={site?.heroMobilePlaybackMode || "AUTOMATIC"}

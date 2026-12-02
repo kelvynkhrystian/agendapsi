@@ -76,6 +76,7 @@ export function MiniSiteMediaPlayer({
   const [frameAspectRatio, setFrameAspectRatio] = useState<number | null>(null);
 
   const isVisibleRef = useRef<boolean>(true);
+  const videoEndedRef = useRef<boolean>(false);
   const loadedImagesRef = useRef<HTMLImageElement[]>([]);
   const animationFrameRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number>(0);
@@ -142,6 +143,11 @@ export function MiniSiteMediaPlayer({
     v.playbackRate = effectiveSpeed;
   }, [effectiveSpeed, mediaType, mediaUrl]);
 
+  // Reseta o controle de reprodução única apenas quando a mídia ou a regra de loop muda
+  useEffect(() => {
+    videoEndedRef.current = false;
+  }, [mediaUrl, effectiveLoop]);
+
   // Inicia o vídeo do zero (0.0s) assim que o carregamento termina e o slot está visível
   useEffect(() => {
     const v = videoRef.current;
@@ -157,6 +163,10 @@ export function MiniSiteMediaPlayer({
       return;
     }
 
+    if (!effectiveLoop && (videoEndedRef.current || v.ended)) {
+      return;
+    }
+
     const el = containerRef.current;
     const visibleNow = Boolean(el && isVisibleRef.current && el.getClientRects().length > 0);
     if (visibleNow && effectiveAutoplay) {
@@ -167,7 +177,7 @@ export function MiniSiteMediaPlayer({
       v.playbackRate = effectiveSpeed;
       v.play().catch(() => {});
     }
-  }, [preloaderReleased, mediaType, mediaUrl, effectiveAutoplay, effectiveSpeed]);
+  }, [preloaderReleased, mediaType, mediaUrl, effectiveAutoplay, effectiveSpeed, effectiveLoop]);
 
   // IntersectionObserver + verificação de visibilidade CSS para pausar slots ocultos ou fora da tela
   useEffect(() => {
@@ -180,7 +190,8 @@ export function MiniSiteMediaPlayer({
       setIsVisible(visibleNow);
       const v = videoRef.current;
       if (v) {
-        if (visibleNow && effectiveAutoplay && preloaderReleased) {
+        const finishedSinglePlay = !effectiveLoop && (videoEndedRef.current || v.ended);
+        if (visibleNow && effectiveAutoplay && preloaderReleased && !finishedSinglePlay) {
           v.defaultPlaybackRate = effectiveSpeed;
           v.playbackRate = effectiveSpeed;
           v.play().catch(() => {});
@@ -215,7 +226,7 @@ export function MiniSiteMediaPlayer({
       observer.disconnect();
       mq?.removeEventListener("change", handleMediaChange);
     };
-  }, [effectiveAutoplay, effectiveSpeed, mediaType, mediaUrl, preloaderReleased]);
+  }, [effectiveAutoplay, effectiveSpeed, effectiveLoop, mediaType, mediaUrl, preloaderReleased]);
 
   // Carregamento progressivo de frames para FRAME_ANIMATION
   useEffect(() => {
@@ -304,7 +315,7 @@ export function MiniSiteMediaPlayer({
 
           let idx = prevIndex < total ? prevIndex : 0;
           for (let s = 0; s < steps; s++) {
-            if (playbackDirection === "ALTERNATE") {
+            if (playbackDirection === "ALTERNATE" && effectiveLoop) {
               let nextIndex = idx + directionRef.current;
               if (nextIndex >= total) {
                 directionRef.current = -1;
@@ -315,9 +326,9 @@ export function MiniSiteMediaPlayer({
               }
               idx = Math.max(0, Math.min(total - 1, nextIndex));
             } else {
-              // FORWARD
+              // FORWARD (ou reprodução única sem loop: para no último frame)
               if (idx + 1 >= total) {
-                idx = effectiveLoop ? 0 : idx;
+                idx = effectiveLoop ? 0 : total - 1;
               } else {
                 idx = idx + 1;
               }
@@ -542,6 +553,11 @@ export function MiniSiteMediaPlayer({
           loop={effectiveLoop}
           preload="auto"
           onLoadedMetadata={handleVideoMetadata}
+          onEnded={() => {
+            if (!effectiveLoop) {
+              videoEndedRef.current = true;
+            }
+          }}
           onPlay={(e) => {
             if (!preloaderReleased) {
               e.currentTarget.pause();
@@ -630,9 +646,9 @@ export function MiniSiteMediaPlayer({
             <div className="w-14 h-14 rounded-2xl bg-white/80 shadow-xs flex items-center justify-center text-[var(--primary)] mb-2">
               <span className="text-2xl font-serif">Ψ</span>
             </div>
-            <h4 className="font-serif italic font-bold text-xs sm:text-sm text-slate-800">
+            <h3 className="font-serif italic font-bold text-xs sm:text-sm text-slate-800">
               Ambiente de Acolhimento
-            </h4>
+            </h3>
             <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">
               Espaço silencioso, privativo e seguro.
             </p>
