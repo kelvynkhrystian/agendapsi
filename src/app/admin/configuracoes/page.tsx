@@ -87,14 +87,10 @@ export default function AdminSettingsPage() {
   // Profile State — Conta do Profissional & Metadados da Instalação (isolado do Site público)
   const [appVersion, setAppVersion] = useState("1.0.0");
   const [fullName, setFullName] = useState("");
-  const [crpCrm, setCrpCrm] = useState("");
-  const [title, setTitle] = useState("");
   const [adminPhone, setAdminPhone] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [savedProfSection, setSavedProfSection] = useState({
     fullName: "",
-    crpCrm: "",
-    title: "",
     phone: "",
   });
   const [isSavingProf, setIsSavingProf] = useState(false);
@@ -110,6 +106,20 @@ export default function AdminSettingsPage() {
   const [showEmailSetupCode, setShowEmailSetupCode] = useState(false);
   const [isSavingAdminEmail, setIsSavingAdminEmail] = useState(false);
   const [adminEmailFeedback, setAdminEmailFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  // Alteração segura da Senha Administrativa de Acesso
+  const [isEditingAdminPassword, setIsEditingAdminPassword] = useState(false);
+  const [currentAdminPassword, setCurrentAdminPassword] = useState("");
+  const [newAdminPassword, setNewAdminPassword] = useState("");
+  const [confirmAdminPassword, setConfirmAdminPassword] = useState("");
+  const [showCurrentAdminPassword, setShowCurrentAdminPassword] = useState(false);
+  const [showNewAdminPassword, setShowNewAdminPassword] = useState(false);
+  const [showConfirmAdminPassword, setShowConfirmAdminPassword] = useState(false);
+  const [isSavingAdminPassword, setIsSavingAdminPassword] = useState(false);
+  const [adminPasswordFeedback, setAdminPasswordFeedback] = useState<{
     type: "success" | "error";
     message: string;
   } | null>(null);
@@ -360,18 +370,12 @@ export default function AdminSettingsPage() {
         }
         if (profData.professional) {
           const nextFullName = profData.professional.fullName || "";
-          const nextCrpCrm = profData.professional.crpCrm || "";
-          const nextTitle = profData.professional.title || "";
           const nextPhone = profData.professional.phone || "";
           setFullName(nextFullName);
-          setCrpCrm(nextCrpCrm);
-          setTitle(nextTitle);
           setAdminPhone(nextPhone);
           setAdminEmail(profData.professional.adminEmail || "");
           setSavedProfSection({
             fullName: nextFullName,
-            crpCrm: nextCrpCrm,
-            title: nextTitle,
             phone: nextPhone,
           });
         }
@@ -552,8 +556,6 @@ export default function AdminSettingsPage() {
   // Estados de alteração (dirty-check) independentes por seção
   const isProfDirty =
     fullName !== savedProfSection.fullName ||
-    crpCrm !== savedProfSection.crpCrm ||
-    title !== savedProfSection.title ||
     adminPhone !== savedProfSection.phone;
 
   const isThemeDirty =
@@ -733,8 +735,6 @@ export default function AdminSettingsPage() {
         body: JSON.stringify({
           section: "professional",
           fullName,
-          crpCrm,
-          title,
           phone: adminPhone,
         }),
       });
@@ -744,17 +744,11 @@ export default function AdminSettingsPage() {
         return;
       }
       const nextFull = data.professional?.fullName ?? fullName;
-      const nextCrp = data.professional?.crpCrm ?? crpCrm;
-      const nextTitle = data.professional?.title ?? title;
       const nextPhone = data.professional?.phone ?? adminPhone;
       setFullName(nextFull);
-      setCrpCrm(nextCrp);
-      setTitle(nextTitle);
       setAdminPhone(nextPhone);
       setSavedProfSection({
         fullName: nextFull,
-        crpCrm: nextCrp,
-        title: nextTitle,
         phone: nextPhone,
       });
       setProfFeedback(data.message || "Dados do profissional atualizados com sucesso.");
@@ -829,6 +823,68 @@ export default function AdminSettingsPage() {
       });
     } finally {
       setIsSavingAdminEmail(false);
+    }
+  };
+
+  const handleChangeAdminPassword = async () => {
+    if (!currentAdminPassword) {
+      setAdminPasswordFeedback({
+        type: "error",
+        message: "Digite sua senha atual para confirmar a alteração.",
+      });
+      return;
+    }
+    if (newAdminPassword.length < 8) {
+      setAdminPasswordFeedback({
+        type: "error",
+        message: "A nova senha deve ter pelo menos 8 caracteres.",
+      });
+      return;
+    }
+    if (newAdminPassword !== confirmAdminPassword) {
+      setAdminPasswordFeedback({
+        type: "error",
+        message: "A confirmação da nova senha não coincide.",
+      });
+      return;
+    }
+
+    setIsSavingAdminPassword(true);
+    setAdminPasswordFeedback(null);
+
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: currentAdminPassword,
+          newPassword: newAdminPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setAdminPasswordFeedback({
+          type: "error",
+          message: data.error || "Não foi possível alterar a senha.",
+        });
+        return;
+      }
+
+      setCurrentAdminPassword("");
+      setNewAdminPassword("");
+      setConfirmAdminPassword("");
+      setIsEditingAdminPassword(false);
+      setAdminPasswordFeedback({
+        type: "success",
+        message: data.message || "Senha alterada com sucesso!",
+      });
+    } catch {
+      setAdminPasswordFeedback({
+        type: "error",
+        message: "Erro de comunicação ao alterar a senha.",
+      });
+    } finally {
+      setIsSavingAdminPassword(false);
     }
   };
 
@@ -1430,7 +1486,7 @@ export default function AdminSettingsPage() {
                       Dados do Administrador / Profissional
                     </CardTitle>
                     <CardDescription className="text-xs">
-                      Titularidade, habilitação profissional em relatórios/PDFs e telefone interno de suporte.
+                      Titularidade, telefone interno de suporte e credenciais de acesso administrativo.
                     </CardDescription>
                   </div>
                 </div>
@@ -1450,30 +1506,6 @@ export default function AdminSettingsPage() {
                     }}
                     placeholder="Ex: Helena de Souza Martins"
                     required
-                  />
-                  <Input
-                    label="Registro Profissional (CRP / CRM) *"
-                    value={crpCrm}
-                    onChange={(e) => {
-                      setCrpCrm(e.target.value);
-                      setProfFeedback(null);
-                      setProfError(null);
-                    }}
-                    placeholder="Ex: CRP 06/184920"
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Input
-                    label="Especialidade / Título Profissional"
-                    value={title}
-                    onChange={(e) => {
-                      setTitle(e.target.value);
-                      setProfFeedback(null);
-                      setProfError(null);
-                    }}
-                    placeholder="Ex: Psicóloga Clínica - Especialista em TCC"
                   />
                   <div>
                     <Input
@@ -1646,6 +1678,182 @@ export default function AdminSettingsPage() {
                           >
                             {!isSavingAdminEmail && <Check className="h-3.5 w-3.5" />}
                             <span>Confirmar Novo E-mail</span>
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* ALTERAR SENHA ADMINISTRATIVA */}
+                <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#262626]">
+                  <div className="max-w-xl space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="font-semibold block text-[#404040] dark:text-[#E5E5E5] text-xs sm:text-sm">
+                        Senha Administrativa de Acesso
+                      </label>
+                      <Badge variant="outline" className="w-fit shrink-0 text-[11px] py-0.5 border-[#E5E5E5] dark:border-[#333333]">
+                        <Lock className="h-3 w-3 mr-1 text-[#737373]" />
+                        Mínimo 8 caracteres
+                      </Badge>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <Input
+                        value="••••••••••••"
+                        disabled
+                        className="bg-[#F8F8F8] dark:bg-[#121212] font-mono text-xs cursor-not-allowed flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setIsEditingAdminPassword((prev) => !prev);
+                          setAdminPasswordFeedback(null);
+                          setCurrentAdminPassword("");
+                          setNewAdminPassword("");
+                          setConfirmAdminPassword("");
+                        }}
+                        className="h-9 text-xs shrink-0 rounded-xl"
+                      >
+                        {isEditingAdminPassword ? "Cancelar" : "Alterar Senha"}
+                      </Button>
+                    </div>
+
+                    <p className="text-[11px] text-[#737373] dark:text-[#8E8E8E]">
+                      Por segurança, nunca exibimos sua senha atual. Para definir uma nova senha, confirme sua senha vigente.
+                    </p>
+
+                    {adminPasswordFeedback && (
+                      <Alert
+                        variant={adminPasswordFeedback.type === "success" ? "success" : "destructive"}
+                        className="text-xs py-2.5"
+                      >
+                        {adminPasswordFeedback.message}
+                      </Alert>
+                    )}
+
+                    {isEditingAdminPassword && (
+                      <div className="p-4 rounded-xl border border-[var(--primary)]/30 bg-[#FAFAFA] dark:bg-[#141414] space-y-3.5">
+                        <div className="text-xs font-bold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-1.5">
+                          <Lock className="h-4 w-4 text-[var(--primary)] shrink-0" />
+                          <span>Alterar Senha de Acesso</span>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="admin-current-password-input"
+                            className="text-[11px] font-semibold text-[#404040] dark:text-[#D4D4D4] block"
+                          >
+                            Senha Atual *
+                          </label>
+                          <div className="relative">
+                            <Input
+                              id="admin-current-password-input"
+                              type={showCurrentAdminPassword ? "text" : "password"}
+                              placeholder="Digite sua senha atual"
+                              value={currentAdminPassword}
+                              onChange={(e) => setCurrentAdminPassword(e.target.value)}
+                              className="h-9 text-xs pr-9"
+                              autoComplete="current-password"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowCurrentAdminPassword((p) => !p)}
+                              className="absolute right-2.5 top-2 text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+                              aria-label="Mostrar ou ocultar senha atual"
+                            >
+                              {showCurrentAdminPassword ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="admin-new-password-input"
+                              className="text-[11px] font-semibold text-[#404040] dark:text-[#D4D4D4] block"
+                            >
+                              Nova Senha *
+                            </label>
+                            <div className="relative">
+                              <Input
+                                id="admin-new-password-input"
+                                type={showNewAdminPassword ? "text" : "password"}
+                                placeholder="Mínimo 8 caracteres"
+                                value={newAdminPassword}
+                                onChange={(e) => setNewAdminPassword(e.target.value)}
+                                className="h-9 text-xs pr-9"
+                                autoComplete="new-password"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowNewAdminPassword((p) => !p)}
+                                className="absolute right-2.5 top-2 text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+                                aria-label="Mostrar ou ocultar nova senha"
+                              >
+                                {showNewAdminPassword ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="admin-confirm-new-password-input"
+                              className="text-[11px] font-semibold text-[#404040] dark:text-[#D4D4D4] block"
+                            >
+                              Confirmar Nova Senha *
+                            </label>
+                            <div className="relative">
+                              <Input
+                                id="admin-confirm-new-password-input"
+                                type={showConfirmAdminPassword ? "text" : "password"}
+                                placeholder="Repita a nova senha"
+                                value={confirmAdminPassword}
+                                onChange={(e) => setConfirmAdminPassword(e.target.value)}
+                                className="h-9 text-xs pr-9"
+                                autoComplete="new-password"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowConfirmAdminPassword((p) => !p)}
+                                className="absolute right-2.5 top-2 text-[#737373] hover:text-[#171717] dark:hover:text-[#F5F5F5] cursor-pointer"
+                                aria-label="Mostrar ou ocultar confirmação da nova senha"
+                              >
+                                {showConfirmAdminPassword ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                          <span className="text-[11px] text-[#737373] dark:text-[#8E8E8E]">
+                            A alteração passa a valer imediatamente no próximo login.
+                          </span>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            onClick={handleChangeAdminPassword}
+                            isLoading={isSavingAdminPassword}
+                            disabled={isSavingAdminPassword}
+                            className="h-9 text-xs gap-1.5 shrink-0"
+                          >
+                            {!isSavingAdminPassword && <Check className="h-3.5 w-3.5" />}
+                            <span>Confirmar Nova Senha</span>
                           </Button>
                         </div>
                       </div>

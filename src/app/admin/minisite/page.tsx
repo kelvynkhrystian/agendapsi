@@ -252,9 +252,9 @@ export default function AdminMiniSitePage() {
         setBaselines({
           "sec-1": {
             clinicName: nextClinicName,
-            tagline: nextTagline,
             professionalDisplayName: nextProfDisplayName,
-            heroTitle: nextHeroTitle,
+            professionalTitle: nextProfTitle,
+            crpCrm: nextCrpCrm,
             heroSubtitle: nextHeroSubtitle,
             benefits: nextBenefits.map((item: any) => ({ ...item })),
           },
@@ -456,9 +456,9 @@ export default function AdminMiniSitePage() {
         if (!b) return false;
         return (
           b.clinicName !== clinicName ||
-          b.tagline !== tagline ||
           b.professionalDisplayName !== professionalDisplayName ||
-          b.heroTitle !== heroTitle ||
+          b.professionalTitle !== professionalTitle ||
+          b.crpCrm !== crpCrm ||
           b.heroSubtitle !== heroSubtitle ||
           JSON.stringify(b.benefits) !== JSON.stringify(benefits) ||
           siteMedia.isHeroMediaDirty
@@ -537,9 +537,9 @@ export default function AdminMiniSitePage() {
       case "sec-1": {
         const b = baselines["sec-1"];
         setClinicName(b.clinicName);
-        setTagline(b.tagline);
         setProfessionalDisplayName(b.professionalDisplayName || "");
-        setHeroTitle(b.heroTitle);
+        setProfessionalTitle(b.professionalTitle || "");
+        setCrpCrm(b.crpCrm || "");
         setHeroSubtitle(b.heroSubtitle);
         setBenefits(b.benefits.map((item: any) => ({ ...item })));
         break;
@@ -630,9 +630,9 @@ export default function AdminMiniSitePage() {
         secName = "Início / Hero";
         payload = {
           clinicName,
-          tagline,
           displayName: professionalDisplayName,
-          heroTitle,
+          professionalTitle,
+          crpCrm,
           heroSubtitle,
           benefits,
           abandonedUrls: Array.from(abandonedIconUrlsRef.current),
@@ -767,9 +767,9 @@ export default function AdminMiniSitePage() {
           case "sec-1":
             next["sec-1"] = {
               clinicName,
-              tagline,
               professionalDisplayName: savedDisplayName || "",
-              heroTitle,
+              professionalTitle,
+              crpCrm,
               heroSubtitle,
               benefits: benefits.map((item) => ({ ...item })),
             };
@@ -901,9 +901,9 @@ export default function AdminMiniSitePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           clinicName,
-          tagline,
           displayName: professionalDisplayName,
-          heroTitle,
+          professionalTitle,
+          crpCrm,
           heroSubtitle,
           aboutText,
           address,
@@ -1113,19 +1113,32 @@ export default function AdminMiniSitePage() {
               </div>
             </div>
 
-            <Input
-              label="Slogan / Tagline do Site"
-              value={tagline}
-              onChange={(e) => setTagline(e.target.value)}
-              placeholder="Ex: Atendimento ético, acolhedor e humanizado."
-            />
-
-            <Input
-              label="Título Principal (Hero) *"
-              value={heroTitle}
-              onChange={(e) => setHeroTitle(e.target.value)}
-              required
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <Input
+                  label="Especialidade / Título Profissional *"
+                  value={professionalTitle}
+                  onChange={(e) => setProfessionalTitle(e.target.value)}
+                  placeholder="Ex: Psicólogo Clínico e Escolar"
+                  required
+                />
+                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
+                  Exibido logo abaixo do seu nome no topo (Hero) do Site.
+                </p>
+              </div>
+              <div>
+                <Input
+                  label="Registro Profissional (CRP / CRM) *"
+                  value={crpCrm}
+                  onChange={(e) => setCrpCrm(e.target.value)}
+                  placeholder="Ex: CRP 06/184920"
+                  required
+                />
+                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
+                  Exibido no selo do topo, cabeçalho de agendamento, rodapé e relatórios.
+                </p>
+              </div>
+            </div>
 
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-[#171717] dark:text-[#E5E5E5]">Subtítulo do Hero</label>

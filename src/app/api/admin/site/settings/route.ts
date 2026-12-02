@@ -217,20 +217,33 @@ export async function PUT(req: NextRequest) {
         update: {
           ...(normalizedDisplayName !== undefined ? { displayName: normalizedDisplayName } : {}),
           ...(data.professionalName !== undefined ? { fullName: data.professionalName } : {}),
-          ...(data.professionalTitle !== undefined ? { title: data.professionalTitle } : {}),
-          ...(data.crpCrm !== undefined ? { crpCrm: data.crpCrm } : {}),
+          ...(data.professionalTitle !== undefined ? { title: data.professionalTitle.trim() } : {}),
+          ...(data.crpCrm !== undefined ? { crpCrm: data.crpCrm.trim() } : {}),
           ...(data.bio !== undefined ? { bio: data.bio } : {}),
         },
         create: {
           id: "default",
           fullName: data.professionalName || "Profissional PSI",
           displayName: normalizedDisplayName ?? null,
-          title: data.professionalTitle || "Psicólogo(a)",
-          crpCrm: data.crpCrm || "",
+          title: (data.professionalTitle || "").trim() || "Psicólogo(a)",
+          crpCrm: (data.crpCrm || "").trim(),
           bio: data.bio || "",
         },
       }),
     ]);
+
+    if (data.crpCrm !== undefined) {
+      const firstAdmin = await prisma.adminAccount.findFirst({
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      if (firstAdmin) {
+        await prisma.adminAccount.update({
+          where: { id: firstAdmin.id },
+          data: { crpCrm: data.crpCrm.trim() },
+        });
+      }
+    }
 
     const cleanup = await cleanupReplacedSiteMediaAfterSave({
       db: prisma,

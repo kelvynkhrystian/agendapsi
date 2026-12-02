@@ -153,6 +153,8 @@ export async function PUT(req: NextRequest) {
       }
       const data = parsed.data;
       const hasDisplayNameField = body && Object.prototype.hasOwnProperty.call(body, "displayName");
+      const hasCrpCrmField = body && Object.prototype.hasOwnProperty.call(body, "crpCrm");
+      const hasTitleField = body && Object.prototype.hasOwnProperty.call(body, "title");
       const hasPhoneField = body && Object.prototype.hasOwnProperty.call(body, "phone");
       const normalizedAdminPhone = hasPhoneField
         ? normalizeWhatsAppNumber(data.phone) || (data.phone || "").trim()
@@ -163,8 +165,8 @@ export async function PUT(req: NextRequest) {
         update: {
           fullName: data.fullName.trim(),
           ...(hasDisplayNameField ? { displayName: (data.displayName || "").trim() || null } : {}),
-          crpCrm: (data.crpCrm || "").trim() || "CRP",
-          title: (data.title || "").trim() || "Psicólogo(a) Clínico(a)",
+          ...(hasCrpCrmField ? { crpCrm: (data.crpCrm || "").trim() || "CRP" } : {}),
+          ...(hasTitleField ? { title: (data.title || "").trim() || "Psicólogo(a) Clínico(a)" } : {}),
         },
         create: {
           id: "default",
@@ -184,7 +186,7 @@ export async function PUT(req: NextRequest) {
           where: { id: firstAdmin.id },
           data: {
             name: data.fullName.trim(),
-            ...(data.crpCrm ? { crpCrm: data.crpCrm.trim() } : {}),
+            ...(hasCrpCrmField && data.crpCrm ? { crpCrm: data.crpCrm.trim() } : {}),
             ...(hasPhoneField ? { phone: normalizedAdminPhone || "" } : {}),
           },
         });

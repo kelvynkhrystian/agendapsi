@@ -22,10 +22,12 @@ test("1. Admin Configurações: Aba Perfil isolada para conta/profissional e pos
   // Dados internos do profissional & conta (sem campos públicos do Site)
   assert.ok(content.includes("Dados do Administrador / Profissional"), "Deve conter bloco Dados do Administrador / Profissional");
   assert.ok(content.includes("Nome Completo do Profissional"), "Deve conter campo Nome Completo");
-  assert.ok(content.includes("Registro Profissional (CRP / CRM)"), "Deve conter campo Registro Profissional");
-  assert.ok(content.includes("Especialidade / Título Profissional"), "Deve conter campo Especialidade");
+  assert.ok(!content.includes('label="Registro Profissional (CRP / CRM) *"'), "Registro Profissional (CRP/CRM) deve ficar em Admin → Site");
+  assert.ok(!content.includes('label="Especialidade / Título Profissional"'), "Especialidade deve ficar em Admin → Site");
   assert.ok(content.includes("WhatsApp / Telefone de Suporte Interno"), "Deve conter campo de suporte interno da conta");
   assert.ok(content.includes("E-mail Administrativo de Acesso"), "Deve conter exibição do e-mail administrativo");
+  assert.ok(content.includes("Senha Administrativa de Acesso"), "Deve conter seção para alterar senha administrativa");
+  assert.ok(content.includes("Alterar Senha"), "Deve conter botão Alterar Senha");
   assert.ok(content.includes("Autenticação Segura"), "E-mail administrativo deve possuir aviso de autenticação segura");
   assert.ok(content.includes("Versão da Aplicação"), "Deve conter campo Versão da Aplicação");
   assert.ok(content.includes("Metadado do Projeto"), "Versão deve indicar que é metadado do projeto");
@@ -88,7 +90,8 @@ test("4. Site Admin: Isolamento completo de identidade pública, contatos públi
   // Campos públicos do Site editáveis diretamente no módulo Site
   assert.ok(content.includes('label="Nome do Consultório / Site *"'), "Deve permitir editar Nome do Consultório / Site");
   assert.ok(content.includes('label="Nome Público de Exibição no Site"'), "Deve permitir editar Nome Público de Exibição no Site");
-  assert.ok(content.includes('label="Slogan / Tagline do Site"'), "Deve permitir editar Slogan / Tagline do Site");
+  assert.ok(content.includes('label="Especialidade / Título Profissional *"'), "Deve permitir editar Especialidade / Título Profissional no Site");
+  assert.ok(content.includes('label="Registro Profissional (CRP / CRM) *"'), "Deve permitir editar Registro Profissional (CRP / CRM) no Site");
   assert.ok(content.includes('label="WhatsApp Público do Site (com DDD)"'), "Deve permitir editar WhatsApp público do Site");
   assert.ok(content.includes('label="Telefone Comercial"'), "Deve permitir editar Telefone Comercial do Site");
   assert.ok(content.includes('label="E-mail Público do Site"'), "Deve permitir editar E-mail público do Site separado do login");
