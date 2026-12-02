@@ -4,6 +4,7 @@ import React, { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BookingHeader } from "@/components/booking/booking-header";
+import { SiteFooter } from "@/components/minisite/site-footer";
 import { PatientRegisterForm } from "@/components/auth/patient-register-form";
 import { UserCheck } from "pulsoicon-react";
 
@@ -35,6 +36,7 @@ function RegisterContent() {
   const [site, setSite] = useState<SiteSettingsData | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [sectionsConfig, setSectionsConfig] = useState<any>(null);
+  const [publishedLegalPageIds, setPublishedLegalPageIds] = useState<string[] | null>(null);
 
   // LGPD: Opt-in explícito para lembretes de agendamentos e notificações por SMS (inicia false)
   const [smsOptIn, setSmsOptIn] = useState(false);
@@ -51,6 +53,9 @@ function RegisterContent() {
         const siteData = data.site || data;
         setSite(siteData);
         if (data.profile) setProfile(data.profile);
+        if (Array.isArray(data.publishedLegalPageIds)) {
+          setPublishedLegalPageIds(data.publishedLegalPageIds);
+        }
         if (data.sectionsConfig) {
           try {
             setSectionsConfig(
@@ -133,12 +138,14 @@ function RegisterContent() {
         </div>
       </main>
 
-      {/* 3. Rodapé Oficial */}
-      <footer className="py-6 px-4 text-center border-t border-slate-200/60 bg-white/40">
-        <p className="text-xs text-slate-400">
-          &copy; {new Date().getFullYear()} {brandName}. Todos os direitos reservados.
-        </p>
-      </footer>
+      {/* 3. Rodapé Oficial do MiniSite */}
+      <SiteFooter
+        clinicName={site?.clinicName || brandName}
+        professionalName={profile?.displayName || profile?.fullName}
+        crpCrm={profile?.crpCrm}
+        rodapeConfig={sectionsConfig?.rodape}
+        publishedLegalPageIds={publishedLegalPageIds}
+      />
     </div>
   );
 }

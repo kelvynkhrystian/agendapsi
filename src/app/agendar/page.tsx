@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { BookingHeader } from "@/components/booking/booking-header";
 import { BookingStepper } from "@/components/booking/booking-stepper";
+import { SiteFooter } from "@/components/minisite/site-footer";
 import { PatientRegisterForm } from "@/components/auth/patient-register-form";
 import {
   BookingDateTimePicker,
@@ -212,6 +213,7 @@ function BookingPageContent() {
   const [site, setSite] = useState<SiteSettingsData | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [sectionsConfig, setSectionsConfig] = useState<any>(null);
+  const [publishedLegalPageIds, setPublishedLegalPageIds] = useState<string[] | null>(null);
 
   // Estados de seleção do agendamento
   const [services, setServices] = useState<Service[]>([]);
@@ -267,6 +269,9 @@ function BookingPageContent() {
         if (data.site) setSite(data.site);
         if (data.profile) setProfile(data.profile);
         if (data.sectionsConfig) setSectionsConfig(data.sectionsConfig);
+        if (Array.isArray(data.publishedLegalPageIds)) {
+          setPublishedLegalPageIds(data.publishedLegalPageIds);
+        }
         if (Array.isArray(data.services) && data.services.length > 0) {
           setServices(data.services);
         }
@@ -1912,10 +1917,15 @@ function BookingPageContent() {
         </div>
       )}
 
-      {/* 4. Rodapé Limpo e Minimalista (espaço extra no mobile para não colidir com barra sticky) */}
-      <footer className="border-t border-slate-200/80 pt-6 pb-24 sm:py-6 px-4 text-center text-xs text-slate-600 relative z-10 bg-white/60 backdrop-blur-xs">
-        &copy; {new Date().getFullYear()} {site?.clinicName || "PSI"} — Todos os direitos reservados.
-      </footer>
+      {/* 4. Rodapé Oficial do MiniSite (espaço extra no mobile para não colidir com barra sticky) */}
+      <SiteFooter
+        clinicName={site?.clinicName}
+        professionalName={profile?.displayName || profile?.fullName}
+        crpCrm={profile?.crpCrm}
+        rodapeConfig={sectionsConfig?.rodape}
+        publishedLegalPageIds={publishedLegalPageIds}
+        extraMobileBottomPadding
+      />
     </div>
   );
 }
