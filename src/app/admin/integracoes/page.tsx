@@ -222,6 +222,7 @@ export default function AdminIntegrationsPage() {
   const [isSavingEmail, setIsSavingEmail] = useState(false);
   const [isVerifyingEmail, setIsVerifyingEmail] = useState(false);
   const [isTestingEmail, setIsTestingEmail] = useState(false);
+  const [emailRouterRefreshKey, setEmailRouterRefreshKey] = useState(0);
   const [emailFeedback, setEmailFeedback] = useState<FeedbackState | null>(null);
   const [emailPreviewUrl, setEmailPreviewUrl] = useState<string | null>(null);
   const [selectedSmtpPreset, setSelectedSmtpPreset] = useState<"GMAIL" | "HOSTINGER" | "BREVO" | null>(null);
@@ -463,6 +464,59 @@ export default function AdminIntegrationsPage() {
   };
 
   // ==================== AÇÕES: E-MAIL ====================
+  const handleToggleGlobalEmail = async (nextEnabled: boolean) => {
+    setEmailEnabled(nextEnabled);
+    setEmailFeedback(null);
+    setIsSavingEmail(true);
+    try {
+      const res = await fetch("/api/admin/integrations/email", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: nextEnabled,
+          mode: emailMode,
+          host: smtpHost,
+          port: smtpPort ? Number(smtpPort) : undefined,
+          encryption: smtpEncryption,
+          user: smtpUser,
+          clearPassword: false,
+          senderName,
+          senderEmail,
+          replyTo,
+          recoveryStrategy,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEmailEnabled(!nextEnabled);
+        setEmailFeedback({
+          type: "error",
+          text: data.error || "Não foi possível atualizar o status do canal de e-mail.",
+        });
+        return;
+      }
+      if (data.integration) {
+        const nextEmail = data.integration as EmailIntegrationSnapshot;
+        setSnapshot((prev) => (prev ? { ...prev, email: nextEmail } : prev));
+        syncEmailForm(nextEmail);
+      }
+      setEmailFeedback({
+        type: "success",
+        text: nextEnabled
+          ? "Canal de e-mail ativado com sucesso."
+          : "Canal de e-mail pausado.",
+      });
+    } catch {
+      setEmailEnabled(!nextEnabled);
+      setEmailFeedback({
+        type: "error",
+        text: "Erro de comunicação ao atualizar o canal de e-mail.",
+      });
+    } finally {
+      setIsSavingEmail(false);
+    }
+  };
+
   const handleSaveEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSavingEmail(true);
@@ -549,6 +603,7 @@ export default function AdminIntegrationsPage() {
           text: data.message || "Conexão SMTP validada com sucesso.",
         });
       }
+      setEmailRouterRefreshKey((k) => k + 1);
     } catch {
       setEmailFeedback({
         type: "error",
@@ -602,6 +657,7 @@ export default function AdminIntegrationsPage() {
           text: data.message || "E-mail de teste enviado com sucesso!",
         });
       }
+      setEmailRouterRefreshKey((k) => k + 1);
     } catch {
       setEmailFeedback({
         type: "error",
@@ -1196,22 +1252,54 @@ export default function AdminIntegrationsPage() {
         <div ref={tabContentRef}>
           {/* ==================== ABA 1 — E-MAIL ==================== */}
           <TabsContent value="email">
-            <div className="space-y-6">
-              <EmailProvidersTab />
+            <div className="space-y-5">
+              <EmailProvidersTab
+                refreshSignal={emailRouterRefreshKey}
+                emailEnabled={emailEnabled}
+                onToggleEmailEnabled={handleToggleGlobalEmail}
+                emailTestAddress={emailTestAddress}
+                onChangeEmailTestAddress={setEmailTestAddress}
+                onVerifyEmail={handleVerifyEmail}
+                onSendTestEmail={handleSendTestEmail}
+                isVerifyingEmail={isVerifyingEmail}
+                isTestingEmail={isTestingEmail}
+                isSavingEmail={isSavingEmail}
+                emailDirty={emailDirty}
+                emailFeedback={emailFeedback}
+                emailPreviewUrl={emailPreviewUrl}
+              />
 
-              <Card>
-              <CardHeader className="border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
+              <details className="group rounded-2xl border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#141414] overflow-hidden">
+                <summary className="list-none cursor-pointer px-5 py-4 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] dark:hover:bg-[#191919] transition-colors select-none">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="h-9 w-9 rounded-xl bg-[#F5F5F5] dark:bg-[#222222] text-[#737373] dark:text-[#A3A3A3] flex items-center justify-center shrink-0">
+                      <Mail className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                        Configurações Avançadas, Recuperação de Senha e Fallback Padrão Kagenda
+                      </p>
+                      <p className="text-xs text-[#737373] dark:text-[#888888] truncate">
+                        Usado automaticamente apenas quando nenhum provedor da lista acima estiver ativo
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-[var(--primary)] shrink-0 group-open:hidden">
+                    Expandir
+                  </span>
+                  <span className="text-xs font-semibold text-[#737373] shrink-0 hidden group-open:inline">
+                    Recolher
+                  </span>
+                </summary>
+
+                <Card className="border-0 border-t border-[#E5E5E5] dark:border-[#2C2C2C] rounded-none shadow-none">
+              <CardHeader className="border-b border-[#E5E5E5] dark:border-[#2C2C2C] py-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
-                      <Mail className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <CardTitle>E-mail</CardTitle>
-                      <CardDescription>
-                        Envio transacional, confirmações de consulta e recuperação de senha
-                      </CardDescription>
-                    </div>
+                  <div>
+                    <CardTitle className="text-sm">Fallback Padrão &amp; Recuperação de Senha</CardTitle>
+                    <CardDescription className="text-xs">
+                      Personalize o remetente padrão ou a estratégia quando o canal estiver pausado
+                    </CardDescription>
                   </div>
 
                   <IntegrationToggle
@@ -1746,63 +1834,24 @@ export default function AdminIntegrationsPage() {
               </p>
             )}
 
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={isSavingEmail}
-                  className="gap-2 w-full sm:w-auto"
-                >
-                  <Save className="h-4 w-4 shrink-0" />
-                  <span>Salvar Alterações</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleVerifyEmail}
-                  disabled={isVerifyingEmail || isSavingEmail || !emailEnabled || emailDirty}
-                  className="gap-2 w-full sm:w-auto"
-                >
-                  {isVerifyingEmail ? (
-                    <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                  ) : (
-                    <Wifi className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{isVerifyingEmail ? "Verificando..." : "Verificar Conexão"}</span>
-                </Button>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-end gap-2.5 w-full lg:w-auto lg:min-w-[380px]">
-                <div className="flex-1 min-w-0">
-                  <Input
-                    label="E-mail de Teste"
-                    type="email"
-                    placeholder="destinatario@exemplo.com"
-                    value={emailTestAddress}
-                    onChange={(e) => setEmailTestAddress(e.target.value)}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSendTestEmail}
-                  disabled={isTestingEmail || isSavingEmail || !emailEnabled || emailDirty}
-                  className="gap-2 w-full sm:w-auto shrink-0"
-                >
-                  {isTestingEmail ? (
-                    <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                  ) : (
-                    <Send className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{isTestingEmail ? "Enviando..." : "Enviar E-mail de Teste"}</span>
-                </Button>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
+              <p className="text-xs text-[#737373] dark:text-[#888888]">
+                Use os botões <strong>Verificar Conexão</strong> e <strong>Enviar E-mail de Teste</strong> no topo da página para testar qualquer alteração salva.
+              </p>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={isSavingEmail}
+                className="gap-2 w-full sm:w-auto"
+              >
+                <Save className="h-4 w-4 shrink-0" />
+                <span>Salvar Alterações</span>
+              </Button>
             </div>
           </form>
         </CardContent>
       </Card>
+              </details>
             </div>
           </TabsContent>
 

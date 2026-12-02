@@ -315,10 +315,62 @@ export function buildEmailRouterSummary(
   };
 }
 
+async function ensureEmailProviderTableExists(): Promise<void> {
+  try {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`EmailProviderConfig\` (
+        \`id\` VARCHAR(191) NOT NULL,
+        \`slotNumber\` INTEGER NOT NULL,
+        \`providerKey\` VARCHAR(255) NOT NULL,
+        \`name\` TEXT NOT NULL,
+        \`isEnabled\` BOOLEAN NOT NULL DEFAULT false,
+        \`enforceDailyLimit\` BOOLEAN NOT NULL DEFAULT true,
+        \`dailyLimit\` INTEGER NOT NULL DEFAULT 100,
+        \`sentTodayCount\` INTEGER NOT NULL DEFAULT 0,
+        \`sentTodayDate\` VARCHAR(255) NULL,
+        \`priority\` INTEGER NOT NULL DEFAULT 10,
+        \`smtpHost\` TEXT NULL,
+        \`smtpPort\` INTEGER NULL,
+        \`smtpEncryption\` VARCHAR(255) NOT NULL DEFAULT 'TLS',
+        \`smtpUser\` TEXT NULL,
+        \`smtpPassEncrypted\` TEXT NULL,
+        \`senderEmail\` TEXT NULL,
+        \`senderName\` TEXT NULL,
+        \`replyTo\` TEXT NULL,
+        \`healthStatus\` VARCHAR(255) NOT NULL DEFAULT 'NOT_CONFIGURED',
+        \`healthMessage\` TEXT NULL,
+        \`lastCheckedAt\` DATETIME(3) NULL,
+        \`lastTestedAt\` DATETIME(3) NULL,
+        \`lastSentAt\` DATETIME(3) NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL,
+        UNIQUE INDEX \`EmailProviderConfig_slotNumber_key\`(\`slotNumber\`),
+        UNIQUE INDEX \`EmailProviderConfig_providerKey_key\`(\`providerKey\`),
+        PRIMARY KEY (\`id\`)
+      ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    `);
+  } catch {
+    // Se falhar (ex: permissão restrita em produção), a migration oficial do Prisma já cria a tabela
+  }
+}
+
 export async function initializeDefaultEmailProviders(): Promise<void> {
-  const existing = await prisma.emailProviderConfig.findMany({
-    select: { providerKey: true, slotNumber: true },
-  });
+  let existing: Array<{ providerKey: string; slotNumber: number }> = [];
+  try {
+    existing = await prisma.emailProviderConfig.findMany({
+      select: { providerKey: true, slotNumber: true },
+    });
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code === "P2021" || String(err).includes("doesn't exist")) {
+      await ensureEmailProviderTableExists();
+      existing = await prisma.emailProviderConfig.findMany({
+        select: { providerKey: true, slotNumber: true },
+      });
+    } else {
+      throw err;
+    }
+  }
   const existingKeys = new Set(existing.map((e) => e.providerKey));
 
   for (const key of EMAIL_PROVIDER_ORDER) {
@@ -860,4 +912,51 @@ export async function sendEmailViaProviderRouter(
       sanitizedErrorMessage: "Nenhum provedor de e-mail ativo conseguiu completar o envio.",
     }
   );
+}
+
+/**
+ * Verifica a conexão do primeiro provedor ativo/configurado do roteador multi-provedor.
+ * Retorna `null` se nenhum provedor do pool estiver ativo/configurado (delegando ao fallback padrão).
+ */
+export async function verifyActiveEmailRouterConnection(): Promise<{
+  ok: boolean;
+  healthStatus: IntegrationHealthStatus;
+  message: string;
+  errorCode?: string;
+  latencyMs: number;
+  providerName?: string;
+} | null> {
+  const startedAt = Date.now();
+  let records: EmailProviderRecordLike[] = [];
+  try {
+    records = await prisma.emailProviderConfig.findMany({
+      orderBy: [{ priority: "asc" }, { slotNumber: "asc" }],
+    });
+  } catch {
+    return null;
+  }
+
+  if (records.length === 0) return null;
+
+  const todayKey = getSaoPauloDateKey();
+  const { activeConfigured, eligible } = selectOrderedRoutingCandidates(records, todayKey);
+  if (activeConfigured.length === 0) return null;
+
+  const target = eligible[0] || activeConfigured[0];
+  const key = (EMAIL_PROVIDER_ORDER.includes(target.providerKey as EmailProviderKey)
+    ? target.providerKey
+    : "CUSTOM_SMTP") as EmailProviderKey;
+  const meta = EMAIL_PROVIDERS_META[key];
+
+  const verified = await verifyOrTestEmailProvider(key);
+  return {
+    ok: verified.ok,
+    healthStatus: verified.healthStatus,
+    message: verified.ok
+      ? `${verified.message} (${eligible.length} de ${activeConfigured.length} provedor(es) ativo(s) disponível(is) hoje)`
+      : `[${meta.name}] ${verified.message}`,
+    errorCode: verified.errorCode,
+    latencyMs: Date.now() - startedAt,
+    providerName: meta.name,
+  };
 }

@@ -210,6 +210,9 @@ test("Roteador Multi-Provedor Gratuito de E-mails (Google, Brevo, Mailjet, Resen
       "utf8"
     );
     assert.match(tabSrc, /Roteamento entre Múltiplos Provedores Gratuitos/);
+    assert.match(tabSrc, /Adicionar Provedor/);
+    assert.match(tabSrc, /Verificar Conexão/);
+    assert.match(tabSrc, /Enviar E-mail de Teste/);
     assert.match(tabSrc, /enforceDailyLimit/);
     assert.match(tabSrc, /\/admin\/integracoes\/email\/\$\{provider\.slug\}/);
 
@@ -217,7 +220,7 @@ test("Roteador Multi-Provedor Gratuito de E-mails (Google, Brevo, Mailjet, Resen
       path.join(process.cwd(), "src/app/admin/integracoes/page.tsx"),
       "utf8"
     );
-    assert.match(integracoesPage, /<EmailProvidersTab \/>/);
+    assert.match(integracoesPage, /<EmailProvidersTab\b/);
 
     const providerPage = fs.readFileSync(
       path.join(process.cwd(), "src/app/admin/integracoes/email/[provider]/page.tsx"),

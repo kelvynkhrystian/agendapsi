@@ -342,6 +342,19 @@ export async function verifyEmailConnection(sys?: EmailSettingsInput | null): Pr
     };
   }
 
+  // Se houver provedor ativo e configurado no roteador multi-provedor, verifica o provedor prioritário real
+  try {
+    const routerMod = await import("@/lib/email/registry").catch(() => null);
+    if (routerMod?.verifyActiveEmailRouterConnection) {
+      const routedVerify = await routerMod.verifyActiveEmailRouterConnection();
+      if (routedVerify) {
+        return routedVerify;
+      }
+    }
+  } catch {
+    // Fallback limpo para verificação padrão
+  }
+
   if (cap.mode === "DEFAULT") {
     const isCustomEnv = Boolean(process.env.PSI_DEFAULT_SMTP_HOST || process.env.SMTP_HOST);
     if (isCustomEnv) {

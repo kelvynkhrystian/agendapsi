@@ -124,11 +124,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const providerLabel = (res as { providerName?: string }).providerName;
     return NextResponse.json({
       ok: true,
       success: true,
+      provider: res.provider,
+      providerName: providerLabel || null,
       message: res.isSandboxRelay
-        ? `E-mail de teste capturado na caixa temporária de demonstração (Ethereal) para ${masked}. Para entregas reais na caixa de entrada do Gmail/Hotmail, conecte seu Gmail gratuito (500/dia) ou SMTP da Hostinger em SMTP Personalizado.`
+        ? `E-mail de teste capturado na caixa temporária de demonstração (Ethereal) para ${masked}. Para entregas reais na caixa de entrada do Gmail/Hotmail, ative e configure Google / Gmail (500/dia) ou outro provedor gratuito acima.`
+        : providerLabel
+        ? `E-mail de teste enviado com sucesso via ${providerLabel} para ${masked}.`
         : `E-mail de teste enviado e aceito pelo servidor para ${masked}.`,
       healthStatus: res.healthStatus,
       healthMeta,
