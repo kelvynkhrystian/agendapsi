@@ -799,20 +799,20 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
     assert.equal(restoredFileRow.shares.length, 1);
     assert.equal(restoredFileRow.shares[0].patientId, adultPatient.id);
 
-    // Confere sanitização de segredos após restauração
+    // Confere preservação integral de credenciais de integrações após restauração
     const restoredSys = await prisma.systemSettings.findUnique({ where: { id: "default" } });
     assert.equal(restoredSys.defaultBufferMinutes, 15);
     assert.equal(restoredSys.smtpHost, "smtp.original.local");
-    assert.equal(restoredSys.smtpPass, null);
-    assert.equal(restoredSys.smtpEnabled, false, "smtpEnabled deve ficar false sem smtpPass");
-    assert.equal(restoredSys.whatsappApiToken, null);
-    assert.equal(restoredSys.whatsappEnabled, false, "whatsappEnabled deve ficar false sem token");
-    assert.equal(restoredSys.googleMeetClientSecret, null);
-    assert.equal(restoredSys.googleMeetStatus, null);
+    assert.equal(restoredSys.smtpPass, "SEGREDO_SMTP_ORIGINAL");
+    assert.equal(restoredSys.smtpEnabled, true, "smtpEnabled deve permanecer true com smtpPass restaurado");
+    assert.equal(restoredSys.whatsappApiToken, "SEGREDO_WHATSAPP_ORIGINAL");
+    assert.equal(restoredSys.whatsappEnabled, true, "whatsappEnabled deve permanecer true com token restaurado");
+    assert.equal(restoredSys.googleMeetClientSecret, "SEGREDO_GOOGLE_OAUTH");
+    assert.equal(restoredSys.googleMeetStatus, "CONNECTED");
 
     const restoredGw = await prisma.gatewayConfiguration.findFirst({ where: { slotNumber: 1 } });
-    assert.equal(restoredGw.configDataEncrypted, null);
-    assert.equal(restoredGw.isEnabled, false);
+    assert.equal(restoredGw.configDataEncrypted, "SEGREDO_GATEWAY_CRYPTO");
+    assert.equal(restoredGw.isEnabled, true);
 
     // Confere arquivos físicos restaurados em TODAS as 3 raízes e limpeza de arquivos pós-desastre
     const restoredPdfHash = crypto

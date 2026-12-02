@@ -212,4 +212,23 @@ test("Backup Automático (Diário/Semanal/Mensal), Retenção Máxima e Melhoria
       await fsp.rm(compileDir, { recursive: true, force: true }).catch(() => {});
     }
   });
+
+  await t.test("5. Backup completo preserva credenciais de integrações e inclui módulo de Formulários", () => {
+    const backupCode = fs.readFileSync(
+      path.resolve(process.cwd(), "src/lib/backup.ts"),
+      "utf-8"
+    );
+    const uiCode = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/admin/arquivos/page.tsx"),
+      "utf-8"
+    );
+
+    assert.ok(uiCode.includes("Segurança, Integridade e Backup Completo de Integrações"));
+    assert.ok(backupCode.includes('"formTemplates"'));
+    assert.ok(backupCode.includes('"formQuestions"'));
+    assert.ok(backupCode.includes('"patientFormAssignments"'));
+    assert.ok(backupCode.includes('"supportMonitoringConfigs"'));
+    assert.doesNotMatch(backupCode, /configDataEncrypted:\s*null/);
+    assert.doesNotMatch(backupCode, /smtpPass:\s*null/);
+  });
 });

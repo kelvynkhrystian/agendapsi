@@ -1483,10 +1483,10 @@ export default function AdminStoragePage() {
           <ShieldCheck className="h-4 w-4 text-[var(--primary)] shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-              Segurança, Integridade e Higienização de Credenciais
+              Segurança, Integridade e Backup Completo de Integrações
             </p>
             <p className="leading-relaxed">
-              Os pacotes <code className="font-mono">.zip</code> ficam isolados fora do acesso público da web, validados por assinatura SHA-256 sem execução de scripts externos. Senhas SMTP, tokens do WhatsApp, segredos OAuth do Google Meet, credenciais criptografadas de gateways e variáveis de ambiente (<code className="font-mono">.env</code>) não são exportados nos arquivos portáteis.
+              Os pacotes <code className="font-mono">.zip</code> ficam isolados fora do acesso público da web, validados por assinatura SHA-256 sem execução de scripts externos. O backup inclui pacientes, prontuários, documentos, formulários, mídias/vídeos/logos do site e todas as configurações e credenciais de integrações (e-mail SMTP, gateways de pagamento, Google Meet e WhatsApp) para restauração integral sem reconfiguração. Apenas as variáveis de ambiente do servidor (<code className="font-mono">.env</code>) permanecem fora do arquivo — guarde os backups baixados em local seguro.
             </p>
           </div>
         </CardContent>

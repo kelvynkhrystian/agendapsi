@@ -24,20 +24,7 @@ export const MAX_EXTRACTED_ARCHIVE_BYTES = 1024 * 1024 * 1024; // 1 GB
 export const MAX_SINGLE_ENTRY_BYTES = 200 * 1024 * 1024; // 200 MB
 export const MAX_ARCHIVE_ENTRIES = 25000;
 
-export const REDACTED_SECRET_FIELDS = [
-  "GatewayConfiguration.configDataEncrypted",
-  "GatewayConfiguration.webhookSecretEncrypted",
-  "SystemSettings.smtpPass",
-  "SystemSettings.textbeeApiKey",
-  "SystemSettings.whatsappApiToken",
-  "SystemSettings.whatsappMetaAccessToken",
-  "SystemSettings.whatsappMetaAppSecret",
-  "SystemSettings.openWaApiKey",
-  "SystemSettings.googleMeetClientSecret",
-  "SystemSettings.googleMeetRefreshToken",
-  "SystemSettings.googleMeetAccessToken",
-  "SystemSettings.peerJsTurnSecret",
-] as const;
+export const REDACTED_SECRET_FIELDS = [] as const;
 
 export const EXCLUDED_BACKUP_SYSTEM_DIRECTORIES = [
   "storage/backups",
@@ -65,6 +52,9 @@ export const PERSISTENT_BACKUP_TABLES = [
   "gatewayConfigurations",
   "anamnesisTemplates",
   "anamnesisSubmissions",
+  "formTemplates",
+  "formQuestions",
+  "patientFormAssignments",
   "clinicalRecords",
   "clinicalRecordRevisions",
   "storedFiles",
@@ -78,6 +68,7 @@ export const PERSISTENT_BACKUP_TABLES = [
   "professionalProfiles",
   "legalPages",
   "systemSettings",
+  "supportMonitoringConfigs",
   "auditLogs",
 ] as const;
 
@@ -925,6 +916,15 @@ export async function createFullBackupArchive({
         const anamnesisSubmissions = await stepTable("respostas de anamnese", () =>
           tx.anamnesisSubmission.findMany({ orderBy: { createdAt: "asc" } })
         );
+        const formTemplates = await stepTable("modelos de formulários", () =>
+          tx.formTemplate.findMany({ orderBy: { createdAt: "asc" } })
+        );
+        const formQuestions = await stepTable("perguntas de formulários", () =>
+          tx.formQuestion.findMany({ orderBy: { orderIndex: "asc" } })
+        );
+        const patientFormAssignments = await stepTable("formulários enviados a pacientes", () =>
+          tx.patientFormAssignment.findMany({ orderBy: { createdAt: "asc" } })
+        );
         const clinicalRecords = await stepTable("prontuários clínicos", () =>
           tx.clinicalRecord.findMany({ orderBy: { sessionDate: "asc" } })
         );
@@ -962,6 +962,9 @@ export async function createFullBackupArchive({
         const systemSettingsRaw = await stepTable("configurações do sistema", () =>
           tx.systemSettings.findMany()
         );
+        const supportMonitoringConfigs = await stepTable("configurações de suporte técnico", () =>
+          tx.supportMonitoringConfig.findMany()
+        );
         const auditLogs = await stepTable("trilhas de auditoria", () =>
           tx.auditLog.findMany({ orderBy: { createdAt: "asc" } })
         );
@@ -971,25 +974,10 @@ export async function createFullBackupArchive({
           return rest;
         });
 
-        const gatewayConfigurations = gatewayConfigurationsRaw.map((g) => ({
-          ...g,
-          configDataEncrypted: null,
-          webhookSecretEncrypted: null,
-        }));
-
-        const systemSettings = systemSettingsRaw.map((s) => ({
-          ...s,
-          smtpPass: null,
-          textbeeApiKey: null,
-          whatsappApiToken: null,
-          whatsappMetaAccessToken: null,
-          whatsappMetaAppSecret: null,
-          openWaApiKey: null,
-          googleMeetClientSecret: null,
-          googleMeetRefreshToken: null,
-          googleMeetAccessToken: null,
-          peerJsTurnSecret: null,
-        }));
+        // Preserva integralmente credenciais e configurações de integrações (gateways, e-mail SMTP, vídeo, WhatsApp)
+        // para que a restauração devolva o consultório 100% operacional sem reconfiguração manual.
+        const gatewayConfigurations = gatewayConfigurationsRaw.map((g) => ({ ...g }));
+        const systemSettings = systemSettingsRaw.map((s) => ({ ...s }));
 
         return {
           adminAccounts,
@@ -1009,6 +997,9 @@ export async function createFullBackupArchive({
           gatewayConfigurations,
           anamnesisTemplates,
           anamnesisSubmissions,
+          formTemplates,
+          formQuestions,
+          patientFormAssignments,
           clinicalRecords,
           clinicalRecordRevisions,
           storedFiles,
@@ -1022,6 +1013,7 @@ export async function createFullBackupArchive({
           professionalProfiles,
           legalPages,
           systemSettings,
+          supportMonitoringConfigs,
           auditLogs,
         } satisfies Record<PersistentTableKey, unknown[]>;
       },
@@ -2213,7 +2205,7 @@ const CORE_REQUIRED_TABLES: ReadonlyArray<PersistentTableKey> = [
 ];
 
 const TABLE_DATE_FIELDS: Record<PersistentTableKey, readonly string[]> = {
-  adminAccounts: ["lockedUntil", "createdAt", "updatedAt"],
+  adminAccounts: ["lockedUntil", "twoFactorEnabledAt", "createdAt", "updatedAt"],
   patients: ["birthDate", "createdAt", "updatedAt"],
   guardians: ["createdAt", "updatedAt"],
   patientProfileChangeRequests: ["reviewedAt", "createdAt"],
@@ -2236,6 +2228,9 @@ const TABLE_DATE_FIELDS: Record<PersistentTableKey, readonly string[]> = {
   ],
   anamnesisTemplates: ["createdAt", "updatedAt"],
   anamnesisSubmissions: ["reviewedAt", "createdAt", "updatedAt"],
+  formTemplates: ["createdAt", "updatedAt"],
+  formQuestions: ["createdAt", "updatedAt"],
+  patientFormAssignments: ["expiresAt", "submittedAt", "createdAt", "updatedAt"],
   clinicalRecords: ["sessionDate", "createdAt", "updatedAt"],
   clinicalRecordRevisions: ["revisedAt"],
   storedFiles: ["createdAt"],
@@ -2262,6 +2257,7 @@ const TABLE_DATE_FIELDS: Record<PersistentTableKey, readonly string[]> = {
     "autoBackupLastRunAt",
     "updatedAt",
   ],
+  supportMonitoringConfigs: ["createdAt", "updatedAt"],
   auditLogs: ["createdAt"],
 };
 
@@ -3078,6 +3074,9 @@ async function applyValidatedDatabaseSnapshot(
       await tx.appointmentPackage.deleteMany();
       await tx.anamnesisSubmission.deleteMany();
       await tx.anamnesisTemplate.deleteMany();
+      await tx.patientFormAssignment.deleteMany();
+      await tx.formQuestion.deleteMany();
+      await tx.formTemplate.deleteMany();
       await tx.patientProfileChangeRequest.deleteMany();
       await tx.consentAcceptance.deleteMany();
       await tx.guardian.deleteMany();
@@ -3094,6 +3093,7 @@ async function applyValidatedDatabaseSnapshot(
       await tx.professionalProfile.deleteMany();
       await tx.legalPage.deleteMany();
       await tx.systemSettings.deleteMany();
+      await tx.supportMonitoringConfig.deleteMany();
       await tx.auditLog.deleteMany();
       await tx.adminAccount.deleteMany();
 
@@ -3159,7 +3159,10 @@ async function applyValidatedDatabaseSnapshot(
         (b) => tx.gatewayConfiguration.createMany({ data: b as never[] }),
         (r) => ({
           ...r,
-          isEnabled: r.configDataEncrypted ? Boolean(r.isEnabled) : false,
+          isEnabled:
+            r.providerKey === "IN_PERSON" || r.configDataEncrypted
+              ? Boolean(r.isEnabled)
+              : false,
         })
       );
       await insertChunks("services", (b) => tx.service.createMany({ data: b as never[] }));
@@ -3171,6 +3174,12 @@ async function applyValidatedDatabaseSnapshot(
       );
       await insertChunks("anamnesisTemplates", (b) =>
         tx.anamnesisTemplate.createMany({ data: b as never[] })
+      );
+      await insertChunks("formTemplates", (b) =>
+        tx.formTemplate.createMany({ data: b as never[] })
+      );
+      await insertChunks("formQuestions", (b) =>
+        tx.formQuestion.createMany({ data: b as never[] })
       );
       await insertChunks(
         "patients",
@@ -3189,6 +3198,9 @@ async function applyValidatedDatabaseSnapshot(
       );
       await insertChunks("anamnesisSubmissions", (b) =>
         tx.anamnesisSubmission.createMany({ data: b as never[] })
+      );
+      await insertChunks("patientFormAssignments", (b) =>
+        tx.patientFormAssignment.createMany({ data: b as never[] })
       );
       await insertChunks("appointmentPackages", (b) =>
         tx.appointmentPackage.createMany({ data: b as never[] })
@@ -3218,6 +3230,9 @@ async function applyValidatedDatabaseSnapshot(
       await insertChunks("notifications", (b) => tx.notification.createMany({ data: b as never[] }));
       await insertChunks("notificationDeliveries", (b) =>
         tx.notificationDelivery.createMany({ data: b as never[] })
+      );
+      await insertChunks("supportMonitoringConfigs", (b) =>
+        tx.supportMonitoringConfig.createMany({ data: b as never[] })
       );
       await insertChunks("auditLogs", (b) => tx.auditLog.createMany({ data: b as never[] }));
     },

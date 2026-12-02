@@ -370,27 +370,33 @@ test("Backup Completo D — 2. Geração .zip Real, Higienização de Segredos, 
       "Pasta storage/backups nunca deve ser incluída recursivamente"
     );
 
-    // Verifica que segredos foram redigidos em TODO o conteúdo de configuração e pacientes
+    // Verifica que credenciais de integrações foram preservadas no backup completo,
+    // enquanto senha temporária descartável (tempPassword) continua excluída
     const allDatabaseEntriesText = entryNames
       .filter((n) => n.startsWith("psi-backup/database/") || n === "psi-backup/manifest.json")
       .map((n) => zip.readAsText(n))
       .join("\n");
 
-    for (const secret of [
+    for (const preservedSecret of [
       SECRET_SMTP,
       SECRET_WA,
       SECRET_OAUTH,
       SECRET_REFRESH,
       SECRET_TURN,
       SECRET_GATEWAY,
-      SECRET_TEMP_PASS,
     ]) {
       assert.equal(
-        allDatabaseEntriesText.includes(secret),
-        false,
-        `Segredo '${secret}' nunca pode constar em backup portátil`
+        allDatabaseEntriesText.includes(preservedSecret),
+        true,
+        `Credencial de integração '${preservedSecret}' deve ser preservada no backup completo`
       );
     }
+
+    assert.equal(
+      allDatabaseEntriesText.includes(SECRET_TEMP_PASS),
+      false,
+      "tempPassword descartável não deve ser exportada"
+    );
 
     // Verifica todos os checksums SHA-256 internos
     const checksumsObj = JSON.parse(zip.readAsText("psi-backup/checksums.json"));
