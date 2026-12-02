@@ -655,7 +655,7 @@ export default async function HomePage() {
       {/* ================= 2. PRINCIPAIS DEMANDAS & ATENDIMENTOS ================= */}
       {sections.atendimentos.isVisible && (
         <section id="atendimentos" className="py-16 px-4 bg-white scroll-mt-20">
-          <div className="max-w-4xl mx-auto space-y-10">
+          <div className="max-w-5xl mx-auto space-y-10">
             <div id="atendimentos-header" className="text-center space-y-2.5">
               {sections.atendimentos.eyebrow && (
                 <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary)]">
@@ -672,54 +672,69 @@ export default async function HomePage() {
               )}
             </div>
 
-            {/* Cards de Demandas e Serviços Reais do PSI */}
-            <div id="services-list" className="space-y-3.5">
+            {/* Cards de Demandas e Serviços Reais do PSI (2 colunas no desktop) */}
+            <div id="services-list" className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
               {services.map((service, index) => {
-                // Ícones temáticos para cada serviço com base na modalidade ou posição
                 const icons = [Brain, Heart, Compass, Sparkles, User];
                 const IconComponent = icons[index % icons.length];
+                const modalityLabel =
+                  service.modality === "ONLINE"
+                    ? "Teleconsulta"
+                    : service.modality === "PRESENTIAL"
+                    ? "Presencial"
+                    : "Presencial & Online";
 
                 return (
                   <Link
                     key={service.id}
                     href={`/agendar?serviceId=${service.id}`}
-                    className="block group"
+                    className="block group h-full"
                   >
-                    <div className="p-4 sm:p-5 rounded-2xl bg-[#FCFAF6] border border-[#EFE9DF] hover:border-[var(--primary)] hover:bg-white hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-12 h-12 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-2xs">
-                          <IconComponent className="h-5 w-5" />
+                    <div className="h-full p-5 sm:p-6 rounded-2xl bg-[#FDFBF7] border border-[#EDE6DB] hover:border-[var(--primary)]/60 hover:bg-white hover:shadow-[0_14px_32px_-14px_rgba(15,23,42,0.14)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-5">
+                      <div className="space-y-4">
+                        {/* Topo: Ícone + Badge de Modalidade */}
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="w-11 h-11 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] ring-1 ring-[var(--primary)]/15 flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-white transition-colors duration-200">
+                            <IconComponent className="h-5 w-5" />
+                          </div>
+                          <span className="inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-[#E8E0D4] text-slate-600">
+                            {modalityLabel}
+                          </span>
                         </div>
-                        <div className="min-w-0">
-                          <h3 className="font-heading font-bold text-sm sm:text-base text-slate-900 group-hover:text-[var(--primary)] transition-colors truncate">
+
+                        {/* Título e Descrição */}
+                        <div className="space-y-1.5">
+                          <h3 className="font-heading font-bold text-base sm:text-[17px] text-slate-900 group-hover:text-[var(--primary)] transition-colors leading-snug">
                             {service.name}
                           </h3>
-                          <p className="text-xs text-slate-500 line-clamp-1 mt-0.5 leading-relaxed">
+                          <p className="text-xs sm:text-[13px] text-slate-500 line-clamp-2 leading-relaxed">
                             {service.description || "Atendimento psicológico clínico personalizado e humanizado."}
                           </p>
-                          <div className="flex flex-wrap items-center gap-2.5 mt-2 text-[11px] text-slate-500 font-medium">
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              {service.durationMinutes} min
-                            </span>
-                            <span>•</span>
-                            <span>
-                              {service.modality === "ONLINE"
-                                ? "Teleconsulta"
-                                : service.modality === "PRESENTIAL"
-                                ? "Presencial"
-                                : "Presencial & Online"}
-                            </span>
-                            <span>•</span>
-                            <span className="font-bold text-[var(--primary)]">
-                              {service.isFree ? "Gratuito" : formatBRL(service.priceCents)}
-                            </span>
-                          </div>
                         </div>
                       </div>
 
-                      <div className="w-8 h-8 rounded-full bg-white border border-[#EFE9DF] flex items-center justify-center text-slate-400 group-hover:text-white group-hover:bg-[var(--primary)] group-hover:border-[var(--primary)] shrink-0 transition-colors shadow-2xs">
-                        <ChevronRight className="h-4 w-4" />
+                      {/* Rodapé: Duração, Valor e Seta de Ação */}
+                      <div className="flex items-center justify-between gap-3 pt-4 border-t border-[#EFE9DF]">
+                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+                          <Clock className="h-3.5 w-3.5 text-slate-400" />
+                          <span>{service.durationMinutes} min</span>
+                        </span>
+
+                        <div className="flex items-center gap-3">
+                          {service.isFree || service.priceCents === 0 ? (
+                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                              Gratuito
+                            </span>
+                          ) : (
+                            <span className="font-heading text-base sm:text-lg font-bold text-[var(--primary)] tabular-nums">
+                              {formatBRL(service.priceCents)}
+                            </span>
+                          )}
+
+                          <div className="w-8 h-8 rounded-full bg-white border border-[#E8E0D4] flex items-center justify-center text-slate-400 group-hover:text-white group-hover:bg-[var(--primary)] group-hover:border-[var(--primary)] shrink-0 transition-all duration-200 shadow-2xs">
+                            <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </Link>

@@ -696,19 +696,25 @@ function BookingPageContent() {
         onBack={handleBack}
       />
 
-      {/* 2. Container Principal de Agendamento (Mobile-First) */}
-      <main className="pt-24 sm:pt-28 pb-28 sm:pb-16 px-3.5 sm:px-6 max-w-xl mx-auto w-full flex-1 relative z-10 flex flex-col justify-start">
+      {/* 2. Container Principal de Agendamento (Mobile-First, expande para 2 colunas na etapa de serviços) */}
+      <main
+        className={`pt-24 sm:pt-28 pb-28 sm:pb-16 px-3.5 sm:px-6 mx-auto w-full flex-1 relative z-10 flex flex-col justify-start transition-all ${
+          !isConfirmed && step === 1 ? "max-w-4xl" : "max-w-xl"
+        }`}
+      >
         {/* Stepper Horizontal Conectado (Lei da Conectividade Uniforme) */}
         {!isConfirmed && (
-          <BookingStepper
-            currentStep={step}
-            onStepClick={(target) => {
-              if (target < step) {
-                setError(null);
-                setStep(target);
-              }
-            }}
-          />
+          <div className="max-w-xl mx-auto w-full">
+            <BookingStepper
+              currentStep={step}
+              onStepClick={(target) => {
+                if (target < step) {
+                  setError(null);
+                  setStep(target);
+                }
+              }}
+            />
+          </div>
         )}
 
         {/* Contador regressivo de reserva temporária nas etapas 3 e 4 (Zeigarnik + Parkinson) */}
@@ -1074,17 +1080,17 @@ function BookingPageContent() {
 
                     {/* Skeleton inicial (Limiar de Doherty) */}
                     {isLoadingServices && services.length === 0 ? (
-                      <div className="space-y-3">
-                        {[1, 2, 3].map((idx) => (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {[1, 2, 3, 4].map((idx) => (
                           <div
                             key={idx}
-                            className="h-28 rounded-2xl bg-slate-100 animate-pulse border border-slate-200/60"
+                            className="h-44 rounded-2xl bg-slate-100 animate-pulse border border-slate-200/60"
                           />
                         ))}
                       </div>
                     ) : (
-                      /* Lista de Cards de Serviço */
-                      <div className="space-y-3 sm:space-y-3.5">
+                      /* Grade de Cards de Serviço (2 colunas no desktop) */
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {filteredServices.map((service) => {
                           const isSelected = selectedService?.id === service.id;
                           const isFeatured = featuredServiceId === service.id;
@@ -1102,91 +1108,93 @@ function BookingPageContent() {
                                   handleSelectService(service);
                                 }
                               }}
-                              className={`w-full text-left p-4 sm:p-5 rounded-2xl border transition-all duration-200 cursor-pointer select-none ${
+                              className={`group h-full w-full text-left p-5 rounded-2xl border transition-all duration-200 cursor-pointer select-none flex flex-col justify-between gap-4 ${
                                 isSelected
-                                  ? "border-[var(--primary)] bg-[var(--primary)]/[0.04] shadow-sm ring-1 ring-[var(--primary)]"
+                                  ? "border-[var(--primary)] bg-[var(--primary)]/[0.04] shadow-md ring-2 ring-[var(--primary)]/20"
                                   : isFeatured
-                                  ? "border-[var(--primary)]/35 bg-white hover:border-[var(--primary)]/60 hover:shadow-xs"
-                                  : "border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs"
+                                  ? "border-[var(--primary)]/35 bg-white hover:border-[var(--primary)]/70 hover:shadow-[0_12px_28px_-12px_rgba(15,23,42,0.14)] hover:-translate-y-0.5"
+                                  : "border-slate-200/90 bg-white hover:border-[var(--primary)]/45 hover:shadow-[0_12px_28px_-12px_rgba(15,23,42,0.12)] hover:-translate-y-0.5"
                               }`}
                             >
-                              {/* Topo do Card: Ícone, Nome e Indicador de Seleção */}
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="flex items-start gap-3 min-w-0">
+                              <div className="space-y-3.5">
+                                {/* Topo do Card: Ícone, Badge destaque e Indicador de Seleção */}
+                                <div className="flex items-start justify-between gap-3">
                                   <div
-                                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
                                       isSelected
                                         ? "bg-[var(--primary)] text-white shadow-xs"
-                                        : "bg-slate-100 text-slate-600"
+                                        : "bg-[var(--primary)]/10 text-[var(--primary)] ring-1 ring-[var(--primary)]/15 group-hover:bg-[var(--primary)] group-hover:text-white"
                                     }`}
                                   >
                                     <ServiceIcon className="w-5 h-5" />
                                   </div>
 
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <h3 className="font-semibold text-slate-900 text-sm sm:text-base leading-snug">
-                                        {service.name}
-                                      </h3>
-                                      {isFeatured && (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-0.5 rounded-full">
-                                          <Star className="w-3 h-3" /> Mais procurado
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    {/* Badge de Modalidade */}
-                                    <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                                      {service.modality === "ONLINE" && (
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
-                                          <Video className="w-3 h-3" /> Online
-                                        </span>
-                                      )}
-                                      {service.modality === "PRESENTIAL" && (
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                                          <MapPin className="w-3 h-3" /> Presencial
-                                        </span>
-                                      )}
-                                      {service.modality === "BOTH" && (
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
-                                          Online ou Presencial
-                                        </span>
-                                      )}
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {isFeatured && (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--primary)] bg-[var(--primary)]/10 border border-[var(--primary)]/20 px-2.5 py-0.5 rounded-full">
+                                        <Star className="w-3 h-3" /> Mais procurado
+                                      </span>
+                                    )}
+                                    <div
+                                      className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                                        isSelected
+                                          ? "bg-[var(--primary)] text-white shadow-xs"
+                                          : "border-2 border-slate-300 bg-white group-hover:border-[var(--primary)]/60"
+                                      }`}
+                                    >
+                                      {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.8]" />}
                                     </div>
                                   </div>
                                 </div>
 
-                                {/* Indicador de Seleção (Círculo Preenchido com Check) */}
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                                    isSelected
-                                      ? "bg-[var(--primary)] text-white shadow-xs"
-                                      : "border-2 border-slate-300 bg-white"
-                                  }`}
-                                >
-                                  {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.8]" />}
+                                {/* Nome + Modalidade + Descrição */}
+                                <div className="space-y-1.5">
+                                  <h3 className="font-heading font-bold text-slate-900 text-base leading-snug group-hover:text-[var(--primary)] transition-colors">
+                                    {service.name}
+                                  </h3>
+
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    {service.modality === "ONLINE" && (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200/60 px-2.5 py-0.5 rounded-full">
+                                        <Video className="w-3 h-3" /> Online
+                                      </span>
+                                    )}
+                                    {service.modality === "PRESENTIAL" && (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-full">
+                                        <MapPin className="w-3 h-3" /> Presencial
+                                      </span>
+                                    )}
+                                    {service.modality === "BOTH" && (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 border border-purple-200/60 px-2.5 py-0.5 rounded-full">
+                                        Online ou Presencial
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {service.description && (
+                                    <p className="text-xs text-slate-500 pt-1 line-clamp-2 leading-relaxed">
+                                      {service.description}
+                                    </p>
+                                  )}
                                 </div>
                               </div>
 
-                              {/* Descrição do Atendimento (quando houver) */}
-                              {service.description && (
-                                <p className="text-xs text-slate-500 mt-2 line-clamp-2 leading-relaxed">
-                                  {service.description}
-                                </p>
-                              )}
-
-                              {/* Linha Inferior: Duração à esquerda e Preço à DIREITA na cor do tema */}
-                              <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
+                              {/* Linha Inferior: Duração à esquerda e Preço à direita */}
+                              <div className="flex items-center justify-between pt-3.5 border-t border-slate-100">
                                 <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
                                   <Clock className="w-3.5 h-3.5 text-slate-400" />
                                   <span>{service.durationMinutes} minutos</span>
                                 </span>
 
-                                <span className="text-base sm:text-lg font-bold text-[var(--primary)] tabular-nums">
-                                  {service.isFree || service.priceCents === 0
-                                    ? "Gratuito"
-                                    : formatBRL(service.priceCents)}
-                                </span>
+                                {service.isFree || service.priceCents === 0 ? (
+                                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                                    Gratuito
+                                  </span>
+                                ) : (
+                                  <span className="font-heading text-base sm:text-lg font-bold text-[var(--primary)] tabular-nums">
+                                    {formatBRL(service.priceCents)}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           );
@@ -1198,7 +1206,7 @@ function BookingPageContent() {
               })()}
 
               {/* Botão de Avanço */}
-              <div className="pt-2">
+              <div className="pt-2 max-w-md mx-auto w-full">
                 <Button
                   onClick={handleProceedToStep2}
                   disabled={!selectedService}
