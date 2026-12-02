@@ -4,11 +4,20 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, hashPassword } from "@/lib/auth";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
+import { sendNotification } from "@/lib/notifications";
 
 const createPatientAdminSchema = z.object({
-  fullName: z.string().min(3, "Nome completo é obrigatório"),
-  email: z.string().email("E-mail inválido"),
-  phone: z.string().min(8, "Telefone é obrigatório"),
+  fullName: z.string().trim().min(3, "Nome completo é obrigatório"),
+  email: z.string().trim().email("E-mail inválido"),
+  phone: z.string().trim().min(8, "WhatsApp / Telefone é obrigatório"),
+  password: z
+    .string()
+    .optional()
+    .refine(
+      (val) => !val || val.trim().length === 0 || val.trim().length >= 8,
+      "A senha deve ter no mínimo 8 caracteres."
+    ),
+  sendAccessEmail: z.boolean().optional().default(true),
   cpf: z.string().optional(),
   birthDate: z.string().optional(),
   isMinor: z.boolean().default(false),
@@ -110,9 +119,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Gera senha temporária segura de alta entropia (10 caracteres hexadecimais criptográficos)
-    const tempPassword = crypto.randomBytes(5).toString("hex");
-    const passwordHash = await hashPassword(tempPassword);
+    const customPassword = data.password?.trim() || "";
+    const hasCustomPassword = customPassword.length >= 8;
+    const rawPasswordToHash = hasCustomPassword
+      ? customPassword
+      : crypto.randomBytes(24).toString("hex");
+    const passwordHash = await hashPassword(rawPasswordToHash);
 
     const birthDateObj = data.birthDate ? new Date(data.birthDate) : null;
     let isMinor = data.isMinor;
@@ -122,12 +134,19 @@ export async function POST(req: NextRequest) {
       if (age < 18) isMinor = true;
     }
 
+    if (isMinor && (!data.guardianFullName?.trim() || !data.guardianCpf?.trim() || !data.guardianPhone?.trim())) {
+      return NextResponse.json(
+        { error: "Para pacientes menores de 18 anos, informe nome, CPF e telefone do responsável legal." },
+        { status: 400 }
+      );
+    }
+
     const patient = await prisma.patient.create({
       data: {
         fullName: data.fullName,
         email: normalizedEmail,
         passwordHash,
-        mustChangePassword: true,
+        mustChangePassword: !hasCustomPassword,
         phone: data.phone,
         cpf: data.cpf,
         birthDate: birthDateObj,
@@ -154,7 +173,72 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Registra auditoria
+    // Envio opcional de e-mail de cadastro com acesso à plataforma e link para criar a senha
+    let emailSent = false;
+    let emailError: string | null = null;
+    let setupLink: string | null = null;
+
+    if (data.sendAccessEmail) {
+      const site = await prisma.siteSettings.findFirst({
+        select: { clinicName: true },
+      });
+      const clinicName = site?.clinicName?.trim() || "Consultório";
+
+      const resetToken = crypto.randomBytes(32).toString("hex");
+      const tokenHash = crypto.createHash("sha256").update(resetToken).digest("hex");
+
+      await prisma.passwordResetToken.deleteMany({
+        where: { email: normalizedEmail, usedAt: null },
+      });
+
+      await prisma.passwordResetToken.create({
+        data: {
+          email: normalizedEmail,
+          tokenHash,
+          role: "PATIENT",
+          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000), // 48 horas
+          ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
+        },
+      });
+
+      const baseUrl = (
+        process.env.APP_URL ||
+        process.env.NEXT_PUBLIC_APP_URL ||
+        req.nextUrl.origin
+      ).replace(/\/+$/, "");
+
+      setupLink = `${baseUrl}/redefinir-senha?token=${resetToken}&email=${encodeURIComponent(
+        normalizedEmail
+      )}`;
+      const loginUrl = `${baseUrl}/login`;
+
+      const welcomeText = hasCustomPassword
+        ? `Olá, ${patient.fullName}!\n\nSeu cadastro no ${clinicName} foi realizado com sucesso e seu acesso à plataforma já está liberado.\n\nVocê pode acessar sua área do paciente em:\n${loginUrl}\n\nSe preferir criar uma nova senha pessoal agora, use o link seguro abaixo (válido por 48 horas):\n${setupLink}`
+        : `Olá, ${patient.fullName}!\n\nSeu cadastro no ${clinicName} foi realizado com sucesso!\n\nPara acessar a plataforma do paciente (consultas, documentos, formulários e financeiro), clique no link abaixo e crie sua senha (válido por 48 horas):\n${setupLink}\n\nDepois de definir sua senha, seu login será com o e-mail ${normalizedEmail} em:\n${loginUrl}`;
+
+      const delivery = await sendNotification({
+        recipient: normalizedEmail,
+        channel: "EMAIL",
+        templateType: "APPOINTMENT_CREATED",
+        messageType: "PATIENT_WELCOME_ACCESS",
+        subject: `Você foi cadastrado(a) no ${clinicName} — Acesse a plataforma`,
+        patientId: patient.id,
+        variables: {
+          patientName: patient.fullName,
+          professionalName: clinicName,
+          appointmentDateTime: setupLink,
+        },
+        customMessage: welcomeText,
+      });
+
+      emailSent = Boolean(delivery.success && !delivery.simulated);
+      if (!emailSent) {
+        emailError =
+          "Paciente cadastrado, mas o e-mail de acesso não pôde ser enviado agora. Você pode copiar o link de criação de senha abaixo ou verificar Integrações → E-mail.";
+      }
+    }
+
+    // Registra auditoria (jamais grava senhas ou tokens)
     await prisma.auditLog.create({
       data: {
         userId: adminSession.userId,
@@ -162,18 +246,33 @@ export async function POST(req: NextRequest) {
         action: "PATIENT_CREATED_BY_ADMIN",
         resource: "Patient",
         resourceId: patient.id,
-        details: JSON.stringify({ fullName: patient.fullName, email: patient.email }),
+        details: JSON.stringify({
+          fullName: patient.fullName,
+          email: patient.email,
+          sendAccessEmail: Boolean(data.sendAccessEmail),
+          emailSent,
+          passwordDefinedManually: hasCustomPassword,
+        }),
         ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
       },
     });
 
     const { passwordHash: _hash, ...safePatient } = patient;
 
-    return NextResponse.json({
-      patient: safePatient,
-      tempPassword,
-      message: "Paciente cadastrado com senha temporária gerada.",
-    }, { status: 201 });
+    return NextResponse.json(
+      {
+        patient: safePatient,
+        emailSent,
+        emailError,
+        setupLink,
+        message: data.sendAccessEmail
+          ? emailSent
+            ? "Paciente cadastrado e e-mail de acesso com link para criar senha enviado!"
+            : "Paciente cadastrado com sucesso (e-mail de acesso pendente)."
+          : "Paciente cadastrado com sucesso!",
+      },
+      { status: 201 }
+    );
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });

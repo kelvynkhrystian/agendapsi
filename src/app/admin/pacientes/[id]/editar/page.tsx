@@ -20,10 +20,12 @@ import {
   User,
   Phone,
   ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
   Save,
-  Check,
+  Lock,
+  Eye,
+  EyeOff,
+  Mail,
+  Send,
 } from "pulsoicon-react";
 
 interface PatientData {
@@ -61,6 +63,7 @@ export default function AdminEditarPacientePage({
 
   // Campos Editáveis
   const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [cpf, setCpf] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -69,6 +72,17 @@ export default function AdminEditarPacientePage({
   const [emergencyContact, setEmergencyContact] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [smsOptIn, setSmsOptIn] = useState(false);
+
+  // Acesso & Senha (Admin pode criar nova senha sem ver a antiga, ou enviar e-mail de redefinição)
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [isSendingResetEmail, setIsSendingResetEmail] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   // Estados de Envio e Feedback
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -89,6 +103,7 @@ export default function AdminEditarPacientePage({
       .then((data: PatientData) => {
         setPatient(data);
         setFullName(data.fullName || "");
+        setEmail(data.email || "");
         setPhone(data.phone || "");
         setCpf(data.cpf || "");
         setBirthDate(
@@ -103,6 +118,7 @@ export default function AdminEditarPacientePage({
         setInitialData(
           JSON.stringify({
             fullName: data.fullName || "",
+            email: data.email || "",
             phone: data.phone || "",
             cpf: data.cpf || "",
             birthDate: data.birthDate ? new Date(data.birthDate).toISOString().slice(0, 10) : "",
@@ -125,6 +141,7 @@ export default function AdminEditarPacientePage({
   const isDirty = () => {
     const current = JSON.stringify({
       fullName,
+      email,
       phone,
       cpf,
       birthDate,
@@ -135,6 +152,83 @@ export default function AdminEditarPacientePage({
       smsOptIn,
     });
     return initialData !== "" && current !== initialData;
+  };
+
+  const handleSetNewPassword = async () => {
+    setPasswordFeedback(null);
+    if (newPassword.trim().length < 8) {
+      setPasswordFeedback({
+        type: "error",
+        text: "A nova senha deve ter no mínimo 8 caracteres.",
+      });
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordFeedback({
+        type: "error",
+        text: "A confirmação da nova senha não confere.",
+      });
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const res = await fetch(`/api/patients/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword: newPassword.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPasswordFeedback({
+          type: "error",
+          text: data.error || "Não foi possível alterar a senha do paciente.",
+        });
+        return;
+      }
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setPasswordFeedback({
+        type: "success",
+        text: "Nova senha definida com sucesso! O paciente já pode acessar a plataforma com ela.",
+      });
+    } catch {
+      setPasswordFeedback({
+        type: "error",
+        text: "Erro de comunicação ao atualizar a senha.",
+      });
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
+  const handleSendPasswordResetEmail = async () => {
+    setPasswordFeedback(null);
+    setIsSendingResetEmail(true);
+    try {
+      const res = await fetch(`/api/patients/${id}/send-password-reset`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setPasswordFeedback({
+          type: "error",
+          text: data.error || "Não foi possível enviar o e-mail de redefinição de senha.",
+        });
+        return;
+      }
+      setPasswordFeedback({
+        type: "success",
+        text: data.message || "E-mail de redefinição de senha enviado com sucesso!",
+      });
+    } catch {
+      setPasswordFeedback({
+        type: "error",
+        text: "Erro de comunicação ao enviar e-mail de redefinição.",
+      });
+    } finally {
+      setIsSendingResetEmail(false);
+    }
   };
 
   const handleCancel = () => {
@@ -157,6 +251,7 @@ export default function AdminEditarPacientePage({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName,
+          email: email.trim() || undefined,
           phone,
           cpf: cpf || undefined,
           birthDate: birthDate || undefined,
@@ -355,10 +450,11 @@ export default function AdminEditarPacientePage({
 
               <div>
                 <Input
-                  label="E-mail de Login (Informativo)"
-                  value={patient.email}
-                  disabled
-                  helperText="Alterações no e-mail de acesso requerem validação no painel de segurança"
+                  label="E-mail de Acesso *"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
                 />
               </div>
 
@@ -449,6 +545,103 @@ export default function AdminEditarPacientePage({
           </Button>
         </div>
       </form>
+
+      {/* SEÇÃO 4: ACESSO E SENHA DO PACIENTE (NUNCA EXIBE A SENHA ANTIGA) */}
+      <Card className="shadow-xs">
+        <CardHeader className="p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
+          <CardTitle className="text-base font-bold flex items-center gap-2">
+            <Lock className="h-4 w-4 text-[var(--primary)]" />
+            <span>Acesso e Senha do Paciente</span>
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Por segurança, a senha atual nunca pode ser visualizada. Você pode criar uma nova senha diretamente ou enviar um link de redefinição por e-mail.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="p-5 space-y-5">
+          {passwordFeedback && (
+            <Alert
+              variant={passwordFeedback.type === "error" ? "destructive" : "success"}
+              className="text-xs"
+            >
+              {passwordFeedback.text}
+            </Alert>
+          )}
+
+          {/* Bloco A: Definir nova senha manualmente */}
+          <div className="space-y-3">
+            <p className="text-xs font-bold text-[#171717] dark:text-[#F5F5F5]">
+              Definir Nova Senha
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="relative">
+                <Input
+                  label="Nova senha (mín. 8 caracteres)"
+                  type={showNewPassword ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Crie uma nova senha"
+                  autoComplete="new-password"
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((v) => !v)}
+                  className="absolute right-3 top-[34px] text-[#737373] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+                  aria-label="Mostrar ou ocultar nova senha"
+                >
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <Input
+                label="Confirmar nova senha"
+                type={showNewPassword ? "text" : "password"}
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
+                placeholder="Repita a nova senha"
+                autoComplete="new-password"
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                isLoading={isUpdatingPassword}
+                onClick={handleSetNewPassword}
+                className="gap-1.5 text-xs"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                <span>Definir Nova Senha</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Bloco B: Enviar e-mail para redefinir senha */}
+          <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-1.5">
+                <Mail className="h-3.5 w-3.5 text-[var(--primary)]" />
+                <span>Enviar e-mail para redefinir senha</span>
+              </p>
+              <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
+                Envia um link seguro (válido por 24h) para <strong>{patient.email}</strong> criar uma nova senha.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              isLoading={isSendingResetEmail}
+              onClick={handleSendPasswordResetEmail}
+              className="gap-1.5 text-xs shrink-0 w-full sm:w-auto"
+            >
+              <Send className="h-3.5 w-3.5" />
+              <span>Enviar E-mail de Redefinição</span>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* MODAL DE CONFIRMAÇÃO AO SAIR COM DADOS NÃO SALVOS */}
       <Modal

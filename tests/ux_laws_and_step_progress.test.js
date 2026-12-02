@@ -77,7 +77,6 @@ test("4. Lei da Conectividade Uniforme aplicada em todos os formulários extenso
   const stepProgressFiles = [
     "src/app/admin/agenda/page.tsx",
     "src/components/forms/FormBuilder.tsx",
-    "src/app/admin/pacientes/novo/page.tsx",
     "src/app/admin/pacotes/page.tsx",
     "src/app/admin/servicos/page.tsx",
     "src/app/paciente/anamnese/page.tsx",

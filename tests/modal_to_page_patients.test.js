@@ -24,28 +24,31 @@ test("1. Rota Dedicada de Novo Paciente (/admin/pacientes/novo)", () => {
     content.includes("Cadastro de Novo Paciente") || content.includes("Cadastrar Novo Paciente"),
     "Deve ter título de página claro"
   );
-  assert.ok(content.includes("Dados Pessoais"), "Deve conter seção de Dados Pessoais");
   assert.ok(
-    content.includes("Contato e Localização") || content.includes("Contato & Localização"),
-    "Deve conter seção de Contato e Localização"
+    content.includes("Dados de Cadastro e Acesso") || content.includes("Dados Pessoais"),
+    "Deve conter seção principal de cadastro"
+  );
+  assert.ok(
+    content.includes("sendAccessEmail") && content.includes("Enviar e-mail de cadastro com acesso à plataforma"),
+    "Deve conter toggle de envio de e-mail de cadastro com acesso à plataforma"
   );
   assert.ok(
     content.includes("Proteção e Atendimento de Menor de Idade") || content.includes("Proteção ao Menor"),
     "Deve conter seção de Proteção ao Menor de Idade"
   );
 
-  // Alerta com senha temporária gerada e cópia em um clique
+  // Tela de sucesso e cópia em um clique do link de acesso
   assert.ok(
     content.includes("Paciente Cadastrado com Sucesso"),
     "Deve apresentar tela de sucesso após criação"
   );
   assert.ok(
-    content.includes("tempPassword") || content.includes("createdPatient"),
-    "Deve exibir a senha temporária gerada"
+    content.includes("setupLink") && content.includes("createdPatient"),
+    "Deve exibir link de criação de senha após cadastro"
   );
   assert.ok(
     content.includes("navigator.clipboard.writeText"),
-    "Deve conter botão de copiar credenciais"
+    "Deve conter botão de copiar link"
   );
 
   // Prevenção de perda de dados / mudanças não salvas
@@ -83,10 +86,16 @@ test("2. Rota Dedicada de Edição de Paciente (/admin/pacientes/[id]/editar)", 
   );
   assert.ok(content.includes("Situação Cadastral"), "Deve conter seção de Situação Cadastral");
 
-  // Chamada de atualização para a API
+  // Chamada de atualização para a API + gerenciamento seguro de senha e redefinição por e-mail
   assert.ok(
     content.includes("/api/patients/") && content.includes('"PATCH"'),
     "Deve enviar requisição PATCH para /api/patients/[id]"
+  );
+  assert.ok(
+    content.includes("Acesso e Senha do Paciente") &&
+      content.includes("Definir Nova Senha") &&
+      content.includes("send-password-reset"),
+    "Deve permitir definir nova senha (sem ver a antiga) e enviar e-mail de redefinição"
   );
 
   // Prevenção de perda de dados

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, hashPassword } from "@/lib/auth";
 
 const patientUpdateSchema = z.object({
-  fullName: z.string().min(3).optional(),
-  phone: z.string().min(8).optional(),
+  fullName: z.string().trim().min(3).optional(),
+  email: z.string().trim().email("E-mail inválido").optional(),
+  phone: z.string().trim().min(8).optional(),
   cpf: z.string().optional(),
   birthDate: z.string().optional(),
   gender: z.string().optional(),
@@ -13,6 +14,11 @@ const patientUpdateSchema = z.object({
   emergencyContact: z.string().optional(),
   isActive: z.boolean().optional(),
   smsOptIn: z.boolean().optional(),
+  newPassword: z
+    .string()
+    .min(8, "A nova senha deve ter no mínimo 8 caracteres.")
+    .max(128)
+    .optional(),
 });
 
 export async function GET(
@@ -87,24 +93,46 @@ export async function PATCH(
       );
     }
 
-    const data = result.data;
+    const { newPassword, email: rawEmail, ...profileFields } = result.data;
+
+    let normalizedEmail: string | undefined;
+    if (rawEmail) {
+      normalizedEmail = rawEmail.trim().toLowerCase();
+      const emailOwner = await prisma.patient.findUnique({
+        where: { email: normalizedEmail },
+        select: { id: true },
+      });
+      if (emailOwner && emailOwner.id !== id) {
+        return NextResponse.json(
+          { error: "Já existe outro paciente cadastrado com este e-mail." },
+          { status: 409 }
+        );
+      }
+    }
+
     const currentSms =
-      data.smsOptIn !== undefined
+      profileFields.smsOptIn !== undefined
         ? await prisma.patient.findUnique({
             where: { id },
             select: { smsOptIn: true, smsOptInAt: true },
           })
         : null;
 
+    const newPasswordHash = newPassword ? await hashPassword(newPassword) : undefined;
+
     const updated = await prisma.patient.update({
       where: { id },
       data: {
-        ...data,
-        birthDate: data.birthDate ? new Date(data.birthDate) : undefined,
-        ...(data.smsOptIn !== undefined
+        ...profileFields,
+        ...(normalizedEmail ? { email: normalizedEmail } : {}),
+        ...(newPasswordHash
+          ? { passwordHash: newPasswordHash, mustChangePassword: false }
+          : {}),
+        birthDate: profileFields.birthDate ? new Date(profileFields.birthDate) : undefined,
+        ...(profileFields.smsOptIn !== undefined
           ? {
-              smsOptIn: data.smsOptIn,
-              smsOptInAt: data.smsOptIn
+              smsOptIn: profileFields.smsOptIn,
+              smsOptInAt: profileFields.smsOptIn
                 ? currentSms?.smsOptIn && currentSms?.smsOptInAt
                   ? currentSms.smsOptInAt
                   : new Date()
@@ -114,15 +142,21 @@ export async function PATCH(
       },
     });
 
-    // Auditoria
+    // Auditoria (nunca grava senhas no log)
     await prisma.auditLog.create({
       data: {
         userId: adminSession.userId,
         userRole: "ADMIN",
-        action: "PATIENT_UPDATED_BY_ADMIN",
+        action: newPasswordHash && Object.keys(profileFields).length === 0 && !normalizedEmail
+          ? "ADMIN_PATIENT_PASSWORD_UPDATED"
+          : "PATIENT_UPDATED_BY_ADMIN",
         resource: "Patient",
         resourceId: id,
-        details: JSON.stringify(data),
+        details: JSON.stringify({
+          ...profileFields,
+          ...(normalizedEmail ? { emailChanged: true } : {}),
+          ...(newPasswordHash ? { passwordChangedByAdmin: true } : {}),
+        }),
         ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
       },
     });
