@@ -1,17 +1,17 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
-interface KagendaLogoProps {
+interface ChamadaPsiLogoProps {
   className?: string;
   size?: number;
 }
 
 /**
- * Logotipo oficial Kagenda — Versão PSI 1.0
- * Letra K geométrica e marcante em container com gradiente de alta fidelidade visual.
+ * Logotipo oficial Chamada PSI — Versão 1.0
+ * Símbolo Ψ (Psi) geométrico em container com gradiente de alta fidelidade visual.
  */
-export function KagendaLogo({ className, size = 36 }: KagendaLogoProps) {
-  const iconSize = Math.max(16, Math.round(size * 0.55));
+export function ChamadaPsiLogo({ className, size = 36 }: ChamadaPsiLogoProps) {
+  const iconSize = Math.max(18, Math.round(size * 0.6));
 
   return (
     <div
@@ -36,9 +36,9 @@ export function KagendaLogo({ className, size = 36 }: KagendaLogoProps) {
         className="text-white"
       >
         <path
-          d="M6 4V20M6 12L17 4M10 12.5L18 20"
+          d="M12 3.5V20.5M5.5 6.5C5.5 11.2 8.2 14.2 12 14.2C15.8 14.2 18.5 11.2 18.5 6.5M9.2 20.5H14.8"
           stroke="currentColor"
-          strokeWidth="3.2"
+          strokeWidth="2.6"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -46,3 +46,6 @@ export function KagendaLogo({ className, size = 36 }: KagendaLogoProps) {
     </div>
   );
 }
+
+/** Alias de compatibilidade para importações legadas */
+export const KagendaLogo = ChamadaPsiLogo;

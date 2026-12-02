@@ -86,7 +86,7 @@ test("Mercado Pago — Checkout Pro Padrão, Proteção Localhost, Orders Webhoo
       assert.equal(calls[0].url, "https://api.mercadopago.com/checkout/preferences");
       assert.equal(calls[0].body.auto_return, undefined, "auto_return deve ser omitido em localhost");
       assert.equal(calls[0].body.notification_url, undefined, "notification_url deve ser omitida em localhost");
-      assert.equal(calls[0].body.statement_descriptor, "KAGENDA PSI");
+      assert.equal(calls[0].body.statement_descriptor, "CHAMADA PSI");
 
       // Em produção HTTPS pública -> envia auto_return e notification_url
       await provider.createPayment(

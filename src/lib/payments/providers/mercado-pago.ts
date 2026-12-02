@@ -62,7 +62,7 @@ export class MercadoPagoProvider implements IPaymentProvider {
       const res = await fetch(`${this.getBaseUrl()}/users/me`, {
         headers: {
           Authorization: `Bearer ${token}`,
-          "User-Agent": "Kagenda-PSI/1.0",
+          "User-Agent": "Chamada-PSI/1.0",
         },
       });
 
@@ -184,7 +184,7 @@ export class MercadoPagoProvider implements IPaymentProvider {
             : {}),
         },
         external_reference: input.paymentId,
-        statement_descriptor: "KAGENDA PSI",
+        statement_descriptor: "CHAMADA PSI",
         payment_methods: {
           // Remove Boleto/lotérica (compensação demora até 3 dias úteis, incompatível com reserva de 30 min)
           excluded_payment_types: [{ id: "ticket" }],

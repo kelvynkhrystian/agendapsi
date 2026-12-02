@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     const normalizedPhone = phone?.trim()
       ? normalizeWhatsAppNumber(phone) || phone.trim()
       : "";
-    const finalClinicName = (clinicName || "").trim() || "Meu Consultório";
+    const finalClinicName = (clinicName || "").trim() || "Chamada PSI";
     const passwordHash = await hashPassword(password);
     const ipAddress = req.headers.get("x-forwarded-for") || "127.0.0.1";
 

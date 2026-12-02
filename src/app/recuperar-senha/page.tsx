@@ -257,7 +257,7 @@ function RecoverPasswordContent() {
 
               <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 space-y-3 text-xs">
                 <p className="font-bold text-sm text-slate-900">
-                  {contact?.clinicName || site?.clinicName || "Consultório"}
+                  {contact?.clinicName || site?.clinicName || "Chamada PSI"}
                 </p>
 
                 {contact?.whatsappNumber && (
@@ -387,7 +387,7 @@ function RecoverPasswordContent() {
 
       {/* 3. Rodapé Oficial */}
       <footer className="text-center text-xs text-slate-400 py-6">
-        &copy; {new Date().getFullYear()} {site?.clinicName || "Consultório"} &bull; Gestão Profissional de Consultórios
+        &copy; {new Date().getFullYear()} {site?.clinicName || "Chamada PSI"} &bull; Gestão Profissional de Consultórios
       </footer>
     </div>
   );

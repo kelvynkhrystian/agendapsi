@@ -163,7 +163,7 @@ export class InfinitePayProvider implements IPaymentProvider {
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
         Accept: "application/json",
-        "User-Agent": "Kagenda-PSI/1.0",
+        "User-Agent": "Chamada-PSI/1.0",
       };
       if (apiKey) {
         headers["X-Api-Key"] = apiKey;
@@ -255,7 +255,7 @@ export class InfinitePayProvider implements IPaymentProvider {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "application/json",
-      "User-Agent": "Kagenda-PSI/1.0",
+      "User-Agent": "Chamada-PSI/1.0",
     };
     if (apiKey) {
       headers["X-Api-Key"] = apiKey;
@@ -334,7 +334,7 @@ export class InfinitePayProvider implements IPaymentProvider {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "application/json",
-      "User-Agent": "Kagenda-PSI/1.0",
+      "User-Agent": "Chamada-PSI/1.0",
     };
     if (apiKey) {
       headers["X-Api-Key"] = apiKey;

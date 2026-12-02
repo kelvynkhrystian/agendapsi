@@ -185,7 +185,7 @@ export async function PUT(req: NextRequest) {
         },
         create: {
           id: "default",
-          clinicName: (data.clinicName || "Consultório").trim(),
+          clinicName: (data.clinicName || "Chamada PSI").trim(),
           tagline: (data.tagline || "").trim(),
           heroTitle: data.heroTitle || "Atendimento Psicológico e Psiquiátrico Especializado",
           heroSubtitle: data.heroSubtitle || "",

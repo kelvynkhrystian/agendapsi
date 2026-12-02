@@ -437,7 +437,7 @@ export function VideoProvidersTab() {
           <span>Opções de Teleconsulta e Provedores de Vídeo</span>
         </p>
         <p>
-          O Kagenda oferece suporte a 3 provedores de videoconferência com redundância inteligente. Apenas{" "}
+          O Chamada PSI oferece suporte a 3 provedores de videoconferência com redundância inteligente. Apenas{" "}
           <strong>um provedor padrão ativo</strong> é selecionado por instalação. Alterar o padrão afeta novos
           atendimentos, preservando as consultas já agendadas com seus links originais.
         </p>

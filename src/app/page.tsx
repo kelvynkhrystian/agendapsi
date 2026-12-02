@@ -140,7 +140,7 @@ export default async function HomePage() {
       }
     : null;
 
-  const clinicName = site?.clinicName || "Consultório de Psicologia & Psiquiatria";
+  const clinicName = site?.clinicName && site.clinicName !== "PSI" ? site.clinicName : "Chamada PSI";
   const professionalName = profile?.displayName || profile?.fullName || "Dra. Helena Martins";
   const professionalTitle = profile?.title || "PSICÓLOGA CLÍNICA";
   const crpCrm = profile?.crpCrm || "CRP 06/184920";

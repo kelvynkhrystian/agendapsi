@@ -139,7 +139,7 @@ export async function GET(
       currentUserRole: session.role,
       isPresential,
       branding: {
-        clinicName: site?.clinicName || profile?.displayName || "Consultório",
+        clinicName: site?.clinicName || profile?.displayName || "Chamada PSI",
         logoUrl: site?.logoUrl || site?.logoHorizontalUrl || null,
       },
       appointment: {

@@ -199,7 +199,7 @@ function LoginContent() {
   const brandName =
     site?.clinicName && site.clinicName !== "PSI"
       ? site.clinicName
-      : profile?.displayName || profile?.fullName || "Consultório de Psicologia";
+      : profile?.displayName || profile?.fullName || "Chamada PSI";
 
   return (
     <div

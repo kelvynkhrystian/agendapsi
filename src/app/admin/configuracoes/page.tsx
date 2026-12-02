@@ -2581,10 +2581,10 @@ export default function AdminSettingsPage() {
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <h2 className="text-xl sm:text-2xl font-heading font-bold text-[#171717] dark:text-[#F5F5F5] tracking-tight">
-                      Kagenda
+                      Chamada PSI
                     </h2>
                     <Badge variant="success" className="font-semibold text-xs">
-                      Versão PSI 1.0
+                      Versão 1.0
                     </Badge>
                   </div>
                   <p className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6] leading-relaxed">
@@ -2611,11 +2611,11 @@ export default function AdminSettingsPage() {
                 <div className="p-3 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[#737373] dark:text-[#8C8C8C]">Nome do Aplicativo:</span>
-                    <span className="font-bold text-[#171717] dark:text-[#F5F5F5]">Kagenda</span>
+                    <span className="font-bold text-[#171717] dark:text-[#F5F5F5]">Chamada PSI</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[#737373] dark:text-[#8C8C8C]">Edição / Versão:</span>
-                    <span className="font-mono font-semibold text-[var(--primary)]">Versão PSI 1.0</span>
+                    <span className="font-mono font-semibold text-[var(--primary)]">Versão 1.0</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[#737373] dark:text-[#8C8C8C]">Status do Ambiente:</span>
@@ -2650,7 +2650,7 @@ export default function AdminSettingsPage() {
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
                   <p className="text-[#525252] dark:text-[#C0C0C0] leading-relaxed">
-                    Para tirar dúvidas, solicitar suporte na operação do Kagenda, requisitar novas funcionalidades ou reportar eventuais instabilidades, utilize nosso canal direto via WhatsApp:
+                    Para tirar dúvidas, solicitar suporte na operação do Chamada PSI, requisitar novas funcionalidades ou reportar eventuais instabilidades, utilize nosso canal direto via WhatsApp:
                   </p>
 
                   <div className="p-3 rounded-xl bg-white dark:bg-[#1E1E1E] border border-emerald-500/20 space-y-1.5">
@@ -2659,7 +2659,7 @@ export default function AdminSettingsPage() {
                       <span className="font-mono font-bold text-[#171717] dark:text-[#F5F5F5]">+55 (98) 99105-4292</span>
                     </div>
                     <div className="text-[11px] text-[#737373] dark:text-[#8C8C8C] italic">
-                      Mensagem padrão: &quot;Olá, vim do Kagenda, versão PSI, preciso de suporte&quot;
+                      Mensagem padrão: &quot;Olá, vim do Chamada PSI, preciso de suporte&quot;
                     </div>
                   </div>
                 </CardContent>
@@ -2667,7 +2667,7 @@ export default function AdminSettingsPage() {
 
               <div className="p-6 pt-0">
                 <a
-                  href="https://wa.me/5598991054292?text=Ol%C3%A1%2C%20vim%20do%20Kagenda%2C%20vers%C3%A3o%20PSI%2C%20preciso%20de%20suporte"
+                  href="https://wa.me/5598991054292?text=Ol%C3%A1%2C%20vim%20do%20Chamada%20PSI%2C%20preciso%20de%20suporte"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-heading font-bold text-xs sm:text-sm shadow-md transition-all hover:scale-[1.01] active:scale-[0.99]"

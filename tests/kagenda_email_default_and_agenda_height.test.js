@@ -56,13 +56,13 @@ test.after(() => {
   } catch {}
 });
 
-test("E-mail Padrão Kagenda — Configuração padrão pronta sem necessidade de cadastro", async () => {
+test("E-mail Padrão Chamada PSI — Configuração padrão pronta sem necessidade de cadastro", async () => {
   const envCfg = getDefaultEnvSmtpConfig();
   assert.equal(envCfg.configured, true, "Deve estar pré-configurado sem exigir .env");
-  assert.equal(envCfg.senderEmail, "notificacoes@kagenda.app");
-  assert.equal(envCfg.senderName, "Kagenda — Notificações");
-  assert.equal(envCfg.replyTo, "suporte@kagenda.app");
-  assert.match(envCfg.summary, /Kagenda/i);
+  assert.equal(envCfg.senderEmail, "notificacoes@chamadapsi.app");
+  assert.equal(envCfg.senderName, "Chamada PSI — Notificações");
+  assert.equal(envCfg.replyTo, "suporte@chamadapsi.app");
+  assert.match(envCfg.summary, /Chamada PSI/i);
 
   const cap = getEmailCapability({
     smtpEnabled: true,
@@ -70,10 +70,10 @@ test("E-mail Padrão Kagenda — Configuração padrão pronta sem necessidade d
   });
   assert.equal(cap.configured, true);
   assert.equal(cap.canSendRealEmails, true);
-  assert.equal(cap.sourceLabel, "E-mail Padrão Kagenda");
-  assert.equal(cap.senderEmail, "notificacoes@kagenda.app");
-  assert.equal(cap.senderName, "Kagenda — Notificações");
-  assert.equal(cap.replyTo, "suporte@kagenda.app");
+  assert.equal(cap.sourceLabel, "E-mail Padrão Chamada PSI");
+  assert.equal(cap.senderEmail, "notificacoes@chamadapsi.app");
+  assert.equal(cap.senderName, "Chamada PSI — Notificações");
+  assert.equal(cap.replyTo, "suporte@chamadapsi.app");
   assert.equal(cap.missingFields.length, 0);
 });
 
@@ -100,7 +100,7 @@ test("E-mail Padrão Kagenda — Teste de verificação de conexão e envio real
   });
   assert.equal(verifyRes.ok, true, "Verificação deve retornar ok=true");
   assert.equal(verifyRes.healthStatus, "CONNECTED");
-  assert.match(verifyRes.message, /Kagenda/i);
+  assert.match(verifyRes.message, /Chamada PSI/i);
 
   const sendRes = await sendEmailMessage(
     {
@@ -137,11 +137,11 @@ test("Integrações Admin — Exibe remetente customizável no modo padrão", ()
   const code = fs.readFileSync(pagePath, "utf8");
 
   assert.ok(
-    code.includes("Modo E-mail Padrão Kagenda"),
-    "Deve identificar o modo padrão Kagenda"
+    code.includes("Modo E-mail Padrão Chamada PSI"),
+    "Deve identificar o modo padrão Chamada PSI"
   );
   assert.ok(
-    code.includes("E-mail de Envio") || code.includes("notificacoes@kagenda.app"),
+    code.includes("E-mail de Envio") || code.includes("notificacoes@chamadapsi.app"),
     "Deve conter campo/placeholder de e-mail de envio no modo padrão"
   );
 });

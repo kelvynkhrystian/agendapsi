@@ -936,12 +936,12 @@ function BookingPageContent() {
 
               {/* Regra do Pico-Fim: Adicionar ao Calendário em 1 clique + Próximos Passos */}
               {selectedService && selectedSlot && (() => {
-                const calTitle = `${selectedService.name} — ${profile?.displayName || profile?.fullName || site?.clinicName || "Consultório"}`;
+                const calTitle = `${selectedService.name} — ${profile?.displayName || profile?.fullName || site?.clinicName || "Chamada PSI"}`;
                 const calLocation =
                   selectedModality === "ONLINE"
                     ? "Teleconsulta Online (link disponível no Portal do Paciente)"
                     : site?.address || "Consultório Presencial";
-                const calDescription = `Consulta agendada via ${site?.clinicName || "PSI"}. Modalidade: ${
+                const calDescription = `Consulta agendada via ${site?.clinicName || "Chamada PSI"}. Modalidade: ${
                   selectedModality === "ONLINE" ? "Online (Vídeo)" : "Presencial"
                 }.`;
                 const gcalUrl = buildGoogleCalendarUrl({

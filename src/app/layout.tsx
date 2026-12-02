@@ -40,16 +40,16 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   try {
     const site = await prisma.siteSettings.findUnique({ where: { id: "default" } });
-    const clinicName = site?.clinicName || "PSI — Gestão de Consultórios";
+    const clinicName = site?.clinicName?.trim();
     return {
-      title: `${clinicName} de Psicologia e Psiquiatria`,
+      title: clinicName && clinicName !== "PSI" ? `${clinicName} — Chamada PSI` : "Chamada PSI — Gestão de Consultórios",
       description:
         "Sistema completo e seguro para gestão de consultórios, agendamentos, prontuários eletrônicos e teleconsultas.",
       icons: site?.faviconUrl ? [{ rel: "icon", url: site.faviconUrl }] : undefined,
     };
   } catch {
     return {
-      title: "PSI — Gestão de Consultórios de Psicologia e Psiquiatria",
+      title: "Chamada PSI — Gestão de Consultórios",
       description:
         "Sistema completo e seguro para gestão de consultórios, agendamentos, prontuários eletrônicos e teleconsultas.",
     };

@@ -744,15 +744,15 @@ export default function AdminFinancePage() {
                       <Alert variant="warning" className="py-2.5 text-[11px]">
                         {isManualApp ? (
                           <>
-                            <strong>Estorno pelo aplicativo {providerName} (Manual):</strong> o <strong>{providerName}</strong> <strong>não estorna pelo Kagenda</strong>. O estorno precisa ser solicitado manualmente no aplicativo ou painel do <strong>{providerName}</strong> — esta tela serve apenas para confirmar e registrar o estorno no histórico financeiro.
+                            <strong>Estorno pelo aplicativo {providerName} (Manual):</strong> o <strong>{providerName}</strong> <strong>não estorna pelo Chamada PSI</strong>. O estorno precisa ser solicitado manualmente no aplicativo ou painel do <strong>{providerName}</strong> — esta tela serve apenas para confirmar e registrar o estorno no histórico financeiro.
                           </>
                         ) : isAutomaticApi ? (
                           <>
-                            <strong>Estorno automático via API ({providerName}):</strong> ao confirmar, o Kagenda envia a ordem de devolução diretamente ao <strong>{providerName}</strong> e atualiza o status financeiro. Esta ação não pode ser desfeita.
+                            <strong>Estorno automático via API ({providerName}):</strong> ao confirmar, o Chamada PSI envia a ordem de devolução diretamente ao <strong>{providerName}</strong> e atualiza o status financeiro. Esta ação não pode ser desfeita.
                           </>
                         ) : (
                           <>
-                            <strong>Estorno manual ({providerName}):</strong> este botão não devolve o dinheiro automaticamente — realize a devolução diretamente ao paciente (Pix, dinheiro ou maquininha) e confirme abaixo apenas para registrar no histórico do Kagenda.
+                            <strong>Estorno manual ({providerName}):</strong> este botão não devolve o dinheiro automaticamente — realize a devolução diretamente ao paciente (Pix, dinheiro ou maquininha) e confirme abaixo apenas para registrar no histórico do Chamada PSI.
                           </>
                         )}
                       </Alert>
@@ -767,7 +767,7 @@ export default function AdminFinancePage() {
                             required
                           />
                           <span>
-                            Estou ciente de que o <strong>{providerName}</strong> não estorna pelo Kagenda e confirmo que já solicitei (ou vou solicitar agora) o estorno manualmente no aplicativo/painel do <strong>{providerName}</strong>.
+                            Estou ciente de que o <strong>{providerName}</strong> não estorna pelo Chamada PSI e confirmo que já solicitei (ou vou solicitar agora) o estorno manualmente no aplicativo/painel do <strong>{providerName}</strong>.
                           </span>
                         </label>
                       )}

@@ -475,7 +475,7 @@ export async function generateFormSubmissionPdf(assignmentId: string): Promise<B
   const professionalName = profile?.fullName || site?.clinicName || "Profissional Titular";
   const professionalTitle = profile?.title || "Psicólogo(a)";
   const crpCrm = profile?.crpCrm ? `CRP/CRM: ${profile.crpCrm}` : null;
-  const clinicName = site?.clinicName || "PSI — Gestão de Consultório";
+  const clinicName = site?.clinicName && site.clinicName !== "PSI" ? site.clinicName : "Chamada PSI";
 
   const patientName = assignment.patient?.fullName || "Paciente Não Identificado";
   const patientCpf = assignment.patient?.cpf ? `CPF: ${assignment.patient.cpf}` : null;

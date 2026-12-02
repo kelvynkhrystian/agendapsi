@@ -144,7 +144,7 @@ async function handleReschedule(
         meetingUrlSnapshot: updated.modality === "PRESENTIAL" ? null : updated.meetingUrlSnapshot,
         rescheduleHistory,
         establishment: {
-          name: site?.clinicName || "Consultório de Psicologia & Psiquiatria",
+          name: site?.clinicName || "Chamada PSI",
           address: site?.address || null,
           professionalName: profile?.fullName || "Dr(a). Profissional PSI",
         },

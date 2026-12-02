@@ -140,21 +140,21 @@ export const GATEWAYS_FEES_DATA: Record<PaymentProviderKey, GatewayFeeStructure>
       "Configuração mais fácil de todas: precisa APENAS da sua InfiniteTag!",
     ],
     recommendation:
-      "A opção MAIS ECONÔMICA e recomendada pelo Kagenda para psicólogos e médicos que querem lucrar o máximo sem pagar tarifas bancárias abusivas.",
+      "A opção MAIS ECONÔMICA e recomendada pelo Chamada PSI para psicólogos e médicos que querem lucrar o máximo sem pagar tarifas bancárias abusivas.",
   },
   IN_PERSON: {
     providerKey: "IN_PERSON",
     name: "Pagamento Presencial",
-    pixRate: "0,00% (Isento no Kagenda)",
+    pixRate: "0,00% (Isento no Chamada PSI)",
     pixRelease: "No dia do atendimento",
-    creditSightRate: "0,00% (Isento no Kagenda)",
+    creditSightRate: "0,00% (Isento no Chamada PSI)",
     creditSightRelease: "Depende da sua maquininha física",
     creditSightOptions: [
-      { term: "Acerto na recepção do consultório", rate: "0% Kagenda" },
+      { term: "Acerto na recepção do consultório", rate: "0% Chamada PSI" },
     ],
     creditInstallmentRate: "Depende da sua maquininha física",
     monthlyFee: "R$ 0,00",
-    summaryBadge: "Taxa Zero Kagenda (Recebimento Direto)",
+    summaryBadge: "Taxa Zero Chamada PSI (Recebimento Direto)",
     minimumRequirements: [
       {
         title: "Nenhum requisito de API ou chave!",

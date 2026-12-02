@@ -109,7 +109,7 @@ export default function InitialSetupPage() {
                 </div>
                 <CardTitle className="text-lg text-white">Instalação Já Concluída</CardTitle>
                 <CardDescription className="text-xs text-[#A0A0A0]">
-                  Esta instância do Kagenda PSI já possui um profissional titular configurado e o setup inicial foi bloqueado por segurança.
+                  Esta instância do Chamada PSI já possui um profissional titular configurado e o setup inicial foi bloqueado por segurança.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">

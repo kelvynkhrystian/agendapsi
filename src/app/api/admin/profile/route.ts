@@ -82,7 +82,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       application: {
-        clinicName: site?.clinicName || "Consultório de Psicologia & Psiquiatria",
+        clinicName: site?.clinicName || "Chamada PSI",
         tagline: site?.tagline || "Atendimento ético, acolhedor e humanizado.",
         appVersion: packageJson.version || "1.0.0",
       },
@@ -212,7 +212,7 @@ export async function PUT(req: NextRequest) {
         },
         create: {
           id: "default",
-          clinicName: "Consultório de Psicologia & Psiquiatria",
+          clinicName: "Chamada PSI",
           tagline: "Atendimento ético, acolhedor e humanizado.",
           aboutText: "",
           heroTitle: "Cuidando da sua saúde mental com excelência",
@@ -316,7 +316,7 @@ export async function PUT(req: NextRequest) {
       success: true,
       message,
       application: {
-        clinicName: updatedSite?.clinicName || "Consultório de Psicologia & Psiquiatria",
+        clinicName: updatedSite?.clinicName || "Chamada PSI",
         tagline: updatedSite?.tagline || "Atendimento ético, acolhedor e humanizado.",
         appVersion: packageJson.version || "1.0.0",
       },

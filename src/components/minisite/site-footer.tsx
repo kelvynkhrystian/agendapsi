@@ -36,7 +36,8 @@ export function SiteFooter({
     Array.isArray(publishedLegalPageIds) ? publishedLegalPageIds : DEFAULT_PUBLISHED_LEGAL_IDS
   );
 
-  const resolvedClinicName = clinicName || "Consultório de Psicologia & Psiquiatria";
+  const resolvedClinicName =
+    clinicName && clinicName !== "PSI" ? clinicName : "Chamada PSI";
   const resolvedProfessionalName = professionalName || "";
   const resolvedCrpCrm = crpCrm || "";
 

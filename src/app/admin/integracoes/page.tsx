@@ -1277,7 +1277,7 @@ export default function AdminIntegrationsPage() {
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                        Configurações Avançadas, Recuperação de Senha e Fallback Padrão Kagenda
+                        Configurações Avançadas, Recuperação de Senha e Fallback Padrão Chamada PSI
                       </p>
                       <p className="text-xs text-[#737373] dark:text-[#888888] truncate">
                         Usado automaticamente apenas quando nenhum provedor da lista acima estiver ativo
@@ -1427,7 +1427,7 @@ export default function AdminIntegrationsPage() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                            E-mail Padrão Kagenda
+                            E-mail Padrão Chamada PSI
                           </span>
                           <Badge
                             variant={snapshot.email.defaultEnvConfigured ? "success" : "secondary"}
@@ -1437,7 +1437,7 @@ export default function AdminIntegrationsPage() {
                           </Badge>
                         </div>
                         <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1">
-                          Envios automáticos em nome do Kagenda sem necessidade de cadastro ou servidor externo.
+                          Envios automáticos em nome do Chamada PSI sem necessidade de cadastro ou servidor externo.
                         </p>
                       </button>
 
@@ -1476,7 +1476,7 @@ export default function AdminIntegrationsPage() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-1">
                           <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                            Modo E-mail Padrão Kagenda (Zero Cadastro • Pronto para Uso)
+                            Modo E-mail Padrão Chamada PSI (Zero Cadastro • Pronto para Uso)
                           </p>
                           <p className="text-[#525252] dark:text-[#D0D0D0]">
                             {snapshot.email.defaultEnvSummary}
@@ -1510,7 +1510,7 @@ export default function AdminIntegrationsPage() {
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
                         <Input
                           label="Nome do Remetente"
-                          placeholder="Kagenda — Notificações"
+                          placeholder="Chamada PSI — Notificações"
                           value={senderName}
                           onChange={(e) => {
                             setSenderName(e.target.value);
@@ -1520,7 +1520,7 @@ export default function AdminIntegrationsPage() {
                         <Input
                           label="E-mail de Envio"
                           type="email"
-                          placeholder="notificacoes@kagenda.app"
+                          placeholder="notificacoes@chamadapsi.app"
                           value={senderEmail}
                           onChange={(e) => {
                             setSenderEmail(e.target.value);
@@ -1530,7 +1530,7 @@ export default function AdminIntegrationsPage() {
                         <Input
                           label="E-mail de Resposta / Reply-To"
                           type="email"
-                          placeholder="suporte@kagenda.app"
+                          placeholder="suporte@chamadapsi.app"
                           value={replyTo}
                           onChange={(e) => {
                             setReplyTo(e.target.value);

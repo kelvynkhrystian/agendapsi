@@ -99,10 +99,10 @@ export default function PatientLayout({
             <KagendaLogo size={36} />
             <div className="flex flex-col">
               <span className="font-heading text-sm font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-                Kagenda
+                Chamada PSI
               </span>
               <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] font-medium">
-                Versão PSI 1.0
+                Versão 1.0
               </span>
             </div>
           </Link>

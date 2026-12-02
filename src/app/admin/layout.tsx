@@ -325,10 +325,10 @@ export default function AdminLayout({
             <KagendaLogo size={36} />
             <div className="flex flex-col">
               <span className="font-heading text-sm font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-                Kagenda
+                Chamada PSI
               </span>
               <span className="text-[10px] text-[#737373] dark:text-[#8C8C8C] font-medium">
-                Versão PSI 1.0
+                Versão 1.0
               </span>
             </div>
           </Link>
@@ -474,7 +474,7 @@ export default function AdminLayout({
 
           {/* Botão de Suporte Técnico */}
           <a
-            href="https://wa.me/5598991054292?text=Ol%C3%A1%2C%20vim%20do%20Kagenda%2C%20vers%C3%A3o%20PSI%2C%20preciso%20de%20suporte"
+            href="https://wa.me/5598991054292?text=Ol%C3%A1%2C%20vim%20do%20Chamada%20PSI%2C%20preciso%20de%20suporte"
             target="_blank"
             rel="noopener noreferrer"
             className="w-full h-9 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs font-heading font-semibold shadow-2xs"

@@ -610,7 +610,7 @@ export function PaymentProviderConfigPage({ providerKey }: PaymentProviderConfig
                         A InfinitePay <strong>não possui modo Sandbox (testes)</strong>. Os dados informados abaixo são da sua conta <strong>real</strong> e geram links oficiais (nada é cobrado se o pagamento não for concluído).
                       </p>
                       <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80 leading-relaxed border-t border-amber-200/60 dark:border-amber-500/20 pt-2">
-                        <strong>Atenção sobre estornos:</strong> a InfinitePay <strong>não faz estorno automático pelo Kagenda</strong>. Caso precise devolver algum valor, solicite o estorno manualmente no aplicativo/painel da InfinitePay e use a opção de estorno em <strong>Financeiro</strong> apenas para confirmar e registrar no histórico.
+                        <strong>Atenção sobre estornos:</strong> a InfinitePay <strong>não faz estorno automático pelo Chamada PSI</strong>. Caso precise devolver algum valor, solicite o estorno manualmente no aplicativo/painel da InfinitePay e use a opção de estorno em <strong>Financeiro</strong> apenas para confirmar e registrar no histórico.
                       </p>
                     </div>
                   ) : (
@@ -1116,7 +1116,7 @@ export function PaymentProviderConfigPage({ providerKey }: PaymentProviderConfig
                       Confirmação Automática Configurada (Zero Setup de Webhook)
                     </span>
                     <p className="text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
-                      O Kagenda envia a URL de notificação (<code>webhook_url</code>) automaticamente em cada cobrança em produção e revalida cada pagamento em tempo real via <code>/payment_check</code>. Você não precisa cadastrar nenhum webhook manualmente.
+                      O Chamada PSI envia a URL de notificação (<code>webhook_url</code>) automaticamente em cada cobrança em produção e revalida cada pagamento em tempo real via <code>/payment_check</code>. Você não precisa cadastrar nenhum webhook manualmente.
                     </p>
                   </div>
                 </div>

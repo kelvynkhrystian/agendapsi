@@ -123,7 +123,7 @@ export function getDefaultEnvSmtpConfig(): DefaultEnvSmtpConfig {
   const pass = (process.env.PSI_DEFAULT_SMTP_PASS || process.env.SMTP_PASS || "").trim() || null;
   const senderEmail = (process.env.PSI_DEFAULT_SMTP_FROM || process.env.SMTP_FROM || user || "").trim() || null;
   const senderName =
-    (process.env.PSI_DEFAULT_SMTP_SENDER_NAME || process.env.SMTP_SENDER_NAME || "Kagenda — Notificações").trim() || null;
+    (process.env.PSI_DEFAULT_SMTP_SENDER_NAME || process.env.SMTP_SENDER_NAME || "Chamada PSI — Notificações").trim() || null;
   const replyTo = (process.env.PSI_DEFAULT_SMTP_REPLY_TO || process.env.SMTP_REPLY_TO || "").trim() || null;
 
   if (envHost && envPort) {
@@ -146,9 +146,9 @@ export function getDefaultEnvSmtpConfig(): DefaultEnvSmtpConfig {
   }
 
   // Provedor padrão zero-config Kagenda (ativo sem necessidade de cadastro)
-  const defaultSenderEmail = senderEmail || "notificacoes@kagenda.app";
-  const defaultSenderName = senderName || "Kagenda — Notificações";
-  const defaultReplyTo = replyTo || "suporte@kagenda.app";
+  const defaultSenderEmail = senderEmail || "notificacoes@chamadapsi.app";
+  const defaultSenderName = senderName || "Chamada PSI — Notificações";
+  const defaultReplyTo = replyTo || "suporte@chamadapsi.app";
 
   return {
     configured: true,
@@ -160,7 +160,7 @@ export function getDefaultEnvSmtpConfig(): DefaultEnvSmtpConfig {
     senderEmail: defaultSenderEmail,
     senderName: defaultSenderName,
     replyTo: defaultReplyTo,
-    summary: `Kagenda Relay Automático (${defaultSenderEmail} • Pronto para uso • Sem cadastro)`,
+    summary: `Chamada PSI Relay Automático (${defaultSenderEmail} • Pronto para uso • Sem cadastro)`,
   };
 }
 
@@ -183,9 +183,9 @@ export function getEmailCapability(sys?: EmailSettingsInput | null): EmailCapabi
     const customSenderEmail = sys?.smtpFrom?.trim() || null;
     const customReplyTo = sys?.smtpReplyTo?.trim() || null;
 
-    const senderName = customSenderName || envCfg.senderName || "Kagenda — Notificações";
-    const senderEmail = customSenderEmail || envCfg.senderEmail || "notificacoes@kagenda.app";
-    const replyTo = customReplyTo || envCfg.replyTo || "suporte@kagenda.app";
+    const senderName = customSenderName || envCfg.senderName || "Chamada PSI — Notificações";
+    const senderEmail = customSenderEmail || envCfg.senderEmail || "notificacoes@chamadapsi.app";
+    const replyTo = customReplyTo || envCfg.replyTo || "suporte@chamadapsi.app";
 
     const configured = true;
     const canSendRealEmails = enabled;
@@ -196,7 +196,7 @@ export function getEmailCapability(sys?: EmailSettingsInput | null): EmailCapabi
       mode,
       configured,
       canSendRealEmails,
-      sourceLabel: "E-mail Padrão Kagenda",
+      sourceLabel: "E-mail Padrão Chamada PSI",
       host: envCfg.host,
       port: envCfg.port,
       encryption: envCfg.encryption,
@@ -393,14 +393,14 @@ export async function verifyEmailConnection(sys?: EmailSettingsInput | null): Pr
       return {
         ok: true,
         healthStatus: "CONNECTED",
-        message: `Serviço padrão Kagenda conectado e pronto para envios (${cap.senderEmail}).`,
+        message: `Serviço padrão Chamada PSI conectado e pronto para envios (${cap.senderEmail}).`,
         latencyMs: Date.now() - startedAt,
       };
     } catch {
       return {
         ok: true,
         healthStatus: "CONNECTED",
-        message: `Serviço padrão Kagenda pronto para envios automáticos (${cap.senderEmail}).`,
+        message: `Serviço padrão Chamada PSI pronto para envios automáticos (${cap.senderEmail}).`,
         latencyMs: Date.now() - startedAt,
       };
     }
@@ -489,8 +489,8 @@ export async function sendEmailMessage(
   }
 
   if (cap.mode === "DEFAULT") {
-    const safeSenderName = (cap.senderName || "Kagenda — Notificações").replace(/["\r\n]/g, "").trim();
-    const fromHeader = (safeSenderName ? `"${safeSenderName}" <${cap.senderEmail || "notificacoes@kagenda.app"}>` : cap.senderEmail) || "notificacoes@kagenda.app";
+    const safeSenderName = (cap.senderName || "Chamada PSI — Notificações").replace(/["\r\n]/g, "").trim();
+    const fromHeader = (safeSenderName ? `"${safeSenderName}" <${cap.senderEmail || "notificacoes@chamadapsi.app"}>` : cap.senderEmail) || "notificacoes@chamadapsi.app";
 
     const isCustomEnv = Boolean(process.env.PSI_DEFAULT_SMTP_HOST || process.env.SMTP_HOST);
     if (isCustomEnv) {

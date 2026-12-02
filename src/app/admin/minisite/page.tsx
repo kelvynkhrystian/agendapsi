@@ -980,7 +980,7 @@ export default function AdminMiniSitePage() {
   ];
 
   const defaultCopyrightPreview = `© ${new Date().getFullYear()} ${
-    clinicName || "Consultório"
+    clinicName || "Chamada PSI"
   }. Todos os direitos reservados.`;
 
   if (isLoading) {
@@ -2734,7 +2734,7 @@ export default function AdminMiniSitePage() {
                   Identificação exibida no Rodapé
                 </span>
                 <p>
-                  <strong>{clinicName || "Consultório"}</strong> — {resolvedProfessionalDisplay || "Profissional"}{" "}
+                  <strong>{clinicName || "Chamada PSI"}</strong> — {resolvedProfessionalDisplay || "Profissional"}{" "}
                   {crpCrm ? `• ${crpCrm}` : ""}
                   {email ? ` • ${email}` : ""}
                   {instagram ? ` • ${instagram}` : ""}

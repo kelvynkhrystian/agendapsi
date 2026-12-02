@@ -35,7 +35,7 @@ export async function GET() {
       whatsappNumber: normalized || null,
       defaultMessage,
       supportUrl,
-      clinicName: site?.clinicName || "Consultório",
+      clinicName: site?.clinicName || "Chamada PSI",
     });
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {

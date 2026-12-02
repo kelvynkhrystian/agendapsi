@@ -41,7 +41,7 @@ async function loadRecoveryAvailability() {
     smsRecoveryReady,
     recoveryStrategy,
     clinicContact: {
-      clinicName: site?.clinicName || "Consultório PSI",
+      clinicName: site?.clinicName || "Chamada PSI",
       phone: site?.phone || adminAccount?.phone || null,
       whatsappNumber: adminAccount?.phone || site?.whatsappNumber || null,
       email: site?.email || null,

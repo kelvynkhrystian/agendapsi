@@ -42,19 +42,19 @@ export async function LegalPageView({ slug, defaultTitle }: LegalPageViewProps) 
             {site?.logoHorizontalUrl ? (
               <img
                 src={site.logoHorizontalUrl}
-                alt={site?.clinicName || "Consultório"}
+                alt={site?.clinicName || "Chamada PSI"}
                 className="h-8 max-h-8 w-auto object-contain"
               />
             ) : site?.logoUrl ? (
               <img
                 src={site.logoUrl}
-                alt={site?.clinicName || "Consultório"}
+                alt={site?.clinicName || "Chamada PSI"}
                 className="h-8 max-h-8 w-auto object-contain"
               />
             ) : (
               <div className="flex items-center gap-2">
                 <Stethoscope className="h-6 w-6" />
-                <span className="font-heading">{site?.clinicName || "Consultório Clínico"}</span>
+                <span className="font-heading">{site?.clinicName || "Chamada PSI"}</span>
               </div>
             )}
           </Link>
@@ -126,7 +126,7 @@ export async function LegalPageView({ slug, defaultTitle }: LegalPageViewProps) 
       <footer className="border-t border-[#E5E5E5] py-8 bg-white">
         <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-5 text-xs text-slate-500">
           <p className="text-center sm:text-left text-[11px]">
-            &copy; {new Date().getFullYear()} {site?.clinicName || "Consultório"}. Todos os direitos reservados.
+            &copy; {new Date().getFullYear()} {site?.clinicName || "Chamada PSI"}. Todos os direitos reservados.
           </p>
 
           <div className="flex flex-wrap items-center justify-center sm:justify-end gap-4 text-xs font-medium">

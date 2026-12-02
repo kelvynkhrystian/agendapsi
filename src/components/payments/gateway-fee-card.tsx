@@ -169,7 +169,7 @@ export function GatewayFeeCard({ providerKey, className }: GatewayFeeCardProps) 
       <div className="p-3 rounded-xl bg-[var(--primary)]/5 border border-[var(--primary)]/20 text-[11px] text-slate-600 dark:text-slate-300 flex items-start gap-2.5">
         <Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
         <div className="space-y-0.5">
-          <span className="font-bold text-slate-900 dark:text-slate-100">Indicação Kagenda: </span>
+          <span className="font-bold text-slate-900 dark:text-slate-100">Indicação Chamada PSI: </span>
           <span className="leading-relaxed">{feeData.recommendation}</span>
         </div>
       </div>

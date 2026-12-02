@@ -73,7 +73,7 @@ export async function POST(
     if (recipientEmail) {
       const meta = EMAIL_PROVIDERS_META[providerKey];
       const testSubject = `[Teste de Integração] ${meta.name} conectado com sucesso`;
-      const testBody = `Olá!\n\nEste é um e-mail de teste disparado pelo roteador multi-provedor do Kagenda utilizando ${meta.name} (${updatedProvider?.smtpHost || meta.defaultSmtpHost}:${updatedProvider?.smtpPort || meta.defaultSmtpPort}).\n\nSe você recebeu esta mensagem, o provedor está pronto para uso em produção.`;
+      const testBody = `Olá!\n\nEste é um e-mail de teste disparado pelo roteador multi-provedor do Chamada PSI utilizando ${meta.name} (${updatedProvider?.smtpHost || meta.defaultSmtpHost}:${updatedProvider?.smtpPort || meta.defaultSmtpPort}).\n\nSe você recebeu esta mensagem, o provedor está pronto para uso em produção.`;
       const now = new Date();
       await prisma.notificationDelivery
         .create({

@@ -46,7 +46,7 @@ export function BookingHeader({
   onBack,
   logoHorizontalUrl,
   logoUrl,
-  clinicName = "Consultório de Psicologia",
+  clinicName = "Chamada PSI",
   professionalName,
   crpCrm,
   shouldShowLocation = false,
@@ -68,7 +68,7 @@ export function BookingHeader({
   const neutralFallbackName =
     clinicName && clinicName !== "PSI"
       ? clinicName
-      : professionalName || "Consultório de Psicologia";
+      : professionalName || "Chamada PSI";
 
   // Sincroniza sessão silenciosamente no cliente
   useEffect(() => {

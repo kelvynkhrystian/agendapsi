@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const DEVELOPER_ATTRIBUTION = {
-  prefix: "Software Atendimento PSI — Desenvolvido por",
+  prefix: "Software Chamada PSI — Desenvolvido por",
   brandName: "KelvynK",
   url: "https://kelvynk.com.br",
 } as const;

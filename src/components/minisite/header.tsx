@@ -57,7 +57,7 @@ function getDesktopGlassPillClass(scrolled: boolean): string {
 export function MiniSiteHeader({
   logoHorizontalUrl: rawLogoHorizontalUrl,
   logoUrl: rawLogoUrl,
-  clinicName = "Consultório de Psicologia",
+  clinicName = "Chamada PSI",
   professionalName,
   crpCrm,
   shouldShowLocation = false,
@@ -87,7 +87,7 @@ export function MiniSiteHeader({
   const neutralFallbackName =
     clinicName && clinicName !== "PSI"
       ? clinicName
-      : professionalName || "Consultório de Psicologia";
+      : professionalName || "Chamada PSI";
 
   // Sincroniza sessão no cliente de forma silenciosa caso tenha ocorrido login/logout em outra aba
   useEffect(() => {

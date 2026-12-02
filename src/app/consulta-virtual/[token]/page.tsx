@@ -138,7 +138,7 @@ export default function VirtualConsultationPage({
   const { appointment } = meeting;
   const backHref = meeting.currentUserRole === "ADMIN" ? "/admin/agenda" : "/paciente";
   const clinicLogo = meeting.branding?.logoUrl || null;
-  const clinicName = meeting.branding?.clinicName || appointment.professionalName || "Consultório";
+  const clinicName = meeting.branding?.clinicName || appointment.professionalName || "Chamada PSI";
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5]">

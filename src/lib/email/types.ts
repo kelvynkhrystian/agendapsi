@@ -91,7 +91,7 @@ export const EMAIL_PROVIDERS_META: Record<EmailProviderKey, EmailProviderMetadat
       "Funciona imediatamente sem configurar DNS. Use o mesmo e-mail do Gmail no usuário SMTP e no remetente.",
     setupSteps: [
       "Ative a Verificação em 2 Etapas na sua Conta Google (Segurança).",
-      "Acesse Senhas de App no Google, crie uma senha com o nome 'Kagenda' e copie o código de 16 letras.",
+      "Acesse Senhas de App no Google, crie uma senha com o nome 'Chamada PSI' e copie o código de 16 letras.",
       "Cole seu e-mail do Gmail em Usuário SMTP e o código de 16 letras em Senha de App, depois clique em Testar Conexão.",
     ],
   },

@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
       });
 
       const secret = generateTotpSecret();
-      const issuer = site?.clinicName ? `PSI — ${site.clinicName}` : "PSI Consultório";
+      const issuer = site?.clinicName ? `Chamada PSI — ${site.clinicName}` : "Chamada PSI";
       const otpAuthUri = buildOtpAuthUri({
         secret,
         accountEmail: admin.email,
