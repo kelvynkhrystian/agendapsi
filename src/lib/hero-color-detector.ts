@@ -72,10 +72,10 @@ function accumulateRawFrameEdges(
     return 0;
   }
 
-  // Largura da margem de borda (~12% da dimensão)
-  const marginX = Math.max(2, Math.floor(width * 0.12));
-  const marginY = Math.max(2, Math.floor(height * 0.12));
-  const STEP = 16;
+  // Largura da margem de borda (~8% da dimensão) com quantização mais fina para fidelidade tonal
+  const marginX = Math.max(2, Math.floor(width * 0.08));
+  const marginY = Math.max(2, Math.floor(height * 0.08));
+  const STEP = 10;
   let validPixelCount = 0;
 
   for (let y = 0; y < height; y++) {
@@ -101,9 +101,11 @@ function accumulateRawFrameEdges(
         continue;
       }
 
-      // Cantos recebem peso dobrado por serem a região mais estável do plano de fundo
+      // Evita que vinhetas escuras nos 4 cantos escureçam o fundo detectado:
+      // prioriza bordas centrais superiores/laterais onde o estúdio é mais uniforme e luminoso.
       const isCorner = (isTopBorder || isBottomBorder) && (isLeftBorder || isRightBorder);
-      const weight = isCorner ? 2.0 : 1.0;
+      const isTopCenter = isTopBorder && x >= Math.floor(width * 0.2) && x <= Math.floor(width * 0.8);
+      const weight = isCorner ? 0.6 : isTopCenter ? 2.0 : 1.2;
 
       const qR = Math.floor(r / STEP);
       const qG = Math.floor(g / STEP);
@@ -151,12 +153,43 @@ function finalizeClusterDetection(
   }
 
   // Estimação robusta baseada em mediana dos canais dentro do cluster predominante
-  const medR = medianChannel(bestCluster.rValues);
-  const medG = medianChannel(bestCluster.gValues);
-  const medB = medianChannel(bestCluster.bValues);
+  let medR = medianChannel(bestCluster.rValues);
+  let medG = medianChannel(bestCluster.gValues);
+  let medB = medianChannel(bestCluster.bValues);
+  let chosenCluster = bestCluster;
+  let bestLuma = 0.299 * medR + 0.587 * medG + 0.114 * medB;
+
+  // Compensação anti-vinheta: se existir um cluster irmão da mesma família de fundo
+  // (diferença máxima de canal <= 32) mais claro e representativo (>= 12% do peso líder),
+  // prefere o tom limpo/luminoso do fundo em vez das bordas sombreadas por vinheta.
+  for (const candidate of clusters.values()) {
+    if (candidate === bestCluster || candidate.count === 0) continue;
+    if (candidate.weight < bestCluster.weight * 0.12) continue;
+
+    const cR = medianChannel(candidate.rValues);
+    const cG = medianChannel(candidate.gValues);
+    const cB = medianChannel(candidate.bValues);
+    const cLuma = 0.299 * cR + 0.587 * cG + 0.114 * cB;
+
+    const maxChannelDiff = Math.max(
+      Math.abs(cR - medR),
+      Math.abs(cG - medG),
+      Math.abs(cB - medB)
+    );
+    const chromaDiff =
+      Math.abs((cR - cG) - (medR - medG)) + Math.abs((cG - cB) - (medG - medB));
+
+    if (cLuma > bestLuma && maxChannelDiff <= 32 && chromaDiff <= 18) {
+      medR = cR;
+      medG = cG;
+      medB = cB;
+      bestLuma = cLuma;
+      chosenCluster = candidate;
+    }
+  }
 
   const hex = rgbToHex(medR, medG, medB);
-  const confidence = Math.min(1, bestCluster.count / validPixelCount);
+  const confidence = Math.min(1, chosenCluster.count / validPixelCount);
 
   return {
     hex,

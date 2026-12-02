@@ -315,11 +315,14 @@ export default async function HomePage() {
       : "#FAF7F2";
 
   const heroMobileBgDetected = site?.heroMobileBgDetectedColor;
-  const effectiveMobileHeroBgColor = hasMobileHeroMedia
-    ? heroMobileBgDetected && /^#[0-9A-Fa-f]{6}$/i.test(heroMobileBgDetected)
-      ? heroMobileBgDetected
-      : "#FAF7F2"
-    : effectiveHeroBgColor;
+  const effectiveMobileHeroBgColor =
+    heroBgMode === "MANUAL" && heroBgCustom && /^#[0-9A-Fa-f]{6}$/i.test(heroBgCustom)
+      ? heroBgCustom
+      : hasMobileHeroMedia
+      ? heroMobileBgDetected && /^#[0-9A-Fa-f]{6}$/i.test(heroMobileBgDetected)
+        ? heroMobileBgDetected
+        : "#FAF7F2"
+      : effectiveHeroBgColor;
   const mobileHeroBgRgb = hexToRgbTriplet(effectiveMobileHeroBgColor);
 
   return (
