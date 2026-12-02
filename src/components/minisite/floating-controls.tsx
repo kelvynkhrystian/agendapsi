@@ -70,6 +70,7 @@ export function MiniSiteFloatingControls({
 
   return (
     <div
+      role="region"
       aria-label="Ações rápidas e navegação flutuante"
       className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end gap-3 pointer-events-none select-none"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}

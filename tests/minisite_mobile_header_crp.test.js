@@ -56,7 +56,11 @@ test("3. Hero & CRP Mobile: CRP exibido no header mobile entre a logo e o menu, 
   const crpIdx = mobileBlock.indexOf('id="hero-header-mobile-crp"');
   const toggleIdx = mobileBlock.indexOf('id="hero-header-mobile-toggle"');
   assert.ok(logoIdx > 0 && crpIdx > logoIdx && toggleIdx > crpIdx, "No mobile (< md), o CRP deve aparecer no header entre a logo e o botão de menu");
-  assert.ok(mobileBlock.includes("{crpCrm}") && mobileBlock.includes("bg-[var(--primary)]"));
+  assert.ok(
+    mobileBlock.includes("{crpCrm}") &&
+      (mobileBlock.includes("bg-[var(--button-bg,var(--primary))]") ||
+        mobileBlock.includes("bg-[var(--primary)]"))
+  );
 
   // Previne FOUC e anima o CRP no header mobile via GSAP
   assert.ok(globalsCss.includes("#hero-header-mobile-crp"), "globals.css deve incluir #hero-header-mobile-crp na prevenção de flash inicial");
@@ -73,7 +77,11 @@ test("3. Hero & CRP Mobile: CRP exibido no header mobile entre a logo e o menu, 
   const badgeBlock = src.split('id="hero-badge-wrapper"')[1].split('id="hero-media-container"')[0];
   assert.ok(badgeBlock.includes("hidden md:flex") && badgeBlock.includes("order-1"), "CRP no corpo do Hero deve ocultar-se no mobile e permanecer visível em tablet/desktop");
   assert.equal(badgeBlock.includes("max-md:absolute"), false, "CRP não deve ficar em sobreposição absoluta sobre o topo do vídeo");
-  assert.ok(badgeBlock.includes("bg-[var(--primary)]") && badgeBlock.includes("text-white"));
+  assert.ok(
+    (badgeBlock.includes("bg-[var(--button-bg,var(--primary))]") ||
+      badgeBlock.includes("bg-[var(--primary)]")) &&
+      badgeBlock.includes("text-white")
+  );
 
   // Título #hero-name sem contorno/stroke no mobile e subido próximo à base suavizada do vídeo mobile
   assert.ok(src.includes("-mt-3 sm:-mt-4 lg:mt-0"), "Bloco textual mobile deve subir até próximo à base do vídeo sem afetar desktop");

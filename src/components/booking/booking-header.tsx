@@ -316,28 +316,28 @@ export function BookingHeader({
             >
               <Link
                 href="/#inicio"
-                className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
+                className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
               >
                 Início
               </Link>
               {visibleSections?.atendimentos !== false && (
                 <Link
                   href="/#atendimentos"
-                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
+                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
                 >
                   Atendimentos
                 </Link>
               )}
               <Link
                 href="/#sobre"
-                className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
+                className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
               >
                 Sobre Mim
               </Link>
               {visibleSections?.diferenciais !== false && (
                 <Link
                   href="/#diferenciais"
-                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
+                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
                 >
                   Diferenciais
                 </Link>
@@ -345,7 +345,7 @@ export function BookingHeader({
               {visibleSections?.comoFunciona !== false && (
                 <Link
                   href="/#como-funciona"
-                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
+                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
                 >
                   Como Funciona
                 </Link>
@@ -353,7 +353,7 @@ export function BookingHeader({
               {shouldShowLocation && (
                 <Link
                   href="/#localizacao"
-                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
+                  className="h-full inline-flex items-center px-4 py-1.5 rounded-full font-heading font-semibold text-xs md:text-sm leading-5 tracking-normal whitespace-nowrap text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30"
                 >
                   Localização
                 </Link>
@@ -365,7 +365,7 @@ export function BookingHeader({
           <div className="flex items-center justify-end gap-2.5 shrink-0">
             {crpCrm && (
               <span
-                className="hidden lg:inline-flex items-center justify-center rounded-full bg-[var(--primary)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-3 py-1 text-xs leading-tight"
+                className="hidden lg:inline-flex items-center justify-center rounded-full bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-3 py-1 text-xs leading-tight"
                 title={crpCrm}
               >
                 {crpCrm}

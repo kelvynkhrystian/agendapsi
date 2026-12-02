@@ -86,7 +86,7 @@ export default function InitialSetupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0D0D0D] text-[#F5F5F5] flex items-center justify-center p-4 sm:p-6">
+    <main className="min-h-screen bg-[#0D0D0D] text-[#F5F5F5] flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center space-y-2">
           <KagendaLogo size={40} />
@@ -267,6 +267,6 @@ export default function InitialSetupPage() {
           )}
         </Card>
       </div>
-    </div>
+    </main>
   );
 }

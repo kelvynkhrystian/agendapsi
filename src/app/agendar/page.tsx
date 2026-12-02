@@ -904,7 +904,7 @@ function BookingPageContent() {
                       )}
                       <a
                         href={confirmedPayment.checkoutUrl}
-                        className="w-full inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wide text-white bg-[var(--primary)] hover:opacity-95 px-5 py-3.5 rounded-2xl shadow-xs transition-opacity"
+                        className="w-full inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wide text-white bg-[var(--button-bg,var(--primary))] hover:opacity-95 px-5 py-3.5 rounded-2xl shadow-xs transition-opacity"
                       >
                         Pagar <ArrowRight className="w-4 h-4" />
                       </a>
@@ -1136,7 +1136,7 @@ function BookingPageContent() {
 
                                   <div className="flex items-center gap-2 shrink-0">
                                     {isFeatured && (
-                                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] bg-[var(--primary)]/10 border border-[var(--primary)]/20 px-2.5 py-0.5 rounded-full">
+                                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary-text,var(--button-bg,var(--primary)))] bg-[var(--primary)]/10 border border-[var(--primary)]/20 px-2.5 py-0.5 rounded-full">
                                         <Star className="w-3 h-3" /> Mais procurado
                                       </span>
                                     )}
@@ -1154,9 +1154,9 @@ function BookingPageContent() {
 
                                 {/* Nome + Modalidade + Descrição */}
                                 <div className="space-y-1.5">
-                                  <h3 className="font-heading font-bold text-slate-900 text-base leading-snug group-hover:text-[var(--primary)] transition-colors">
+                                  <h2 className="font-heading font-bold text-slate-900 text-base leading-snug group-hover:text-[var(--primary-text,var(--button-bg,var(--primary)))] transition-colors">
                                     {service.name}
-                                  </h3>
+                                  </h2>
 
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     {service.modality === "ONLINE" && (
@@ -1196,7 +1196,7 @@ function BookingPageContent() {
                                     Gratuito
                                   </span>
                                 ) : (
-                                  <span className="font-heading text-base sm:text-lg font-bold text-[var(--primary)] tabular-nums">
+                                  <span className="font-heading text-base sm:text-lg font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] tabular-nums">
                                     {formatBRL(service.priceCents)}
                                   </span>
                                 )}
@@ -1598,9 +1598,9 @@ function BookingPageContent() {
                       <AlertTriangle className="w-5 h-5" />
                     </div>
                     <div className="space-y-1.5 min-w-0 flex-1">
-                      <h3 className="text-sm font-bold text-slate-900">
+                      <h2 className="text-sm font-bold text-slate-900">
                         Estamos com problemas no pagamento no momento
-                      </h3>
+                      </h2>
                       <p className="text-xs text-slate-600 leading-relaxed">
                         {paymentOutageMessage ||
                           "No momento, todas as formas de pagamento automatizadas e presenciais estão temporariamente indisponíveis em nosso sistema. Por favor, entre em contato pelo WhatsApp do consultório para concluir seu agendamento."}
@@ -1632,9 +1632,9 @@ function BookingPageContent() {
               ) : (
                 <div className="space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                       Forma de Pagamento
-                    </h3>
+                    </h2>
 
                     {/* Filtro por Método: Pix | Cartão | Presencial */}
                     <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl text-[11px] font-semibold text-slate-600 self-start sm:self-auto">

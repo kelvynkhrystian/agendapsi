@@ -72,7 +72,7 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#F8F8F8] dark:bg-[#121212] transition-colors relative">
+    <main className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#F8F8F8] dark:bg-[#121212] transition-colors relative">
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
@@ -83,7 +83,7 @@ function ResetPasswordForm() {
             <Stethoscope className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#EDEDED]">
-            PSI Consultório
+            Chamada PSI
           </h1>
           <p className="text-sm text-[#737373] dark:text-[#A6A6A6]">
             Criação de nova senha segura de acesso
@@ -110,9 +110,9 @@ function ResetPasswordForm() {
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="font-semibold text-base text-[#171717] dark:text-[#EDEDED]">
+                  <h2 className="font-semibold text-base text-[#171717] dark:text-[#EDEDED]">
                     Senha alterada com sucesso!
-                  </h3>
+                  </h2>
                   <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
                     Sua nova credencial já está ativa e pronta para uso.
                   </p>
@@ -186,7 +186,7 @@ function ResetPasswordForm() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </main>
   );
 }
 

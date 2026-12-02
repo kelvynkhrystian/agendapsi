@@ -48,8 +48,8 @@ const DESKTOP_PILL_HEIGHT_CLASS = "h-[50px] lg:h-[54px]";
  */
 function getDesktopGlassPillClass(scrolled: boolean): string {
   const surfaceClasses = scrolled
-    ? "bg-white/95 backdrop-blur-lg border-[#E2DDD5] shadow-[0_8px_28px_rgba(0,0,0,0.08)] lg:bg-black/45 lg:backdrop-blur-lg lg:border-white/20 lg:shadow-[0_8px_32px_rgba(0,0,0,0.25)]"
-    : "bg-white/80 backdrop-blur-md border-[#E7E2DA]/90 shadow-[0_4px_20px_rgba(0,0,0,0.04)] lg:bg-black/35 lg:backdrop-blur-md lg:border-white/20 lg:shadow-[0_4px_24px_rgba(0,0,0,0.15)]";
+    ? "bg-white/95 backdrop-blur-lg border-[#E2DDD5] shadow-[0_8px_28px_rgba(0,0,0,0.08)] lg:bg-black/75 lg:backdrop-blur-lg lg:border-white/20 lg:shadow-[0_8px_32px_rgba(0,0,0,0.25)]"
+    : "bg-white/80 backdrop-blur-md border-[#E7E2DA]/90 shadow-[0_4px_20px_rgba(0,0,0,0.04)] lg:bg-black/65 lg:backdrop-blur-md lg:border-white/20 lg:shadow-[0_4px_24px_rgba(0,0,0,0.15)]";
 
   return `${DESKTOP_PILL_HEIGHT_CLASS} rounded-full border transition-all duration-300 ${surfaceClasses}`;
 }
@@ -355,7 +355,7 @@ export function MiniSiteHeader({
               className="flex-1 min-w-0 flex items-center justify-center px-0.5"
             >
               <span
-                className="inline-flex max-w-full items-center justify-center truncate rounded-full bg-[var(--primary)] text-[var(--primary-foreground,#ffffff)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-2.5 min-[360px]:px-3.5 py-1 text-xs leading-tight"
+                className="inline-flex max-w-full items-center justify-center truncate rounded-full bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-2.5 min-[360px]:px-3.5 py-1 text-xs leading-tight"
                 title={crpCrm}
               >
                 {crpCrm}
@@ -447,7 +447,7 @@ export function MiniSiteHeader({
                     ? "shadow-xs font-semibold text-white"
                     : "text-slate-600 hover:text-slate-900 hover:bg-black/[0.04] lg:text-white/90 lg:hover:text-white lg:hover:bg-white/15"
                 }`}
-                style={activeSection === "inicio" ? { backgroundColor: "var(--primary)", color: "#ffffff" } : undefined}
+                style={activeSection === "inicio" ? { backgroundColor: "var(--button-bg, var(--primary))", color: "#ffffff" } : undefined}
               >
                 Início
               </a>
@@ -459,7 +459,7 @@ export function MiniSiteHeader({
                     ? "shadow-xs font-semibold text-white"
                     : "text-slate-600 hover:text-slate-900 hover:bg-black/[0.04] lg:text-white/90 lg:hover:text-white lg:hover:bg-white/15"
                 }`}
-                style={activeSection === "sobre" ? { backgroundColor: "var(--primary)", color: "#ffffff" } : undefined}
+                style={activeSection === "sobre" ? { backgroundColor: "var(--button-bg, var(--primary))", color: "#ffffff" } : undefined}
               >
                 Sobre Mim
               </a>
@@ -472,7 +472,7 @@ export function MiniSiteHeader({
                       ? "shadow-xs font-semibold text-white"
                       : "text-slate-600 hover:text-slate-900 hover:bg-black/[0.04] lg:text-white/90 lg:hover:text-white lg:hover:bg-white/15"
                   }`}
-                  style={activeSection === "como-funciona" ? { backgroundColor: "var(--primary)", color: "#ffffff" } : undefined}
+                  style={activeSection === "como-funciona" ? { backgroundColor: "var(--button-bg, var(--primary))", color: "#ffffff" } : undefined}
                 >
                   Como Funciona
                 </a>
@@ -486,7 +486,7 @@ export function MiniSiteHeader({
                       ? "shadow-xs font-semibold text-white"
                       : "text-slate-600 hover:text-slate-900 hover:bg-black/[0.04] lg:text-white/90 lg:hover:text-white lg:hover:bg-white/15"
                   }`}
-                  style={activeSection === "localizacao" ? { backgroundColor: "var(--primary)", color: "#ffffff" } : undefined}
+                  style={activeSection === "localizacao" ? { backgroundColor: "var(--button-bg, var(--primary))", color: "#ffffff" } : undefined}
                 >
                   Localização
                 </a>

@@ -71,6 +71,7 @@ export default async function RootLayout({
   const primary = site?.primaryColor || site?.buttonColor || "#16A34A";
   const buttonBg = site?.buttonColor || primary;
   const accessibleButtonBg = resolveAccessibleButtonBg(buttonBg, 4.6);
+  const accessiblePrimaryText = resolveAccessibleButtonBg(primary, 5.2);
   const secondary = site?.secondaryColor || "#DCFCE7";
   const accent = site?.accentColor || "#86EFAC";
   const bgColor = site?.backgroundColor || "#FDFCFB";
@@ -85,6 +86,7 @@ export default async function RootLayout({
   const dynamicCss = `
     :root {
       --primary: ${primary};
+      --primary-text: ${accessiblePrimaryText};
       --primary-foreground: ${primaryForeground};
       --secondary: ${secondary};
       --accent: ${accent};

@@ -1227,9 +1227,9 @@ export default function AdminAgendaPage() {
                     key={i}
                     className="py-1"
                     title={WEEKDAY_FULL_NAMES[i]}
-                    aria-label={WEEKDAY_FULL_NAMES[i]}
                   >
-                    {init}
+                    <span aria-hidden="true">{init}</span>
+                    <span className="sr-only">{WEEKDAY_FULL_NAMES[i]}</span>
                   </span>
                 ))}
               </div>

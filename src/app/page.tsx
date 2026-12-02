@@ -346,6 +346,7 @@ export default async function HomePage() {
         currentUser={currentUser}
       />
 
+      <main id="main-content" className="flex-1">
       {/* ================= 1. HERO SECTION (Referência Visual) ================= */}
       <section
         id="inicio"
@@ -400,7 +401,7 @@ export default async function HomePage() {
         >
           <div
             id="hero-badge"
-            className="inline-block pointer-events-auto px-5 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground,#ffffff)] text-white font-heading font-semibold text-xs uppercase tracking-wider shadow-xs"
+            className="inline-block pointer-events-auto px-5 py-1.5 rounded-full bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] text-white font-heading font-semibold text-xs uppercase tracking-wider shadow-xs"
           >
             {crpCrm}
           </div>
@@ -658,7 +659,7 @@ export default async function HomePage() {
           <div className="max-w-5xl mx-auto space-y-10">
             <div id="atendimentos-header" className="text-center space-y-2.5">
               {sections.atendimentos.eyebrow && (
-                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary)]">
+                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
                   — {sections.atendimentos.eyebrow} —
                 </span>
               )}
@@ -707,7 +708,7 @@ export default async function HomePage() {
                           <h3 className="font-heading font-bold text-base sm:text-[17px] text-slate-900 group-hover:text-[var(--primary)] transition-colors leading-snug">
                             {service.name}
                           </h3>
-                          <p className="text-xs sm:text-[13px] text-slate-500 line-clamp-2 leading-relaxed">
+                          <p className="text-xs sm:text-[13px] text-slate-600 line-clamp-2 leading-relaxed">
                             {service.description || "Atendimento psicológico clínico personalizado e humanizado."}
                           </p>
                         </div>
@@ -715,8 +716,8 @@ export default async function HomePage() {
 
                       {/* Rodapé: Duração, Valor e Seta de Ação */}
                       <div className="flex items-center justify-between gap-3 pt-4 border-t border-[#EFE9DF]">
-                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-                          <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-600 font-medium">
+                          <Clock className="h-3.5 w-3.5 text-slate-500" />
                           <span>{service.durationMinutes} min</span>
                         </span>
 
@@ -726,7 +727,7 @@ export default async function HomePage() {
                               Gratuito
                             </span>
                           ) : (
-                            <span className="font-heading text-base sm:text-lg font-bold text-[var(--primary)] tabular-nums">
+                            <span className="font-heading text-base sm:text-lg font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] tabular-nums">
                               {formatBRL(service.priceCents)}
                             </span>
                           )}
@@ -744,7 +745,7 @@ export default async function HomePage() {
 
             <div className="text-center pt-2">
               <Link href="/agendar" className="inline-flex">
-                <span className="inline-flex items-center justify-center gap-2 min-h-[44px] px-7 py-3 rounded-full bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] font-heading font-semibold text-xs sm:text-sm transition-all hover:gap-2.5 cursor-pointer shadow-2xs">
+                <span className="inline-flex items-center justify-center gap-2 min-h-[44px] px-7 py-3 rounded-full bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary-text,var(--button-bg,var(--primary)))] font-heading font-semibold text-xs sm:text-sm transition-all hover:gap-2.5 cursor-pointer shadow-2xs">
                   <span>{sections.atendimentos.ctaLabel}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
@@ -791,7 +792,7 @@ export default async function HomePage() {
             <div id="sobre-content" className="w-full md:w-7/12 space-y-4">
               <div className="space-y-1">
                 {sections.sobre.eyebrow && (
-                  <span className="text-xs font-heading font-bold uppercase tracking-[0.2em] text-[var(--primary)]">
+                  <span className="text-xs font-heading font-bold uppercase tracking-[0.2em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
                     {sections.sobre.eyebrow}
                   </span>
                 )}
@@ -806,7 +807,7 @@ export default async function HomePage() {
 
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <Link href="/agendar">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-heading font-bold text-[var(--primary)] hover:underline">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-heading font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:underline">
                     <span>{sections.sobre.ctaLabel}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
@@ -823,7 +824,7 @@ export default async function HomePage() {
           <div className="max-w-4xl mx-auto space-y-10">
             <div id="diferenciais-header" className="text-center space-y-2.5">
               {sections.diferenciais.eyebrow && (
-                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary)]">
+                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
                   — {sections.diferenciais.eyebrow} —
                 </span>
               )}
@@ -847,9 +848,9 @@ export default async function HomePage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <h4 className="font-heading font-bold text-sm text-slate-900">
+                    <h3 className="font-heading font-bold text-sm text-slate-900">
                       {item.title}
-                    </h4>
+                    </h3>
                     {item.description && (
                       <p className="text-xs text-slate-600 leading-relaxed">
                         {item.description}
@@ -875,7 +876,7 @@ export default async function HomePage() {
                 {sections.comoFunciona.eyebrow && (
                   <span
                     id="como-funciona-eyebrow"
-                    className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary)]"
+                    className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]"
                   >
                     — {sections.comoFunciona.eyebrow} —
                   </span>
@@ -913,7 +914,7 @@ export default async function HomePage() {
                     <h3 className="font-heading font-bold text-sm text-slate-900">
                       {index + 1}. {step.title}
                     </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       {step.description}
                     </p>
                   </div>
@@ -940,7 +941,7 @@ export default async function HomePage() {
           <div className="max-w-2xl mx-auto space-y-8 text-center">
             <div className="space-y-2">
               {sections.depoimentos.eyebrow && (
-                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary)]">
+                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
                   — {sections.depoimentos.eyebrow} —
                 </span>
               )}
@@ -969,13 +970,13 @@ export default async function HomePage() {
                           &quot;{dep.quote}&quot;
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                          <span className="font-heading font-bold text-xs text-[var(--primary)]">
+                          <span className="font-heading font-bold text-xs text-[var(--primary-text,var(--button-bg,var(--primary)))]">
                             {dep.author}
                             {dep.roleLabel?.trim() ? ` (${dep.roleLabel.trim()})` : ""}
                           </span>
-                          <div className="flex items-center text-amber-400 gap-0.5" aria-label={`${starCount} de 5 estrelas`}>
+                          <div role="img" className="flex items-center text-amber-500 gap-0.5" aria-label={`${starCount} de 5 estrelas`}>
                             {[...Array(starCount)].map((_, i) => (
-                              <Star key={i} className="h-3.5 w-3.5 fill-current" />
+                              <Star key={i} className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                             ))}
                           </div>
                         </div>
@@ -983,7 +984,7 @@ export default async function HomePage() {
                     </div>
 
                     {publishedTestimonials.length === 1 && (
-                      <div className="border-t border-[#EFE9DF] pt-3 text-[11px] text-slate-500 flex items-center gap-1.5">
+                      <div className="border-t border-[#EFE9DF] pt-3 text-xs text-slate-600 flex items-center gap-1.5">
                         <Lock className="h-3 w-3 shrink-0" />
                         <span>
                           Depoimento publicado sob consentimento livre e esclarecido, em conformidade com o Código de Ética Profissional (CFP).
@@ -995,7 +996,7 @@ export default async function HomePage() {
               })}
 
               {publishedTestimonials.length > 1 && (
-                <div className="px-4 py-3 rounded-2xl bg-[#FCFAF6] border border-[#EFE9DF] text-[11px] text-slate-500 flex items-center justify-center gap-1.5 text-center">
+                <div className="px-4 py-3 rounded-2xl bg-[#FCFAF6] border border-[#EFE9DF] text-xs text-slate-600 flex items-center justify-center gap-1.5 text-center">
                   <Lock className="h-3 w-3 shrink-0" />
                   <span>
                     Depoimentos publicados sob consentimento livre e esclarecido, em conformidade com o Código de Ética Profissional (CFP).
@@ -1013,7 +1014,7 @@ export default async function HomePage() {
           <div className="max-w-4xl mx-auto space-y-8">
             <div className="text-center space-y-2">
               {sections.localizacao.eyebrow && (
-                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary)]">
+                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
                   — {sections.localizacao.eyebrow} —
                 </span>
               )}
@@ -1036,9 +1037,9 @@ export default async function HomePage() {
                       <MapPin className="h-5 w-5" />
                     </div>
                     <div>
-                      <h4 className="font-heading font-bold text-xs sm:text-sm text-slate-900">
+                      <h3 className="font-heading font-bold text-xs sm:text-sm text-slate-900">
                         Endereço Oficial
-                      </h4>
+                      </h3>
                       <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                         {formattedAddress || site?.address || "Endereço sob consulta prévia para agendamentos presenciais."}
                       </p>
@@ -1050,9 +1051,9 @@ export default async function HomePage() {
                       <WhatsAppIcon className="h-5 w-5 text-[var(--primary)]" variant="monochrome" />
                     </div>
                     <div>
-                      <h4 className="font-heading font-bold text-xs sm:text-sm text-slate-900">
+                      <h3 className="font-heading font-bold text-xs sm:text-sm text-slate-900">
                         Telefone & WhatsApp
-                      </h4>
+                      </h3>
                       <p className="text-xs text-slate-600 mt-0.5">
                         {site?.phone || site?.whatsappNumber || "(11) 99999-9999"}
                       </p>
@@ -1064,9 +1065,9 @@ export default async function HomePage() {
                       <Mail className="h-5 w-5" />
                     </div>
                     <div>
-                      <h4 className="font-heading font-bold text-xs sm:text-sm text-slate-900">
+                      <h3 className="font-heading font-bold text-xs sm:text-sm text-slate-900">
                         E-mail Institucional
-                      </h4>
+                      </h3>
                       <p className="text-xs text-slate-600 mt-0.5">
                         {site?.email || "contato@consultorio.com.br"}
                       </p>
@@ -1106,10 +1107,10 @@ export default async function HomePage() {
                       <MapPin className="h-6 w-6" />
                     </div>
                     <div className="space-y-1">
-                      <h4 className="font-heading font-bold text-xs sm:text-sm text-slate-800">
+                      <h3 className="font-heading font-bold text-xs sm:text-sm text-slate-800">
                         Mapa Interativo do Consultório
-                      </h4>
-                      <p className="text-[11px] text-slate-500 max-w-xs leading-relaxed">
+                      </h3>
+                      <p className="text-xs text-slate-600 max-w-xs leading-relaxed">
                         Próximo a transporte público, pontos de referência e fácil acesso.
                       </p>
                     </div>
@@ -1118,7 +1119,7 @@ export default async function HomePage() {
                         href={mapsDestinationUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs font-heading font-bold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
+                        className="text-xs font-heading font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:underline inline-flex items-center gap-1"
                       >
                         <span>Abrir visualização no Google Maps</span>
                         <ArrowRight className="h-3 w-3" />
@@ -1138,7 +1139,7 @@ export default async function HomePage() {
           <div className="max-w-4xl mx-auto">
             <div
               id="cta-final-box"
-              className="p-6 min-[375px]:p-7 sm:p-10 rounded-3xl shadow-xl flex flex-col md:flex-row items-center justify-between gap-5 md:gap-6 relative overflow-hidden bg-[var(--primary)] text-[var(--primary-foreground,#ffffff)]"
+              className="p-6 min-[375px]:p-7 sm:p-10 rounded-3xl shadow-xl flex flex-col md:flex-row items-center justify-between gap-5 md:gap-6 relative overflow-hidden bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)]"
             >
               {/* Brilho decorativo sutil */}
               <div className="absolute -right-10 -bottom-10 w-48 h-48 rounded-full bg-white/10 blur-xl pointer-events-none" aria-hidden="true" />
@@ -1148,7 +1149,7 @@ export default async function HomePage() {
                   <Calendar className="h-6 w-6 md:h-7 md:w-7 text-white" />
                 </div>
                 <div className="space-y-1.5 md:space-y-1 max-w-full">
-                  <h3 className="font-heading text-lg min-[360px]:text-xl md:text-2xl font-extrabold text-white tracking-tight leading-snug">
+                  <h2 className="font-heading text-lg min-[360px]:text-xl md:text-2xl font-extrabold text-white tracking-tight leading-snug">
                     {sections.chamadaFinal.mobileHeading === "Agende sua consulta!" ? (
                       <span className="md:hidden">Agende sua consulta!</span>
                     ) : (
@@ -1159,7 +1160,7 @@ export default async function HomePage() {
                     ) : (
                       <span className="hidden md:inline">{sections.chamadaFinal.heading}</span>
                     )}
-                  </h3>
+                  </h2>
                   {(sections.chamadaFinal.mobileSubtitle || sections.chamadaFinal.subtitle) && (
                     <p className="text-[13px] min-[360px]:text-sm text-white/95 md:text-white/90 leading-relaxed">
                       {sections.chamadaFinal.mobileSubtitle === "Bem-estar e independência emocional." ? (
@@ -1201,6 +1202,7 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+      </main>
 
       {/* ================= 9. FOOTER ================= */}
       <footer id="contato" className="border-t border-[#EFE9DF] bg-[#F8F5EE] pt-14 pb-44 sm:py-14 px-4 text-xs text-slate-600">

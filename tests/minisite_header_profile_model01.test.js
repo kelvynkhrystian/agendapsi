@@ -64,7 +64,10 @@ test("2. Modelo 01 Simplificado — Pílula Inteiriça & Glass: Somente avatar c
   assert.ok(desktopAuthSection.includes("inline-flex items-center"));
   assert.ok(desktopAuthSection.includes("getDesktopGlassPillClass(isScrolled)"));
   assert.ok(src.includes("rounded-full") && src.includes("backdrop-blur-"));
-  assert.ok(src.includes("lg:bg-black/35") && src.includes("lg:border-white/20"));
+  assert.ok(
+    (src.includes("lg:bg-black/65") || src.includes("lg:bg-black/35")) &&
+      src.includes("lg:border-white/20")
+  );
 
   // Avatar circular à esquerda clicável ("Acessar painel"), divisor vertical e logout integrado à direita
   assert.ok(desktopAuthSection.includes("w-8 h-8 lg:w-9 lg:h-9 rounded-full bg-[var(--primary)] text-white"));

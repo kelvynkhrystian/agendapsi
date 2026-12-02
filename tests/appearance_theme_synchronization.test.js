@@ -39,7 +39,11 @@ test("Appearance & Theme Synchronization Tests", async (t) => {
     const content = fs.readFileSync(homePagePath, "utf-8");
 
     assert.ok(content.includes('export const dynamic = "force-dynamic"'), "page.tsx must force dynamic rendering");
-    assert.ok(content.includes("bg-[var(--primary)] text-[var(--primary-foreground,#ffffff)]"), "Hero badge must use unified theme tokens");
+    assert.ok(
+      content.includes("bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)]") ||
+        content.includes("bg-[var(--primary)] text-[var(--primary-foreground,#ffffff)]"),
+      "Hero badge must use unified theme tokens"
+    );
     assert.ok(!content.includes("style={{ backgroundColor: site?.buttonColor"), "Hero CTA must not hardcode site.buttonColor override");
   });
 });

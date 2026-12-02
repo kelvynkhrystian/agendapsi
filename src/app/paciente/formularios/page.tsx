@@ -208,9 +208,9 @@ export default function PatientFormsPage() {
           <div className="w-14 h-14 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center mb-4">
             <ClipboardList className="w-7 h-7" />
           </div>
-          <h3 className="text-lg font-semibold text-[#171717] dark:text-[#F5F5F5]">
+          <h2 className="text-lg font-semibold text-[#171717] dark:text-[#F5F5F5]">
             Você não possui formulários no momento
-          </h3>
+          </h2>
           <p className="text-sm text-[#737373] dark:text-[#A6A6A6] max-w-md mt-1.5 leading-relaxed">
             Quando seu profissional de saúde disponibilizar um formulário, escala ou ficha para você responder, ele aparecerá aqui.
           </p>
@@ -224,7 +224,7 @@ export default function PatientFormsPage() {
               <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
             )}
           </div>
-          <h3 className="text-base font-semibold text-[#171717] dark:text-[#F5F5F5]">
+          <h2 className="text-base font-semibold text-[#171717] dark:text-[#F5F5F5]">
             {searchQuery.trim()
               ? "Nenhum formulário encontrado"
               : activeTab === "PENDING"
@@ -232,7 +232,7 @@ export default function PatientFormsPage() {
               : activeTab === "COMPLETED"
               ? "Nenhum formulário respondido ainda"
               : "Nenhum formulário nesta categoria"}
-          </h3>
+          </h2>
           <p className="text-sm text-[#737373] dark:text-[#A6A6A6] max-w-md mt-1 mb-4">
             {searchQuery.trim()
               ? "Nenhum formulário corresponde à pesquisa ou filtro selecionado."
@@ -301,9 +301,9 @@ export default function PatientFormsPage() {
 
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-semibold text-sm sm:text-base text-[#171717] dark:text-[#F5F5F5] leading-snug break-words group-hover:text-[var(--primary)] transition-colors">
+                        <h2 className="font-semibold text-sm sm:text-base text-[#171717] dark:text-[#F5F5F5] leading-snug break-words group-hover:text-[var(--primary)] transition-colors">
                           {item.title}
-                        </h3>
+                        </h2>
 
                         <Badge
                           variant={

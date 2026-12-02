@@ -229,7 +229,7 @@ export default function PatientFillFormPage({
         <AlertCircle className="w-6 h-6 shrink-0 mt-0.5" />
         <div className="space-y-3">
           <div>
-            <h3 className="font-semibold text-base">Não foi possível abrir o formulário</h3>
+            <h1 className="font-semibold text-base">Não foi possível abrir o formulário</h1>
             <p className="text-xs mt-1 opacity-90">{errorMessage}</p>
           </div>
           <Link href="/paciente/formularios" className="inline-block">
@@ -449,9 +449,9 @@ export default function PatientFillFormPage({
                 key={q.id}
                 className="p-5 rounded-2xl bg-[var(--primary)]/[0.06] dark:bg-[var(--primary)]/10 border border-[var(--primary)]/20 space-y-1.5"
               >
-                <h3 className="font-heading font-bold text-[var(--primary)] text-base">
+                <h2 className="font-heading font-bold text-[var(--primary)] text-base">
                   {q.label}
-                </h3>
+                </h2>
                 {q.description && (
                   <p className="text-xs sm:text-sm text-[#525252] dark:text-[#CCCCCC] leading-relaxed">
                     {q.description}

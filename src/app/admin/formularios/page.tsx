@@ -440,6 +440,7 @@ export default function AdminFormsPage() {
 
                     {form.isSystem ? (
                       <div
+                        role="img"
                         className="h-8 w-8 rounded-lg flex items-center justify-center text-[#A3A3A3] dark:text-[#666666] bg-[#F5F5F5] dark:bg-[#1E1E1E] border border-[#E5E5E5]/70 dark:border-[#2C2C2C] shrink-0 cursor-not-allowed opacity-75"
                         title="Formulário padrão do sistema (não pode ser excluído nem arquivado)"
                         aria-label="Bloqueado para exclusão"
