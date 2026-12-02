@@ -455,6 +455,26 @@ export async function sendEmailMessage(
     };
   }
 
+  // Roteador Multi-Provedor Gratuito (Gmail, Brevo, Mailjet, Resend, Mailgun, SMTP Próprio)
+  // Se houver 1+ provedor ativo e configurado no pool, distribui automaticamente respeitando limites e failover.
+  try {
+    const routerMod = await import("@/lib/email/registry").catch(() => null);
+    if (routerMod?.sendEmailViaProviderRouter) {
+      const routed = await routerMod.sendEmailViaProviderRouter(payload, {
+        senderName: cap.senderName,
+        replyTo: cap.replyTo,
+      });
+      if (routed) {
+        return routed;
+      }
+    }
+  } catch (routerErr: unknown) {
+    // Em testes unitários sem banco ou erro transitório de inicialização, cai no fallback padrão abaixo
+    if (process.env.NODE_ENV !== "test") {
+      console.warn("[PSI][EmailRouter] Fallback para SMTP padrão:", routerErr);
+    }
+  }
+
   if (cap.mode === "DEFAULT") {
     const safeSenderName = (cap.senderName || "Kagenda — Notificações").replace(/["\r\n]/g, "").trim();
     const fromHeader = (safeSenderName ? `"${safeSenderName}" <${cap.senderEmail || "notificacoes@kagenda.app"}>` : cap.senderEmail) || "notificacoes@kagenda.app";

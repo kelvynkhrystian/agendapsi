@@ -1591,6 +1591,48 @@ erDiagram
 
 ---
 
+### 3.39 Modelo: `EmailProviderConfig`
+
+#### A. Identificação
+- **Modelo Prisma:** `EmailProviderConfig`
+- **Tabela MySQL:** `EmailProviderConfig`
+- **Descrição sucinta:** Configuração individual de cada provedor de envio de e-mail para roteamento multi-provedor gratuito (Google/Gmail, Brevo, Mailjet, Resend, Mailgun e Hostinger/SMTP Próprio) com controle de limite diário, contador de envios do dia e failover automático.
+- **Finalidade de negócio:** Distribuir automaticamente os disparos transacionais de e-mail entre múltiplos provedores gratuitos (custo R\$ 0) na ordem de prioridade configurada, respeitando (ou ignorando via toggle `enforceDailyLimit`) o limite diário de cada conta, zerando os contadores automaticamente a cada virada de dia (`America/Sao_Paulo`) e realizando failover transparente em caso de erro de autenticação ou rede.
+- **Módulo do PSI:** Integrações → E-mail (`/admin/integracoes?tab=email` e `/admin/integracoes/email/[provider]`).
+- **Informações sensíveis:** **Sim — Crítico** (`smtpUser`, `smtpPassEncrypted` criptografado com AES-256-GCM).
+
+#### B. Dicionário Completo de Campos
+
+| Campo | Tipo | Obrigatório? | Padrão | Significado | Exemplo |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `id` | `String` (cuid) | Sim | `cuid()` | Identificador primário do provedor de e-mail | `"cly78a39i003408l0h9z2i45"` |
+| `slotNumber` | `Int` | Sim | Nenhum | Ordem fixa do slot na listagem (`@unique`: 1=Gmail, 2=Brevo, 3=Mailjet, 4=Resend, 5=Mailgun, 6=Custom SMTP) | `1` |
+| `providerKey` | `String` (VarChar 255) | Sim | Nenhum | Identificador único do provedor (`@unique`): `GMAIL`, `BREVO`, `MAILJET`, `RESEND`, `MAILGUN`, `CUSTOM_SMTP` | `"GMAIL"` |
+| `name` | `String` (Text) | Sim | Nenhum | Nome de exibição amigável do provedor | `"Google / Gmail"` |
+| `isEnabled` | `Boolean` | Sim | `false` | Indica se o provedor está ativo no pool de roteamento automático | `true` |
+| `enforceDailyLimit` | `Boolean` | Sim | `true` | Toggle que determina se o roteador deve respeitar `dailyLimit` e pular para o próximo provedor ao atingir a cota diária | `true` |
+| `dailyLimit` | `Int` | Sim | `100` | Cota diária máxima configurada (ex: Gmail 500, Brevo 300, Mailjet 200, Resend 100, Mailgun 100) | `300` |
+| `sentTodayCount` | `Int` | Sim | `0` | Quantidade de e-mails enviados com sucesso hoje por este provedor | `42` |
+| `sentTodayDate` | `String?` (VarChar 255) | Não | `null` | Data operacional de referência do contador (`YYYY-MM-DD` em `America/Sao_Paulo`) para reset diário automático | `"2026-12-02"` |
+| `priority` | `Int` | Sim | `10` | Prioridade no roteamento (menor valor é tentado primeiro; empate resolvido por `slotNumber`) | `10` |
+| `smtpHost` | `String?` (Text) | Não | `null` | Host do servidor SMTP do provedor | `"smtp-relay.brevo.com"` |
+| `smtpPort` | `Int?` | Não | `null` | Porta de conexão SMTP (`465` SSL ou `587` TLS) | `587` |
+| `smtpEncryption` | `String` (VarChar 255) | Sim | `"TLS"` | Tipo de criptografia SMTP: `TLS`, `SSL` ou `NONE` | `"TLS"` |
+| `smtpUser` | `String?` (Text) | Não | `null` | Usuário/login SMTP ou API Key username do provedor | `"contato@consultorio.com.br"` |
+| `smtpPassEncrypted` | `String?` (Text) | Não | `null` | Senha SMTP / Senha de App / API Key protegida com AES-256-GCM | `"enc:v1:..."` |
+| `senderEmail` | `String?` (Text) | Não | `null` | Endereço de e-mail remetente (`From`) utilizado nos disparos por este provedor | `"agenda@consultorio.com.br"` |
+| `senderName` | `String?` (Text) | Não | `null` | Nome exibido como remetente do e-mail | `"Consultório PSI"` |
+| `replyTo` | `String?` (Text) | Não | `null` | E-mail de resposta (`Reply-To`) opcional | `"contato@consultorio.com.br"` |
+| `healthStatus` | `String` (VarChar 255) | Sim | `"NOT_CONFIGURED"` | Estado de saúde atual (`NOT_CONFIGURED`, `CONNECTED`, `INVALID_AUTH`, `CONNECTION_FAILED`, `SERVICE_UNAVAILABLE`) | `"CONNECTED"` |
+| `healthMessage` | `String?` (Text) | Não | `null` | Mensagem resumida e sanitizada do último teste ou envio | `"Conexão SMTP verificada com sucesso."` |
+| `lastCheckedAt` | `DateTime?` | Não | `null` | Timestamp UTC da última verificação ou tentativa de envio | `2026-12-02T10:00:00.000Z` |
+| `lastTestedAt` | `DateTime?` | Não | `null` | Timestamp UTC do último teste manual de conexão/envio | `2026-12-02T10:00:00.000Z` |
+| `lastSentAt` | `DateTime?` | Não | `null` | Timestamp UTC do último disparo bem-sucedido | `2026-12-02T10:05:00.000Z` |
+| `createdAt` | `DateTime` | Sim | `now()` | Timestamp UTC de criação do registro | `2026-12-02T01:00:00.000Z` |
+| `updatedAt` | `DateTime` | Sim | Auto | Timestamp UTC da última atualização | `2026-12-02T10:05:00.000Z` |
+
+---
+
 ## 4. Dicionário Completo de Enums e Status
 
 ### 4.1 Enum: `Role`

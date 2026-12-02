@@ -50,6 +50,7 @@ export const PERSISTENT_BACKUP_TABLES = [
   "paymentAttempts",
   "refunds",
   "gatewayConfigurations",
+  "emailProviderConfigs",
   "anamnesisTemplates",
   "anamnesisSubmissions",
   "formTemplates",
@@ -910,6 +911,9 @@ export async function createFullBackupArchive({
         const gatewayConfigurationsRaw = await stepTable("configurações de gateway", () =>
           tx.gatewayConfiguration.findMany({ orderBy: { slotNumber: "asc" } })
         );
+        const emailProviderConfigsRaw = await stepTable("provedores de e-mail", () =>
+          tx.emailProviderConfig.findMany({ orderBy: { slotNumber: "asc" } })
+        );
         const anamnesisTemplates = await stepTable("modelos de anamnese", () =>
           tx.anamnesisTemplate.findMany({ orderBy: { createdAt: "asc" } })
         );
@@ -977,6 +981,7 @@ export async function createFullBackupArchive({
         // Preserva integralmente credenciais e configurações de integrações (gateways, e-mail SMTP, vídeo, WhatsApp)
         // para que a restauração devolva o consultório 100% operacional sem reconfiguração manual.
         const gatewayConfigurations = gatewayConfigurationsRaw.map((g) => ({ ...g }));
+        const emailProviderConfigs = emailProviderConfigsRaw.map((e) => ({ ...e }));
         const systemSettings = systemSettingsRaw.map((s) => ({ ...s }));
 
         return {
@@ -995,6 +1000,7 @@ export async function createFullBackupArchive({
           paymentAttempts,
           refunds,
           gatewayConfigurations,
+          emailProviderConfigs,
           anamnesisTemplates,
           anamnesisSubmissions,
           formTemplates,
@@ -2226,6 +2232,13 @@ const TABLE_DATE_FIELDS: Record<PersistentTableKey, readonly string[]> = {
     "lastTestedAt",
     "lastWebhookReceivedAt",
   ],
+  emailProviderConfigs: [
+    "createdAt",
+    "updatedAt",
+    "lastCheckedAt",
+    "lastTestedAt",
+    "lastSentAt",
+  ],
   anamnesisTemplates: ["createdAt", "updatedAt"],
   anamnesisSubmissions: ["reviewedAt", "createdAt", "updatedAt"],
   formTemplates: ["createdAt", "updatedAt"],
@@ -3085,6 +3098,7 @@ async function applyValidatedDatabaseSnapshot(
       await tx.weeklyAvailability.deleteMany();
       await tx.availabilityException.deleteMany();
       await tx.gatewayConfiguration.deleteMany();
+      await tx.emailProviderConfig.deleteMany();
       await tx.notificationDelivery.deleteMany();
       await tx.notification.deleteMany();
       await tx.notificationTemplate.deleteMany();
@@ -3164,6 +3178,9 @@ async function applyValidatedDatabaseSnapshot(
               ? Boolean(r.isEnabled)
               : false,
         })
+      );
+      await insertChunks("emailProviderConfigs", (b) =>
+        tx.emailProviderConfig.createMany({ data: b as never[] })
       );
       await insertChunks("services", (b) => tx.service.createMany({ data: b as never[] }));
       await insertChunks("weeklyAvailability", (b) =>

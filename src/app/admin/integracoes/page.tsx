@@ -12,6 +12,7 @@ import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { IntegrationStatusBadge } from "@/components/integrations/integration-status-badge";
 import { VideoProvidersTab } from "@/components/integrations/video-providers-tab";
 import { PaymentsTab } from "@/components/integrations/payments-tab";
+import { EmailProvidersTab } from "@/components/integrations/email-providers-tab";
 import { animateTabContent } from "@/lib/animation/gsap";
 import type { HealthStatusMeta, IntegrationHealthStatus } from "@/lib/integrations-health";
 import {
@@ -1195,7 +1196,10 @@ export default function AdminIntegrationsPage() {
         <div ref={tabContentRef}>
           {/* ==================== ABA 1 — E-MAIL ==================== */}
           <TabsContent value="email">
-            <Card>
+            <div className="space-y-6">
+              <EmailProvidersTab />
+
+              <Card>
               <CardHeader className="border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
@@ -1799,6 +1803,7 @@ export default function AdminIntegrationsPage() {
           </form>
         </CardContent>
       </Card>
+            </div>
           </TabsContent>
 
           {/* ==================== ABA 2 — SMS (TEXTBEE) ==================== */}

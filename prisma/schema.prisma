@@ -418,6 +418,34 @@ model GatewayConfiguration {
   updatedAt              DateTime  @updatedAt
 }
 
+model EmailProviderConfig {
+  id                String    @id @default(cuid())
+  slotNumber        Int       @unique
+  providerKey       String    @unique @db.VarChar(255) // GMAIL, BREVO, MAILJET, RESEND, MAILGUN, CUSTOM_SMTP
+  name              String    @db.Text
+  isEnabled         Boolean   @default(false)
+  enforceDailyLimit Boolean   @default(true)
+  dailyLimit        Int       @default(100)
+  sentTodayCount    Int       @default(0)
+  sentTodayDate     String?   @db.VarChar(255)
+  priority          Int       @default(10)
+  smtpHost          String?   @db.Text
+  smtpPort          Int?
+  smtpEncryption    String    @default("TLS") @db.VarChar(255)
+  smtpUser          String?   @db.Text
+  smtpPassEncrypted String?   @db.Text
+  senderEmail       String?   @db.Text
+  senderName        String?   @db.Text
+  replyTo           String?   @db.Text
+  healthStatus      String    @default("NOT_CONFIGURED") @db.VarChar(255)
+  healthMessage     String?   @db.Text
+  lastCheckedAt     DateTime?
+  lastTestedAt      DateTime?
+  lastSentAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
 model PaymentWebhookEvent {
   id              String   @id @default(cuid())
   provider        String   @db.VarChar(255)
