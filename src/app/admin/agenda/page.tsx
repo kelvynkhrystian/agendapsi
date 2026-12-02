@@ -53,6 +53,7 @@ import {
   Filter,
   ArrowLeft,
   ArrowRight,
+  Trash2,
   MapPin,
   Sparkles,
   CreditCard,
@@ -267,6 +268,8 @@ export default function AdminAgendaPage() {
   const [selectedAppt, setSelectedAppt] = useState<AppointmentItem | null>(null);
   const [statusActionError, setStatusActionError] = useState<string | null>(null);
   const [agendaFeedback, setAgendaFeedback] = useState<string | null>(null);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isDeletingAppt, setIsDeletingAppt] = useState(false);
 
   // Fluxo de Remarcação dentro de Detalhes da Consulta
   const [isRescheduling, setIsRescheduling] = useState(false);
@@ -513,11 +516,42 @@ export default function AdminAgendaPage() {
   const openAppointmentDetails = (appt: AppointmentItem) => {
     setSelectedAppt(appt);
     setIsRescheduling(false);
+    setIsConfirmingDelete(false);
+    setIsDeletingAppt(false);
     setStatusActionError(null);
     setRescheduleError(null);
     setRescheduleSuccessBanner(null);
     setSelectedRescheduleSlot(null);
     setRescheduleSlots([]);
+  };
+
+  const handleDeleteAppointment = async () => {
+    if (!selectedAppt || isDeletingAppt) return;
+    setIsDeletingAppt(true);
+    setStatusActionError(null);
+
+    try {
+      const res = await fetch(`/api/appointments/${selectedAppt.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setStatusActionError(data?.error || "Não foi possível apagar o agendamento.");
+        return;
+      }
+
+      const deletedId = selectedAppt.id;
+      setAppointments((prev) => prev.filter((item) => item.id !== deletedId));
+      setSelectedAppt(null);
+      setIsConfirmingDelete(false);
+      setIsRescheduling(false);
+      setAgendaFeedback(data?.message || "Agendamento apagado com sucesso.");
+      fetchAppointments();
+    } catch {
+      setStatusActionError("Erro de comunicação ao apagar o agendamento.");
+    } finally {
+      setIsDeletingAppt(false);
+    }
   };
 
   const loadRescheduleSlots = async (
@@ -563,6 +597,7 @@ export default function AdminAgendaPage() {
     const initialDate = currentApptDateStr >= todayStr ? currentApptDateStr : todayStr;
 
     setIsRescheduling(true);
+    setIsConfirmingDelete(false);
     setStatusActionError(null);
     setRescheduleSuccessBanner(null);
     setRescheduleError(null);
@@ -839,11 +874,16 @@ export default function AdminAgendaPage() {
       {/* ================= 2. WORKSPACE LAYOUT: MAIN CALENDAR + SIDEBAR ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start lg:items-stretch">
         {/* ================= COLUNA PRINCIPAL: AGENDA (3 COLUNAS) ================= */}
-        <div ref={calendarContainerRef} className="lg:col-span-3 flex flex-col space-y-4">
-          {/* VISUALIZAÇÃO: SEMANA (WEEK VIEW) */}
+        <div
+          ref={calendarContainerRef}
+          className={`lg:col-span-3 flex flex-col space-y-4 ${
+            viewMode === "week" ? "lg:relative lg:min-h-[570px]" : ""
+          }`}
+        >
+          {/* VISUALIZAÇÃO: SEMANA (WEEK VIEW — altura sincronizada ao Calendário + Resumo da Semana no desktop) */}
           {viewMode === "week" && (
-            <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#191919] shadow-xs overflow-hidden flex-1 flex flex-col">
-              <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[#E5E5E5] dark:divide-[#333333] flex-1">
+            <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#191919] shadow-xs overflow-hidden flex-1 flex flex-col lg:absolute lg:inset-0">
+              <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[#E5E5E5] dark:divide-[#333333] flex-1 min-h-0">
                 {weekDays.map((day, dayIdx) => {
                   const isToday = new Date().toDateString() === day.toDateString();
                   const isSelected = selectedDayDate.toDateString() === day.toDateString();
@@ -859,7 +899,7 @@ export default function AdminAgendaPage() {
                   return (
                     <div
                       key={dayIdx}
-                      className={`flex flex-col min-h-0 md:min-h-[560px] lg:min-h-[570px] h-full transition-colors ${
+                      className={`flex flex-col min-h-0 md:min-h-[560px] lg:min-h-0 h-full overflow-hidden transition-colors ${
                         isToday
                           ? "bg-[var(--primary)]/[0.03] dark:bg-[#292929]/30"
                           : "bg-white dark:bg-[#202020]"
@@ -900,7 +940,7 @@ export default function AdminAgendaPage() {
                       </div>
 
                       {/* Lista de Consultas do dia */}
-                      <div className="flex-1 p-2 space-y-2 md:overflow-y-auto md:max-h-[640px]">
+                      <div className="flex-1 min-h-0 p-2 space-y-2 md:overflow-y-auto md:max-h-[480px] lg:max-h-none">
                         {dayAppointments.length > 0 ? (
                           dayAppointments.map((appt) => {
                             const isCancelled =
@@ -1594,7 +1634,62 @@ export default function AdminAgendaPage() {
                         <span>Cancelar</span>
                       </Button>
                     )}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-xs gap-1.5 w-full sm:w-auto justify-center border-red-300 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+                    title="Apagar permanentemente este agendamento da agenda"
+                    onClick={() => {
+                      setIsConfirmingDelete((prev) => !prev);
+                      setStatusActionError(null);
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Apagar</span>
+                  </Button>
                 </div>
+
+                {isConfirmingDelete && (
+                  <div className="p-3.5 rounded-xl border border-red-300/80 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 space-y-3">
+                    <div className="space-y-1 text-xs">
+                      <p className="font-semibold text-red-700 dark:text-red-300">
+                        Tem certeza que deseja apagar este agendamento?
+                      </p>
+                      <p className="text-[11px] text-red-700/85 dark:text-red-300/80 leading-relaxed">
+                        O registro será removido permanentemente da agenda.{" "}
+                        {selectedAppt.payment && selectedAppt.payment.status === "PAID"
+                          ? "O lançamento financeiro já pago e eventuais prontuários clínicos serão preservados."
+                          : "Eventuais prontuários clínicos vinculados serão preservados."}
+                      </p>
+                    </div>
+                    <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full sm:w-auto text-xs h-8"
+                        disabled={isDeletingAppt}
+                        onClick={() => setIsConfirmingDelete(false)}
+                      >
+                        Voltar
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="w-full sm:w-auto text-xs h-8 gap-1.5"
+                        isLoading={isDeletingAppt}
+                        disabled={isDeletingAppt}
+                        onClick={handleDeleteAppointment}
+                      >
+                        {!isDeletingAppt && <Trash2 className="h-3.5 w-3.5" />}
+                        <span>Confirmar Exclusão</span>
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
