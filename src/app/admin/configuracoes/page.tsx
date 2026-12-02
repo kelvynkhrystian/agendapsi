@@ -1496,17 +1496,22 @@ export default function AdminSettingsPage() {
                 {profError && <Alert variant="destructive">{profError}</Alert>}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Input
-                    label="Nome Completo do Profissional *"
-                    value={fullName}
-                    onChange={(e) => {
-                      setFullName(e.target.value);
-                      setProfFeedback(null);
-                      setProfError(null);
-                    }}
-                    placeholder="Ex: Helena de Souza Martins"
-                    required
-                  />
+                  <div>
+                    <Input
+                      label="Nome Completo do Profissional *"
+                      value={fullName}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        setProfFeedback(null);
+                        setProfError(null);
+                      }}
+                      placeholder="Ex: Helena de Souza Martins"
+                      required
+                    />
+                    <p className="text-[11px] text-[#737373] dark:text-[#8E8E8E] mt-1">
+                      Exibido no topo do painel Admin, em prontuários, recibos e PDFs — e usado no Site se o Nome Público estiver vazio.
+                    </p>
+                  </div>
                   <div>
                     <Input
                       label="WhatsApp / Telefone de Suporte Interno"
