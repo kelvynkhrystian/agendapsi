@@ -849,6 +849,9 @@ export default function AdminAgendaPage() {
                   const isSelected = selectedDayDate.toDateString() === day.toDateString();
 
                   const dayAppointments = filteredAppointments.filter((a) => {
+                    if (statusFilter !== "LATE_CANCELLED" && a.status === "LATE_CANCELLED") {
+                      return false;
+                    }
                     const aDate = new Date(a.startAt);
                     return aDate.toDateString() === day.toDateString();
                   });
@@ -907,7 +910,7 @@ export default function AdminAgendaPage() {
                               <div
                                 key={appt.id}
                                 onClick={() => openAppointmentDetails(appt)}
-                                className={`group p-3 rounded-xl border text-xs cursor-pointer transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs ${
+                                className={`group p-3 rounded-xl border text-xs cursor-pointer transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs overflow-hidden ${
                                   appt.isAdminOverride
                                     ? "border-purple-300 bg-purple-50/80 dark:border-purple-800/60 dark:bg-purple-950/30 text-purple-900 dark:text-purple-200"
                                     : isCancelled
@@ -954,7 +957,7 @@ export default function AdminAgendaPage() {
                                     )}
                                   </span>
                                   <span
-                                    className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold whitespace-nowrap ${
+                                    className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold whitespace-nowrap max-w-full truncate ${
                                       appt.status === "CONFIRMED"
                                         ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20"
                                         : appt.status === "COMPLETED"
