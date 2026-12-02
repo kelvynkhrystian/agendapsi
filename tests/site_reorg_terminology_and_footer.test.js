@@ -198,3 +198,38 @@ test("5. Rodapé Público: crédito oficial exato, link somente em 'KelvynK' e s
   assert.ok(footerBlock.includes("sections.rodape.showPrivacyLink") || publicHomePage.includes("hasFooterPrivacyLink"));
   assert.ok(footerBlock.includes("sections.rodape.showCookiePreferences"));
 });
+
+test("6. Salvamento parcial por seção (Sobre Mim, Localização, etc.) e modo manual de cor do Hero", () => {
+  const {
+    siteSectionsConfigSchema,
+    cloneDefaultSiteSectionsConfig,
+  } = require("../src/lib/site-sections.ts");
+  const adminApiRoute = readFile("src", "app", "api", "admin", "site", "settings", "route.ts");
+  const adminSitePage = readFile("src", "app", "admin", "minisite", "page.tsx");
+  const useSiteMediaSrc = readFile("src", "components", "admin", "use-site-media.ts");
+
+  // API deve validar sectionsConfig de forma parcial para permitir salvar cada aba individualmente
+  assert.ok(
+    adminApiRoute.includes("siteSectionsConfigSchema.partial().optional()"),
+    "PUT /api/admin/site/settings deve aceitar salvamento parcial de sectionsConfig por aba"
+  );
+
+  const partialSchema = siteSectionsConfigSchema.partial();
+  const defaults = cloneDefaultSiteSectionsConfig();
+  for (const key of Object.keys(defaults)) {
+    const parsed = partialSchema.safeParse({ [key]: defaults[key] });
+    assert.strictEqual(parsed.success, true, `Salvamento isolado da seção '${key}' deve passar na validação Zod`);
+  }
+
+  // sec-7 deve incluir sectionsConfig.localizacao no payload de salvamento
+  assert.ok(
+    adminSitePage.includes("localizacao: sectionsConfig.localizacao"),
+    "Aba sec-7 (Localização) deve enviar sectionsConfig.localizacao ao salvar"
+  );
+
+  // Modo manual de cor de fundo do Hero não pode ser sobrescrito para AUTO ao salvar
+  assert.ok(
+    useSiteMediaSrc.includes('const resolvedHeroBgMode = heroBgMode === "MANUAL" ? "MANUAL" : "AUTO";'),
+    "handleSaveMediaSettings deve preservar o modo MANUAL da cor de fundo do Hero"
+  );
+});

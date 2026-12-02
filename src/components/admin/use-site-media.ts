@@ -718,7 +718,7 @@ export function useSiteMedia() {
         }
       }
 
-      const resolvedHeroBgMode = resolvedHeroBgColor ? "AUTO" : heroBgMode;
+      const resolvedHeroBgMode = heroBgMode === "MANUAL" ? "MANUAL" : "AUTO";
       const res = await fetch("/api/admin/minisite/media/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

@@ -12,9 +12,9 @@ import {
 } from "@/lib/site-media-cleanup";
 
 const siteSettingsSchema = z.object({
-  clinicName: z.string().min(2).optional(),
+  clinicName: z.string().trim().min(2, "Nome do consultório deve ter pelo menos 2 caracteres.").optional(),
   tagline: z.string().optional(),
-  heroTitle: z.string().min(2).optional(),
+  heroTitle: z.string().trim().min(2).optional(),
   heroSubtitle: z.string().optional(),
   aboutText: z.string().optional(),
   primaryColor: z.string().optional(),
@@ -23,6 +23,7 @@ const siteSettingsSchema = z.object({
   whatsappNumber: z.string().optional().nullable(),
   email: z
     .string()
+    .trim()
     .email("E-mail público de contato inválido.")
     .optional()
     .or(z.literal(""))
@@ -43,7 +44,7 @@ const siteSettingsSchema = z.object({
     )
     .optional(),
   benefitsJson: z.string().optional(),
-  sectionsConfig: siteSectionsConfigSchema.optional(),
+  sectionsConfig: siteSectionsConfigSchema.partial().optional(),
   sectionsConfigJson: z.string().optional(),
   addressNumber: z.string().optional(),
   addressComplement: z.string().optional(),
@@ -58,7 +59,7 @@ const siteSettingsSchema = z.object({
   showFloatingWhatsApp: z.boolean().optional(),
   // Professional Profile (identificação pública e bio do Site)
   displayName: z.string().optional().nullable(),
-  professionalName: z.string().min(2).optional(),
+  professionalName: z.string().trim().min(2).optional(),
   professionalTitle: z.string().optional(),
   crpCrm: z.string().optional(),
   bio: z.string().optional(),
@@ -83,8 +84,15 @@ export async function PUT(req: NextRequest) {
     const result = siteSettingsSchema.safeParse(body);
 
     if (!result.success) {
+      const firstIssue = result.error.issues[0];
+      const fieldPath = firstIssue?.path?.length ? firstIssue.path.join(".") : "";
+      const friendlyError = firstIssue?.message
+        ? fieldPath
+          ? `Dados inválidos (${fieldPath}): ${firstIssue.message}`
+          : `Dados inválidos: ${firstIssue.message}`
+        : "Dados inválidos";
       return NextResponse.json(
-        { error: "Dados inválidos", details: result.error.flatten().fieldErrors },
+        { error: friendlyError, details: result.error.flatten().fieldErrors },
         { status: 400 }
       );
     }
@@ -111,22 +119,14 @@ export async function PUT(req: NextRequest) {
       ? data.benefitsJson
       : undefined;
 
-    // Se sectionsConfig fornecido parcialmente, faz merge com o existente no banco
+    // Se sectionsConfig fornecido parcialmente, faz merge com o existente no banco (ou padrão)
     let mergedSectionsConfig = undefined;
     if (data.sectionsConfig) {
-      if (previousSite?.sectionsConfigJson) {
-        try {
-          const currentConfig = parseSiteSectionsConfig(previousSite.sectionsConfigJson);
-          mergedSectionsConfig = {
-            ...currentConfig,
-            ...data.sectionsConfig,
-          };
-        } catch {
-          mergedSectionsConfig = data.sectionsConfig;
-        }
-      } else {
-        mergedSectionsConfig = data.sectionsConfig;
-      }
+      const currentConfig = parseSiteSectionsConfig(previousSite?.sectionsConfigJson);
+      mergedSectionsConfig = {
+        ...currentConfig,
+        ...data.sectionsConfig,
+      };
     }
 
     const computedSectionsConfigJson = mergedSectionsConfig

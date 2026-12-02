@@ -269,6 +269,7 @@ export default function AdminMiniSitePage() {
           "sec-5": JSON.parse(JSON.stringify(nextSectionsConfig.comoFunciona)),
           "sec-6": JSON.parse(JSON.stringify(nextSectionsConfig.depoimentos)),
           "sec-7": {
+            localizacao: JSON.parse(JSON.stringify(nextSectionsConfig.localizacao)),
             address: nextAddress,
             addressNumber: nextAddressNumber,
             addressComplement: nextAddressComplement,
@@ -499,6 +500,7 @@ export default function AdminMiniSitePage() {
         const b = baselines["sec-7"];
         if (!b) return false;
         return (
+          JSON.stringify(b.localizacao) !== JSON.stringify(sectionsConfig.localizacao) ||
           b.address !== address ||
           b.addressNumber !== addressNumber ||
           b.addressComplement !== addressComplement ||
@@ -570,6 +572,12 @@ export default function AdminMiniSitePage() {
       }
       case "sec-7": {
         const b = baselines["sec-7"];
+        if (b.localizacao) {
+          setSectionsConfig((prev) => ({
+            ...prev,
+            localizacao: JSON.parse(JSON.stringify(b.localizacao)),
+          }));
+        }
         setAddress(b.address);
         setAddressNumber(b.addressNumber);
         setAddressComplement(b.addressComplement);
@@ -685,6 +693,9 @@ export default function AdminMiniSitePage() {
       case "sec-7":
         secName = "Localização";
         payload = {
+          sectionsConfig: {
+            localizacao: sectionsConfig.localizacao,
+          },
           address,
           addressNumber,
           addressComplement,
@@ -739,9 +750,25 @@ export default function AdminMiniSitePage() {
       }
 
       if (secId === "sec-1" && siteMedia.isHeroMediaDirty) {
-        await siteMedia.handleSaveMediaSettings();
+        const mediaSaved = await siteMedia.handleSaveMediaSettings();
+        if (!mediaSaved) {
+          setSectionSaveFeedback({
+            secId,
+            type: "error",
+            message: "Os textos foram salvos, mas houve erro ao salvar as mídias/cores do Hero. Tente novamente.",
+          });
+          return;
+        }
       } else if (secId === "sec-3" && siteMedia.isAboutMediaDirty) {
-        await siteMedia.handleSaveMediaSettings();
+        const mediaSaved = await siteMedia.handleSaveMediaSettings();
+        if (!mediaSaved) {
+          setSectionSaveFeedback({
+            secId,
+            type: "error",
+            message: "Os textos foram salvos, mas houve erro ao salvar a mídia de Sobre Mim. Tente novamente.",
+          });
+          return;
+        }
       }
 
       const savedWhatsapp = data.site?.whatsappNumber ?? whatsappNumber;
@@ -796,6 +823,7 @@ export default function AdminMiniSitePage() {
             break;
           case "sec-7":
             next["sec-7"] = {
+              localizacao: JSON.parse(JSON.stringify(sectionsConfig.localizacao)),
               address,
               addressNumber,
               addressComplement,
@@ -849,33 +877,42 @@ export default function AdminMiniSitePage() {
   const renderSectionSaveFooter = (secId: string, label: string) => {
     const isDirty = isSectionDirty(secId);
     const isSavingThis = isSavingSection === secId;
+    const inlineFeedback =
+      sectionSaveFeedback && sectionSaveFeedback.secId === secId ? sectionSaveFeedback : null;
 
     return (
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-6 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-        <div className="text-xs">
-          {isDirty ? (
-            <span className="text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-              Alterações não salvas nesta seção
-            </span>
-          ) : (
-            <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Seção salva e atualizada
-            </span>
-          )}
-        </div>
+      <div className="pt-4 mt-6 border-t border-[#E5E5E5] dark:border-[#2C2C2C] space-y-3">
+        {inlineFeedback && (
+          <Alert variant={inlineFeedback.type === "success" ? "success" : "destructive"}>
+            {inlineFeedback.message}
+          </Alert>
+        )}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-xs">
+            {isDirty ? (
+              <span className="text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                Alterações não salvas nesta seção
+              </span>
+            ) : (
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Seção salva e atualizada
+              </span>
+            )}
+          </div>
 
-        <Button
-          type="button"
-          onClick={() => handleSaveSection(secId)}
-          disabled={isSavingThis}
-          size="sm"
-          className="w-full sm:w-auto gap-2 bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-[var(--button-fg,#ffffff)] font-medium"
-        >
-          <Save className="h-4 w-4" />
-          <span>{isSavingThis ? "Salvando..." : `Salvar Alterações (${label})`}</span>
-        </Button>
+          <Button
+            type="button"
+            onClick={() => handleSaveSection(secId)}
+            disabled={isSavingThis}
+            size="sm"
+            className="w-full sm:w-auto gap-2 bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-[var(--button-fg,#ffffff)] font-medium"
+          >
+            <Save className="h-4 w-4" />
+            <span>{isSavingThis ? "Salvando..." : `Salvar Alterações (${label})`}</span>
+          </Button>
+        </div>
       </div>
     );
   };
@@ -1657,7 +1694,7 @@ export default function AdminMiniSitePage() {
               )}
               {siteMedia.mediaError && <Alert variant="destructive">{siteMedia.mediaError}</Alert>}
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="w-full">
                 <MiniSiteMediaSlotCard
                   title="Sobre Mim"
                   slot="about"
