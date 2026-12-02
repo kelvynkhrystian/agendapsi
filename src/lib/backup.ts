@@ -3198,11 +3198,29 @@ async function applyValidatedDatabaseSnapshot(
       await insertChunks("formQuestions", (b) =>
         tx.formQuestion.createMany({ data: b as never[] })
       );
+      // Protege contra duplicatas legadas de e-mail (ex: 1 registro antigo em texto puro + 1 criptografado)
+      // preservando todos os IDs para manter intactas as chaves estrangeiras de consultas, pagamentos e prontuários.
+      const seenPatientEmails = new Set<string>();
       await insertChunks(
         "patients",
         (b) => tx.patient.createMany({ data: b as never[] }),
         (r) => {
           const { tempPassword: _tp, ...rest } = r as any;
+          if (typeof rest.email === "string" && rest.email.trim()) {
+            const rawEmail = rest.email.trim();
+            let normalized = rawEmail.toLowerCase();
+            if (seenPatientEmails.has(normalized)) {
+              const atIdx = rawEmail.indexOf("@");
+              const suffix = `+dup-${String(rest.id || Date.now()).slice(-6).toLowerCase()}`;
+              const uniqueEmail =
+                atIdx > 0
+                  ? `${rawEmail.slice(0, atIdx)}${suffix}${rawEmail.slice(atIdx)}`
+                  : `${rawEmail}${suffix}`;
+              rest.email = uniqueEmail;
+              normalized = uniqueEmail.toLowerCase();
+            }
+            seenPatientEmails.add(normalized);
+          }
           return rest;
         }
       );
