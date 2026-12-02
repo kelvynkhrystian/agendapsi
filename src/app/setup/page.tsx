@@ -26,10 +26,6 @@ export default function InitialSetupPage() {
   const [setupCodeConfigured, setSetupCodeConfigured] = useState(true);
 
   const [setupCode, setSetupCode] = useState("");
-  const [name, setName] = useState("");
-  const [crpCrm, setCrpCrm] = useState("");
-  const [phone, setPhone] = useState("");
-  const [clinicName, setClinicName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -71,10 +67,6 @@ export default function InitialSetupPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           setupCode,
-          name,
-          crpCrm,
-          phone,
-          clinicName,
           email,
           password,
         }),
@@ -95,7 +87,7 @@ export default function InitialSetupPage() {
 
   return (
     <div className="min-h-screen bg-[#0D0D0D] text-[#F5F5F5] flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-xl space-y-6">
+      <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center space-y-2">
           <KagendaLogo size={40} />
           <p className="text-xs text-[#A0A0A0]">
@@ -192,63 +184,8 @@ export default function InitialSetupPage() {
                     </div>
                   </div>
 
-                  {/* Dados do profissional */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-[#D4D4D4] block">
-                        Nome Completo do Profissional *
-                      </label>
-                      <Input
-                        type="text"
-                        placeholder="Ex: Dra. Helena Martins"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                        className="h-10 text-xs bg-[#121212] border-[#2E2E2E]"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-[#D4D4D4] block">
-                        Registro Profissional (CRP / CRM) *
-                      </label>
-                      <Input
-                        type="text"
-                        placeholder="Ex: CRP 22/01234"
-                        value={crpCrm}
-                        onChange={(e) => setCrpCrm(e.target.value)}
-                        required
-                        className="h-10 text-xs bg-[#121212] border-[#2E2E2E]"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-[#D4D4D4] block">
-                        WhatsApp / Telefone *
-                      </label>
-                      <Input
-                        type="tel"
-                        placeholder="Ex: (98) 99105-4292"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        required
-                        className="h-10 text-xs bg-[#121212] border-[#2E2E2E]"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-[#D4D4D4] block">
-                        Nome do Consultório (Opcional)
-                      </label>
-                      <Input
-                        type="text"
-                        placeholder="Ex: Espaço Equilíbrio Psicologia"
-                        value={clinicName}
-                        onChange={(e) => setClinicName(e.target.value)}
-                        className="h-10 text-xs bg-[#121212] border-[#2E2E2E]"
-                      />
-                    </div>
-                  </div>
-
                   {/* Credenciais de Login */}
-                  <div className="pt-2 border-t border-[#242424] space-y-3.5">
+                  <div className="space-y-3.5">
                     <div className="space-y-1">
                       <label className="text-xs font-semibold text-[#D4D4D4] block">
                         E-mail Administrativo de Acesso *

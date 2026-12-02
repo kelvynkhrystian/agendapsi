@@ -8,9 +8,9 @@ import { normalizeWhatsAppNumber } from "@/lib/phone-utils";
 
 const setupSchema = z.object({
   setupCode: z.string().min(1, "Informe o código de instalação configurado na .env."),
-  name: z.string().trim().min(2, "Informe o nome completo do profissional."),
-  crpCrm: z.string().trim().min(2, "Informe o registro profissional (CRP / CRM)."),
-  phone: z.string().trim().min(8, "Informe um telefone/WhatsApp válido."),
+  name: z.string().trim().optional(),
+  crpCrm: z.string().trim().optional(),
+  phone: z.string().trim().optional(),
   clinicName: z.string().trim().optional(),
   email: z.string().trim().toLowerCase().email("Informe um e-mail administrativo válido."),
   password: z.string().min(8, "A senha deve ter no mínimo 8 caracteres."),
@@ -80,8 +80,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const normalizedPhone = normalizeWhatsAppNumber(phone) || phone.trim();
-    const finalClinicName = (clinicName || "").trim() || `Consultório ${name}`;
+    const finalName = (name || "").trim() || "Profissional Titular";
+    const finalCrpCrm = (crpCrm || "").trim();
+    const normalizedPhone = phone?.trim()
+      ? normalizeWhatsAppNumber(phone) || phone.trim()
+      : "";
+    const finalClinicName = (clinicName || "").trim() || "Meu Consultório";
     const passwordHash = await hashPassword(password);
     const ipAddress = req.headers.get("x-forwarded-for") || "127.0.0.1";
 
@@ -94,11 +98,11 @@ export async function POST(req: NextRequest) {
 
       const createdAdmin = await tx.adminAccount.create({
         data: {
-          name,
+          name: finalName,
           email,
           passwordHash,
           phone: normalizedPhone,
-          crpCrm,
+          crpCrm: finalCrpCrm,
           mustChangePassword: false,
         },
       });
@@ -106,16 +110,16 @@ export async function POST(req: NextRequest) {
       await tx.professionalProfile.upsert({
         where: { id: "default" },
         update: {
-          fullName: name,
-          displayName: name,
-          crpCrm,
+          fullName: finalName,
+          displayName: finalName,
+          crpCrm: finalCrpCrm,
           title: "Psicólogo(a) Clínico(a)",
         },
         create: {
           id: "default",
-          fullName: name,
-          displayName: name,
-          crpCrm,
+          fullName: finalName,
+          displayName: finalName,
+          crpCrm: finalCrpCrm,
           title: "Psicólogo(a) Clínico(a)",
           bio: "Atendimento clínico acolhedor, ético e baseado em evidências.",
         },
