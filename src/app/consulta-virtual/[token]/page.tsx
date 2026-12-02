@@ -35,6 +35,10 @@ interface MeetingData {
   message: string;
   currentUserRole?: string;
   isPresential?: boolean;
+  branding?: {
+    clinicName: string;
+    logoUrl: string | null;
+  };
   appointment: {
     startAt: string;
     endAt: string;
@@ -132,16 +136,38 @@ export default function VirtualConsultationPage({
   }
 
   const { appointment } = meeting;
+  const backHref = meeting.currentUserRole === "ADMIN" ? "/admin/agenda" : "/paciente";
+  const clinicLogo = meeting.branding?.logoUrl || null;
+  const clinicName = meeting.branding?.clinicName || appointment.professionalName || "Consultório";
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5]">
       {/* Header */}
-      <header className="border-b border-[#E5E5E5] dark:border-[#2C2C2C] bg-white/90 dark:bg-[#141414]/95 backdrop-blur-md px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-bold text-[var(--primary)] min-w-0">
-          <Stethoscope className="h-5 w-5 shrink-0" />
-          <span className="text-sm truncate">PSI Teleconsulta Segura</span>
+      <header className="border-b border-[#E5E5E5] dark:border-[#2C2C2C] bg-white/90 dark:bg-[#141414]/95 backdrop-blur-md px-3.5 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          {clinicLogo ? (
+            <img
+              src={clinicLogo}
+              alt={clinicName}
+              className="h-8 sm:h-9 max-w-[180px] sm:max-w-[220px] object-contain"
+            />
+          ) : (
+            <div className="flex items-center gap-2 font-bold text-[var(--primary)] min-w-0">
+              <Stethoscope className="h-5 w-5 shrink-0" />
+              <span className="text-sm truncate">{clinicName}</span>
+            </div>
+          )}
         </div>
-        <ThemeToggle />
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Link href={backHref}>
+            <Button variant="outline" size="sm" className="h-9 px-3 text-xs gap-1.5 rounded-xl">
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+              <span>Voltar</span>
+            </Button>
+          </Link>
+          <ThemeToggle />
+        </div>
       </header>
 
       {/* Main Body */}

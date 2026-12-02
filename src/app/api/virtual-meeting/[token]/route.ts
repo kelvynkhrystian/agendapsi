@@ -138,6 +138,10 @@ export async function GET(
       message: access.message,
       currentUserRole: session.role,
       isPresential,
+      branding: {
+        clinicName: site?.clinicName || profile?.displayName || "Consultório",
+        logoUrl: site?.logoUrl || site?.logoHorizontalUrl || null,
+      },
       appointment: {
         startAt: appointment.startAt,
         endAt: appointment.endAt,

@@ -600,7 +600,11 @@ export default function AdminSettingsPage() {
       } else {
         if (assetType === "logo") {
           trackAbandonedUrls(abandonedImageUrlsRef, logoUrl);
+          if (logoHorizontalUrl && logoHorizontalUrl !== logoUrl) {
+            trackAbandonedUrls(abandonedImageUrlsRef, logoHorizontalUrl);
+          }
           setLogoUrl(data.url);
+          setLogoHorizontalUrl(data.url);
         }
         if (assetType === "logoHorizontal") {
           trackAbandonedUrls(abandonedImageUrlsRef, logoHorizontalUrl);
@@ -2158,14 +2162,14 @@ export default function AdminSettingsPage() {
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Imagens do Sistema</CardTitle>
               <CardDescription className="text-xs">
-                Faça o envio do favicon, do logotipo padrão e do banner/logo horizontal oficial do consultório.
+                Envie o favicon e o logotipo oficial do consultório (de preferência na versão horizontal).
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6 text-xs">
               {imagesFeedback && <Alert variant="success">{imagesFeedback}</Alert>}
               {imagesError && <Alert variant="destructive">{imagesError}</Alert>}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                 {/* 1. Favicon (32x32px) */}
                 <div className="p-4 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#141414] flex flex-col justify-between space-y-3">
                   <div>
@@ -2222,15 +2226,19 @@ export default function AdminSettingsPage() {
                   )}
                 </div>
 
-                {/* 2. Logo (200x80px) */}
+                {/* 2. Logo (de preferência horizontal) */}
                 <div className="p-4 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#141414] flex flex-col justify-between space-y-3">
                   <div>
                     <h5 className="font-bold text-xs text-[#171717] dark:text-[#F5F5F5]">
-                      Logo (200x80px)
+                      Logo (de preferência horizontal)
                     </h5>
-                    <div className="h-16 flex items-center justify-center my-2 p-1 bg-[#F8F8F8] dark:bg-[#1E1E1E] rounded-lg">
-                      {logoUrl ? (
-                        <img src={logoUrl} alt="Logo" className="h-full max-w-[200px] object-contain" />
+                    <div className="h-16 flex items-center justify-center my-2 p-2 bg-[#F8F8F8] dark:bg-[#1E1E1E] rounded-lg">
+                      {logoUrl || logoHorizontalUrl ? (
+                        <img
+                          src={logoUrl || logoHorizontalUrl || ""}
+                          alt="Logo"
+                          className="h-full max-w-[240px] object-contain"
+                        />
                       ) : (
                         <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6]">Sem logo cadastrado</span>
                       )}
@@ -2259,77 +2267,25 @@ export default function AdminSettingsPage() {
                       <p className="font-semibold text-[var(--button-outline-fg,var(--primary))] dark:text-[#E5E5E5] text-xs">
                         {uploadingAsset === "logo" ? "Enviando..." : "Clique para upload ou arraste aqui"}
                       </p>
-                      <p className="text-[10px] text-[#737373] dark:text-[#A6A6A6]">PNG com fundo transparente (200x80px)</p>
+                      <p className="text-[10px] text-[#737373] dark:text-[#A6A6A6]">
+                        PNG ou SVG com fundo transparente — de preferência horizontal
+                      </p>
                     </label>
                   </div>
 
-                  {logoUrl && (
+                  {(logoUrl || logoHorizontalUrl) && (
                     <button
                       type="button"
                       onClick={() => {
                         trackAbandonedUrls(abandonedImageUrlsRef, logoUrl);
+                        trackAbandonedUrls(abandonedImageUrlsRef, logoHorizontalUrl);
                         setLogoUrl(null);
+                        setLogoHorizontalUrl(null);
                         setImagesFeedback('Logo removido da prévia. Clique em "Salvar Alterações" para confirmar.');
                       }}
                       className="w-full py-1.5 px-3 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 dark:bg-red-500/15 dark:hover:bg-red-500/25 dark:text-red-400 dark:border-red-500/25 text-[11px] font-medium transition-colors cursor-pointer"
                     >
                       Remover logo
-                    </button>
-                  )}
-                </div>
-
-                {/* 3. Banner PC / Logo Horizontal (1400x140px) */}
-                <div className="p-4 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#141414] flex flex-col justify-between space-y-3">
-                  <div>
-                    <h5 className="font-bold text-xs text-[#171717] dark:text-[#F5F5F5]">
-                      Banner PC (1400x140px)
-                    </h5>
-                    <div className="h-16 flex items-center justify-center my-2 p-1 bg-[#F8F8F8] dark:bg-[#1E1E1E] rounded-lg">
-                      {logoHorizontalUrl ? (
-                        <img src={logoHorizontalUrl} alt="Banner/Horizontal" className="h-full w-full object-contain" />
-                      ) : (
-                        <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6]">Sem banner cadastrado</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const file = e.dataTransfer.files?.[0];
-                      if (file) handleUploadAsset("logoHorizontal", file);
-                    }}
-                    className="p-3 border-2 border-dashed border-[#D4D4D4] dark:border-[#333333] rounded-xl text-center hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.03] dark:hover:bg-[#1E1E1E] cursor-pointer transition-colors"
-                  >
-                    <label className="cursor-pointer block">
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                        className="hidden"
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) handleUploadAsset("logoHorizontal", e.target.files[0]);
-                        }}
-                      />
-                      <Upload className="h-5 w-5 text-[var(--button-outline-fg,var(--primary))] dark:text-[#A6A6A6] mx-auto mb-1" />
-                      <p className="font-semibold text-[var(--button-outline-fg,var(--primary))] dark:text-[#E5E5E5] text-xs">
-                        {uploadingAsset === "logoHorizontal" ? "Enviando..." : "Clique para upload ou arraste aqui"}
-                      </p>
-                      <p className="text-[10px] text-[#737373] dark:text-[#A6A6A6]">JPG, PNG (1400x140px)</p>
-                    </label>
-                  </div>
-
-                  {logoHorizontalUrl && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        trackAbandonedUrls(abandonedImageUrlsRef, logoHorizontalUrl);
-                        setLogoHorizontalUrl(null);
-                        setImagesFeedback('Banner removido da prévia. Clique em "Salvar Alterações" para confirmar.');
-                      }}
-                      className="w-full py-1.5 px-3 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 dark:bg-red-500/15 dark:hover:bg-red-500/25 dark:text-red-400 dark:border-red-500/25 text-[11px] font-medium transition-colors cursor-pointer"
-                    >
-                      Remover banner
                     </button>
                   )}
                 </div>
@@ -2348,15 +2304,7 @@ export default function AdminSettingsPage() {
                   </li>
                   <li className="flex items-start gap-1.5">
                     <span className="text-[var(--primary)] font-bold">•</span>
-                    <span><strong>Logo:</strong> Use PNG com fundo transparente no tamanho 200x80 pixels</span>
-                  </li>
-                  <li className="flex items-start gap-1.5">
-                    <span className="text-[var(--primary)] font-bold">•</span>
-                    <span><strong>Banner Mobile:</strong> Use imagens no tamanho de 420x140 pixels</span>
-                  </li>
-                  <li className="flex items-start gap-1.5">
-                    <span className="text-[var(--primary)] font-bold">•</span>
-                    <span><strong>Banner PC:</strong> Use imagens no tamanho de 1400x140 pixels</span>
+                    <span><strong>Logo:</strong> Use de preferência um logotipo horizontal em PNG ou SVG com fundo transparente (ex: 320x80 pixels)</span>
                   </li>
                   <li className="flex items-start gap-1.5">
                     <span className="text-[var(--primary)] font-bold">•</span>
