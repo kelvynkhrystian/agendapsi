@@ -743,8 +743,8 @@ export default async function HomePage() {
             </div>
 
             <div className="text-center pt-2">
-              <Link href="/agendar">
-                <span className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] font-heading font-semibold text-xs transition-all hover:gap-2.5 cursor-pointer shadow-2xs">
+              <Link href="/agendar" className="inline-flex">
+                <span className="inline-flex items-center justify-center gap-2 min-h-[44px] px-7 py-3 rounded-full bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] font-heading font-semibold text-xs sm:text-sm transition-all hover:gap-2.5 cursor-pointer shadow-2xs">
                   <span>{sections.atendimentos.ctaLabel}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
@@ -1209,11 +1209,11 @@ export default async function HomePage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-5 text-center sm:text-left text-slate-600">
             <div className="space-y-1">
               <p className="font-heading font-bold text-slate-800 text-sm">{clinicName}</p>
-              <p className="text-[11px]">
+              <p className="text-xs text-slate-600">
                 {professionalName} • {crpCrm}
               </p>
               {sections.rodape.showDescription && sections.rodape.description.trim() && (
-                <p className="text-[11px] text-slate-500 max-w-md leading-relaxed">
+                <p className="text-xs text-slate-600 max-w-md leading-relaxed">
                   {sections.rodape.description.trim()}
                 </p>
               )}
@@ -1224,30 +1224,30 @@ export default async function HomePage() {
               hasFooterLgpdLink ||
               hasFooterEthicsLink ||
               sections.rodape.showCookiePreferences) && (
-              <div className="flex flex-col items-center sm:items-end gap-2 text-xs font-medium">
+              <div className="flex flex-col items-center sm:items-end gap-1 text-xs font-medium">
                 {(hasFooterPrivacyLink || hasFooterTermsLink || hasFooterLgpdLink) && (
-                  <div className="flex flex-wrap justify-center sm:justify-end items-center gap-4">
+                  <div className="flex flex-wrap justify-center sm:justify-end items-center gap-x-4 gap-y-1">
                     {hasFooterPrivacyLink && (
-                      <Link href="/politica-de-privacidade" className="hover:text-[var(--primary)] hover:underline">
+                      <Link href="/politica-de-privacidade" className="inline-flex items-center min-h-[36px] py-1.5 hover:text-[var(--primary)] hover:underline">
                         Política de Privacidade
                       </Link>
                     )}
                     {hasFooterTermsLink && (
-                      <Link href="/termos-de-uso" className="hover:text-[var(--primary)] hover:underline">
+                      <Link href="/termos-de-uso" className="inline-flex items-center min-h-[36px] py-1.5 hover:text-[var(--primary)] hover:underline">
                         Termos de Uso
                       </Link>
                     )}
                     {hasFooterLgpdLink && (
-                      <Link href="/protecao-de-dados" className="hover:text-[var(--primary)] hover:underline">
+                      <Link href="/protecao-de-dados" className="inline-flex items-center min-h-[36px] py-1.5 hover:text-[var(--primary)] hover:underline">
                         LGPD
                       </Link>
                     )}
                   </div>
                 )}
                 {(hasFooterEthicsLink || sections.rodape.showCookiePreferences) && (
-                  <div className="flex flex-wrap justify-center sm:justify-end items-center gap-4">
+                  <div className="flex flex-wrap justify-center sm:justify-end items-center gap-x-4 gap-y-1">
                     {hasFooterEthicsLink && (
-                      <Link href="/etica-profissional" className="hover:text-[var(--primary)] hover:underline">
+                      <Link href="/etica-profissional" className="inline-flex items-center min-h-[36px] py-1.5 hover:text-[var(--primary)] hover:underline">
                         Ética Profissional
                       </Link>
                     )}
@@ -1258,9 +1258,9 @@ export default async function HomePage() {
             )}
           </div>
 
-          <div className="pt-4 border-t border-[#EFE9DF] text-center space-y-1.5 text-[11px] text-slate-600">
+          <div className="pt-4 border-t border-[#EFE9DF] text-center space-y-1.5 text-xs text-slate-600">
             <p>{footerCopyrightText}</p>
-            <p id="footer-developer-attribution" className="text-[11px] text-slate-500 leading-relaxed">
+            <p id="footer-developer-attribution" className="text-xs text-slate-600 leading-relaxed">
               {DEVELOPER_ATTRIBUTION.prefix}{" "}
               <a
                 href={DEVELOPER_ATTRIBUTION.url}

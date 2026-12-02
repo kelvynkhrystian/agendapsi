@@ -58,6 +58,11 @@ export function BookingHeader({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [user, setUser] = useState<BookingHeaderUser | null>(currentUser);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [logoHorizontalUrl, logoUrl]);
 
   // Nome neutro que nunca exibe marcação de fallback "PSI"
   const neutralFallbackName =
@@ -168,15 +173,15 @@ export function BookingHeader({
       className={`fixed top-0 left-0 right-0 z-50 w-full bg-white border-b border-slate-200/80 shadow-xs ${className}`}
     >
       {/* ================= 1. CABEÇALHO MOBILE (< 768px): [ Seta Voltar ] — [ Logo Centralizada ] — [ Menu Hamburguer ] ================= */}
-      <div className="flex md:hidden w-full items-center justify-between px-3 sm:px-4 py-2 min-h-[54px] bg-white relative z-50">
-        {/* LADO ESQUERDO: Botão Voltar */}
-        <div className="flex items-center shrink-0 w-10">
+      <div className="flex md:hidden w-full items-center justify-between px-3 sm:px-4 py-2 min-h-[60px] bg-white relative z-50">
+        {/* LADO ESQUERDO: Botão Voltar (alvo tátil >= 44x44px — Lei de Fitts) */}
+        <div className="flex items-center shrink-0 w-11">
           {onBack ? (
             <button
               type="button"
               onClick={onBack}
               aria-label="Voltar"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200/90 bg-white shadow-xs flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary)]/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer"
+              className="w-11 h-11 rounded-full border border-slate-200/90 bg-white shadow-xs flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary)]/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer"
             >
               <ArrowLeft className="h-5 w-5 text-current" />
             </button>
@@ -184,7 +189,7 @@ export function BookingHeader({
             <Link
               href={homeUrl}
               aria-label="Voltar ao início"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200/90 bg-white shadow-xs flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary)]/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer"
+              className="w-11 h-11 rounded-full border border-slate-200/90 bg-white shadow-xs flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary)]/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer"
             >
               <ArrowLeft className="h-5 w-5 text-current" />
             </Link>
@@ -196,27 +201,29 @@ export function BookingHeader({
           <Link
             href={homeUrl}
             onClick={handleLinkClick}
-            className="flex items-center justify-center shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 cursor-pointer"
+            className="min-h-[44px] flex items-center justify-center shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 cursor-pointer"
             aria-label="Página inicial"
           >
-            {logoHorizontalUrl ? (
+            {logoHorizontalUrl && !logoError ? (
               <img
                 src={logoHorizontalUrl}
                 alt={neutralFallbackName}
-                className="h-[21px] sm:h-6 w-auto max-w-[128px] sm:max-w-[158px] object-contain transition-transform active:scale-98"
+                onError={() => setLogoError(true)}
+                className="h-[24px] sm:h-7 w-auto max-w-[140px] sm:max-w-[168px] object-contain transition-transform active:scale-98"
               />
-            ) : logoUrl ? (
+            ) : logoUrl && !logoError ? (
               <img
                 src={logoUrl}
                 alt={neutralFallbackName}
-                className="h-[21px] sm:h-6 w-auto max-w-[98px] object-contain rounded-sm"
+                onError={() => setLogoError(true)}
+                className="h-[24px] sm:h-7 w-auto max-w-[120px] object-contain rounded-sm"
               />
             ) : (
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                <div className="w-6 h-6 rounded bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-serif font-black text-[15px] shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-serif font-black text-[15px] shrink-0">
                   Ψ
                 </div>
-                <span className="text-[13px] sm:text-[14px] font-semibold tracking-tight text-slate-900 truncate max-w-[140px] sm:max-w-[180px]">
+                <span className="text-[14px] font-semibold tracking-tight text-slate-900 truncate max-w-[150px] sm:max-w-[190px]">
                   {neutralFallbackName}
                 </span>
               </div>
@@ -224,11 +231,11 @@ export function BookingHeader({
           </Link>
         </div>
 
-        {/* LADO DIREITO: Selo CRP/CRM + Botão Menu Hambúrguer */}
+        {/* LADO DIREITO: Selo CRP/CRM + Botão Menu Hambúrguer (>= 44x44px — Lei de Fitts) */}
         <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
           {crpCrm && (
             <span
-              className="inline-flex max-w-[120px] items-center justify-center truncate rounded-full bg-[var(--primary)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-2.5 sm:px-3 py-1 text-[10px] sm:text-[11px] leading-tight"
+              className="inline-flex max-w-[124px] items-center justify-center truncate rounded-full bg-[var(--primary)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-2.5 sm:px-3 py-1 text-xs leading-tight"
               title={crpCrm}
             >
               {crpCrm}
@@ -240,7 +247,7 @@ export function BookingHeader({
             aria-label={isMenuOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
             aria-expanded={isMenuOpen}
             aria-controls="booking-mobile-menu"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200/90 bg-white shadow-xs flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary)]/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer"
+            className="w-11 h-11 rounded-full border border-slate-200/90 bg-white shadow-xs flex items-center justify-center text-[var(--primary)] hover:bg-[var(--primary)]/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer"
           >
             {isMenuOpen ? <X className="h-5 w-5 text-current" /> : <Menu className="h-5 w-5 text-current" />}
           </button>

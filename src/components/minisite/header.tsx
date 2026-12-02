@@ -55,8 +55,8 @@ function getDesktopGlassPillClass(scrolled: boolean): string {
 }
 
 export function MiniSiteHeader({
-  logoHorizontalUrl,
-  logoUrl,
+  logoHorizontalUrl: rawLogoHorizontalUrl,
+  logoUrl: rawLogoUrl,
   clinicName = "Consultório de Psicologia",
   professionalName,
   crpCrm,
@@ -69,6 +69,14 @@ export function MiniSiteHeader({
   const [user, setUser] = useState<HeaderUser | null>(currentUser);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("inicio");
+  const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [rawLogoHorizontalUrl, rawLogoUrl]);
+
+  const logoHorizontalUrl = logoError ? null : rawLogoHorizontalUrl;
+  const logoUrl = logoError ? null : rawLogoUrl;
 
   const headerRef = useRef<HTMLElement>(null);
   const logoRef = useRef<HTMLDivElement>(null);
@@ -318,12 +326,14 @@ export function MiniSiteHeader({
               <img
                 src={logoHorizontalUrl}
                 alt={neutralFallbackName}
+                onError={() => setLogoError(true)}
                 className="h-[21px] sm:h-6 w-auto max-w-[128px] sm:max-w-[158px] object-contain transition-transform active:scale-98"
               />
             ) : logoUrl ? (
               <img
                 src={logoUrl}
                 alt={neutralFallbackName}
+                onError={() => setLogoError(true)}
                 className="h-[21px] sm:h-6 w-auto max-w-[98px] object-contain rounded-sm"
               />
             ) : (
@@ -345,7 +355,7 @@ export function MiniSiteHeader({
               className="flex-1 min-w-0 flex items-center justify-center px-0.5"
             >
               <span
-                className="inline-flex max-w-full items-center justify-center truncate rounded-full bg-[var(--primary)] text-[var(--primary-foreground,#ffffff)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-2.5 min-[360px]:px-3.5 py-1 text-[10px] min-[360px]:text-[11px] leading-tight"
+                className="inline-flex max-w-full items-center justify-center truncate rounded-full bg-[var(--primary)] text-[var(--primary-foreground,#ffffff)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-2.5 min-[360px]:px-3.5 py-1 text-xs leading-tight"
                 title={crpCrm}
               >
                 {crpCrm}

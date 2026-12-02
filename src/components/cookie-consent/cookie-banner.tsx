@@ -65,6 +65,14 @@ export function CookieBanner() {
     }
   }, [pathname, isInternalArea]);
 
+  // Notifica controles flutuantes (WhatsApp/Topo) para nunca se sobreporem ao banner de cookies
+  useEffect(() => {
+    if (!mounted) return;
+    window.dispatchEvent(
+      new CustomEvent("psi_cookie_banner_visibility", { detail: { visible: showBanner } })
+    );
+  }, [mounted, showBanner]);
+
   // Listener para reabertura de preferências a partir do rodapé
   useEffect(() => {
     const handleOpenPreferences = () => {
@@ -166,7 +174,7 @@ export function CookieBanner() {
                 variant="outline"
                 size="sm"
                 onClick={handleRejectOptional}
-                className="text-xs flex-1 sm:flex-initial"
+                className="min-h-[44px] text-xs flex-1 sm:flex-initial"
               >
                 Rejeitar Opcionais
               </Button>
@@ -176,7 +184,7 @@ export function CookieBanner() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowPreferencesModal(true)}
-                className="text-xs gap-1.5 flex-1 sm:flex-initial"
+                className="min-h-[44px] text-xs gap-1.5 flex-1 sm:flex-initial"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>Personalizar</span>
@@ -186,7 +194,7 @@ export function CookieBanner() {
                 type="button"
                 size="sm"
                 onClick={handleAcceptAll}
-                className="text-xs flex-1 sm:flex-initial font-semibold"
+                className="min-h-[44px] text-xs flex-1 sm:flex-initial font-semibold"
               >
                 Aceitar Opcionais
               </Button>

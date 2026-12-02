@@ -53,12 +53,12 @@ export function BookingStepper({ currentStep, onStepClick }: BookingStepperProps
                 </div>
 
                 <span
-                  className={`text-[10px] min-[380px]:text-[11px] sm:text-xs tracking-tight transition-colors duration-200 ${
+                  className={`text-xs tracking-tight transition-colors duration-200 ${
                     isCurrent
                       ? "font-bold text-[var(--primary)]"
                       : isCompleted
                       ? "font-medium text-slate-700"
-                      : "font-normal text-slate-400"
+                      : "font-medium text-slate-600"
                   }`}
                 >
                   {/* No mobile muito pequeno usa o label curto, no desktop/tablet usa o label completo */}

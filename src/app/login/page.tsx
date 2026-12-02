@@ -218,8 +218,8 @@ function LoginContent() {
       />
 
       {/* 2. Conteúdo Principal Centralizado */}
-      <main className="flex-1 flex items-center justify-center px-4 pt-24 sm:pt-28 pb-12">
-        <div className="w-full max-w-md mx-auto">
+      <main className="flex-1 flex items-center justify-center px-4 pt-20 sm:pt-28 pb-8 sm:pb-12">
+        <div className="w-full max-w-md mx-auto my-auto">
           <div className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
             {/* Cabeçalho do Card */}
             <div className="text-center space-y-2">
@@ -233,7 +233,7 @@ function LoginContent() {
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                 {twoFactorChallengeToken ? "Verificação em Dois Fatores" : "Acesse sua Conta"}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
+              <p className="text-[13px] sm:text-sm text-slate-600 max-w-sm mx-auto leading-relaxed">
                 {twoFactorChallengeToken
                   ? useRecoveryMode
                     ? `Digite um dos códigos de recuperação salvos para ${twoFactorEmail}`
@@ -334,13 +334,13 @@ function LoginContent() {
               </div>
 
               <div className="space-y-1">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label className="block text-xs font-semibold text-slate-700">
                     Senha
                   </label>
                   <Link
                     href={recoverPasswordHref}
-                    className="text-xs text-[var(--primary)] font-semibold hover:underline"
+                    className="inline-flex items-center py-2 -my-1.5 text-xs text-[var(--primary)] font-semibold hover:underline"
                   >
                     Esqueceu sua senha?
                   </Link>
@@ -352,17 +352,17 @@ function LoginContent() {
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="h-11 rounded-xl text-xs pl-9 pr-9"
+                    className="h-11 rounded-xl text-sm pl-9 pr-11"
                     autoComplete="current-password"
                   />
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3.5 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3.5 pointer-events-none" />
                   <button
                     type="button"
                     onClick={() => setShowPassword((p) => !p)}
-                    className="absolute right-2.5 top-3 text-slate-400 hover:text-slate-600 p-1"
+                    className="absolute right-0.5 top-0.5 h-10 w-10 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100/70 transition-colors cursor-pointer"
                     aria-label={showPassword ? "Ocultar senha" : "Exibir senha"}
                   >
-                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
@@ -388,7 +388,7 @@ function LoginContent() {
                 <span className="w-full border-t border-slate-200" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-white px-2.5 text-slate-400 font-medium">
+                <span className="bg-white px-2.5 text-slate-600 font-semibold tracking-wide">
                   Primeira vez aqui?
                 </span>
               </div>
@@ -409,15 +409,15 @@ function LoginContent() {
             </div>
           </div>
 
-          <p className="text-center text-xs text-slate-500 mt-6">
+          <p className="text-center text-xs text-slate-600 mt-6">
             Ambiente em conformidade com as diretrizes do CFP e LGPD.
           </p>
         </div>
       </main>
 
       {/* 3. Rodapé Oficial */}
-      <footer className="py-6 px-4 text-center border-t border-slate-200/60 bg-white/40">
-        <p className="text-xs text-slate-400">
+      <footer className="py-5 px-4 text-center border-t border-slate-200/60 bg-white/40">
+        <p className="text-xs text-slate-600">
           &copy; {new Date().getFullYear()} {brandName}. Todos os direitos reservados.
         </p>
       </footer>

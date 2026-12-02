@@ -14,6 +14,32 @@ export function MiniSiteFloatingControls({
   showFloatingWhatsApp = true,
 }: MiniSiteFloatingControlsProps) {
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [cookieBannerVisible, setCookieBannerVisible] = useState(false);
+
+  // Evita sobreposição dos botões flutuantes enquanto o banner de cookies estiver aberto
+  useEffect(() => {
+    try {
+      const hasConsent = Boolean(localStorage.getItem("psi_cookie_consent"));
+      setCookieBannerVisible(!hasConsent);
+    } catch {
+      setCookieBannerVisible(false);
+    }
+
+    const handleBannerVisibility = (e: Event) => {
+      const detail = (e as CustomEvent<{ visible?: boolean }>).detail;
+      setCookieBannerVisible(Boolean(detail?.visible));
+    };
+    const handleConsentUpdated = () => {
+      setCookieBannerVisible(false);
+    };
+
+    window.addEventListener("psi_cookie_banner_visibility", handleBannerVisibility);
+    window.addEventListener("psi_cookie_consent_updated", handleConsentUpdated);
+    return () => {
+      window.removeEventListener("psi_cookie_banner_visibility", handleBannerVisibility);
+      window.removeEventListener("psi_cookie_consent_updated", handleConsentUpdated);
+    };
+  }, []);
 
   // Monitora o scroll da página para exibir o botão de voltar ao topo
   // após rolar aproximadamente uma altura de viewport (> 350px / window.innerHeight)
@@ -37,8 +63,8 @@ export function MiniSiteFloatingControls({
 
   const hasWhatsApp = Boolean(showFloatingWhatsApp && whatsappUrl);
 
-  // Se nenhum dos botões precisa ser renderizado, não polui o DOM
-  if (!hasWhatsApp && !showBackToTop) {
+  // Se o banner de cookies está visível ou nenhum botão precisa aparecer, não sobrepõe a tela
+  if (cookieBannerVisible || (!hasWhatsApp && !showBackToTop)) {
     return null;
   }
 

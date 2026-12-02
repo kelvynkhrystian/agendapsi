@@ -27,6 +27,10 @@ const nextConfig = {
         source: '/site',
         destination: '/',
       },
+      {
+        source: '/uploads/:path*',
+        destination: '/api/uploads/:path*',
+      },
     ];
   },
   async headers() {
