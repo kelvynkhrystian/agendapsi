@@ -92,7 +92,7 @@ export default function PatientDocumentsPage() {
   const archivedDocs = documents.filter((d) => !d.canDownload || d.isExpired || d.isRevoked);
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 w-full">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">Meus Documentos & Declarações</h1>
         <p className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">

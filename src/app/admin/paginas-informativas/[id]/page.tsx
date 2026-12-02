@@ -193,7 +193,7 @@ export default function AdminEditarPaginaInformativaPage({
 
   if (isLoading) {
     return (
-      <div className="space-y-4 max-w-5xl mx-auto py-8">
+      <div className="space-y-4 w-full py-8">
         <div className="h-10 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl animate-pulse w-48" />
         <div className="h-96 bg-[#E5E5E5] dark:bg-[#242424] rounded-2xl animate-pulse" />
       </div>
@@ -203,7 +203,7 @@ export default function AdminEditarPaginaInformativaPage({
   const cleanPreviewHtml = sanitizeCustomHtml(contentHtml);
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+    <div className="space-y-6 w-full pb-16">
       {/* ================= BARRA DE TOPO & NAVEGAÇÃO ================= */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
         <div className="flex items-center gap-3 min-w-0">

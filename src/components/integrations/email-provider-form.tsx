@@ -250,7 +250,7 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
   const pct = Math.min(100, Math.round((sentToday / limitNum) * 100));
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       {/* Navegação de Retorno */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <Link

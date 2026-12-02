@@ -283,7 +283,7 @@ export default function AdminEditarPacientePage({
 
   if (isLoading) {
     return (
-      <div className="space-y-4 max-w-4xl mx-auto py-8">
+      <div className="space-y-4 w-full py-8">
         <div className="h-8 w-48 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl animate-pulse" />
         <div className="h-64 bg-[#E5E5E5] dark:bg-[#242424] rounded-2xl animate-pulse" />
       </div>
@@ -305,7 +305,7 @@ export default function AdminEditarPacientePage({
   }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-12">
+    <div className="space-y-6 w-full pb-12">
       {/* ================= BARRA DE TOPO & VOLTAR ================= */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#E5E5E5] dark:border-[#333333]">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">

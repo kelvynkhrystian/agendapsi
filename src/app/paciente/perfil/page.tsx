@@ -199,7 +199,7 @@ export default function PatientProfilePage() {
 
   if (isLoading || !profile) {
     return (
-      <div className="space-y-6 max-w-4xl">
+      <div className="space-y-6 w-full">
         <div className="h-8 w-60 bg-[#E5E5E5] dark:bg-[#242424] rounded animate-pulse" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="h-72 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl animate-pulse" />
@@ -210,7 +210,7 @@ export default function PatientProfilePage() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 w-full">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">Meu Perfil de Paciente</h1>
         <p className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">

@@ -211,7 +211,7 @@ export default function PatientFillFormPage({
 
   if (isLoading) {
     return (
-      <div className="space-y-4 max-w-3xl mx-auto pb-16">
+      <div className="space-y-4 w-full pb-16">
         <div className="h-20 rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] animate-pulse" />
         {[1, 2, 3].map((i) => (
           <div
@@ -261,7 +261,7 @@ export default function PatientFillFormPage({
   let questionCounter = 0;
 
   return (
-    <div className="space-y-5 max-w-3xl mx-auto pb-16">
+    <div className="space-y-5 w-full pb-16">
       {/* CABEÇALHO FIXO COMPACTO */}
       <div className="sticky top-2 z-20 rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white/95 dark:bg-[#191919]/95 backdrop-blur-md shadow-xs overflow-hidden">
         <div className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

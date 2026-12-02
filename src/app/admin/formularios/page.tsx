@@ -177,7 +177,7 @@ export default function AdminFormsPage() {
     .sort((a, b) => (a.isSystem ? -1 : b.isSystem ? 1 : 0));
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+    <div className="space-y-6 w-full pb-12">
       {/* CABEÇALHO PRINCIPAL */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

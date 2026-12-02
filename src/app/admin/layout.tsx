@@ -580,7 +580,7 @@ export default function AdminLayout({
           </div>
         </header>
 
-        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 w-full">
           <div key={pathname} className={cn("w-full", pathname !== "/admin" && "admin-page-stage")}>
             {children}
           </div>

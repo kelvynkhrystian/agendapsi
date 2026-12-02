@@ -176,7 +176,7 @@ export default function AdminMessageDetailPage({
 
   if (isLoading) {
     return (
-      <div className="space-y-6 max-w-4xl mx-auto w-full">
+      <div className="space-y-6 w-full">
         <div className="h-8 w-40 bg-[#E5E5E5] dark:bg-[#242424] rounded animate-pulse" />
         <div className="h-64 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl animate-pulse" />
       </div>
@@ -185,7 +185,7 @@ export default function AdminMessageDetailPage({
 
   if (error || !log) {
     return (
-      <div className="space-y-6 max-w-4xl mx-auto w-full">
+      <div className="space-y-6 w-full">
         <Link href="/admin/lembretes/registros">
           <Button variant="outline" size="sm" className="gap-2">
             <ArrowLeft className="h-4 w-4" />
@@ -201,7 +201,7 @@ export default function AdminMessageDetailPage({
   const isSms = log.channel === "SMS";
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto w-full">
+    <div className="space-y-6 w-full">
       {/* Botão de Voltar e Ações Superiores */}
       <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <Link href="/admin/lembretes/registros" className="w-full sm:w-auto">

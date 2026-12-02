@@ -353,7 +353,7 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
   };
 
   return (
-    <div className="space-y-5 max-w-4xl mx-auto pb-16">
+    <div className="space-y-5 w-full pb-16">
       {/* CABEÇALHO SUPERIOR RESPONSIVO */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#2A2A2A]">
         <div className="flex items-center gap-3 min-w-0">

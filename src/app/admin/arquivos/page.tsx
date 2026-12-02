@@ -955,7 +955,7 @@ export default function AdminStoragePage() {
     (storageStats.breakdown?.publicUploads.count ?? 0);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto w-full">
+    <div className="space-y-6 w-full">
       <div className="space-y-4">
         <div className="space-y-1">
           <h1 className="font-heading text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">

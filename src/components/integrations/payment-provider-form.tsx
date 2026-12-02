@@ -358,7 +358,7 @@ export function PaymentProviderConfigPage({ providerKey }: PaymentProviderConfig
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 w-full">
       {/* Botão Voltar para a Visão Geral de Pagamentos */}
       <div>
         <Link

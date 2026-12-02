@@ -1382,11 +1382,11 @@ export default function AdminSettingsPage() {
   const accessiblePreviewButtonBg = resolveAccessibleButtonBg(normalizedPreviewButton, 4.6);
 
   if (isLoading) {
-    return <div className="h-64 max-w-5xl mx-auto w-full bg-[#E5E5E5] dark:bg-[#202020] rounded-xl animate-pulse" />;
+    return <div className="h-64 w-full bg-[#E5E5E5] dark:bg-[#202020] rounded-xl animate-pulse" />;
   }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto w-full">
+    <div className="space-y-6 w-full">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">Configurações do Consultório</h1>
         <p className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">
@@ -1524,8 +1524,8 @@ export default function AdminSettingsPage() {
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#262626]">
-                  <div className="max-w-xl space-y-3">
+                <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#262626] grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+                  <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <label className="font-semibold block text-[#404040] dark:text-[#E5E5E5] text-xs sm:text-sm">
                         E-mail Administrativo de Acesso
@@ -1683,11 +1683,9 @@ export default function AdminSettingsPage() {
                       </div>
                     )}
                   </div>
-                </div>
 
-                {/* ALTERAR SENHA ADMINISTRATIVA */}
-                <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#262626]">
-                  <div className="max-w-xl space-y-3">
+                  {/* ALTERAR SENHA ADMINISTRATIVA */}
+                  <div className="space-y-3 pt-4 xl:pt-0 border-t xl:border-t-0 border-[#E5E5E5] dark:border-[#262626]">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <label className="font-semibold block text-[#404040] dark:text-[#E5E5E5] text-xs sm:text-sm">
                         Senha Administrativa de Acesso

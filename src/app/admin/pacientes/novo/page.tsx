@@ -177,7 +177,7 @@ export default function AdminNovoPacientePage() {
 
   if (createdPatient) {
     return (
-      <div className="max-w-2xl mx-auto space-y-6 py-4">
+      <div className="w-full space-y-6 py-4">
         <div className="flex items-center gap-2 pb-2 border-b border-[#E5E5E5] dark:border-[#333333]">
           <Link href="/admin/pacientes">
             <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
@@ -271,7 +271,7 @@ export default function AdminNovoPacientePage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 pb-12">
+    <div className="w-full space-y-6 pb-12">
       {/* Barra de Retorno */}
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E5E5E5] dark:border-[#333333]">
         <div className="flex items-center gap-2">

@@ -579,7 +579,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* ================= 3. PRINCIPAL BENTO (8 COLS CHART + AGENDA | 4 COLS WIDGETS) ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start lg:items-stretch">
         {/* Coluna Principal (8 cols — largura original do gráfico e agenda) */}
         <div data-dashboard-section className="lg:col-span-8 space-y-5">
           {/* Gráfico Lollipop Interativo "Desempenho & Receita" */}

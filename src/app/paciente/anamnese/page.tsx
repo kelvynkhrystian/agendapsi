@@ -152,7 +152,7 @@ export default function PatientAnamnesisPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-4 max-w-2xl mx-auto py-8">
+      <div className="space-y-4 w-full py-8">
         <div className="h-8 w-48 bg-[#E5E5E5] dark:bg-[#202020] rounded animate-pulse" />
         <div className="h-64 bg-[#E5E5E5] dark:bg-[#202020] rounded-xl animate-pulse" />
       </div>
@@ -162,7 +162,7 @@ export default function PatientAnamnesisPage() {
   // TASK 7: Se a anamnese foi concluída, o formulário desaparece e exibe exclusivamente o card de confirmação
   if (isCompleted) {
     return (
-      <div className="space-y-6 max-w-2xl mx-auto py-6">
+      <div className="space-y-6 w-full py-6">
         <Card className="border-emerald-200 dark:border-[#393939] bg-gradient-to-b from-white to-emerald-50/30 dark:from-[#202020] dark:to-[#202020] shadow-sm">
           <CardHeader className="text-center pb-4">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 dark:bg-[#292929] mb-3 text-emerald-600 dark:text-[#F5F5F5]">
@@ -215,7 +215,7 @@ export default function PatientAnamnesisPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 w-full">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">Ficha de Anamnese</h1>
         <p className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">

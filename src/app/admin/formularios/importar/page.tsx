@@ -169,7 +169,7 @@ export default function ImportPdfFormPage() {
   if (extractedTemplate) {
     return (
       <div className="space-y-6">
-        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-sm flex items-center justify-between gap-3 max-w-4xl mx-auto">
+        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-sm flex items-center justify-between gap-3 w-full">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 shrink-0" />
             <span>
@@ -194,7 +194,7 @@ export default function ImportPdfFormPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto pb-16">
+    <div className="space-y-6 w-full pb-16">
       {/* CABEÇALHO */}
       <div className="flex items-center gap-3 pb-4 border-b border-border/40">
         <Link href="/admin/formularios">

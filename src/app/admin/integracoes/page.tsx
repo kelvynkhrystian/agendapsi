@@ -1172,7 +1172,7 @@ export default function AdminIntegrationsPage() {
 
   if (isInitialLoading || !snapshot) {
     return (
-      <div className="space-y-6 max-w-6xl mx-auto w-full">
+      <div className="space-y-6 w-full">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="h-7 w-64 rounded-xl bg-[#E5E5E5] dark:bg-[#242424] animate-pulse" />
@@ -1190,7 +1190,7 @@ export default function AdminIntegrationsPage() {
   const selectedSmsDevice = smsDevices.find((d) => d.id === smsDeviceId);
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto w-full pb-12">
+    <div className="space-y-6 w-full pb-12">
       {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0">

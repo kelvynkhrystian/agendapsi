@@ -241,7 +241,7 @@ export default function AdminMessageLogsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto w-full">
+    <div className="space-y-6 w-full">
       {/* Cabeçalho da Página */}
       <div>
         <div className="flex items-center gap-2">
