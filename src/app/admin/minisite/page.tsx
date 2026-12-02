@@ -1094,12 +1094,17 @@ export default function AdminMiniSitePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Nome do Consultório / Site *"
-                value={clinicName}
-                onChange={(e) => setClinicName(e.target.value)}
-                required
-              />
+              <div>
+                <Input
+                  label="Nome do Consultório / Site *"
+                  value={clinicName}
+                  onChange={(e) => setClinicName(e.target.value)}
+                  required
+                />
+                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
+                  Exibido na aba do navegador, no rodapé, nas telas de login/agendamento, em e-mails, PDFs e no topo quando não houver logotipo.
+                </p>
+              </div>
               <div>
                 <Input
                   label="Nome Público de Exibição no Site"
