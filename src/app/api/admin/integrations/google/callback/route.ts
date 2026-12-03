@@ -6,9 +6,11 @@ import {
   resolveGoogleAppOrigin,
   resolveGoogleRedirectUri,
 } from "@/lib/google-calendar";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 export async function GET(req: NextRequest) {
-  const appOrigin = resolveGoogleAppOrigin(req.nextUrl.origin);
+  const publicOrigin = resolvePublicOrigin(req);
+  const appOrigin = resolveGoogleAppOrigin(publicOrigin);
   const redirectBase = `${appOrigin}/admin/integracoes?tab=consultas`;
 
   try {
@@ -71,7 +73,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const redirectUri = resolveGoogleRedirectUri(req.nextUrl.origin);
+    const redirectUri = resolveGoogleRedirectUri(publicOrigin);
 
     // 3. Troca o código pelo token
     const tokenData = await exchangeGoogleCode({

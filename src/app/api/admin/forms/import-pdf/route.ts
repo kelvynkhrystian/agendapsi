@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
       data: extraction,
     });
   } catch (err: any) {
-    if (err?.message === "FORBIDDEN") {
+    if (err?.message === "UNAUTHORIZED" || err?.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro na importação de PDF:", err);

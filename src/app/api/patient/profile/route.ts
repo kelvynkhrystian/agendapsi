@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePatient } from "@/lib/auth";
+import { findPatientByNormalizedCpf } from "@/lib/auth-lookup";
 import { getEmailCapability } from "@/lib/integrations-email";
 
 const profileUpdateSchema = z.object({
@@ -98,13 +99,8 @@ export async function PATCH(req: NextRequest) {
       }
       cleanCpf = digits;
 
-      // Validação de unicidade de CPF entre pacientes
-      const existingCpf = await prisma.patient.findFirst({
-        where: {
-          cpf: cleanCpf,
-          id: { not: session.userId },
-        },
-      });
+      // Validação de unicidade de CPF entre pacientes (compatível com criptografia aleatória)
+      const existingCpf = await findPatientByNormalizedCpf(cleanCpf, session.userId);
 
       if (existingCpf) {
         return NextResponse.json(

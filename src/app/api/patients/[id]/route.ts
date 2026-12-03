@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, hashPassword } from "@/lib/auth";
+import { findPatientByNormalizedCpf } from "@/lib/auth-lookup";
 
 const patientUpdateSchema = z.object({
   fullName: z.string().trim().min(3).optional(),
@@ -129,10 +130,7 @@ export async function PATCH(
     if (profileFields.cpf !== undefined) {
       normalizedCpf = profileFields.cpf ? profileFields.cpf.replace(/\D/g, "") || null : null;
       if (normalizedCpf) {
-        const cpfOwner = await prisma.patient.findFirst({
-          where: { cpf: normalizedCpf, id: { not: id } },
-          select: { id: true },
-        });
+        const cpfOwner = await findPatientByNormalizedCpf(normalizedCpf, id);
         if (cpfOwner) {
           return NextResponse.json(
             { error: "Já existe outro paciente cadastrado com este CPF." },

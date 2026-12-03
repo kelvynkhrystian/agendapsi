@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { sendNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 export async function POST(
   req: NextRequest,
@@ -53,11 +54,7 @@ export async function POST(
       },
     });
 
-    const baseUrl = (
-      process.env.APP_URL ||
-      process.env.NEXT_PUBLIC_APP_URL ||
-      req.nextUrl.origin
-    ).replace(/\/+$/, "");
+    const baseUrl = resolvePublicOrigin(req);
 
     const resetLink = `${baseUrl}/redefinir-senha?token=${resetToken}&email=${encodeURIComponent(
       normalizedEmail

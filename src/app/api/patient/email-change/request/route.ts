@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePatient } from "@/lib/auth";
 import { sendNotification } from "@/lib/notifications";
 import { getEmailCapability } from "@/lib/integrations-email";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 const emailRequestSchema = z.object({
   newEmail: z.string().trim().email("Formato de e-mail inválido").toLowerCase(),
@@ -134,7 +135,7 @@ export async function POST(req: NextRequest) {
     });
 
     // 6. Disparo da notificação com o link de confirmação
-    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    const appUrl = resolvePublicOrigin(req);
     const verificationUrl = `${appUrl}/paciente/verificar-email?token=${rawToken}`;
 
     const createdToken = await prisma.patientEmailChangeToken.findUnique({

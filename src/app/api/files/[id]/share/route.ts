@@ -36,6 +36,15 @@ export async function POST(
       return NextResponse.json({ error: "Arquivo não encontrado." }, { status: 404 });
     }
 
+    const patient = await prisma.patient.findUnique({
+      where: { id: patientId },
+      select: { id: true, fullName: true },
+    });
+
+    if (!patient) {
+      return NextResponse.json({ error: "Paciente não encontrado." }, { status: 404 });
+    }
+
     const expiresAt = expiresInDays > 0 ? new Date(Date.now() + expiresInDays * 86400000) : null;
 
     const share = await prisma.storedFileShare.create({
@@ -60,21 +69,19 @@ export async function POST(
     });
 
     // Notificação para o paciente
-    const patient = await prisma.patient.findUnique({ where: { id: patientId } });
-    if (patient) {
-      await dispatchNotification({
-        recipientId: patient.id,
-        recipientRole: "PATIENT",
-        eventType: "DOCUMENT_AVAILABLE",
-        targetUrl: "/paciente/documentos",
-        relatedEntityType: "StoredFileShare",
-        relatedEntityId: share.id,
-        vars: {
-          patientName: patient.fullName,
-        },
-        idempotencyKey: `file-shared-${share.id}`,
-      });
-    }
+    await dispatchNotification({
+      recipientId: patient.id,
+      recipientRole: "PATIENT",
+      eventType: "DOCUMENT_AVAILABLE",
+      targetUrl: "/paciente/documentos",
+      relatedEntityType: "StoredFileShare",
+      relatedEntityId: share.id,
+      vars: {
+        patientName: patient.fullName,
+        documentName: file.title || file.originalName,
+      },
+      idempotencyKey: `file-shared-${share.id}`,
+    });
 
     return NextResponse.json({
       success: true,

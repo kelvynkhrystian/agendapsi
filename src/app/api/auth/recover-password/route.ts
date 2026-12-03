@@ -6,6 +6,7 @@ import {
   findAdminByEmailResilient,
   findPatientByEmailResilient,
 } from "@/lib/auth-lookup";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 import { hasAdminSetupCode } from "@/lib/admin-setup-code";
 import { sendNotification } from "@/lib/notifications";
 import { getEmailCapability } from "@/lib/integrations-email";
@@ -133,7 +134,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      const baseUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+      const baseUrl = resolvePublicOrigin(req);
       const resetLink = `${baseUrl}/redefinir-senha?token=${resetToken}&email=${encodeURIComponent(normalizedEmail)}`;
 
       if (availability.recoveryStrategy === "SMS") {

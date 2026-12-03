@@ -91,15 +91,18 @@ export async function initializeDefaultGateways() {
     }
   }
 
-  // Garante que InfinitePay esteja sempre em Produção (não possui ambiente Sandbox oficial)
+  // Garante que InfinitePay esteja sempre em Produção (lê descriptografado pois environment usa criptografia aleatória)
   try {
-    await prisma.gatewayConfiguration.updateMany({
-      where: {
-        providerKey: "INFINITEPAY",
-        OR: [{ isSandbox: true }, { environment: { not: "PRODUCTION" } }],
-      },
-      data: { isSandbox: false, environment: "PRODUCTION" },
+    const infGateway = await prisma.gatewayConfiguration.findUnique({
+      where: { providerKey: "INFINITEPAY" },
+      select: { id: true, isSandbox: true, environment: true },
     });
+    if (infGateway && (infGateway.isSandbox || infGateway.environment !== "PRODUCTION")) {
+      await prisma.gatewayConfiguration.update({
+        where: { id: infGateway.id },
+        data: { isSandbox: false, environment: "PRODUCTION" },
+      });
+    }
   } catch {
     // segue caso ainda não exista no banco
   }
@@ -336,21 +339,19 @@ export async function getActivePaymentOptions() {
   await initializeDefaultGateways();
 
   // Apenas gateways habilitados e devidamente configurados (ou presenciais) ficam disponíveis para os pacientes
-  const activeGateways = await prisma.gatewayConfiguration.findMany({
+  // Obs: healthStatus usa criptografia aleatória, portanto filtramos após a descriptografia do Prisma
+  const enabledGateways = await prisma.gatewayConfiguration.findMany({
     where: {
       isEnabled: true,
-      OR: [
-        { providerKey: "IN_PERSON" },
-        {
-          AND: [
-            { configDataEncrypted: { not: null } },
-            { healthStatus: { not: "NOT_CONFIGURED" } },
-          ],
-        },
-      ],
     },
     orderBy: [{ isDefault: "desc" }, { slotNumber: "asc" }],
   });
+
+  const activeGateways = enabledGateways.filter(
+    (g) =>
+      g.providerKey === "IN_PERSON" ||
+      (Boolean(g.configDataEncrypted) && g.healthStatus !== "NOT_CONFIGURED")
+  );
 
   const supportedKeys = new Set(["MERCADO_PAGO", "INFINITEPAY", "IN_PERSON"]);
   const eligibleGateways = activeGateways.filter((g) => supportedKeys.has(g.providerKey));

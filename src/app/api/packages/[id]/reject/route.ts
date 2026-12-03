@@ -22,15 +22,25 @@ export async function POST(
       return NextResponse.json({ error: "Acesso não autorizado." }, { status: 403 });
     }
 
-    // Transação para rejeitar e liberar holds
+    if (pkg.status !== "PROPOSED") {
+      return NextResponse.json(
+        { error: "Apenas propostas de pacote pendentes podem ser recusadas." },
+        { status: 409 }
+      );
+    }
+
+    // Transação atômica para rejeitar (com trava otimista) e liberar holds
     await prisma.$transaction(async (tx) => {
-      await tx.appointmentPackage.update({
-        where: { id },
+      const claim = await tx.appointmentPackage.updateMany({
+        where: { id, status: "PROPOSED" },
         data: {
           status: "REJECTED",
           rejectedAt: new Date(),
         },
       });
+      if (claim.count !== 1) {
+        throw new Error("PACKAGE_ALREADY_PROCESSED");
+      }
 
       // Libera horários imediatamente
       await tx.appointmentHold.deleteMany({
@@ -61,6 +71,15 @@ export async function POST(
       message: "Proposta de pacote recusada. Os horários foram liberados na agenda.",
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+    if (error instanceof Error && error.message === "PACKAGE_ALREADY_PROCESSED") {
+      return NextResponse.json(
+        { error: "Esta proposta de pacote já foi processada anteriormente." },
+        { status: 409 }
+      );
+    }
     console.error("Erro ao recusar pacote:", error);
     return NextResponse.json({ error: "Erro interno." }, { status: 500 });
   }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { resolveGoogleRedirectUri } from "@/lib/google-calendar";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 const updateVideoProvidersSchema = z.object({
   activeVideoProvider: z.enum(["JITSI", "PEERJS", "GOOGLE_MEET"]),
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
     const hasGoogleRefreshToken = Boolean(sys?.googleMeetRefreshToken);
     const isGoogleConnected = sys?.googleMeetStatus === "CONNECTED" && hasGoogleRefreshToken;
     const isGoogleMeetFunctional = hasGoogleCredentials && isGoogleConnected;
-    const googleRedirectUri = resolveGoogleRedirectUri(req.nextUrl.origin);
+    const googleRedirectUri = resolveGoogleRedirectUri(resolvePublicOrigin(req));
 
     let googleMeetStatus = "CONFIG_REQUIRED";
     if (!hasGoogleCredentials) {
@@ -121,7 +122,7 @@ export async function GET(req: NextRequest) {
       providers,
     });
   } catch (error: unknown) {
-    if (error instanceof Error && error.message === "FORBIDDEN") {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao consultar provedores de vídeo:", error);
@@ -248,7 +249,7 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ success: true, settings: updated });
   } catch (error: unknown) {
-    if (error instanceof Error && error.message === "FORBIDDEN") {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao atualizar provedores de vídeo:", error);

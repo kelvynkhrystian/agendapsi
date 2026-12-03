@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, signScopedToken } from "@/lib/auth";
 import { getGoogleOAuthUrl, resolveGoogleRedirectUri } from "@/lib/google-calendar";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 export async function GET(req: NextRequest) {
   try {
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const redirectUri = resolveGoogleRedirectUri(req.nextUrl.origin);
+    const redirectUri = resolveGoogleRedirectUri(resolvePublicOrigin(req));
 
     // State CSRF assinado criptograficamente (validade 10 min, isolado por propósito)
     const nonce = crypto.randomBytes(16).toString("hex");

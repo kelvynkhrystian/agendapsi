@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { formatBRL, formatDate, formatPaymentStatus, formatPaymentMethod } from "@/lib/utils";
+import { formatBRL, formatDate, formatPaymentStatus, formatPaymentMethod, parseBrlToCents } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -182,13 +182,13 @@ export default function AdminFinancePage() {
 
     let centsToRefund = availableCents;
     if (refundType === "PARTIAL") {
-      const parsed = parseFloat(refundAmountStr.replace(/\./g, "").replace(",", "."));
-      if (isNaN(parsed) || parsed <= 0) {
+      const parsedCents = parseBrlToCents(refundAmountStr);
+      if (parsedCents === null || parsedCents <= 0) {
         setRefundError("Informe um valor numérico válido para o estorno parcial.");
         setIsRefunding(false);
         return;
       }
-      centsToRefund = Math.round(parsed * 100);
+      centsToRefund = parsedCents;
       if (centsToRefund > availableCents) {
         setRefundError(`O valor excede o saldo disponível para estorno (${formatBRL(availableCents)}).`);
         setIsRefunding(false);
@@ -646,11 +646,7 @@ export default function AdminFinancePage() {
         const isAutomaticApi = rawProv === "MERCADO_PAGO" || rawProv === "PAGBANK";
         const isManualApp = rawProv === "INFINITEPAY" || requiresManualRefund;
 
-        const parsedPartialCents = (() => {
-          const normalized = refundAmountStr.replace(/[^\d.,]/g, "").replace(",", ".");
-          const num = parseFloat(normalized);
-          return Number.isFinite(num) ? Math.round(num * 100) : 0;
-        })();
+        const parsedPartialCents = parseBrlToCents(refundAmountStr) ?? 0;
         const refundSummaryCents = refundType === "FULL" ? availableCents : parsedPartialCents;
 
         return (

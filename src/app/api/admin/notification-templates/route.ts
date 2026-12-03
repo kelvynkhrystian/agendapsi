@@ -31,7 +31,7 @@ export async function GET() {
 
     return NextResponse.json(templates);
   } catch (error: unknown) {
-    if (error instanceof Error && error.message === "FORBIDDEN") {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao listar templates de notificação:", error);

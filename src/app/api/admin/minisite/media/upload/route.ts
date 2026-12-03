@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   } catch (error: unknown) {
-    if (error instanceof Error && error.message === "FORBIDDEN") {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     const message = error instanceof Error ? error.message : "Erro interno ao processar o upload.";

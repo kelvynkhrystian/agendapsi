@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, hashPassword } from "@/lib/auth";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { sendNotification } from "@/lib/notifications";
+import { findPatientByNormalizedCpf } from "@/lib/auth-lookup";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 const createPatientAdminSchema = z.object({
   fullName: z.string().trim().min(3, "Nome completo é obrigatório"),
@@ -128,10 +130,7 @@ export async function POST(req: NextRequest) {
 
     const normalizedCpf = data.cpf ? data.cpf.replace(/\D/g, "") || null : null;
     if (normalizedCpf) {
-      const existingCpf = await prisma.patient.findFirst({
-        where: { cpf: normalizedCpf },
-        select: { id: true },
-      });
+      const existingCpf = await findPatientByNormalizedCpf(normalizedCpf);
       if (existingCpf) {
         return NextResponse.json(
           { error: "Já existe um paciente cadastrado com este CPF." },
@@ -225,11 +224,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      const baseUrl = (
-        process.env.APP_URL ||
-        process.env.NEXT_PUBLIC_APP_URL ||
-        req.nextUrl.origin
-      ).replace(/\/+$/, "");
+      const baseUrl = resolvePublicOrigin(req);
 
       setupLink = `${baseUrl}/redefinir-senha?token=${resetToken}&email=${encodeURIComponent(
         normalizedEmail

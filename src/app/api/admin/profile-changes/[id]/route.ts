@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { findPatientByNormalizedCpf } from "@/lib/auth-lookup";
 
 const reviewSchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
@@ -35,25 +36,67 @@ export async function PATCH(
       );
     }
 
+    // Validações prévias de integridade antes de aprovar a alteração
+    const updateData: Record<string, unknown> = {};
+    if (decision === "APPROVED") {
+      if (request.field === "fullName") {
+        const trimmed = request.newValue.trim();
+        if (trimmed.length < 2) {
+          return NextResponse.json({ error: "Nome completo inválido." }, { status: 400 });
+        }
+        updateData.fullName = trimmed;
+      } else if (request.field === "cpf") {
+        const digits = request.newValue.replace(/\D/g, "");
+        if (digits) {
+          const cpfConflict = await findPatientByNormalizedCpf(digits, request.patientId);
+          if (cpfConflict) {
+            return NextResponse.json(
+              { error: "Este CPF já está cadastrado para outro paciente." },
+              { status: 409 }
+            );
+          }
+          updateData.cpf = digits;
+        } else {
+          updateData.cpf = null;
+        }
+      } else if (request.field === "birthDate") {
+        const parsedDate = new Date(request.newValue);
+        if (Number.isNaN(parsedDate.getTime())) {
+          return NextResponse.json({ error: "Data de nascimento inválida." }, { status: 400 });
+        }
+        updateData.birthDate = parsedDate;
+      } else if (request.field === "email") {
+        const normalizedEmail = request.newValue.trim().toLowerCase();
+        const [patientConflict, adminConflict] = await Promise.all([
+          prisma.patient.findUnique({ where: { email: normalizedEmail }, select: { id: true } }),
+          prisma.adminAccount.findUnique({ where: { email: normalizedEmail }, select: { id: true } }),
+        ]);
+        if ((patientConflict && patientConflict.id !== request.patientId) || adminConflict) {
+          return NextResponse.json(
+            { error: "Este e-mail já está em uso por outra conta no sistema." },
+            { status: 409 }
+          );
+        }
+        updateData.email = normalizedEmail;
+      }
+    }
+
     await prisma.$transaction(async (tx) => {
-      // Atualiza o status da solicitação
-      await tx.patientProfileChangeRequest.update({
-        where: { id },
+      // Trava otimista: garante processamento único
+      const claim = await tx.patientProfileChangeRequest.updateMany({
+        where: { id, status: "PENDING" },
         data: {
           status: decision,
           reviewedAt: new Date(),
           reviewedBy: adminSession.userId,
         },
       });
+      if (claim.count !== 1) {
+        throw new Error("PROFILE_CHANGE_ALREADY_PROCESSED");
+      }
 
       // Se aprovado, aplica a mudança no paciente
-      if (decision === "APPROVED") {
-        const updateData: Record<string, unknown> = {};
-        if (request.field === "fullName") updateData.fullName = request.newValue;
-        else if (request.field === "cpf") updateData.cpf = request.newValue;
-        else if (request.field === "birthDate") updateData.birthDate = new Date(request.newValue);
-        else if (request.field === "email") updateData.email = request.newValue.trim().toLowerCase();
-
+      if (decision === "APPROVED" && Object.keys(updateData).length > 0) {
         await tx.patient.update({
           where: { id: request.patientId },
           data: updateData,
@@ -85,6 +128,12 @@ export async function PATCH(
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
+    }
+    if (error instanceof Error && error.message === "PROFILE_CHANGE_ALREADY_PROCESSED") {
+      return NextResponse.json(
+        { error: "Esta solicitação já foi processada anteriormente." },
+        { status: 409 }
+      );
     }
     console.error("Erro ao revisar alteração cadastral:", error);
     return NextResponse.json({ error: "Erro interno." }, { status: 500 });

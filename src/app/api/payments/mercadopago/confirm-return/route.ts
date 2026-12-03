@@ -63,15 +63,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ paid: false, message: "Referência da fatura não identificada." });
     }
 
-    const payment = await prisma.payment.findFirst({
-      where: {
-        OR: [{ id: resolvedPaymentId }, { externalReference: resolvedPaymentId }],
-      },
+    let payment = await prisma.payment.findUnique({
+      where: { id: resolvedPaymentId },
       include: {
         patient: true,
         appointment: { include: { service: true } },
       },
     });
+
+    if (!payment) {
+      const recentWithRef = await prisma.payment.findMany({
+        where: { externalReference: { not: null } },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+        include: {
+          patient: true,
+          appointment: { include: { service: true } },
+        },
+      });
+      payment = recentWithRef.find((p) => p.externalReference === resolvedPaymentId) ?? null;
+    }
 
     if (!payment) {
       return NextResponse.json({ error: "Fatura não encontrada." }, { status: 404 });

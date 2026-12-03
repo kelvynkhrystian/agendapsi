@@ -51,11 +51,20 @@ async function applyDeliveryStatusUpdate(params: {
   errorCode?: string | null;
   errorMessage?: string | null;
 }) {
-  const record = await prisma.notificationDelivery.findFirst({
-    where: {
-      OR: [{ providerMessageId: params.providerMessageId }, { id: params.providerMessageId }],
-    },
+  // providerMessageId usa criptografia aleatória em repouso: tenta por ID direto primeiro e depois busca em entregas recentes descriptografadas
+  let record = await prisma.notificationDelivery.findUnique({
+    where: { id: params.providerMessageId },
   });
+
+  if (!record) {
+    const recentDeliveries = await prisma.notificationDelivery.findMany({
+      where: { providerMessageId: { not: null } },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    });
+    record =
+      recentDeliveries.find((d) => d.providerMessageId === params.providerMessageId) ?? null;
+  }
 
   if (!record) return { matched: false, updated: false, deliveryId: null };
 

@@ -230,6 +230,46 @@ export function resolveAbsoluteMeetingUrl(
   return `${cleanBase}${relative.startsWith("/") ? relative : `/${relative}`}`;
 }
 
+/**
+ * Converte uma string monetária em Real (ex: "1.200,50", "180,00", "180.50", "R$ 250")
+ * para centavos inteiros (`Int`). Retorna `null` se o valor for vazio ou inválido.
+ */
+export function parseBrlToCents(raw: string): number | null {
+  const cleaned = String(raw || "")
+    .replace(/R\$/gi, "")
+    .replace(/\s+/g, "")
+    .replace(/[^\d.,-]/g, "");
+
+  if (!cleaned) return null;
+
+  let normalized = cleaned;
+  const hasComma = cleaned.includes(",");
+  const hasDot = cleaned.includes(".");
+
+  if (hasComma && hasDot) {
+    // Ex: "1.200,50" -> vírgula é separador decimal; pontos são milhar
+    const lastComma = cleaned.lastIndexOf(",");
+    const lastDot = cleaned.lastIndexOf(".");
+    if (lastComma > lastDot) {
+      normalized = cleaned.replace(/\./g, "").replace(",", ".");
+    } else {
+      normalized = cleaned.replace(/,/g, "");
+    }
+  } else if (hasComma) {
+    normalized = cleaned.replace(",", ".");
+  } else if (hasDot) {
+    // Se houver múltiplos pontos (ex: "1.000.000") ou 3 dígitos após o ponto (ex: "1.200"), trata como milhar
+    const parts = cleaned.split(".");
+    if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) {
+      normalized = cleaned.replace(/\./g, "");
+    }
+  }
+
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.round(parsed * 100);
+}
+
 // Re-exporta helpers centralizados de tradução e localização pt-BR
 export * from "./translations";
 

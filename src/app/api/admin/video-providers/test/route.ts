@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
       message: `Conexão de sinalização validada com sucesso em ${targetUrl}!`,
     });
   } catch (error: unknown) {
-    if (error instanceof Error && error.message === "FORBIDDEN") {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao testar sinalização PeerJS:", error);

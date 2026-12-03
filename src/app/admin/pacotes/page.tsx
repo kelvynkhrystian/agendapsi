@@ -8,6 +8,7 @@ import {
   formatTime,
   formatPackageStatus,
   toLocalDateString,
+  parseBrlToCents,
 } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -345,9 +346,12 @@ export default function AdminPackagesPage() {
       modality: s.modality,
     }));
 
-    const priceCents = Math.round(
-      parseFloat(totalPriceBrl.replace(/\./g, "").replace(",", ".")) * 100
-    );
+    const priceCents = parseBrlToCents(totalPriceBrl);
+    if (priceCents === null) {
+      setModalError("Informe um valor total válido para o pacote (ex: 600,00).");
+      setIsSubmitting(false);
+      return;
+    }
 
     try {
       const res = await fetch("/api/packages", {

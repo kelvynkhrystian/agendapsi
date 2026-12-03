@@ -10,6 +10,7 @@ import {
 } from "@/lib/payments/registry";
 import { PaymentProviderKey } from "@/lib/payments/types";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 const updateGatewaySchema = z.object({
   providerKey: z.enum(["MERCADO_PAGO", "ASAAS", "PAGBANK", "INFINITEPAY", "PIX_DIRECT", "IN_PERSON"]),
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: RESTORE_MAINTENANCE_MESSAGE }, { status: 503 });
     }
 
-    const origin = req.nextUrl.origin;
+    const origin = resolvePublicOrigin(req);
     const configs = await getGatewayConfigs(origin);
 
     return NextResponse.json({
@@ -268,7 +269,7 @@ export async function PUT(req: NextRequest) {
       },
     });
 
-    const configs = await getGatewayConfigs(req.nextUrl.origin);
+    const configs = await getGatewayConfigs(resolvePublicOrigin(req));
     const updatedDTO = configs.find((c) => c.providerKey === data.providerKey);
 
     return NextResponse.json({

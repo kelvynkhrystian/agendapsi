@@ -9,6 +9,7 @@ import {
   getPaymentProvider,
 } from "@/lib/payments/registry";
 import type { PaymentProviderKey } from "@/lib/payments/types";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 const payInvoiceSchema = z.object({
   gatewayProvider: z.enum(["MERCADO_PAGO", "PAGBANK", "INFINITEPAY"]).optional(),
@@ -152,7 +153,8 @@ export async function POST(
     }
 
     const providerImpl = getPaymentProvider(chosenProvider);
-    const webhookUrl = `${req.nextUrl.origin}/api/webhooks/payments/${chosenProvider
+    const publicOrigin = resolvePublicOrigin(req);
+    const webhookUrl = `${publicOrigin}/api/webhooks/payments/${chosenProvider
       .toLowerCase()
       .replace(/_/g, "")}`;
 
@@ -176,7 +178,7 @@ export async function POST(
         },
         amountCents: payment.amountCents,
         description,
-        returnUrl: `${req.nextUrl.origin}/paciente/financeiro`,
+        returnUrl: `${publicOrigin}/paciente/financeiro`,
       },
       {
         ...gatewayData.credentials,

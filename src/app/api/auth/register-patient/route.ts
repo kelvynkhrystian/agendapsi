@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { AUTH_COOKIE_NAME, hashPassword, signToken } from "@/lib/auth";
 import { dispatchNotification } from "@/lib/notifications";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { findPatientByNormalizedCpf } from "@/lib/auth-lookup";
 
 const registerSchema = z
   .object({
@@ -85,10 +86,7 @@ export async function POST(req: NextRequest) {
 
     const normalizedCpf = data.cpf ? data.cpf.replace(/\D/g, "") || null : null;
     if (normalizedCpf) {
-      const existingCpf = await prisma.patient.findFirst({
-        where: { cpf: normalizedCpf },
-        select: { id: true },
-      });
+      const existingCpf = await findPatientByNormalizedCpf(normalizedCpf);
       if (existingCpf) {
         return NextResponse.json(
           { error: "Este CPF já está cadastrado no sistema." },

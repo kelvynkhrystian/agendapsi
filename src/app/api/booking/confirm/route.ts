@@ -10,6 +10,7 @@ import { PaymentProviderKey } from "@/lib/payments/types";
 import { isSimulatedPaymentAllowed } from "@/lib/file-validation";
 import { PAYMENT_OUTAGE_MESSAGE } from "@/lib/health-monitor";
 import { resolveAbsoluteMeetingUrl } from "@/lib/utils";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 const confirmBookingSchema = z.object({
   holdToken: z.string().min(8),
@@ -197,7 +198,8 @@ export async function POST(req: NextRequest) {
         if (gatewayData && patientData) {
           try {
             const providerImpl = getPaymentProvider(chosenProvider);
-            const webhookUrl = `${req.nextUrl.origin}/api/webhooks/payments/${chosenProvider.toLowerCase().replace(/_/g, "")}`;
+            const publicOrigin = resolvePublicOrigin(req);
+            const webhookUrl = `${publicOrigin}/api/webhooks/payments/${chosenProvider.toLowerCase().replace(/_/g, "")}`;
             const payResult = await providerImpl.createPayment(
               {
                 paymentId: payment.id,
@@ -211,7 +213,7 @@ export async function POST(req: NextRequest) {
                 },
                 amountCents: hold.service.priceCents,
                 description: `Agendamento - ${hold.service.name}`,
-                returnUrl: `${req.nextUrl.origin}/paciente/financeiro`,
+                returnUrl: `${publicOrigin}/paciente/financeiro`,
               },
               {
                 ...gatewayData.credentials,

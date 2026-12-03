@@ -49,7 +49,7 @@ export async function POST(
 
     return NextResponse.json({ form: duplicated }, { status: 201 });
   } catch (err: any) {
-    if (err?.message === "FORBIDDEN") {
+    if (err?.message === "UNAUTHORIZED" || err?.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao duplicar formulário:", err);

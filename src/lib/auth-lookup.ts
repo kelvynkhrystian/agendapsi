@@ -285,3 +285,34 @@ export async function healPatientEncryption(patient: Patient): Promise<void> {
     console.warn("[AuthLookup] Aviso não-crítico ao re-criptografar conta paciente legada:", err);
   }
 }
+
+/**
+ * Localiza um paciente pelo CPF normalizado (somente dígitos) de forma compatível com
+ * criptografia aleatória em repouso (`Patient.cpf` usa AES-256-GCM com IV aleatório,
+ * portanto cláusulas `where: { cpf: ... }` no SQL não encontram correspondência).
+ */
+export async function findPatientByNormalizedCpf(
+  rawCpf: string | null | undefined,
+  excludePatientId?: string
+): Promise<{ id: string; cpf: string | null } | null> {
+  const digits = (rawCpf || "").replace(/\D/g, "");
+  if (!digits) return null;
+
+  const candidates = await prisma.patient.findMany({
+    where: {
+      cpf: { not: null },
+      ...(excludePatientId ? { id: { not: excludePatientId } } : {}),
+    },
+    select: { id: true, cpf: true },
+  });
+
+  for (const row of candidates) {
+    if (!row.cpf) continue;
+    const storedDigits = row.cpf.replace(/\D/g, "");
+    if (storedDigits && storedDigits === digits) {
+      return row;
+    }
+  }
+
+  return null;
+}

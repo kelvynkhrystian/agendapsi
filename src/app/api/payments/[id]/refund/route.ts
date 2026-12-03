@@ -62,8 +62,12 @@ export async function POST(
     const amountCentsToRefund = result.data.amountCents || availableToRefund;
 
     if (amountCentsToRefund > availableToRefund) {
+      const formattedAvailable = (availableToRefund / 100).toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      });
       return NextResponse.json(
-        { error: `O valor solicitado excede o saldo disponível para estorno (${availableToRefund} centavos).` },
+        { error: `O valor solicitado excede o saldo disponível para estorno (${formattedAvailable}).` },
         { status: 400 }
       );
     }
@@ -132,10 +136,23 @@ export async function POST(
       }
     }
 
-    // Persistência atômica do estorno e atualização de status
-    const isFullRefund = totalAlreadyRefunded + amountCentsToRefund >= payment.amountCents;
-
+    // Persistência atômica do estorno e atualização de status (com revalidação concorrente de saldo)
     const [refundRecord, updatedPayment] = await prisma.$transaction(async (tx) => {
+      const freshPayment = await tx.payment.findUnique({
+        where: { id: payment.id },
+        include: { refunds: true },
+      });
+      if (!freshPayment || freshPayment.status !== "APPROVED") {
+        throw new Error("REFUND_ALREADY_PROCESSED");
+      }
+      const freshRefunded = freshPayment.refunds.reduce((acc, r) => acc + r.amountCents, 0);
+      const freshAvailable = freshPayment.amountCents - freshRefunded;
+      if (amountCentsToRefund > freshAvailable) {
+        throw new Error("REFUND_EXCEEDS_AVAILABLE");
+      }
+
+      const isFullRefund = freshRefunded + amountCentsToRefund >= freshPayment.amountCents;
+
       const refund = await tx.refund.create({
         data: {
           paymentId: payment.id,
@@ -177,6 +194,18 @@ export async function POST(
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
+    }
+    if (error instanceof Error && error.message === "REFUND_ALREADY_PROCESSED") {
+      return NextResponse.json(
+        { error: "Este pagamento não está mais disponível para estorno." },
+        { status: 409 }
+      );
+    }
+    if (error instanceof Error && error.message === "REFUND_EXCEEDS_AVAILABLE") {
+      return NextResponse.json(
+        { error: "O valor solicitado excede o saldo atual disponível para estorno." },
+        { status: 409 }
+      );
     }
     console.error("Erro no processamento do estorno:", error);
     return NextResponse.json({ error: "Erro interno ao processar estorno." }, { status: 500 });

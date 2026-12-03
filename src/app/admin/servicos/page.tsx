@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { animateTabContent } from "@/lib/animation/gsap";
-import { cn, formatBRL, formatModality, formatConfirmationPolicy } from "@/lib/utils";
+import { cn, formatBRL, formatModality, formatConfirmationPolicy, parseBrlToCents } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -216,8 +216,13 @@ export default function AdminServicesPage() {
     setIsSubmittingService(true);
     setServiceError(null);
 
-    const parsedPrice = parseFloat(priceBrl.replace(/\./g, "").replace(",", ".")) || 0;
-    const priceCents = Math.max(0, Math.round(parsedPrice * 100));
+    const parsedCents = priceBrl.trim() ? parseBrlToCents(priceBrl) : 0;
+    if (parsedCents === null) {
+      setServiceError("Informe um valor válido em Reais (ex: 180,00 ou 0 para gratuito).");
+      setIsSubmittingService(false);
+      return;
+    }
+    const priceCents = Math.max(0, parsedCents);
     const isFree = priceCents === 0;
 
     const payload = {

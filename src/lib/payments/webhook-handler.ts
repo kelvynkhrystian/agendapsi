@@ -48,31 +48,36 @@ export async function processPaymentWebhook(
   }
 
   // 3. Localização da transação de pagamento no banco de dados do consultório
-  // Procura por ID direto, gatewayPaymentId, ou externalReference
+  // Procura por ID direto, gatewayPaymentId (determinístico) ou externalReference (descriptografado em memória)
   let payment = null;
 
   if (paymentId) {
-    payment = await prisma.payment.findFirst({
-      where: {
-        OR: [
-          { id: paymentId },
-          { externalReference: paymentId },
-        ],
-      },
+    payment = await prisma.payment.findUnique({
+      where: { id: paymentId },
       include: { appointment: { include: { service: true } }, patient: true, refunds: true },
     });
   }
 
   if (!payment && gatewayPaymentId) {
     payment = await prisma.payment.findFirst({
-      where: {
-        OR: [
-          { gatewayPaymentId },
-          { externalReference: gatewayPaymentId },
-        ],
-      },
+      where: { gatewayPaymentId },
       include: { appointment: { include: { service: true } }, patient: true, refunds: true },
     });
+  }
+
+  if (!payment && (paymentId || gatewayPaymentId)) {
+    const candidates = await prisma.payment.findMany({
+      where: { externalReference: { not: null } },
+      orderBy: { createdAt: "desc" },
+      take: 250,
+      include: { appointment: { include: { service: true } }, patient: true, refunds: true },
+    });
+    payment =
+      candidates.find(
+        (p) =>
+          (paymentId && p.externalReference === paymentId) ||
+          (gatewayPaymentId && p.externalReference === gatewayPaymentId)
+      ) ?? null;
   }
 
   // Se a cobrança ainda não tem gatewayPaymentId, ou recebeu o ID definitivo da transação

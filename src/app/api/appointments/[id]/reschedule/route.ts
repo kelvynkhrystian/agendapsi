@@ -7,6 +7,7 @@ import { dispatchNotification } from "@/lib/notifications";
 import { updateGoogleMeetConference } from "@/lib/google-calendar";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { resolveAbsoluteMeetingUrl, resolveMeetingEntryHref } from "@/lib/utils";
+import { resolvePublicOrigin } from "@/lib/public-origin";
 
 const rescheduleSchema = z.object({
   startAt: z.string().datetime("Data e horário inválidos."),
@@ -35,10 +36,7 @@ async function handleReschedule(
 
     const newStartAt = new Date(parsed.data.startAt);
     const ipAddress = req.headers.get("x-forwarded-for") || "127.0.0.1";
-    const appUrl =
-      process.env.APP_URL ||
-      req.nextUrl.origin ||
-      "http://localhost:3000";
+    const appUrl = resolvePublicOrigin(req);
 
     const result = await rescheduleAppointmentAtomic({
       appointmentId: id,
