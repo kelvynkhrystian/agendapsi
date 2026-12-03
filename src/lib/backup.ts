@@ -3289,7 +3289,20 @@ async function applyValidatedDatabaseSnapshot(
       await insertChunks("appointmentPackages", (b) =>
         tx.appointmentPackage.createMany({ data: b as never[] })
       );
-      await insertChunks("appointments", (b) => tx.appointment.createMany({ data: b as never[] }));
+      await insertChunks(
+        "appointments",
+        (b) => tx.appointment.createMany({ data: b as never[] }),
+        (row) => {
+          const snap = typeof row.meetingUrlSnapshot === "string" ? row.meetingUrlSnapshot : null;
+          if (snap && /\/consulta-virtual\/([^/?#]+)/i.test(snap)) {
+            const match = snap.match(/\/consulta-virtual\/([^/?#]+)/i);
+            if (match?.[1]) {
+              return { ...row, meetingUrlSnapshot: `/consulta-virtual/${match[1]}` };
+            }
+          }
+          return row;
+        }
+      );
       await insertChunks("appointmentHolds", (b) =>
         tx.appointmentHold.createMany({ data: b as never[] })
       );

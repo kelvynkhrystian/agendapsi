@@ -11,6 +11,7 @@ import {
   formatModality,
   toLocalDateString,
   formatBRL,
+  resolveMeetingEntryHref,
 } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -1142,19 +1143,20 @@ export default function AdminAgendaPage() {
                               {formatAppointmentStatus(appt.status)}
                             </Badge>
 
-                            {appt.modality !== "PRESENTIAL" && appt.meetingUrlSnapshot && (
-                              <a
-                                href={appt.meetingUrlSnapshot}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-                                  <Video className="h-3.5 w-3.5 text-[var(--primary)]" />
-                                  <span>Sala Virtual</span>
-                                </Button>
-                              </a>
-                            )}
+                            {appt.modality !== "PRESENTIAL" &&
+                              resolveMeetingEntryHref(appt.meetingUrlSnapshot) && (
+                                <a
+                                  href={resolveMeetingEntryHref(appt.meetingUrlSnapshot)!}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
+                                    <Video className="h-3.5 w-3.5 text-[var(--primary)]" />
+                                    <span>Sala Virtual</span>
+                                  </Button>
+                                </a>
+                              )}
                           </div>
                         </div>
                       ))}
@@ -1538,24 +1540,30 @@ export default function AdminAgendaPage() {
                 )}
               </div>
 
-              {selectedAppt.modality !== "PRESENTIAL" && selectedAppt.meetingUrlSnapshot && (
-                <div className="p-3.5 bg-[var(--primary)]/10 dark:bg-[var(--primary)]/15 border border-[var(--primary)]/20 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <span className="font-bold text-[#171717] dark:text-[#F5F5F5] block text-xs">
-                      Sala de Teleconsulta
-                    </span>
-                    <span className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-                      Acesso exclusivo e com sala de espera do PSI
-                    </span>
+              {selectedAppt.modality !== "PRESENTIAL" &&
+                resolveMeetingEntryHref(selectedAppt.meetingUrlSnapshot) && (
+                  <div className="p-3.5 bg-[var(--primary)]/10 dark:bg-[var(--primary)]/15 border border-[var(--primary)]/20 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <span className="font-bold text-[#171717] dark:text-[#F5F5F5] block text-xs">
+                        Sala de Teleconsulta
+                      </span>
+                      <span className="text-xs text-[#737373] dark:text-[#A6A6A6]">
+                        Acesso exclusivo e com sala de espera do PSI
+                      </span>
+                    </div>
+                    <a
+                      href={resolveMeetingEntryHref(selectedAppt.meetingUrlSnapshot)!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-full sm:w-auto shrink-0"
+                    >
+                      <Button size="sm" className="gap-1.5 text-xs w-full sm:w-auto justify-center" title="Abrir sala virtual da consulta">
+                        <Video className="h-3.5 w-3.5" />
+                        <span>Acessar Sala</span>
+                      </Button>
+                    </a>
                   </div>
-                  <a href={selectedAppt.meetingUrlSnapshot} target="_blank" rel="noreferrer" className="w-full sm:w-auto shrink-0">
-                    <Button size="sm" className="gap-1.5 text-xs w-full sm:w-auto justify-center" title="Abrir sala virtual da consulta">
-                      <Video className="h-3.5 w-3.5" />
-                      <span>Acessar Sala</span>
-                    </Button>
-                  </a>
-                </div>
-              )}
+                )}
 
               {selectedAppt.rescheduleHistory && selectedAppt.rescheduleHistory.length > 0 && (
                 <div className="p-3.5 rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] space-y-1.5">

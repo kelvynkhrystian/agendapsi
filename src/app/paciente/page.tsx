@@ -3,7 +3,13 @@
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { animatePageEnter, animateKpiEntrance } from "@/lib/animation/gsap";
-import { formatDate, formatTime, formatAppointmentStatus, formatBRL } from "@/lib/utils";
+import {
+  formatDate,
+  formatTime,
+  formatAppointmentStatus,
+  formatBRL,
+  resolveMeetingEntryHref,
+} from "@/lib/utils";
 import { buildGoogleCalendarUrl } from "@/lib/ux-helpers";
 import { Button } from "@/components/ui/button";
 import {
@@ -279,8 +285,8 @@ export default function PatientAppointmentsPage() {
                     <Info className="h-3.5 w-3.5 text-current shrink-0" />
                     <span>Informações da consulta</span>
                   </Button>
-                ) : nextAppointment.meetingUrlSnapshot ? (
-                  <Link href={nextAppointment.meetingUrlSnapshot} target="_blank" className="w-full sm:w-auto">
+                ) : resolveMeetingEntryHref(nextAppointment.meetingUrlSnapshot) ? (
+                  <Link href={resolveMeetingEntryHref(nextAppointment.meetingUrlSnapshot)!} target="_blank" className="w-full sm:w-auto">
                     <Button size="sm" className="w-full sm:w-auto gap-2 text-xs shadow-xs">
                       <Video className="h-3.5 w-3.5 shrink-0" />
                       <span>Entrar na sala virtual</span>
@@ -532,8 +538,8 @@ export default function PatientAppointmentsPage() {
                           <Info className="h-3.5 w-3.5 text-current shrink-0" />
                           <span>Informações da consulta</span>
                         </Button>
-                      ) : appt.meetingUrlSnapshot ? (
-                        <Link href={appt.meetingUrlSnapshot} target="_blank" className="w-full sm:w-auto">
+                      ) : resolveMeetingEntryHref(appt.meetingUrlSnapshot) ? (
+                        <Link href={resolveMeetingEntryHref(appt.meetingUrlSnapshot)!} target="_blank" className="w-full sm:w-auto">
                           <Button size="sm" className="w-full sm:w-auto gap-1.5 text-xs shadow-xs">
                             <Video className="h-3.5 w-3.5 shrink-0" />
                             <span>Entrar na sala</span>

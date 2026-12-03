@@ -73,7 +73,11 @@ export class PeerJsVideoProvider implements VideoProvider {
     const highEntropySuffix = crypto.randomBytes(6).toString("hex");
     const peerRoomId = `peer-psi-${appointmentId}-${highEntropySuffix}`;
     const token = crypto.randomBytes(16).toString("hex");
-    const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+    const appUrl = (
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      "http://localhost:3000"
+    ).replace(/\/+$/, "");
 
     return {
       provider: "PEERJS",
@@ -102,7 +106,11 @@ export class JitsiVideoProvider implements VideoProvider {
     const roomName = `psi-session-${appointmentId}-${highEntropySuffix}`;
     const token = crypto.randomBytes(16).toString("hex");
 
-    const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+    const appUrl = (
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      "http://localhost:3000"
+    ).replace(/\/+$/, "");
     const entryUrl = `${appUrl}/consulta-virtual/${token}`;
     const rawMeetingUrl = `https://${this.domain}/${roomName}`;
 
@@ -148,7 +156,11 @@ export class GoogleMeetVideoProvider implements VideoProvider {
     }
   ): Promise<VideoRoom> {
     const token = crypto.randomBytes(16).toString("hex");
-    const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+    const appUrl = (
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      "http://localhost:3000"
+    ).replace(/\/+$/, "");
     const entryUrl = `${appUrl}/consulta-virtual/${token}`;
 
     // Se o provedor estiver funcional e datas forem passadas, cria o evento real no Google Calendar

@@ -182,6 +182,54 @@ export function utcToZonedTime(
   };
 }
 
+/**
+ * Normaliza qualquer URL de sala de teleconsulta para uso interno no navegador (`/consulta-virtual/<token>`),
+ * evitando que links salvos em `localhost:3000` (ex: após restaurar backup ou mudar domínio) quebrem em produção.
+ * Mantém intactas URLs externas legítimas (ex: Google Meet direto).
+ */
+export function resolveMeetingEntryHref(
+  rawUrl: string | null | undefined,
+  psiEntryToken?: string | null
+): string | null {
+  if (psiEntryToken && psiEntryToken.trim()) {
+    return `/consulta-virtual/${psiEntryToken.trim()}`;
+  }
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  const match = trimmed.match(/\/consulta-virtual\/([^/?#]+)/i);
+  if (match && match[1]) {
+    return `/consulta-virtual/${match[1]}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Converte qualquer URL de sala de teleconsulta em URL absoluta usando o domínio oficial atual (`APP_URL`),
+ * garantindo que lembretes por E-mail, WhatsApp e SMS nunca enviem `localhost:3000` em produção.
+ */
+export function resolveAbsoluteMeetingUrl(
+  rawUrl: string | null | undefined,
+  baseUrl?: string | null,
+  psiEntryToken?: string | null
+): string {
+  const relative = resolveMeetingEntryHref(rawUrl, psiEntryToken);
+  if (!relative) return "";
+  if (/^https?:\/\//i.test(relative)) {
+    return relative;
+  }
+  const cleanBase = (
+    baseUrl ||
+    process.env.APP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "http://localhost:3000"
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  return `${cleanBase}${relative.startsWith("/") ? relative : `/${relative}`}`;
+}
+
 // Re-exporta helpers centralizados de tradução e localização pt-BR
 export * from "./translations";
 

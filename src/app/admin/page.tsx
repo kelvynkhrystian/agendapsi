@@ -15,6 +15,7 @@ import {
   formatDate,
   formatActivityAction,
   formatAppointmentStatus,
+  resolveMeetingEntryHref,
 } from "@/lib/utils";
 import {
   Card,
@@ -402,9 +403,9 @@ export default function AdminDashboardPage() {
           <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
             {"meetingUrlSnapshot" in nextSpotlightAppt &&
             typeof nextSpotlightAppt.meetingUrlSnapshot === "string" &&
-            nextSpotlightAppt.meetingUrlSnapshot ? (
+            resolveMeetingEntryHref(nextSpotlightAppt.meetingUrlSnapshot) ? (
               <a
-                href={nextSpotlightAppt.meetingUrlSnapshot}
+                href={resolveMeetingEntryHref(nextSpotlightAppt.meetingUrlSnapshot)!}
                 target="_blank"
                 rel="noreferrer"
                 className="w-full sm:w-auto"
@@ -766,14 +767,18 @@ export default function AdminDashboardPage() {
                             {formatAppointmentStatus(appt.status)}
                           </Badge>
 
-                          {appt.modality !== "PRESENTIAL" && appt.meetingUrlSnapshot && (
-                            <Link href={appt.meetingUrlSnapshot} target="_blank">
-                              <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-                                <Video className="h-3.5 w-3.5 text-current" />
-                                <span>Entrar na Sessão</span>
-                              </Button>
-                            </Link>
-                          )}
+                          {appt.modality !== "PRESENTIAL" &&
+                            resolveMeetingEntryHref(appt.meetingUrlSnapshot) && (
+                              <Link
+                                href={resolveMeetingEntryHref(appt.meetingUrlSnapshot)!}
+                                target="_blank"
+                              >
+                                <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
+                                  <Video className="h-3.5 w-3.5 text-current" />
+                                  <span>Entrar na Sessão</span>
+                                </Button>
+                              </Link>
+                            )}
                         </div>
                       </div>
                     );

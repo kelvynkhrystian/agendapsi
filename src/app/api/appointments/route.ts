@@ -5,6 +5,7 @@ import { getSession, requireAuth } from "@/lib/auth";
 import { createAtomicAppointment } from "@/lib/schedule";
 import { dispatchNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
+import { resolveAbsoluteMeetingUrl, resolveMeetingEntryHref } from "@/lib/utils";
 
 const createAppointmentSchema = z.object({
   patientId: z.string().min(1, "Paciente é obrigatório"),
@@ -132,7 +133,10 @@ export async function GET(req: NextRequest) {
     const enriched = appointments.map((appt) => ({
       ...appt,
       // TASK 3: Para agendamentos presenciais, NUNCA expõe link de sala virtual
-      meetingUrlSnapshot: appt.modality === "PRESENTIAL" ? null : appt.meetingUrlSnapshot,
+      meetingUrlSnapshot:
+        appt.modality === "PRESENTIAL"
+          ? null
+          : resolveMeetingEntryHref(appt.meetingUrlSnapshot, appt.videoMeeting?.psiEntryToken),
       ...(session.role === "ADMIN"
         ? { rescheduleHistory: rescheduleHistoryMap.get(appt.id) || [] }
         : {}),
@@ -226,7 +230,10 @@ export async function POST(req: NextRequest) {
           time: startAt,
           valueCents: service?.priceCents || 0,
           location,
-          meetingLink: data.modality === "PRESENTIAL" ? "" : appointment.meetingUrlSnapshot || "",
+          meetingLink:
+            data.modality === "PRESENTIAL"
+              ? ""
+              : resolveAbsoluteMeetingUrl(appointment.meetingUrlSnapshot),
         },
         idempotencyKey: `appt-patient-${appointment.id}-${data.status}`,
       });

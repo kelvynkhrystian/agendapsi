@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { formatDate, formatTime } from "@/lib/utils";
+import { formatDate, formatTime, resolveAbsoluteMeetingUrl } from "@/lib/utils";
 import { getOrCreateTemplate, sendNotification } from "@/lib/notifications";
 import { getEmailCapability } from "@/lib/integrations-email";
 import { getSmsCapability } from "@/lib/integrations-sms";
@@ -96,7 +96,10 @@ export async function POST(req: NextRequest) {
         }
 
         const dateLabel = `${formatDate(appt.startAt, timezone)} às ${formatTime(appt.startAt, timezone)}`;
-        const entryUrl = appt.modality === "PRESENTIAL" ? "" : appt.meetingUrlSnapshot || "";
+        const entryUrl =
+          appt.modality === "PRESENTIAL"
+            ? ""
+            : resolveAbsoluteMeetingUrl(appt.meetingUrlSnapshot);
         const baseVars = {
           patientName: appt.patient.fullName,
           professionalName: "Consultório PSI",

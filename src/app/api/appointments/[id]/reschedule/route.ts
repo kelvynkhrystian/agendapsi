@@ -6,6 +6,7 @@ import { rescheduleAppointmentAtomic } from "@/lib/schedule";
 import { dispatchNotification } from "@/lib/notifications";
 import { updateGoogleMeetConference } from "@/lib/google-calendar";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
+import { resolveAbsoluteMeetingUrl, resolveMeetingEntryHref } from "@/lib/utils";
 
 const rescheduleSchema = z.object({
   startAt: z.string().datetime("Data e horário inválidos."),
@@ -113,7 +114,10 @@ async function handleReschedule(
         timezone,
         valueCents: updated.service.priceCents,
         location,
-        meetingLink: updated.modality === "PRESENTIAL" ? "" : updated.meetingUrlSnapshot || "",
+        meetingLink:
+          updated.modality === "PRESENTIAL"
+            ? ""
+            : resolveAbsoluteMeetingUrl(updated.meetingUrlSnapshot),
       },
       idempotencyKey: `reschedule-${updated.id}-${result.auditLogId}`,
     });
@@ -141,7 +145,10 @@ async function handleReschedule(
       message: "Consulta remarcada com sucesso.",
       appointment: {
         ...updated,
-        meetingUrlSnapshot: updated.modality === "PRESENTIAL" ? null : updated.meetingUrlSnapshot,
+        meetingUrlSnapshot:
+          updated.modality === "PRESENTIAL"
+            ? null
+            : resolveMeetingEntryHref(updated.meetingUrlSnapshot),
         rescheduleHistory,
         establishment: {
           name: site?.clinicName || "Chamada PSI",

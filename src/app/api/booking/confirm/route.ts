@@ -9,6 +9,7 @@ import { getPaymentProvider, getDecryptedGatewayCredentials, getActivePaymentOpt
 import { PaymentProviderKey } from "@/lib/payments/types";
 import { isSimulatedPaymentAllowed } from "@/lib/file-validation";
 import { PAYMENT_OUTAGE_MESSAGE } from "@/lib/health-monitor";
+import { resolveAbsoluteMeetingUrl } from "@/lib/utils";
 
 const confirmBookingSchema = z.object({
   holdToken: z.string().min(8),
@@ -277,7 +278,10 @@ export async function POST(req: NextRequest) {
           time: appointment.startAt,
           valueCents: hold.service.priceCents,
           location,
-          meetingLink: modality === "PRESENTIAL" ? "" : appointment.meetingUrlSnapshot || "",
+          meetingLink:
+            modality === "PRESENTIAL"
+              ? ""
+              : resolveAbsoluteMeetingUrl(appointment.meetingUrlSnapshot),
         },
         idempotencyKey: `booking-patient-${appointment.id}`,
       });
