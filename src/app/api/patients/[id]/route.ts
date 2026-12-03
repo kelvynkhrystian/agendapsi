@@ -7,11 +7,11 @@ const patientUpdateSchema = z.object({
   fullName: z.string().trim().min(3).optional(),
   email: z.string().trim().email("E-mail inválido").optional(),
   phone: z.string().trim().min(8).optional(),
-  cpf: z.string().optional(),
-  birthDate: z.string().optional(),
-  gender: z.string().optional(),
-  address: z.string().optional(),
-  emergencyContact: z.string().optional(),
+  cpf: z.string().nullable().optional(),
+  birthDate: z.string().nullable().optional(),
+  gender: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  emergencyContact: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
   smsOptIn: z.boolean().optional(),
   newPassword: z
@@ -93,48 +93,96 @@ export async function PATCH(
       );
     }
 
+    const existingPatient = await prisma.patient.findUnique({
+      where: { id },
+      select: { id: true, smsOptIn: true, smsOptInAt: true },
+    });
+
+    if (!existingPatient) {
+      return NextResponse.json({ error: "Paciente não encontrado." }, { status: 404 });
+    }
+
     const { newPassword, email: rawEmail, ...profileFields } = result.data;
 
     let normalizedEmail: string | undefined;
     if (rawEmail) {
       normalizedEmail = rawEmail.trim().toLowerCase();
-      const emailOwner = await prisma.patient.findUnique({
-        where: { email: normalizedEmail },
-        select: { id: true },
-      });
-      if (emailOwner && emailOwner.id !== id) {
+      const [emailOwner, adminOwner] = await Promise.all([
+        prisma.patient.findUnique({
+          where: { email: normalizedEmail },
+          select: { id: true },
+        }),
+        prisma.adminAccount.findUnique({
+          where: { email: normalizedEmail },
+          select: { id: true },
+        }),
+      ]);
+      if ((emailOwner && emailOwner.id !== id) || adminOwner) {
         return NextResponse.json(
-          { error: "Já existe outro paciente cadastrado com este e-mail." },
+          { error: "Já existe outra conta cadastrada com este e-mail." },
           { status: 409 }
         );
       }
     }
 
-    const currentSms =
-      profileFields.smsOptIn !== undefined
-        ? await prisma.patient.findUnique({
-            where: { id },
-            select: { smsOptIn: true, smsOptInAt: true },
-          })
-        : null;
+    let normalizedCpf: string | null | undefined = undefined;
+    if (profileFields.cpf !== undefined) {
+      normalizedCpf = profileFields.cpf ? profileFields.cpf.replace(/\D/g, "") || null : null;
+      if (normalizedCpf) {
+        const cpfOwner = await prisma.patient.findFirst({
+          where: { cpf: normalizedCpf, id: { not: id } },
+          select: { id: true },
+        });
+        if (cpfOwner) {
+          return NextResponse.json(
+            { error: "Já existe outro paciente cadastrado com este CPF." },
+            { status: 409 }
+          );
+        }
+      }
+    }
+
+    let parsedBirthDate: Date | null | undefined = undefined;
+    if (profileFields.birthDate !== undefined) {
+      if (!profileFields.birthDate || !profileFields.birthDate.trim()) {
+        parsedBirthDate = null;
+      } else {
+        const d = new Date(profileFields.birthDate);
+        if (Number.isNaN(d.getTime())) {
+          return NextResponse.json(
+            { error: "Data de nascimento inválida." },
+            { status: 400 }
+          );
+        }
+        parsedBirthDate = d;
+      }
+    }
 
     const newPasswordHash = newPassword ? await hashPassword(newPassword) : undefined;
 
     const updated = await prisma.patient.update({
       where: { id },
       data: {
-        ...profileFields,
+        ...(profileFields.fullName !== undefined ? { fullName: profileFields.fullName } : {}),
+        ...(profileFields.phone !== undefined ? { phone: profileFields.phone } : {}),
+        ...(profileFields.isActive !== undefined ? { isActive: profileFields.isActive } : {}),
+        ...(normalizedCpf !== undefined ? { cpf: normalizedCpf } : {}),
+        ...(parsedBirthDate !== undefined ? { birthDate: parsedBirthDate } : {}),
+        ...(profileFields.gender !== undefined ? { gender: profileFields.gender?.trim() || null } : {}),
+        ...(profileFields.address !== undefined ? { address: profileFields.address?.trim() || null } : {}),
+        ...(profileFields.emergencyContact !== undefined
+          ? { emergencyContact: profileFields.emergencyContact?.trim() || null }
+          : {}),
         ...(normalizedEmail ? { email: normalizedEmail } : {}),
         ...(newPasswordHash
           ? { passwordHash: newPasswordHash, mustChangePassword: false }
           : {}),
-        birthDate: profileFields.birthDate ? new Date(profileFields.birthDate) : undefined,
         ...(profileFields.smsOptIn !== undefined
           ? {
               smsOptIn: profileFields.smsOptIn,
               smsOptInAt: profileFields.smsOptIn
-                ? currentSms?.smsOptIn && currentSms?.smsOptInAt
-                  ? currentSms.smsOptInAt
+                ? existingPatient.smsOptIn && existingPatient.smsOptInAt
+                  ? existingPatient.smsOptInAt
                   : new Date()
                 : null,
             }

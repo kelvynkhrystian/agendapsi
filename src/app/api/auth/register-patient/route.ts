@@ -83,8 +83,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const normalizedCpf = data.cpf ? data.cpf.replace(/\D/g, "") || null : null;
+    if (normalizedCpf) {
+      const existingCpf = await prisma.patient.findFirst({
+        where: { cpf: normalizedCpf },
+        select: { id: true },
+      });
+      if (existingCpf) {
+        return NextResponse.json(
+          { error: "Este CPF já está cadastrado no sistema." },
+          { status: 409 }
+        );
+      }
+    }
+
     const passwordHash = await hashPassword(data.password);
-    const birthDateObj = data.birthDate ? new Date(data.birthDate) : null;
+    let birthDateObj: Date | null = null;
+    if (data.birthDate && data.birthDate.trim()) {
+      birthDateObj = new Date(data.birthDate);
+      if (Number.isNaN(birthDateObj.getTime())) {
+        return NextResponse.json(
+          { error: "Data de nascimento inválida." },
+          { status: 400 }
+        );
+      }
+    }
 
     // Se a data de nascimento tem menos de 18 anos, força isMinor
     let isMinor = data.isMinor;
@@ -105,11 +128,11 @@ export async function POST(req: NextRequest) {
         email: normalizedEmail,
         passwordHash,
         phone: data.phone,
-        cpf: data.cpf,
+        cpf: normalizedCpf,
         birthDate: birthDateObj,
         isMinor,
-        gender: data.gender,
-        address: data.address,
+        gender: data.gender?.trim() || null,
+        address: data.address?.trim() || null,
         smsOptIn,
         smsOptInAt: smsOptIn ? new Date() : null,
         guardians: isMinor && data.guardianFullName

@@ -186,6 +186,12 @@ export async function POST(req: NextRequest) {
 
     const startAt = new Date(data.startAt);
     const endAt = new Date(data.endAt);
+    if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime()) || startAt >= endAt) {
+      return NextResponse.json(
+        { error: "Horário de início e término inválidos para o agendamento." },
+        { status: 400 }
+      );
+    }
 
     const appointment = await createAtomicAppointment({
       patientId: data.patientId,

@@ -49,8 +49,19 @@ export async function POST(
       );
     }
 
-    // Transação atômica "tudo ou nada"
+    // Transação atômica "tudo ou nada" com trava otimista contra duplo clique
     await prisma.$transaction(async (tx) => {
+      const claim = await tx.appointmentPackage.updateMany({
+        where: { id, status: "PROPOSED" },
+        data: {
+          status: "ACCEPTED",
+          acceptedAt: new Date(),
+        },
+      });
+      if (claim.count !== 1) {
+        throw new Error("PACKAGE_ALREADY_PROCESSED");
+      }
+
       // 1. Converte cada hold em consulta confirmada
       for (const hold of pkg.holds) {
         const appt = await tx.appointment.create({
@@ -79,16 +90,7 @@ export async function POST(
         }
       }
 
-      // 2. Atualiza status do pacote
-      await tx.appointmentPackage.update({
-        where: { id },
-        data: {
-          status: "ACCEPTED",
-          acceptedAt: new Date(),
-        },
-      });
-
-      // 3. Atualiza pagamento para APPROVED (simulador online)
+      // 2. Atualiza pagamento para APPROVED (simulador online)
       if (pkg.payment) {
         await tx.payment.update({
           where: { id: pkg.payment.id },
@@ -100,7 +102,7 @@ export async function POST(
         });
       }
 
-      // 4. Remove holds vinculados
+      // 3. Remove holds vinculados
       await tx.appointmentHold.deleteMany({
         where: { packageId: id },
       });
@@ -158,6 +160,15 @@ export async function POST(
       message: "Proposta de pacote aceita com sucesso! Todas as sessões foram confirmadas na agenda.",
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+    if (error instanceof Error && error.message === "PACKAGE_ALREADY_PROCESSED") {
+      return NextResponse.json(
+        { error: "Esta proposta de pacote já foi processada anteriormente." },
+        { status: 409 }
+      );
+    }
     console.error("Erro ao aceitar pacote:", error);
     return NextResponse.json({ error: "Erro interno." }, { status: 500 });
   }

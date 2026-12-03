@@ -101,8 +101,13 @@ export async function PATCH(
         },
       });
 
-      // Se for cancelamento e houver ação de estorno
-      if (appointment.payment && refundAction === "REFUND_FULL") {
+      // Se for cancelamento e houver ação de estorno (exclusivo para ADMIN em pagamento aprovado)
+      if (
+        session.role === "ADMIN" &&
+        appointment.payment &&
+        appointment.payment.status === "APPROVED" &&
+        refundAction === "REFUND_FULL"
+      ) {
         await tx.refund.create({
           data: {
             paymentId: appointment.payment.id,

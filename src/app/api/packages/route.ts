@@ -204,6 +204,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(createdPackage, { status: 201 });
   } catch (error: unknown) {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
+      return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
+    }
     if (error instanceof Error && error.message.startsWith("HORARIO_DUPLICADO")) {
       return NextResponse.json(
         { error: "Há horários duplicados ou sobrepostos dentro do mesmo pacote. Escolha horários distintos." },

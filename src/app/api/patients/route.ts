@@ -126,7 +126,31 @@ export async function POST(req: NextRequest) {
       : crypto.randomBytes(24).toString("hex");
     const passwordHash = await hashPassword(rawPasswordToHash);
 
-    const birthDateObj = data.birthDate ? new Date(data.birthDate) : null;
+    const normalizedCpf = data.cpf ? data.cpf.replace(/\D/g, "") || null : null;
+    if (normalizedCpf) {
+      const existingCpf = await prisma.patient.findFirst({
+        where: { cpf: normalizedCpf },
+        select: { id: true },
+      });
+      if (existingCpf) {
+        return NextResponse.json(
+          { error: "Já existe um paciente cadastrado com este CPF." },
+          { status: 409 }
+        );
+      }
+    }
+
+    let birthDateObj: Date | null = null;
+    if (data.birthDate && data.birthDate.trim()) {
+      birthDateObj = new Date(data.birthDate);
+      if (Number.isNaN(birthDateObj.getTime())) {
+        return NextResponse.json(
+          { error: "Data de nascimento inválida." },
+          { status: 400 }
+        );
+      }
+    }
+
     let isMinor = data.isMinor;
     if (birthDateObj) {
       const ageDiff = Date.now() - birthDateObj.getTime();
@@ -148,12 +172,12 @@ export async function POST(req: NextRequest) {
         passwordHash,
         mustChangePassword: !hasCustomPassword,
         phone: data.phone,
-        cpf: data.cpf,
+        cpf: normalizedCpf,
         birthDate: birthDateObj,
         isMinor,
-        gender: data.gender,
-        address: data.address,
-        emergencyContact: data.emergencyContact,
+        gender: data.gender?.trim() || null,
+        address: data.address?.trim() || null,
+        emergencyContact: data.emergencyContact?.trim() || null,
         smsOptIn: Boolean(data.smsOptIn),
         smsOptInAt: data.smsOptIn ? new Date() : null,
         guardians: isMinor && data.guardianFullName

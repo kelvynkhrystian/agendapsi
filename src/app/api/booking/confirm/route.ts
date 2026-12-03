@@ -31,6 +31,15 @@ const confirmBookingSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const session = await requireAuth();
+    if (session.role !== "PATIENT") {
+      return NextResponse.json(
+        {
+          error:
+            "Para confirmar um agendamento pelo site público, acesse com uma conta de paciente (ou use Novo Agendamento no Painel Administrativo).",
+        },
+        { status: 403 }
+      );
+    }
     if (await isRestoreInProgress()) {
       return NextResponse.json({ error: RESTORE_MAINTENANCE_MESSAGE }, { status: 503 });
     }

@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePatient } from "@/lib/auth";
+
+const saveFormAnswersSchema = z.object({
+  answers: z.record(z.unknown()),
+  isDraft: z.boolean().optional().default(false),
+});
 
 export async function GET(
   _req: NextRequest,
@@ -91,6 +97,13 @@ export async function PUT(
       );
     }
 
+    if (assignment.status === "CANCELLED") {
+      return NextResponse.json(
+        { error: "Esta atribuição de formulário foi cancelada pelo consultório." },
+        { status: 400 }
+      );
+    }
+
     const now = new Date();
     if (assignment.expiresAt && new Date(assignment.expiresAt) < now) {
       return NextResponse.json(
@@ -99,12 +112,12 @@ export async function PUT(
       );
     }
 
-    const body = await req.json();
-    const { answers, isDraft } = body;
-
-    if (!answers || typeof answers !== "object") {
+    const rawBody = await req.json().catch(() => ({}));
+    const parsedBody = saveFormAnswersSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
       return NextResponse.json({ error: "Respostas inválidas." }, { status: 400 });
     }
+    const { answers, isDraft } = parsedBody.data;
 
     const snapshot = assignment.snapshot as any;
     const questions: any[] = Array.isArray(snapshot?.questions) ? snapshot.questions : [];
@@ -143,25 +156,31 @@ export async function PUT(
       const updated = await prisma.patientFormAssignment.update({
         where: { id: assignmentId },
         data: {
-          answers,
+          answers: answers as any,
           status: "COMPLETED",
           submittedAt: new Date(),
         },
       });
 
-      // Cria notificação para o ADMIN
-      await prisma.notification.create({
-        data: {
-          recipientId: "admin",
-          recipientRole: "ADMIN",
-          eventType: "FORM_COMPLETED",
-          title: "Formulário preenchido por paciente",
-          message: `${assignment.patient.fullName} completou o preenchimento do formulário "${snapshot?.title || "Formulário"}".`,
-          targetUrl: `/admin/pacientes/${assignment.patientId}?tab=forms`,
-          relatedEntityType: "FORM_ASSIGNMENT",
-          relatedEntityId: assignment.id,
-        },
+      // Cria notificação para o ADMIN real da instalação
+      const adminAccount = await prisma.adminAccount.findFirst({
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
       });
+      if (adminAccount) {
+        await prisma.notification.create({
+          data: {
+            recipientId: adminAccount.id,
+            recipientRole: "ADMIN",
+            eventType: "FORM_COMPLETED",
+            title: "Formulário preenchido por paciente",
+            message: `${assignment.patient.fullName} completou o preenchimento do formulário "${snapshot?.title || "Formulário"}".`,
+            targetUrl: `/admin/pacientes/${assignment.patientId}?tab=forms`,
+            relatedEntityType: "FORM_ASSIGNMENT",
+            relatedEntityId: assignment.id,
+          },
+        });
+      }
 
       return NextResponse.json({
         message: "Formulário enviado com sucesso!",
@@ -173,7 +192,7 @@ export async function PUT(
     const updated = await prisma.patientFormAssignment.update({
       where: { id: assignmentId },
       data: {
-        answers,
+        answers: answers as any,
         status: assignment.status === "PENDING" ? "IN_PROGRESS" : assignment.status,
       },
     });

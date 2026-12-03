@@ -55,6 +55,14 @@ export async function PUT(
       );
     }
 
+    const existing = await prisma.service.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Serviço não encontrado." }, { status: 404 });
+    }
+
     const data = result.data;
     if (data.isFree) {
       data.priceCents = 0;

@@ -115,16 +115,7 @@ function RecoverPasswordContent() {
       })
       .catch(() => {});
 
-    // 2. Perfil profissional
-    fetch("/api/profile", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        setProfile(data);
-      })
-      .catch(() => {});
-
-    // 3. Disponibilidade de canais de recuperação de senha
+    // 2. Disponibilidade de canais de recuperação de senha
     fetch("/api/auth/recover-password", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {

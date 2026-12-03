@@ -93,7 +93,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ forms: sortedItems });
   } catch (err: any) {
-    if (err?.message === "FORBIDDEN") {
+    if (err?.message === "UNAUTHORIZED" || err?.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao listar formulários:", err);
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ form: created }, { status: 201 });
   } catch (err: any) {
-    if (err?.message === "FORBIDDEN") {
+    if (err?.message === "UNAUTHORIZED" || err?.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao criar formulário:", err);

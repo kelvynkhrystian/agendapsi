@@ -82,7 +82,7 @@ export async function GET(
       },
     });
   } catch (err: any) {
-    if (err?.message === "FORBIDDEN") {
+    if (err?.message === "UNAUTHORIZED" || err?.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao obter formulário:", err);
@@ -170,7 +170,7 @@ export async function PUT(
 
     return NextResponse.json({ form: updated });
   } catch (err: any) {
-    if (err?.message === "FORBIDDEN") {
+    if (err?.message === "UNAUTHORIZED" || err?.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao atualizar formulário:", err);
@@ -228,7 +228,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true, message: "Formulário excluído com sucesso." });
   } catch (err: any) {
-    if (err?.message === "FORBIDDEN") {
+    if (err?.message === "UNAUTHORIZED" || err?.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
     }
     console.error("Erro ao excluir formulário:", err);

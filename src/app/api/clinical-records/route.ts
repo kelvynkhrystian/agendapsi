@@ -60,15 +60,35 @@ export async function POST(req: NextRequest) {
     }
 
     const data = result.data;
+    const parsedSessionDate = new Date(data.sessionDate);
+    if (Number.isNaN(parsedSessionDate.getTime())) {
+      return NextResponse.json({ error: "Data da sessão inválida." }, { status: 400 });
+    }
+
+    if (data.appointmentId) {
+      const existingForAppt = await prisma.clinicalRecord.findUnique({
+        where: { appointmentId: data.appointmentId },
+        select: { id: true },
+      });
+      if (existingForAppt) {
+        return NextResponse.json(
+          {
+            error:
+              "Esta consulta já possui uma evolução clínica vinculada. Edite o registro existente ou salve sem vínculo direto.",
+          },
+          { status: 409 }
+        );
+      }
+    }
 
     const record = await prisma.clinicalRecord.create({
       data: {
         patientId: data.patientId,
-        appointmentId: data.appointmentId,
-        sessionDate: new Date(data.sessionDate),
+        appointmentId: data.appointmentId || null,
+        sessionDate: parsedSessionDate,
         noteRichText: data.noteRichText,
-        summary: data.summary,
-        moodRating: data.moodRating,
+        summary: data.summary?.trim() || null,
+        moodRating: data.moodRating ?? null,
       },
     });
 

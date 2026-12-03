@@ -1,19 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSession, signToken, AUTH_COOKIE_NAME } from "@/lib/auth";
 
+const verifyEmailChangeSchema = z.object({
+  token: z.string().trim().min(16, "Token de verificação inválido ou ausente."),
+});
+
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const token = typeof body?.token === "string" ? body.token.trim() : "";
-
-    if (!token || token.length < 16) {
+    const rawBody = await req.json().catch(() => ({}));
+    const parsed = verifyEmailChangeSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
         { error: "Token de verificação inválido ou ausente." },
         { status: 400 }
       );
     }
+    const token = parsed.data.token;
 
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
     const ipAddress = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "127.0.0.1";

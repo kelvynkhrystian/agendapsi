@@ -470,7 +470,7 @@ export default function AdminPatientsPage() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-xs text-red-900 dark:text-red-200 flex items-center gap-1.5">
                           <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />
-                          <span>Apagar Definitivamente</span>
+                          <span>Apagar Definitivamente a Conta</span>
                         </span>
                         <Badge variant="destructive" className="text-[10px]">Irreversível</Badge>
                       </div>

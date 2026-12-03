@@ -114,6 +114,14 @@ export async function DELETE(
     await requireAdmin();
     const { id } = await params;
 
+    const existing = await prisma.availabilityException.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Bloqueio não encontrado ou já removido." }, { status: 404 });
+    }
+
     await prisma.availabilityException.delete({
       where: { id },
     });

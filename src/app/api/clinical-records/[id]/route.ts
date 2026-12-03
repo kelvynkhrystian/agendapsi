@@ -5,8 +5,8 @@ import { requireAdmin } from "@/lib/auth";
 
 const updateSchema = z.object({
   noteRichText: z.string().min(1),
-  summary: z.string().optional(),
-  moodRating: z.number().int().min(1).max(10).optional(),
+  summary: z.string().nullable().optional(),
+  moodRating: z.number().int().min(1).max(10).nullable().optional(),
 });
 
 export async function GET(
@@ -83,8 +83,8 @@ export async function PUT(
         where: { id },
         data: {
           noteRichText,
-          summary,
-          moodRating,
+          ...(summary !== undefined ? { summary: summary ? summary.trim() || null : null } : {}),
+          ...(moodRating !== undefined ? { moodRating } : {}),
         },
       });
 
