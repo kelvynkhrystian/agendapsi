@@ -3064,9 +3064,25 @@ async function moveDirectorySafely(srcDir: string, destDir: string): Promise<voi
   }
 }
 
+interface PreservedAdminCredentials {
+  id: string;
+  name: string;
+  email: string;
+  passwordHash: string;
+  phone: string;
+  crpCrm: string | null;
+  mustChangePassword: boolean;
+  twoFactorEnabled: boolean;
+  twoFactorSecret: string | null;
+  twoFactorRecoveryCodes: string | null;
+  twoFactorEnabledAt: Date | null;
+  createdAt: Date;
+}
+
 async function applyValidatedDatabaseSnapshot(
   db: PrismaClient,
-  tables: ValidatedBackupPackage["tables"]
+  tables: ValidatedBackupPackage["tables"],
+  preservedAdmin: PreservedAdminCredentials | null = null
 ): Promise<void> {
   await db.$transaction(
     async (tx) => {
@@ -3125,7 +3141,40 @@ async function applyValidatedDatabaseSnapshot(
         }
       };
 
-      await insertChunks("adminAccounts", (b) => tx.adminAccount.createMany({ data: b as never[] }));
+      if (preservedAdmin) {
+        const backupPrimaryAdmin = tables.adminAccounts?.[0] as
+          | Record<string, unknown>
+          | undefined;
+        await tx.adminAccount.create({
+          data: {
+            id: preservedAdmin.id,
+            name:
+              typeof backupPrimaryAdmin?.name === "string" && backupPrimaryAdmin.name.trim()
+                ? backupPrimaryAdmin.name
+                : preservedAdmin.name,
+            email: preservedAdmin.email,
+            passwordHash: preservedAdmin.passwordHash,
+            phone:
+              typeof backupPrimaryAdmin?.phone === "string"
+                ? backupPrimaryAdmin.phone
+                : preservedAdmin.phone,
+            crpCrm:
+              typeof backupPrimaryAdmin?.crpCrm === "string" || backupPrimaryAdmin?.crpCrm === null
+                ? (backupPrimaryAdmin.crpCrm as string | null)
+                : preservedAdmin.crpCrm,
+            mustChangePassword: preservedAdmin.mustChangePassword,
+            failedLogins: 0,
+            lockedUntil: null,
+            twoFactorEnabled: preservedAdmin.twoFactorEnabled,
+            twoFactorSecret: preservedAdmin.twoFactorSecret,
+            twoFactorRecoveryCodes: preservedAdmin.twoFactorRecoveryCodes,
+            twoFactorEnabledAt: preservedAdmin.twoFactorEnabledAt,
+            createdAt: preservedAdmin.createdAt,
+          },
+        });
+      } else {
+        await insertChunks("adminAccounts", (b) => tx.adminAccount.createMany({ data: b as never[] }));
+      }
       await insertChunks(
         "systemSettings",
         (b) => tx.systemSettings.createMany({ data: b as never[] }),
@@ -3378,6 +3427,7 @@ export async function executeStagedBackupRestoration({
   confirmationText,
   adminUserId,
   ipAddress = "127.0.0.1",
+  preserveCurrentAdminAccess = true,
   _testFailureHook,
 }: {
   db?: PrismaClient;
@@ -3386,6 +3436,7 @@ export async function executeStagedBackupRestoration({
   confirmationText: string;
   adminUserId: string;
   ipAddress?: string;
+  preserveCurrentAdminAccess?: boolean;
   _testFailureHook?: (
     phase: "AFTER_SNAPSHOT" | "AFTER_DB_RESTORE" | "DURING_FILE_SWAP"
   ) => void;
@@ -3429,6 +3480,12 @@ export async function executeStagedBackupRestoration({
       _testFailureHook("AFTER_SNAPSHOT");
     }
 
+    // Captura credenciais do administrador atual antes da limpeza para não sobrescrever login do servidor
+    const preservedAdmin: PreservedAdminCredentials | null = preserveCurrentAdminAccess
+      ? (await db.adminAccount.findUnique({ where: { id: adminUserId } })) ??
+        (await db.adminAccount.findFirst({ orderBy: { createdAt: "asc" } }))
+      : null;
+
     // FASE D — Restauração controlada (BD + Sistema de arquivos em stage) com rollback automático
     await db.backupJob.update({
       where: { id: backupId },
@@ -3437,7 +3494,7 @@ export async function executeStagedBackupRestoration({
     markedRestoring = true;
 
     try {
-      await applyValidatedDatabaseSnapshot(db, prepared.validated.tables);
+      await applyValidatedDatabaseSnapshot(db, prepared.validated.tables, preservedAdmin);
 
       if (_testFailureHook) {
         _testFailureHook("AFTER_DB_RESTORE");

@@ -70,14 +70,19 @@ export async function GET() {
   try {
     const adminSession = await requireAdmin();
 
-    const [site, profile, adminAccount] = await Promise.all([
+    const [site, profile, sessionAdmin, fallbackAdmin] = await Promise.all([
       prisma.siteSettings.findUnique({ where: { id: "default" } }),
       prisma.professionalProfile.findUnique({ where: { id: "default" } }),
+      prisma.adminAccount.findUnique({
+        where: { id: adminSession.userId },
+        select: { email: true, name: true, phone: true, crpCrm: true },
+      }),
       prisma.adminAccount.findFirst({
         orderBy: { createdAt: "asc" },
         select: { email: true, name: true, phone: true, crpCrm: true },
       }),
     ]);
+    const adminAccount = sessionAdmin ?? fallbackAdmin;
 
     return NextResponse.json({
       success: true,

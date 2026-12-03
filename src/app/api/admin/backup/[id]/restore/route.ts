@@ -12,6 +12,7 @@ import {
 
 const restoreConfirmSchema = z.object({
   confirmation: z.string().min(1, "Digite RESTAURAR para confirmar a operação."),
+  preserveCurrentAdminAccess: z.boolean().optional().default(true),
 });
 
 export async function GET(
@@ -95,6 +96,7 @@ export async function POST(
       confirmationText: parsed.data.confirmation,
       adminUserId: adminSession.userId,
       ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
+      preserveCurrentAdminAccess: parsed.data.preserveCurrentAdminAccess,
     });
 
     try {

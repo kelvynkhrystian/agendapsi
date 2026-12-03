@@ -9,6 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { useToast } from "@/components/ui/feedback-provider";
 import {
   HardDrive,
   Download,
@@ -315,9 +316,11 @@ export default function AdminStoragePage() {
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [restorePreviewError, setRestorePreviewError] = useState<string | null>(null);
   const [restoreConfirmInput, setRestoreConfirmInput] = useState("");
+  const [preserveAdminAccess, setPreserveAdminAccess] = useState(true);
   const [isExecutingRestore, setIsExecutingRestore] = useState(false);
   const [restoreExecuteError, setRestoreExecuteError] = useState<string | null>(null);
   const [restoreSuccessResult, setRestoreSuccessResult] = useState<RestoreResultData | null>(null);
+  const { toast } = useToast();
 
   const persistActiveBackupJobId = useCallback((jobId: string | null) => {
     if (typeof window === "undefined") return;
@@ -786,6 +789,7 @@ export default function AdminStoragePage() {
     async (backup: BackupJobItem, preloadedPreview?: RestorePreviewData) => {
       setRestoreTarget(backup);
       setRestoreConfirmInput("");
+      setPreserveAdminAccess(true);
       setRestoreExecuteError(null);
       setRestorePreviewError(null);
       setRestoreSuccessResult(null);
@@ -856,26 +860,36 @@ export default function AdminStoragePage() {
       const res = await fetch(`/api/admin/backup/${encodeURIComponent(restoreTarget.id)}/restore`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmation: restoreConfirmInput.trim() }),
+        body: JSON.stringify({
+          confirmation: restoreConfirmInput.trim(),
+          preserveCurrentAdminAccess: preserveAdminAccess,
+        }),
       });
       const data = await res.json();
 
       if (!res.ok) {
-        setRestoreExecuteError(
-          data?.error || "A restauração falhou e o sistema tentou preservar o estado anterior."
-        );
+        const errMsg =
+          data?.error || "A restauração falhou e o sistema tentou preservar o estado anterior.";
+        setRestoreExecuteError(errMsg);
+        toast.error(errMsg);
         await fetchData();
         return;
       }
 
       setRestoreSuccessResult(data.result);
+      const okMsg = preserveAdminAccess
+        ? "Sistema restaurado com sucesso! Seu e-mail e senha atuais foram preservados."
+        : "Sistema restaurado com sucesso a partir do backup selecionado.";
       setFeedback({
         type: "success",
-        message: "Sistema restaurado com sucesso a partir do backup selecionado.",
+        message: okMsg,
       });
+      toast.success(okMsg);
       await fetchData();
     } catch {
-      setRestoreExecuteError("Erro de conexão durante a restauração. Verifique o histórico de backups.");
+      const errMsg = "Erro de conexão durante a restauração. Verifique o histórico de backups.";
+      setRestoreExecuteError(errMsg);
+      toast.error(errMsg);
       await fetchData();
     } finally {
       setIsExecutingRestore(false);
@@ -1852,15 +1866,34 @@ export default function AdminStoragePage() {
                     Executando restauração controlada em etapas: criando snapshot de segurança da base atual, restaurando banco de dados/arquivos e validando referências finais. Não feche esta janela.
                   </Alert>
                 ) : (
-                  <Input
-                    label='Para confirmar a substituição completa dos dados atuais, digite "RESTAURAR":'
-                    placeholder="RESTAURAR"
-                    value={restoreConfirmInput}
-                    onChange={(e) => setRestoreConfirmInput(e.target.value)}
-                    autoComplete="off"
-                    spellCheck={false}
-                    helperText="Um snapshot automático de recuperação será criado antes da substituição para permitir rollback em caso de falha."
-                  />
+                  <div className="space-y-3">
+                    <label className="flex items-start gap-3 p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/20 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={preserveAdminAccess}
+                        onChange={(e) => setPreserveAdminAccess(e.target.checked)}
+                        className="mt-0.5 rounded border-emerald-400 text-[var(--primary)] focus:ring-[var(--primary)]"
+                      />
+                      <span className="text-xs leading-relaxed">
+                        <strong className="block text-emerald-900 dark:text-emerald-300">
+                          Manter meu e-mail e senha administrativos atuais deste servidor (Recomendado)
+                        </strong>
+                        <span className="text-emerald-800/90 dark:text-emerald-400/90">
+                          Evita que a restauração sobrescreva seu login atual pelas credenciais antigas do backup (ex.: admin de desenvolvimento).
+                        </span>
+                      </span>
+                    </label>
+
+                    <Input
+                      label='Para confirmar a substituição completa dos dados atuais, digite "RESTAURAR":'
+                      placeholder="RESTAURAR"
+                      value={restoreConfirmInput}
+                      onChange={(e) => setRestoreConfirmInput(e.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                      helperText="Um snapshot automático de recuperação será criado antes da substituição para permitir rollback em caso de falha."
+                    />
+                  </div>
                 )}
 
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center sm:justify-end gap-2.5 pt-2 w-full">
