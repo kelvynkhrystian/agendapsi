@@ -1,228 +1,256 @@
-# PSI — Catálogo de Rotas e Endpoints da Aplicação
+# Chamada PSI — Catálogo Completo de Rotas e Endpoints (v1.0)
 
-Este documento relaciona todas as páginas e rotas de API disponíveis no sistema **PSI**, seus respectivos métodos, permissões de acesso e finalidades.
-
----
-
-## 1. Rotas Web Públicas
-
-| Rota | Descrição | Controle de Acesso |
-| :--- | :--- | :--- |
-| `/` | MiniSite do consultório (apresentação, serviços, depoimentos, localização) | Público |
-| `/site` | Alias de rota reescrito diretamente para `/` via Next.js rewrites | Público |
-| `/agendar` | Fluxo guiado em 3 etapas de agendamento online de consultas | Público |
-| `/login` | Página de autenticação para profissional (Admin) e pacientes | Público |
-| `/cadastro` | Formulário público de autocadastro para novos pacientes | Público |
-| `/recuperar-senha` | Solicitação de redefinição de senha com token de expiração | Público |
-| `/consulta-virtual/[token]` | Sala de espera e entrada para teleconsulta | Autenticado (Gated) |
-| `/politica-de-privacidade` | Política de Privacidade do consultório e gestão de cookies (alias: `/privacidade`) | Público |
-| `/termos-de-uso` | Termos e Condições de Uso e regras de agendamento (alias: `/termos`) | Público |
-| `/protecao-de-dados` | Informações sobre a LGPD e direitos do titular (alias: `/lgpd`) | Público |
-| `/etica-profissional` | Código de Ética Profissional (CFP) e compromisso de sigilo clínico | Público |
-| `/cookies` | Redirecionamento permanente para `/politica-de-privacidade` | Público |
+Este documento cataloga **todas as 52 páginas web** e **todos os 142 endpoints REST (`/api/*`)** existentes no sistema **Chamada PSI**, organizados por área, com métodos HTTP exatos, permissões de acesso e finalidades.
 
 ---
 
-## 2. Rotas Web Administrativas (`/admin`)
-*Todas as páginas abaixo exigem sessão ativa com papel `ADMIN`.*
+## 1. Rotas Web Públicas, Autenticação e Páginas Legais (16 páginas)
 
-| Rota | Descrição |
-| :--- | :--- |
-| `/admin` | Painel de controle executivo com métricas financeiras, taxa de no-show e agendamentos |
-| `/admin/agenda` | Calendário de atendimentos, alteração de status, faltas e cancelamentos |
-| `/admin/servicos` | Gestão do catálogo de serviços e configurações gerais de agendamento (fuso horário, prazos, buffer e confirmações) |
-| `/admin/pacientes` | Gestão de pacientes cadastrados, responsáveis de menores e aprovação de alterações |
-| `/admin/pacientes/novo` | Cadastro manual completo de novos pacientes em página dedicada com geração de credencial |
-| `/admin/pacientes/[id]` | Ficha detalhada do paciente, gestão privativa de prontuários clínicos (criação, edição e histórico auditado de revisões), agendamentos e finanças |
-| `/admin/pacientes/[id]/editar` | Formulário dedicado de edição de dados cadastrais e status do paciente |
-| `/admin/prontuarios` | Redirecionamento de segurança para `/admin/pacientes` (prontuários clínicos são privativos e geridos na ficha do paciente) |
-| `/admin/financeiro` | Balanço financeiro, confirmação de pagamentos manuais e estornos |
-| `/admin/pacotes` | Criação e monitoramento de propostas de pacotes de sessões |
-| `/admin/minisite` | Editor de conteúdo do MiniSite (biografia, endereço, cores, redes sociais) |
-| `/admin/paginas-informativas` | Central de gestão das páginas informativas independentes (Termos de Uso, Política de Privacidade, LGPD e Ética Profissional) |
-| `/admin/paginas-informativas/[id]` | Editor full-page de página informativa com preview ao vivo, split-view, versionamento e restauração de padrão |
-| `/admin/arquivos` | Monitor de uso de disco e rotina de geração de backup com checksum SHA-256 |
-| `/admin/integracoes` | Central independente de integrações: E-mail (SMTP) e WhatsApp com testes de conexão |
-| `/admin/lembretes` | Gerenciamento de templates e canais de disparo de lembretes e mensagens do consultório |
-| `/admin/lembretes/registros` | Central de histórico e monitoramento de entregas de mensagens (e-mail SMTP e WhatsApp) com filtros, busca e métricas |
-| `/admin/lembretes/registros/[id]` | Visualização detalhada de entrega de mensagem com timeline técnica, status do provedor, dados higienizados e reenvio seguro |
-| `/admin/notificacoes` | Central administrativa de notificações internas e histórico (acessível via sino no cabeçalho) |
-| `/admin/configuracoes` | Parâmetros do consultório, identidade visual, teleconsulta, agenda e segurança |
+| Rota | Acesso | Finalidade |
+|---|---|---|
+| `/` | Público | Site público oficial do consultório (9 seções configuráveis; também acessível via rewrite `/site`) |
+| `/agendar` | Público | Fluxo guiado em 3 etapas de agendamento online com reserva temporária (*Draft Hold*) |
+| `/login` | Público | Autenticação de profissional (`ADMIN`, com suporte a desafio 2FA) e paciente (`PATIENT`) |
+| `/cadastro` | Público | Autocadastro público de novos pacientes (com validação obrigatória de responsável para menores de 18 anos) |
+| `/recuperar-senha` | Público | Recuperação de senha (E-mail / SMS / contato do consultório) + redefinição emergencial do titular via `ADMIN_SETUP_CODE` |
+| `/redefinir-senha` | Público (token) | Definição de nova senha a partir do link de recuperação recebido |
+| `/setup` | Público (bloqueado após 1º admin) | Assistente de instalação inicial do consultório protegido por `ADMIN_SETUP_CODE` |
+| `/consulta-virtual/[token]` | Autenticado (Gated) | Sala de espera e videochamada da teleconsulta (liberação de 15 min antes para paciente; irrestrito para admin) |
+| `/politica-de-privacidade` | Público | Política de Privacidade e gestão de consentimento de cookies |
+| `/privacidade` | Público | Alias / visualização da Política de Privacidade |
+| `/termos-de-uso` | Público | Termos e Condições de Uso e políticas de agendamento |
+| `/termos` | Público | Alias / visualização dos Termos de Uso |
+| `/protecao-de-dados` | Público | Página institucional sobre LGPD e direitos do titular |
+| `/lgpd` | Público | Alias / visualização da página LGPD |
+| `/etica-profissional` | Público | Compromisso de sigilo clínico e Código de Ética (CFP/CFM) |
+| `/cookies` | Público | Redirecionamento / políticas de cookies |
 
 ---
 
-## 3. Rotas Web do Paciente (`/paciente`)
-*Todas as páginas abaixo exigem sessão ativa com papel `PATIENT`.*
+## 2. Rotas Web do Painel Administrativo (`/admin/*` — 27 páginas)
+*Todas exigem sessão ativa com papel `ADMIN`.*
 
-| Rota | Descrição |
-| :--- | :--- |
-| `/paciente` | Painel do paciente: próximas consultas, status e atalho para consulta virtual |
-| `/paciente/perfil` | Visualização e atualização direta de dados pessoais, contatos e alteração segura de e-mail |
-| `/paciente/verificar-email` | Validação de token de alteração de e-mail com migração segura de credenciais |
-| `/paciente/notificacoes` | Histórico e central de notificações internas do paciente |
-| `/paciente/anamnese` | Formulário estruturado de anamnese para resposta do paciente |
-| `/paciente/financeiro` | Histórico de pagamentos e painel de aceite/rejeição de pacotes propostos |
-| `/paciente/documentos` | Arquivos, recibos e declarações compartilhados pelo profissional |
+| Rota | Finalidade |
+|---|---|
+| `/admin` | Painel Geral (Dashboard) com métricas financeiras, agenda do dia, taxa de comparecimento e atalhos |
+| `/admin/agenda` | Calendário semanal/mensal, criação de agendamentos, remarcação, alteração de status, exclusão segura e acesso à teleconsulta |
+| `/admin/pacientes` | Lista e busca de pacientes cadastrados, filtros de status e solicitações cadastrais |
+| `/admin/pacientes/novo` | Cadastro manual completo de novo paciente com dados clínicos/responsável |
+| `/admin/pacientes/[id]` | Ficha completa do paciente: resumo, anamnese, prontuário sigiloso (`ClinicalRecord`), documentos, formulários, consultas e financeiro |
+| `/admin/pacientes/[id]/editar` | Edição cadastral completa do paciente |
+| `/admin/prontuarios` | Redirecionamento de segurança para `/admin/pacientes` (prontuários são geridos privativamente na ficha do paciente) |
+| `/admin/documentos` | Central de documentos e arquivos privados com busca, download e exclusão |
+| `/admin/formularios` | Biblioteca de modelos de formulários clínicos (inclui Ficha de Anamnese permanente), pré-visualização, duplicação e exclusão/arquivamento |
+| `/admin/formularios/novo` | Construtor visual de novo modelo de formulário clínico |
+| `/admin/formularios/[id]/editar` | Editor de perguntas, ordem e status de um modelo de formulário existente |
+| `/admin/formularios/importar` | Importação automática de perguntas a partir de arquivo PDF |
+| `/admin/servicos` | Central de Serviços & Políticas em 4 abas: Serviços (com desativar/reativar e exclusão real), Pacotes, Horários (grade semanal + bloqueios) e Configurações Gerais |
+| `/admin/pacotes` | Criação, acompanhamento e exclusão de propostas de pacotes de sessões |
+| `/admin/financeiro` | Fluxo de caixa, conciliação manual, cancelamento e estorno de pagamentos |
+| `/admin/minisite` | Editor do Site & Presença Digital dividido nas 9 seções oficiais + mídias + painel visual de cor de fundo do Hero |
+| `/admin/paginas-informativas` | Gestão das páginas legais/informativas (Termos, Privacidade, LGPD, Ética) |
+| `/admin/paginas-informativas/[id]` | Editor completo de página informativa com preview ao vivo e restauração do modelo padrão |
+| `/admin/lembretes` | Configuração de templates e disparos de lembretes automáticos |
+| `/admin/lembretes/registros` | Histórico completo de envios de mensagens (E-mail, WhatsApp, SMS), filtros, limpeza de simulados e reenvio |
+| `/admin/lembretes/registros/[id]` | Detalhes técnicos de uma entrega de mensagem e reenvio manual |
+| `/admin/integracoes` | Central de integrações (Vídeo, E-mail, WhatsApp, SMS e Pagamentos) |
+| `/admin/integracoes/email/[provider]` | Configuração dedicada de provedor de e-mail |
+| `/admin/integracoes/pagamentos/[provider]` | Configuração dedicada de gateway de pagamento (Mercado Pago, PagBank, InfinitePay, PIX) |
+| `/admin/arquivos` | Backup manual/automático, restauração, importação, monitoramento de armazenamento e limpeza de mídias órfãs |
+| `/admin/notificacoes` | Central interna de notificações do profissional |
+| `/admin/configuracoes` | Configurações do sistema: Perfil (nome, suporte, e-mail, senha), Aparência (temas, cores, logo/favicon), Segurança & Monitoramento (2FA + Health Monitor) e Info |
 
 ---
 
-## 4. Endpoints de API REST (`/api/*`)
+## 3. Rotas Web do Portal do Paciente (`/paciente/*` — 9 páginas)
+*Todas exigem sessão ativa com papel `PATIENT` (exceto validação de token em `/paciente/verificar-email`).*
 
-### 4.1 Autenticação e Conta (`/api/auth/*`)
-| Método | Endpoint | Permissão | Descrição |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | Público | Autenticação via e-mail e senha com emissão de cookie JWT |
-| `POST` | `/api/auth/logout` | Autenticado | Revogação da sessão e limpeza do cookie de autenticação |
-| `GET` | `/api/auth/me` | Autenticado | Retorna os dados do usuário autenticado na sessão atual |
-| `POST` | `/api/auth/register-patient` | Público | Cadastro de novo paciente (inclui validação de menor de idade) |
-| `POST` | `/api/auth/recover-password` | Público | Geração de token seguro para recuperação de senha |
-| `POST` | `/api/auth/change-password` | Autenticado | Alteração de senha do usuário autenticado |
-| `GET`  | `/api/patient/profile` | Paciente | Consulta dados do perfil do paciente e status de conectividade de e-mail |
-| `PATCH`| `/api/patient/profile` | Paciente | Atualização direta de perfil (nome, CPF, nascimento, telefone, endereço) |
-| `POST` | `/api/patient/email-change/request` | Paciente | Solicitação segura de alteração de e-mail com token SHA-256 e rate limit |
-| `POST` | `/api/patient/email-change/verify` | Público/Autenticado | Verificação de token de uso único, expiração e migração segura do e-mail |
+| Rota | Finalidade |
+|---|---|
+| `/paciente` | Painel inicial do paciente com próximas consultas, status e atalho para sala virtual |
+| `/paciente/perfil` | Visualização e edição de dados cadastrais, senha e solicitação de troca de e-mail |
+| `/paciente/verificar-email` | Confirmação de token para alteração segura do e-mail do paciente |
+| `/paciente/anamnese` | Preenchimento e visualização da Ficha de Anamnese |
+| `/paciente/formularios` | Lista de formulários clínicos atribuídos ao paciente (pendentes e concluídos) |
+| `/paciente/formularios/[assignmentId]` | Preenchimento de formulário atribuído e download do PDF das respostas |
+| `/paciente/financeiro` | Faturas, pagamento online (checkout multi-gateway) e aceite/recusa atômica de pacotes |
+| `/paciente/documentos` | Visualização e download de documentos compartilhados pelo profissional dentro da validade |
+| `/paciente/notificacoes` | Central de notificações internas do paciente |
 
-### 4.2 Agendamento e Concorrência
-| Método | Endpoint | Permissão | Descrição |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/availability/weekly` | Admin | Consulta e configuração da grade semanal de horários |
-| `GET` | `/api/availability/slots` | Público | Consulta horários livres disponíveis para uma data e serviço |
-| `POST` | `/api/availability/exceptions` | Admin | Cadastro de bloqueios de horário ou expedientes extraordinários |
-| `DELETE`| `/api/availability/exceptions/[id]`| Admin | Remoção de exceção de disponibilidade |
-| `POST` | `/api/booking/draft-hold` | Público | Criação de reserva temporária de 15 minutos (*Draft Hold*) |
-| `POST` | `/api/booking/confirm` | Público | Confirmação atômica do agendamento a partir de um hold ativo |
-| `GET` | `/api/appointments` | Autenticado | Listagem de agendamentos (filtrada por paciente se for `PATIENT`) |
-| `PATCH`| `/api/appointments/[id]/status`| Autenticado | Atualização de status (cancelamento, no-show, conclusão) |
-| `GET`  | `/api/admin/services/settings` | Admin | Consulta as políticas gerais de agendamento, buffer e confirmações |
-| `PUT`  | `/api/admin/services/settings` | Admin | Atualiza as políticas globais de agendamento do consultório |
+---
 
-### 4.3 Prontuários e Documentos Clínicos
-| Método | Endpoint | Permissão | Descrição |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/clinical-records` | **Admin Only** | Consulta evoluções clínicas (pacientes recebem 403 Forbidden) |
-| `POST` | `/api/clinical-records` | **Admin Only** | Criação de nova evolução clínica com escala visual de humor |
-| `PUT` | `/api/clinical-records/[id]` | **Admin Only** | Atualização com versionamento em `ClinicalRecordRevision` |
-| `GET` | `/api/anamnesis` | Autenticado | Consulta modelo de anamnese ou respostas enviadas |
-| `POST` | `/api/anamnesis` | Paciente | Submissão das respostas do questionário de anamnese |
-| `POST` | `/api/admin/patients/[id]/anamnesis-reset` | Admin | Solicitação de novo preenchimento de anamnese mantendo histórico auditado |
-| `POST` | `/api/files/upload` | Admin | Upload de documentos para diretório privado fora da raiz pública |
-| `POST` | `/api/files/[id]/share` | Admin | Configuração de compartilhamento privado com prazo de validade |
-| `PATCH` | `/api/files/shares/[shareId]` | Admin | Revogação imediata ou reativação com renovação de prazo de documento compartilhado |
-| `GET` | `/api/files/[id]/download` | Autenticado | Download/visualização segura validando titularidade, revogação e expiração |
+## 4. Endpoints REST (`/api/*` — 142 rotas)
 
-### 4.4 Finanças e Pacotes
-| Método | Endpoint | Permissão | Descrição |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/payments` | Autenticado | Listagem de pagamentos (filtrado por paciente ou visão geral admin) |
-| `POST` | `/api/payments/[id]/confirm-manual` | Admin | Confirmação manual de pagamento presencial/PIX |
-| `POST` | `/api/payments/[id]/refund` | Admin | Estorno de pagamento com cancelamento de consulta associada |
-| `GET` | `/api/packages` | Autenticado | Listagem de pacotes de sessões |
-| `POST` | `/api/packages` | Admin | Criação de proposta de pacote com reserva atômica de horários |
-| `POST` | `/api/packages/[id]/accept` | Paciente | Aceite integral ("tudo ou nada") da proposta de pacote |
-| `POST` | `/api/packages/[id]/reject` | Paciente/Admin| Rejeição e liberação atômica imediata dos horários retidos |
+### 4.1 Instalação, Autenticação e Conta (11 rotas)
+| Métodos | Endpoint | Permissão | Finalidade |
+|---|---|---|---|
+| `GET, POST` | `/api/setup` | Público (1º uso) | Consulta status da instalação e cria o 1º administrador via `ADMIN_SETUP_CODE` |
+| `POST` | `/api/auth/login` | Público | Login de Admin/Paciente (JWT `HS256`, fallback legado + auto-migração, gatilho 2FA) |
+| `POST` | `/api/auth/login/2fa` | Token 2FA | Valida código TOTP (ou código de recuperação) e conclui login administrativo |
+| `POST` | `/api/auth/logout` | Autenticado | Encerra sessão e remove cookie `psi_auth_token` |
+| `GET` | `/api/auth/me` | Autenticado | Retorna sessão atual e dados básicos do usuário logado |
+| `POST` | `/api/auth/register-patient` | Público | Autocadastro de paciente (com validação de responsável legal para menores) |
+| `GET, POST` | `/api/auth/recover-password` | Público | Consulta canais de recuperação e gera token de redefinição (15 min) |
+| `POST` | `/api/auth/reset-password` | Público (token) | Redefine senha usando token válido de recuperação |
+| `POST` | `/api/auth/admin-emergency-reset` | `ADMIN_SETUP_CODE` | Redefinição emergencial do e-mail e senha do titular via código da `.env` (rate limited + auditado) |
+| `POST` | `/api/auth/change-password` | Autenticado | Alteração da própria senha mediante confirmação da senha atual |
+| `GET, POST` | `/api/admin/security/2fa` | Admin Only | Consulta, gera QR Code TOTP, ativa, regenera códigos ou desativa 2FA do Admin |
 
-### 4.5 Teleconsulta e Notificações
-| Método | Endpoint | Permissão | Descrição |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/virtual-meeting/[token]` | Autenticado | Validação de gating temporal, autorização estrita (Admin ou paciente titular) e metadados de acesso (Jitsi, PeerJS ou Google Meet) |
-| `POST` | `/api/notifications/run-reminders` | Admin / Cron | Disparo idempotente de lembretes automáticos de consulta |
-| `GET` | `/api/notifications` | Autenticado | Listagem de notificações do usuário com contagem de não lidas |
-| `PATCH`| `/api/notifications/[id]/read` | Autenticado | Marcação de notificação específica como lida |
-| `POST` | `/api/notifications/mark-all-read` | Autenticado | Marcação de todas as notificações do usuário como lidas |
-| `GET` | `/api/admin/notification-templates` | Admin | Listagem de templates compartilhados e canais de entrega |
-| `PUT` | `/api/admin/notification-templates/[eventType]` | Admin | Atualização de template compartilhado por evento com preview |
-| `POST` | `/api/admin/notification-templates/restore-default` | Admin | Restauração do template original padrão do evento |
-| `GET` | `/api/admin/message-logs` | Admin | Listagem paginada e filtrada de registros de entrega de mensagens com métricas dos últimos 7 dias |
-| `GET` | `/api/admin/message-logs/[id]` | Admin | Detalhamento técnico de registro individual de mensagem e dados do agendamento vinculado |
-| `POST` | `/api/admin/message-logs/[id]/resend` | Admin | Reenvio seguro de mensagem com travas de segurança e auditoria |
-| `POST` | `/api/webhooks/messages` | Webhook | Endpoint para recepção de status de entrega de mensagens por provedores externos (e-mail/WhatsApp) |
+### 4.2 Perfil Administrativo, Aparência, Site e Mídias (14 rotas)
+| Métodos | Endpoint | Permissão | Finalidade |
+|---|---|---|---|
+| `GET` | `/api/site/settings` | Público | Retorna dados públicos do Site, perfil profissional, seções, serviços ativos e cores |
+| `PUT` | `/api/admin/site/settings` | Admin Only | Salva configurações do Site (suporta salvamento parcial por aba de `sectionsConfig`) |
+| `GET, PUT` | `/api/admin/profile` | Admin Only | Consulta e atualiza dados da conta administrativa (nome, telefone de suporte) |
+| `PUT` | `/api/admin/profile/email` | Admin Only | Troca segura do e-mail administrativo (exige senha atual + `ADMIN_SETUP_CODE`) |
+| `GET, PUT` | `/api/admin/appearance` | Admin Only | Consulta e salva tema, paleta acessível WCAG AA e URLs de identidade visual |
+| `POST` | `/api/admin/appearance/upload` | Admin Only | Upload de `logo`, `logoHorizontal` e `favicon` com **nome fixo** e substituição do antigo |
+| `GET` | `/api/uploads/[...path]` | Público | Serve arquivos de `public/uploads/*` dinamicamente (com `ETag`/revalidação para branding e fallback de nomes legados) |
+| `GET, PUT` | `/api/admin/minisite/media/settings` | Admin Only | Consulta e salva mídias de Hero Desktop, Hero Mobile e Sobre Mim + cores do Hero |
+| `POST` | `/api/admin/minisite/media/upload` | Admin Only | Upload de imagem, vídeo ou animação ZIP para os slots do Site |
+| `POST` | `/api/admin/minisite/media/import-local` | Admin Only | Importação de mídia local para o armazenamento gerenciado do Site |
+| `POST` | `/api/admin/minisite/hero-color` | Admin Only | Detecta cor de fundo dominante do Hero (quadros de vídeo, imagem ou ZIP) |
+| `POST` | `/api/admin/minisite/icons/upload` | Admin Only | Upload de ícone personalizado (PNG/SVG/WebP) para benefícios e diferenciais |
+| `GET` | `/api/minisite/media/[...path]` | Público | Serve mídias gerenciadas de `storage/minisite/*` com streaming/Range |
+| `GET, POST` | `/api/admin/storage/cleanup-media` | Admin Only | Escaneia e remove mídias órfãs respeitando período de carência e locks de backup |
 
-### 4.6 Integrações e Customização Visual
-| Método | Endpoint | Permissão | Descrição |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/admin/integrations` | Admin | Consulta status e credenciais mascaradas de SMTP e WhatsApp |
-| `PUT` | `/api/admin/integrations/email` | Admin | Configuração independente de servidor SMTP e remetente |
-| `POST` | `/api/admin/integrations/email/test` | Admin | Envio de e-mail de teste para validação de conectividade |
-| `PUT` | `/api/admin/integrations/whatsapp` | Admin | Configuração independente da API/provedor de WhatsApp |
-| `POST` | `/api/admin/integrations/whatsapp/test` | Admin | Teste de conectividade e envio de mensagem WhatsApp |
-| `GET` | `/api/admin/appearance` | Admin | Consulta configurações de logotipo, favicon e paleta de cores |
-| `PUT` | `/api/admin/appearance` | Admin | Atualização de paleta HEX (primária, secundária, destaque, botões) |
-| `POST` | `/api/admin/appearance/upload` | Admin | Upload seguro de logotipo padrão, logotipo horizontal e favicon |
-| `GET` | `/api/admin/video-providers` | Admin | Consulta do provedor de videoconferência padrão ativo exclusivo (`JITSI`, `PEERJS`, `GOOGLE_MEET`) e status |
-| `PUT` | `/api/admin/video-providers` | Admin | Seleção exclusiva do provedor padrão de teleconsulta com validação de pré-requisitos |
-| `POST` | `/api/admin/video-providers/jitsi/test` | Admin | Teste de conectividade e verificação SSL do domínio Jitsi Meet configurado |
-| `POST` | `/api/admin/video-providers/test` | Admin | Teste de conectividade do servidor de sinalização PeerJS WebRTC |
-| `POST` | `/api/admin/video-providers/google/test` | Admin | Teste de emissão e limpeza de sala Google Meet via Google Calendar API |
-| `GET` | `/api/admin/integrations/google/auth` | Admin | Início do fluxo OAuth 2.0 com Google Calendar e escopos de teleconsulta |
-| `GET` | `/api/admin/integrations/google/callback` | Público/Admin | Callback OAuth do Google para troca de código por tokens e dados da conta |
-| `POST` | `/api/admin/integrations/google/disconnect` | Admin | Revogação de acesso e desconexão da conta Google com reversão segura |
+### 4.3 Agenda, Disponibilidade, Serviços e Pacotes (17 rotas)
+| Métodos | Endpoint | Permissão | Finalidade |
+|---|---|---|---|
+| `GET, POST` | `/api/services` | Público (GET) / Admin (POST) | Lista serviços do consultório e cria novos serviços |
+| `GET, PUT, DELETE` | `/api/services/[id]` | Público (GET) / Admin | Consulta, edita, desativa (`?mode=deactivate`) ou apaga permanentemente serviço sem histórico |
+| `GET, PUT` | `/api/admin/services/settings` | Admin Only | Consulta e salva políticas globais (fuso, antecedência, horizonte, buffer, modalidade) |
+| `GET, POST` | `/api/availability/weekly` | Admin Only | Consulta e salva grade semanal de horários de atendimento |
+| `GET, POST` | `/api/availability/exceptions` | Admin Only | Lista e cadastra bloqueios de agenda / férias / expedientes extras |
+| `PUT, DELETE` | `/api/availability/exceptions/[id]` | Admin Only | Atualiza ou remove exceção/bloqueio de agenda |
+| `GET` | `/api/availability/slots` | Público | Calcula horários livres disponíveis para data e serviço considerando buffers e conflitos |
+| `POST` | `/api/booking/draft-hold` | Público | Cria reserva temporária atômica (*Draft Hold* de 15 min) durante o agendamento |
+| `POST` | `/api/booking/confirm` | Público | Converte hold em agendamento confirmado de forma atômica |
+| `GET, POST` | `/api/appointments` | Autenticado | Lista agendamentos (filtrados por paciente se `PATIENT`) e cria agendamento |
+| `DELETE` | `/api/appointments/[id]` | Admin Only | Apaga agendamento de forma atômica e auditada preservando pagamentos pagos e prontuários |
+| `POST, PATCH` | `/api/appointments/[id]/reschedule` | Autenticado | Remarca data/horário validando colisões e políticas |
+| `PATCH` | `/api/appointments/[id]/status` | Autenticado | Atualiza status (confirmado, realizado, falta, cancelado, cancelamento tardio) |
+| `GET, POST` | `/api/packages` | Autenticado / Admin | Lista pacotes de sessões e cria proposta com reservas atômicas |
+| `DELETE` | `/api/packages/[id]` | Admin Only | Exclui pacote liberando holds e opcionalmente cancelando sessões futuras |
+| `POST` | `/api/packages/[id]/accept` | Paciente | Aceite atômico "tudo ou nada" confirmando todos os horários do pacote |
+| `POST` | `/api/packages/[id]/reject` | Paciente | Recusa do pacote com liberação imediata de todos os horários |
 
-### 4.6 Operações e Monitoramento Técnico
-| Método | Endpoint | Permissão | Descrição |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/technical/status` | Bearer Token / Admin | Endpoint técnico para diagnóstico e monitoramento estruturado de saúde da instalação |
-| `POST` | `/api/admin/backup` | Admin | Execução de rotina de backup com manifest e checksum SHA-256 |
-| `GET` | `/api/admin/dashboard-stats` | Admin | Agregação de estatísticas para o painel principal |
+### 4.4 Pacientes, Prontuário, Anamnese, Documentos e Formulários (27 rotas)
+| Métodos | Endpoint | Permissão | Finalidade |
+|---|---|---|---|
+| `GET, POST` | `/api/patients` | Admin Only | Lista pacientes e cadastra novo paciente |
+| `GET, PATCH, DELETE` | `/api/patients/[id]` | Admin Only | Detalhes, atualização cadastral/status e exclusão/arquivamento seguro do paciente |
+| `GET` | `/api/patients/[id]/deletion-check` | Admin Only | Verifica vínculos clínicos/financeiros antes de excluir ou arquivar paciente |
+| `POST` | `/api/patients/[id]/send-password-reset` | Admin Only | Dispara link de redefinição de senha para o paciente |
+| `POST` | `/api/admin/patients/[id]/anamnesis-reset` | Admin Only | Solicita novo preenchimento de anamnese mantendo histórico auditado |
+| `PATCH` | `/api/admin/profile-changes/[id]` | Admin Only | Aprova ou rejeita solicitação de alteração cadastral de paciente |
+| `GET, POST` | `/api/clinical-records` | **Admin Only** | Lista e cria evoluções de prontuário (estritamente bloqueado para pacientes) |
+| `GET, PUT` | `/api/clinical-records/[id]` | **Admin Only** | Consulta e edita evolução com versionamento automático em `ClinicalRecordRevision` |
+| `GET, POST` | `/api/anamnesis` | Autenticado | Consulta modelo/respostas e envia preenchimento de anamnese |
+| `GET` | `/api/admin/documents` | Admin Only | Lista documentos privados do consultório |
+| `POST` | `/api/files/upload` | Admin Only | Faz upload de arquivo privado para `storage/uploads/` |
+| `GET, DELETE` | `/api/files/[id]` | Admin Only | Consulta metadados ou exclui arquivo privado do disco e banco |
+| `GET` | `/api/files/[id]/download` | Autenticado | Download autenticado validando propriedade, revogação e expiração |
+| `POST` | `/api/files/[id]/share` | Admin Only | Compartilha documento privado com paciente e prazo de validade |
+| `PATCH` | `/api/files/shares/[shareId]` | Admin Only | Revoga ou reativa compartilhamento de documento |
+| `GET, POST` | `/api/admin/forms` | Admin Only | Lista e cria modelos de formulários clínicos |
+| `GET, PUT, DELETE` | `/api/admin/forms/[id]` | Admin Only | Consulta, edita e exclui/arquiva modelo de formulário |
+| `POST` | `/api/admin/forms/[id]/duplicate` | Admin Only | Duplica um modelo de formulário existente |
+| `POST` | `/api/admin/forms/import-pdf` | Admin Only | Extrai perguntas estruturadas a partir de um arquivo PDF |
+| `GET, POST` | `/api/patients/[id]/forms` | Admin Only | Lista atribuições e envia modelo de formulário para o paciente |
+| `GET, DELETE` | `/api/admin/forms/assignments/[assignmentId]` | Admin Only | Visualiza respostas ou cancela atribuição de formulário |
+| `GET` | `/api/admin/forms/assignments/[assignmentId]/pdf` | Admin Only | Gera e baixa PDF formatado das respostas do formulário |
+| `POST` | `/api/admin/forms/assignments/[assignmentId]/resend` | Admin Only | Reenvia lembrete de preenchimento de formulário ao paciente |
+| `GET, PATCH` | `/api/patient/profile` | Paciente | Consulta e atualiza dados pessoais do próprio paciente |
+| `POST` | `/api/patient/profile-change` | Paciente | Solicita alteração cadastral sensível sujeita à revisão |
+| `POST` | `/api/patient/email-change/request` | Paciente | Solicita troca de e-mail com token SHA-256 |
+| `POST` | `/api/patient/email-change/verify` | Público (token) | Valida token e conclui migração de e-mail do paciente |
 
-#### Detalhamento Técnico: `GET /api/technical/status`
-Endpoint de leitura (PULL) para monitoramento da saúde e métricas agregadas da instância standalone.
+### 4.5 Área Exclusiva do Paciente (5 rotas adicionais)
+| Métodos | Endpoint | Permissão | Finalidade |
+|---|---|---|---|
+| `GET` | `/api/patient/documents` | Paciente | Lista documentos compartilhados válidos para o paciente logado |
+| `GET` | `/api/patient/forms` | Paciente | Lista formulários atribuídos ao paciente |
+| `GET, PUT` | `/api/patient/forms/[assignmentId]` | Paciente | Carrega perguntas e salva/envia respostas do formulário |
+| `GET` | `/api/patient/forms/[assignmentId]/pdf` | Paciente | Baixa PDF das próprias respostas enviadas |
+| `GET` | `/api/patient/support` | Paciente | Retorna canal oficial de suporte (WhatsApp) configurado pelo titular |
 
-**Autenticação e Segurança:**
-- Exige `Authorization: Bearer <TECHNICAL_STATUS_BEARER_TOKEN>` ou sessão ativa com papel `ADMIN`.
-- Todas as tentativas sem autorização são registradas em `TechnicalAccessLog` com IP e User-Agent, retornando `401 Unauthorized`.
-- **Modo de Desenvolvimento Local Não Autenticado (Fase 4):**
-  - Permite acesso via navegador diretamente em `http://localhost:3000/api/technical/status` ou `http://127.0.0.1:3000/api/technical/status` **exclusivamente** quando todas as seguintes condições forem satisfeitas de forma cumulativa:
-    1. `NODE_ENV === "development"` (bloqueio total e irrevogável em produção);
-    2. Variável de ambiente explícita `PSI_LOCAL_TECHNICAL_STATUS_PUBLIC=true` configurada no ambiente local (`.env.local`);
-    3. Host da requisição restrito à interface de loopback (`127.0.0.1`, `localhost`, `::1`);
-    4. Ausência de proxies reversos externos, túneis públicos (ngrok, Cloudflare Tunnel) ou IPs não locais.
-  - **Diferenciação de Resposta Higienizada:** No modo desautenticado de desenvolvimento local, o grupo `administrator` (nome, e-mail, telefone) e identificadores sensíveis de instalação são **completamente omitidos** da resposta JSON. Apenas métricas seguras agregadas de armazenamento, aplicação, integrações e pagamentos são retornadas.
-  - **Como Habilitar:** Adicionar `PSI_LOCAL_TECHNICAL_STATUS_PUBLIC=true` em `.env.local` e iniciar o servidor com `npm run dev -- -H 127.0.0.1`.
-  - **Como Desabilitar:** Remover a linha ou definir `PSI_LOCAL_TECHNICAL_STATUS_PUBLIC=false`.
-- **Sigilo Absoluto:** Nunca expõe senhas, hashes, tokens, chaves de API, credenciais de integração, prontuários clínicos ou identidades individuais de pacientes.
+### 4.6 Financeiro, Gateways e Webhooks (13 rotas)
+| Métodos | Endpoint | Permissão | Finalidade |
+|---|---|---|---|
+| `GET` | `/api/payments` | Autenticado | Lista cobranças e histórico financeiro |
+| `GET` | `/api/payments/options` | Público/Autenticado | Retorna meios de pagamento ativos (Online, PIX Direto, Presencial) |
+| `POST` | `/api/payments/[id]/pay` | Autenticado | Gera checkout/link de pagamento no gateway selecionado |
+| `POST` | `/api/payments/[id]/confirm-manual` | Admin Only | Confirma manualmente pagamento presencial ou PIX |
+| `POST` | `/api/payments/[id]/cancel` | Admin Only | Cancela cobrança pendente |
+| `POST` | `/api/payments/[id]/refund` | Admin Only | Registra estorno de pagamento |
+| `POST` | `/api/payments/mercadopago/confirm-return` | Autenticado | Confirma retorno de checkout do Mercado Pago |
+| `POST` | `/api/payments/infinitepay/confirm-return` | Autenticado | Confirma retorno de checkout da InfinitePay |
+| `GET, POST` | `/api/webhooks/payments/[provider]` | Webhook (assinado) | Receptor unificado de eventos de pagamento por provedor |
+| `GET, POST` | `/api/webhooks/mercadopago` | Webhook | Receptor de notificações IPN/Webhook do Mercado Pago |
+| `GET, POST` | `/api/webhooks/pagbank` | Webhook | Receptor de notificações do PagBank |
+| `GET, POST` | `/api/webhooks/asaas` | Webhook | Receptor de notificações do Asaas |
+| `GET, POST` | `/api/webhooks/messages` | Webhook | Receptor de status de entrega de mensagens externas |
 
-**Grupos de Resposta:**
-1. `installation`:
-   - `applicationVersion`: Versão do PSI (`package.json`).
-   - `installationId`: Identificador da instância standalone (`INSTALLATION_ID`).
-   - `timestamp`: Timestamp UTC da coleta (`ISO 8601`).
-   - `applicationStatus`: Status da aplicação (`OPERATIONAL`).
-2. `administrator`:
-   - `name`: Nome do profissional titular (`AdminAccount.name`).
-   - `email`: E-mail de contato administrativo (`AdminAccount.email`).
-   - `phone`: Telefone profissional (`AdminAccount.phone`).
-3. `storage`:
-   - `totalFileSizeBytes`: Total acumulado de bytes dos arquivos (`StoredFile._sum.sizeBytes`).
-   - `totalFileCount`: Quantidade total de arquivos persistidos (`StoredFile.count()`).
-   - `usageMB`: Espaço ocupado em Megabytes com 2 casas decimais.
-   - `availableDiskSpaceBytes`: Espaço livre real no disco (`statfsSync`). Retorna `null` caso o host não suporte mensuração.
-4. `application`:
-   - `totalPatients`: Quantidade total de pacientes cadastrados (`Patient.count()`).
-   - `totalAppointments`: Quantidade total de consultas agendadas (`Appointment.count()`).
-   - `totalServices`: Quantidade de serviços/procedimentos configurados (`Service.count()`).
-5. `integrations`:
-   - `emailStatus`: `"OPERATIONAL"`, `"CONFIGURED_UNTESTED"`, `"CONFIGURED_SIMULATED"`, `"DELIVERY_FAILED"`, `"MISCONFIGURED"`, `"DISABLED"`. A mera presença de variáveis não assume operacionalidade; considera o histórico real de envios em `NotificationDelivery`.
-   - `whatsappStatus`: `"OPERATIONAL"`, `"CONFIGURED_UNTESTED"`, `"CONFIGURED_SIMULATED"`, `"MISCONFIGURED"`, `"DISABLED"`.
-   - `paymentGatewayStatus`: `"SIMULATED_ACTIVE"` ou `"DISABLED"` conforme `SystemSettings.enableOnlinePayment`.
-   - `videoProvider`: Provedor ativo de teleconsulta (`"JITSI"`, `"PEERJS"`, `"GOOGLE_MEET"`).
-6. `payments`:
-   - `totalPayments`: Total de cobranças geradas (`Payment.count()`).
-   - `pendingPayments`: Cobranças aguardando quitação (`status === "PENDING"`).
-   - `approvedPayments`: Cobranças liquidadas com sucesso (`status === "APPROVED"`).
-   - `integrationStatus`: `"ONLINE_SIMULATED"` ou `"MANUAL_IN_PERSON"`.
-| `GET` | `/api/site/settings` | Público | Consulta parâmetros e customizações do MiniSite |
-| `PUT` | `/api/admin/site/settings` | Admin | Atualização de conteúdo e textos do MiniSite, diferenciais, localização e WhatsApp |
-| `POST` | `/api/admin/minisite/media/upload` | Admin | Upload seguro de mídias do MiniSite (imagens, vídeos e frames ZIP) |
-| `POST` | `/api/admin/minisite/media/import-local` | Admin | Importação em 1 clique de frames locais existentes em storage/minisite |
-| `GET` | `/api/admin/minisite/media/settings` | Admin | Consulta detalhada das configurações dos slots de mídia (Hero e Sobre Mim) |
-| `PUT` | `/api/admin/minisite/media/settings` | Admin | Persistência dos parâmetros de reprodução, velocidade, loop e enquadramento de mídia |
-| `POST` | `/api/admin/minisite/icons/upload` | Admin | Upload e sanitização de ícones customizados (PNG e SVG sanitizado) |
+### 4.7 Teleconsulta, Integrações e Comunicações (29 rotas)
+| Métodos | Endpoint | Permissão | Finalidade |
+|---|---|---|---|
+| `GET` | `/api/virtual-meeting/[token]` | Autenticado | Valida sala de teleconsulta e aplica janela de 15 min para paciente |
+| `GET` | `/api/admin/integrations` | Admin Only | Visão consolidada do status de todas as integrações |
+| `GET, PUT` | `/api/admin/video-providers` | Admin Only | Consulta e salva provedor de vídeo ativo (PeerJS, Google Meet, Jitsi) |
+| `POST` | `/api/admin/video-providers/test` | Admin Only | Testa conectividade do provedor de vídeo |
+| `POST` | `/api/admin/video-providers/jitsi/test` | Admin Only | Testa domínio Jitsi configurado |
+| `POST` | `/api/admin/video-providers/google/test` | Admin Only | Testa emissão de link no Google Meet |
+| `GET` | `/api/admin/integrations/google/auth` | Admin Only | Inicia fluxo OAuth com conta Google |
+| `GET` | `/api/admin/integrations/google/callback` | Admin Only | Callback OAuth do Google Calendar/Meet |
+| `POST` | `/api/admin/integrations/google/disconnect` | Admin Only | Desconecta conta Google integrada |
+| `POST, PUT` | `/api/admin/integrations/email` | Admin Only | Salva configuração legada/direta de e-mail SMTP |
+| `GET, PUT` | `/api/admin/integrations/email/providers` | Admin Only | Gerencia provedores de e-mail no roteador multi-provedor |
+| `POST` | `/api/admin/integrations/email/providers/[provider]/test` | Admin Only | Envia e-mail de teste por provedor específico |
+| `POST` | `/api/admin/integrations/email/test` | Admin Only | Envia e-mail de teste no provedor ativo |
+| `POST` | `/api/admin/integrations/email/verify` | Admin Only | Verifica credenciais e conexão SMTP |
+| `POST, PUT` | `/api/admin/integrations/whatsapp` | Admin Only | Salva configuração da integração de WhatsApp |
+| `POST` | `/api/admin/integrations/whatsapp/test` | Admin Only | Envia mensagem de teste via WhatsApp |
+| `POST` | `/api/admin/integrations/whatsapp/verify` | Admin Only | Verifica status da sessão/credenciais do WhatsApp |
+| `GET, POST` | `/api/admin/integrations/whatsapp/openwa/qr` | Admin Only | Obtém QR Code da sessão OpenWA |
+| `POST` | `/api/admin/integrations/whatsapp/openwa/reconnect` | Admin Only | Reconecta sessão OpenWA |
+| `POST` | `/api/admin/integrations/whatsapp/openwa/disconnect` | Admin Only | Desconecta sessão OpenWA |
+| `POST, PUT` | `/api/admin/integrations/sms` | Admin Only | Salva configuração de gateway SMS |
+| `POST` | `/api/admin/integrations/sms/devices` | Admin Only | Lista dispositivos disponíveis no gateway SMS |
+| `POST` | `/api/admin/integrations/sms/test` | Admin Only | Envia SMS de teste |
+| `POST` | `/api/admin/integrations/sms/verify` | Admin Only | Verifica credenciais de SMS |
+| `GET, PUT` | `/api/admin/integrations/payments` | Admin Only | Consulta e salva credenciais/gateways de pagamento |
+| `POST` | `/api/admin/integrations/payments/[provider]/test` | Admin Only | Testa credenciais de gateway de pagamento |
+| `GET` | `/api/admin/notification-templates` | Admin Only | Lista templates de mensagens e lembretes |
+| `PUT` | `/api/admin/notification-templates/[eventType]` | Admin Only | Edita template de notificação por evento |
+| `POST` | `/api/admin/notification-templates/restore-default` | Admin Only | Restaura templates oficiais padrão |
 
-### 4.7 Páginas Informativas e Conteúdo Legal
-| Método | Endpoint | Permissão | Descrição |
-| :--- | :--- | :--- | :--- |
-| `GET`  | `/api/admin/information-pages` | Admin | Listagem das 4 páginas informativas (termos, privacidade, lgpd, ética) com auto-inicialização |
-| `GET`  | `/api/admin/information-pages/[id]` | Admin | Consulta detalhada do conteúdo e metadados de uma página informativa |
-| `PUT`  | `/api/admin/information-pages/[id]` | Admin | Atualização com validação Zod, sanitização HTML e registro em `AuditLog` |
-| `POST` | `/api/admin/information-pages/[id]/publish` | Admin | Alternância atômica do status de publicação (`isPublished`) com auditoria |
-| `POST` | `/api/admin/information-pages/[id]/restore-default` | Admin | Restauração dos templates padrão recomendados pelo PSI com auditoria |
+### 4.8 Notificações, Logs, Páginas Informativas, Backup, Monitoramento e Cron (26 rotas)
+| Métodos | Endpoint | Permissão | Finalidade |
+|---|---|---|---|
+| `GET` | `/api/notifications` | Autenticado | Lista notificações internas do usuário logado |
+| `PATCH` | `/api/notifications/[id]/read` | Autenticado | Marca uma notificação como lida |
+| `POST` | `/api/notifications/mark-all-read` | Autenticado | Marca todas as notificações como lidas |
+| `POST` | `/api/notifications/run-reminders` | Admin / Cron Secret | Executa rotina de disparo de lembretes pendentes |
+| `GET, DELETE` | `/api/admin/message-logs` | Admin Only | Lista histórico de envios e limpa registros simulados |
+| `GET` | `/api/admin/message-logs/[id]` | Admin Only | Consulta detalhes técnicos e timeline de uma mensagem |
+| `POST` | `/api/admin/message-logs/[id]/resend` | Admin Only | Reenvia uma mensagem com nova tentativa registrada |
+| `GET` | `/api/admin/dashboard-stats` | Admin Only | Métricas executivas, séries financeiras e indicadores do painel |
+| `GET` | `/api/admin/information-pages` | Admin Only | Lista páginas legais/informativas |
+| `GET, PUT` | `/api/admin/information-pages/[id]` | Admin Only | Lê e edita HTML sanitizado e metadados da página informativa |
+| `POST` | `/api/admin/information-pages/[id]/publish` | Admin Only | Publica ou oculta página informativa |
+| `POST` | `/api/admin/information-pages/[id]/restore-default` | Admin Only | Restaura o texto jurídico padrão da página |
+| `GET, POST` | `/api/admin/backup` | Admin Only | Lista backups existentes e inicia geração de novo backup ZIP |
+| `DELETE` | `/api/admin/backup/[id]` | Admin Only | Remove backup armazenado |
+| `GET` | `/api/admin/backup/[id]/download` | Admin Only | Baixa arquivo ZIP do backup |
+| `GET, POST` | `/api/admin/backup/[id]/restore` | Admin Only | Verifica manifesto SHA-256 e restaura backup com lock de manutenção |
+| `POST` | `/api/admin/backup/cancel` | Admin Only | Cancela backup em andamento |
+| `POST` | `/api/admin/backup/import` | Admin Only | Importa arquivo `.zip` de backup externo |
+| `GET` | `/api/admin/backup/progress` | Admin Only | Consulta progresso em tempo real do backup |
+| `GET, PUT` | `/api/admin/backup/settings` | Admin Only | Configura agendamento automático e política de retenção de backups |
+| `GET, PUT` | `/api/admin/health-monitor` | Admin Only | Consulta histórico e configurações do monitor de saúde (12h) |
+| `POST` | `/api/admin/health-monitor/run` | Admin Only | Dispara verificação manual imediata de saúde |
+| `GET, PUT` | `/api/admin/technical/config` | Admin Only | Configura contato de suporte e parâmetros do endpoint técnico |
+| `GET` | `/api/technical/status` | Bearer Token | Monitoramento técnico *pull-only* (métricas agregadas sem PII ou dados clínicos) |
+| `POST` | `/api/cron/backup` | `CRON_SECRET` | Gatilho agendado de backup automático |
+| `POST` | `/api/cron/health-monitor` | `CRON_SECRET` | Gatilho agendado de verificação de saúde (12h) |
