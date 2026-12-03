@@ -119,7 +119,7 @@ agendapsi/
 - **Ícones:** importar sempre de `pulsoicon-react` (não usar `lucide-react`, pois o projeto migrou para Pulso Icons).
 - **Variantes de `<Button>`:** `"primary" | "secondary" | "outline" | "ghost" | "destructive" | "link"` (não existe `"danger"`).
 - **Variantes de `<Badge>`:** `"success" | "default" | "warning" | "simulated" | "secondary" | "outline" | "destructive"` (não existe `"info"`).
-- **Largura no Desktop:** todas as páginas de `/admin/*` e `/paciente/*` usam `w-full` dentro do shell (evitar `max-w-4xl`/`max-w-5xl` que espremam a tela em monitores largos).
+- **Largura no Desktop:** controlada centralmente pela escala ergonômica em `src/lib/layout-containers.ts` aplicada nos shells `admin/layout.tsx` e `paciente/layout.tsx` (`reading` `max-w-3xl`, `focused` `max-w-4xl`, `standard` `max-w-6xl` ~75–80%, `wide` `max-w-[1360px]` para Agenda/editor split-view); páginas internas usam `w-full` sem duplicar `max-w-*`.
 - **Site Público (`/`, `/agendar`, `/login`, `/cadastro`):** sempre renderiza em tema claro (`data-theme="light"`), usando `--primary-text` e `--button-bg` calculados para contraste WCAG AA (`>= 4.5:1`).
 
 ### 4.5 Uploads, Mídias e `.gitignore`

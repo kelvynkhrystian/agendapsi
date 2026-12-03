@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { resolvePatientContainerClass } from "@/lib/layout-containers";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -228,7 +229,9 @@ export default function PatientLayout({
         </header>
 
         {/* Content Body */}
-        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 w-full">{children}</main>
+        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 w-full">
+          <div className={resolvePatientContainerClass(pathname)}>{children}</div>
+        </main>
       </div>
     </div>
   );

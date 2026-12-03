@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutGroup, MotionConfig, motion } from "motion/react";
 import { cn, formatBRL } from "@/lib/utils";
+import { resolveAdminContainerClass } from "@/lib/layout-containers";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -581,7 +582,13 @@ export default function AdminLayout({
         </header>
 
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 w-full">
-          <div key={pathname} className={cn("w-full", pathname !== "/admin" && "admin-page-stage")}>
+          <div
+            key={pathname}
+            className={cn(
+              resolveAdminContainerClass(pathname),
+              pathname !== "/admin" && "admin-page-stage"
+            )}
+          >
             {children}
           </div>
         </main>
