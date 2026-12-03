@@ -16,7 +16,7 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
   try {
@@ -31,18 +31,51 @@ export async function GET(
       return new NextResponse("Forbidden", { status: 403 });
     }
 
-    const resolved = path.resolve(PUBLIC_UPLOADS_ROOT, ...safeSegments);
+    let resolved = path.resolve(PUBLIC_UPLOADS_ROOT, ...safeSegments);
     if (!resolved.startsWith(PUBLIC_UPLOADS_ROOT + path.sep)) {
       return new NextResponse("Forbidden", { status: 403 });
     }
 
-    const stat = await fs.stat(resolved).catch(() => null);
+    let stat = await fs.stat(resolved).catch(() => null);
+    // Compatibilidade reversa: se o banco ainda apontar para um nome legado com timestamp (ex: logo-1796...png),
+    // tenta servir o arquivo de nome fixo equivalente (ex: logo.png) caso exista.
+    if ((!stat || !stat.isFile()) && safeSegments[0] === "branding" && safeSegments.length === 2) {
+      const legacyMatch = safeSegments[1].match(/^(logo|logoHorizontal|favicon)-.+(\.[a-zA-Z0-9]+)$/);
+      if (legacyMatch) {
+        const fixedCandidate = path.resolve(
+          PUBLIC_UPLOADS_ROOT,
+          "branding",
+          `${legacyMatch[1]}${legacyMatch[2].toLowerCase()}`
+        );
+        if (fixedCandidate.startsWith(PUBLIC_UPLOADS_ROOT + path.sep)) {
+          const fixedStat = await fs.stat(fixedCandidate).catch(() => null);
+          if (fixedStat && fixedStat.isFile()) {
+            resolved = fixedCandidate;
+            stat = fixedStat;
+          }
+        }
+      }
+    }
+
     if (!stat || !stat.isFile()) {
       return new NextResponse("Not Found", { status: 404 });
     }
 
     const ext = path.extname(resolved).toLowerCase();
     const contentType = MIME_BY_EXT[ext] || "application/octet-stream";
+    const isFixedBrandingAsset = safeSegments[0] === "branding";
+    const etag = `"${stat.size}-${Math.trunc(stat.mtimeMs)}"`;
+
+    if (isFixedBrandingAsset && req.headers.get("if-none-match") === etag) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          "Cache-Control": "public, max-age=0, must-revalidate",
+        },
+      });
+    }
+
     const buffer = await fs.readFile(resolved);
 
     return new NextResponse(buffer, {
@@ -50,7 +83,10 @@ export async function GET(
       headers: {
         "Content-Type": contentType,
         "Content-Length": String(buffer.byteLength),
-        "Cache-Control": "public, max-age=31536000, immutable",
+        ETag: etag,
+        "Cache-Control": isFixedBrandingAsset
+          ? "public, max-age=0, must-revalidate"
+          : "public, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
       },
     });
