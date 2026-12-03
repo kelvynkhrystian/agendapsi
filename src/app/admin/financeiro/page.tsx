@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
+import { StepProgress } from "@/components/ui/step-progress";
 import {
   MiniSparkline,
   PaymentMethodMetric,
@@ -17,6 +18,8 @@ import {
   StemPerformanceChart,
 } from "@/components/analytics/financial-charts";
 import {
+  ArrowLeft,
+  ArrowRight,
   DollarSign,
   Clock,
   CheckCircle2,
@@ -101,6 +104,7 @@ export default function AdminFinancePage() {
 
   // Modal Estorno
   const [refundPayment, setRefundPayment] = useState<PaymentItem | null>(null);
+  const [refundStep, setRefundStep] = useState<1 | 2>(1);
   const [refundType, setRefundType] = useState<"FULL" | "PARTIAL">("FULL");
   const [refundAmountStr, setRefundAmountStr] = useState("");
   const [refundReason, setRefundReason] = useState("");
@@ -153,6 +157,7 @@ export default function AdminFinancePage() {
   // Abre o modal de estorno com valores calculados
   const handleOpenRefundModal = (p: PaymentItem) => {
     setRefundPayment(p);
+    setRefundStep(1);
     setRefundType("FULL");
     setRefundReason("");
     setConfirmManualRefund(false);
@@ -632,11 +637,21 @@ export default function AdminFinancePage() {
         </CardContent>
       </Card>
 
-      {/* Modal de Estorno Autorizado */}
+      {/* Modal de Estorno Autorizado (2 Etapas — Progressive Disclosure) */}
       {refundPayment && (() => {
         const totalRefunded = refundPayment.refunds.reduce((acc, r) => acc + r.amountCents, 0);
         const availableCents = refundPayment.amountCents - totalRefunded;
         const providerName = formatPaymentMethod(refundPayment.gatewayProvider || refundPayment.method);
+        const rawProv = refundPayment.gatewayProvider || refundPayment.method;
+        const isAutomaticApi = rawProv === "MERCADO_PAGO" || rawProv === "PAGBANK";
+        const isManualApp = rawProv === "INFINITEPAY" || requiresManualRefund;
+
+        const parsedPartialCents = (() => {
+          const normalized = refundAmountStr.replace(/[^\d.,]/g, "").replace(",", ".");
+          const num = parseFloat(normalized);
+          return Number.isFinite(num) ? Math.round(num * 100) : 0;
+        })();
+        const refundSummaryCents = refundType === "FULL" ? availableCents : parsedPartialCents;
 
         return (
           <Modal
@@ -646,144 +661,212 @@ export default function AdminFinancePage() {
             description={`Paciente: ${refundPayment.patient.fullName}`}
           >
             <form onSubmit={handleProcessRefund} className="space-y-4 text-xs">
+              <StepProgress
+                variant="compact"
+                steps={[
+                  { id: 1, label: "Tipo e Valor", shortLabel: "Valor" },
+                  { id: 2, label: "Motivo e Confirmação", shortLabel: "Confirmar" },
+                ]}
+                currentStep={refundStep}
+                onStepClick={(stepId) => {
+                  if (stepId < refundStep) {
+                    setRefundError(null);
+                    setRefundStep(1);
+                  }
+                }}
+              />
+
               {refundError && (
                 <Alert variant="destructive" className="py-2.5">
                   {refundError}
                 </Alert>
               )}
 
-              {/* Detalhes do Pagamento Original */}
-              <div className="rounded-xl border border-slate-200 dark:border-[#2C2C2C] bg-slate-50/70 dark:bg-[#1E1E1E] p-3.5 space-y-2">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">Provedor Original:</span>
-                  <Badge variant="outline" className="font-semibold text-slate-800 dark:text-slate-200">
-                    {providerName}
-                  </Badge>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">Valor Original da Cobrança:</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">
-                    {formatBRL(refundPayment.amountCents)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center pt-1 border-t border-slate-200/60 dark:border-[#2C2C2C]">
-                  <span className="text-slate-700 dark:text-slate-300 font-semibold">Saldo Disponível para Estorno:</span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                    {formatBRL(availableCents)}
-                  </span>
-                </div>
-              </div>
+              {refundStep === 1 && (
+                <div className="space-y-4">
+                  {/* Detalhes do Pagamento Original */}
+                  <div className="rounded-xl border border-slate-200 dark:border-[#2C2C2C] bg-slate-50/70 dark:bg-[#1E1E1E] p-3.5 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-500 dark:text-slate-400">Provedor Original:</span>
+                      <Badge variant="outline" className="font-semibold text-slate-800 dark:text-slate-200">
+                        {providerName}
+                      </Badge>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-500 dark:text-slate-400">Valor Original da Cobrança:</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white">
+                        {formatBRL(refundPayment.amountCents)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center pt-1 border-t border-slate-200/60 dark:border-[#2C2C2C]">
+                      <span className="text-slate-700 dark:text-slate-300 font-semibold">Saldo Disponível para Estorno:</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                        {formatBRL(availableCents)}
+                      </span>
+                    </div>
+                  </div>
 
-              {/* Opção de Estorno Integral ou Parcial */}
-              <div className="space-y-2">
-                <label className="font-semibold text-slate-800 dark:text-slate-200 block">
-                  Modalidade do Estorno
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="flex items-center gap-2 p-2.5 border rounded-xl cursor-pointer transition-colors bg-white dark:bg-[#242424] border-slate-200 dark:border-[#333]">
-                    <input
-                      type="radio"
-                      name="refundType"
-                      value="FULL"
-                      checked={refundType === "FULL"}
-                      onChange={() => setRefundType("FULL")}
-                      className="accent-[var(--primary)]"
-                    />
-                    <span className="font-medium">Estorno Total</span>
-                  </label>
-                  <label className="flex items-center gap-2 p-2.5 border rounded-xl cursor-pointer transition-colors bg-white dark:bg-[#242424] border-slate-200 dark:border-[#333]">
-                    <input
-                      type="radio"
-                      name="refundType"
-                      value="PARTIAL"
-                      checked={refundType === "PARTIAL"}
-                      onChange={() => setRefundType("PARTIAL")}
-                      className="accent-[var(--primary)]"
-                    />
-                    <span className="font-medium">Estorno Parcial</span>
-                  </label>
-                </div>
-              </div>
+                  {/* Opção de Estorno Integral ou Parcial */}
+                  <div className="space-y-2">
+                    <label className="font-semibold text-slate-800 dark:text-slate-200 block">
+                      Modalidade do Estorno
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className={`flex items-center gap-2 p-2.5 border rounded-xl cursor-pointer transition-colors ${refundType === "FULL" ? "border-[var(--primary)] bg-[var(--primary)]/10" : "bg-white dark:bg-[#242424] border-slate-200 dark:border-[#333]"}`}>
+                        <input
+                          type="radio"
+                          name="refundType"
+                          value="FULL"
+                          checked={refundType === "FULL"}
+                          onChange={() => {
+                            setRefundType("FULL");
+                            setRefundError(null);
+                          }}
+                          className="accent-[var(--primary)]"
+                        />
+                        <span className="font-medium">Estorno Total</span>
+                      </label>
+                      <label className={`flex items-center gap-2 p-2.5 border rounded-xl cursor-pointer transition-colors ${refundType === "PARTIAL" ? "border-[var(--primary)] bg-[var(--primary)]/10" : "bg-white dark:bg-[#242424] border-slate-200 dark:border-[#333]"}`}>
+                        <input
+                          type="radio"
+                          name="refundType"
+                          value="PARTIAL"
+                          checked={refundType === "PARTIAL"}
+                          onChange={() => {
+                            setRefundType("PARTIAL");
+                            setRefundError(null);
+                          }}
+                          className="accent-[var(--primary)]"
+                        />
+                        <span className="font-medium">Estorno Parcial</span>
+                      </label>
+                    </div>
+                  </div>
 
-              {refundType === "PARTIAL" && (
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-800 dark:text-slate-200">
-                    Valor a Estornar (R$)
-                  </label>
-                  <Input
-                    placeholder="0,00"
-                    value={refundAmountStr}
-                    onChange={(e) => setRefundAmountStr(e.target.value)}
-                    required
-                  />
-                  <span className="text-[11px] text-slate-500">
-                    Máximo permitido: {formatBRL(availableCents)}
-                  </span>
+                  {refundType === "PARTIAL" && (
+                    <div className="space-y-1">
+                      <label className="font-semibold text-slate-800 dark:text-slate-200">
+                        Valor a Estornar (R$)
+                      </label>
+                      <Input
+                        placeholder="0,00"
+                        value={refundAmountStr}
+                        onChange={(e) => {
+                          setRefundAmountStr(e.target.value);
+                          setRefundError(null);
+                        }}
+                        required
+                      />
+                      <span className="text-[11px] text-slate-500">
+                        Máximo permitido: {formatBRL(availableCents)}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-3 border-t border-slate-200 dark:border-[#2C2C2C]">
+                    <Button type="button" variant="ghost" onClick={() => setRefundPayment(null)} className="w-full sm:w-auto">
+                      Cancelar
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (refundType === "PARTIAL") {
+                          if (parsedPartialCents <= 0) {
+                            setRefundError("Informe um valor válido maior que zero para o estorno parcial.");
+                            return;
+                          }
+                          if (parsedPartialCents > availableCents) {
+                            setRefundError(`O valor informado excede o saldo disponível (${formatBRL(availableCents)}).`);
+                            return;
+                          }
+                        }
+                        setRefundError(null);
+                        setRefundStep(2);
+                      }}
+                      className="w-full sm:w-auto gap-1.5"
+                    >
+                      <span>Continuar</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
               )}
 
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-800 dark:text-slate-200">
-                  Motivo do Estorno (Obrigatório)
-                </label>
-                <Input
-                  placeholder="Ex: Cancelamento solicitado pelo paciente com antecedência"
-                  value={refundReason}
-                  onChange={(e) => setRefundReason(e.target.value)}
-                  required
-                />
-              </div>
+              {refundStep === 2 && (
+                <div className="space-y-4">
+                  <div className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2C2C2C] bg-slate-50/70 dark:bg-[#1E1E1E] flex items-center justify-between gap-2">
+                    <span className="text-slate-600 dark:text-slate-300 font-medium">
+                      {refundType === "FULL" ? "Estorno Total" : "Estorno Parcial"} ({providerName})
+                    </span>
+                    <span className="font-mono font-bold text-sm text-rose-600 dark:text-rose-400">
+                      {formatBRL(refundSummaryCents)}
+                    </span>
+                  </div>
 
-              {(() => {
-                const rawProv = refundPayment.gatewayProvider || refundPayment.method;
-                const isAutomaticApi = rawProv === "MERCADO_PAGO" || rawProv === "PAGBANK";
-                const isManualApp = rawProv === "INFINITEPAY" || requiresManualRefund;
-                return (
-                  <>
-                    <div className="space-y-2.5">
-                      <Alert variant="warning" className="py-2.5 text-[11px]">
-                        {isManualApp ? (
-                          <>
-                            <strong>Estorno pelo aplicativo {providerName} (Manual):</strong> o <strong>{providerName}</strong> <strong>não estorna pelo Chamada PSI</strong>. O estorno precisa ser solicitado manualmente no aplicativo ou painel do <strong>{providerName}</strong> — esta tela serve apenas para confirmar e registrar o estorno no histórico financeiro.
-                          </>
-                        ) : isAutomaticApi ? (
-                          <>
-                            <strong>Estorno automático via API ({providerName}):</strong> ao confirmar, o Chamada PSI envia a ordem de devolução diretamente ao <strong>{providerName}</strong> e atualiza o status financeiro. Esta ação não pode ser desfeita.
-                          </>
-                        ) : (
-                          <>
-                            <strong>Estorno manual ({providerName}):</strong> este botão não devolve o dinheiro automaticamente — realize a devolução diretamente ao paciente (Pix, dinheiro ou maquininha) e confirme abaixo apenas para registrar no histórico do Chamada PSI.
-                          </>
-                        )}
-                      </Alert>
+                  <div className="space-y-1">
+                    <label className="font-semibold text-slate-800 dark:text-slate-200">
+                      Motivo do Estorno (Obrigatório)
+                    </label>
+                    <Input
+                      placeholder="Ex: Cancelamento solicitado pelo paciente com antecedência"
+                      value={refundReason}
+                      onChange={(e) => setRefundReason(e.target.value)}
+                      required
+                    />
+                  </div>
 
-                      {isManualApp && (
-                        <label className="flex items-start gap-2 p-2.5 rounded-xl border border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 cursor-pointer text-[11px] text-slate-700 dark:text-slate-200">
-                          <input
-                            type="checkbox"
-                            checked={confirmManualRefund}
-                            onChange={(e) => setConfirmManualRefund(e.target.checked)}
-                            className="mt-0.5 accent-[var(--primary)]"
-                            required
-                          />
-                          <span>
-                            Estou ciente de que o <strong>{providerName}</strong> não estorna pelo Chamada PSI e confirmo que já solicitei (ou vou solicitar agora) o estorno manualmente no aplicativo/painel do <strong>{providerName}</strong>.
-                          </span>
-                        </label>
+                  <div className="space-y-2.5">
+                    <Alert variant="warning" className="py-2.5 text-[11px]">
+                      {isManualApp ? (
+                        <>
+                          <strong>Estorno pelo aplicativo {providerName} (Manual):</strong> o <strong>{providerName}</strong> <strong>não estorna pelo Chamada PSI</strong>. O estorno precisa ser solicitado manualmente no aplicativo ou painel do <strong>{providerName}</strong> — esta tela serve apenas para confirmar e registrar o estorno no histórico financeiro.
+                        </>
+                      ) : isAutomaticApi ? (
+                        <>
+                          <strong>Estorno automático via API ({providerName}):</strong> ao confirmar, o Chamada PSI envia a ordem de devolução diretamente ao <strong>{providerName}</strong> e atualiza o status financeiro. Esta ação não pode ser desfeita.
+                        </>
+                      ) : (
+                        <>
+                          <strong>Estorno manual ({providerName}):</strong> este botão não devolve o dinheiro automaticamente — realize a devolução diretamente ao paciente (Pix, dinheiro ou maquininha) e confirme abaixo apenas para registrar no histórico do Chamada PSI.
+                        </>
                       )}
-                    </div>
+                    </Alert>
 
-                    <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-2">
-                      <Button type="button" variant="ghost" onClick={() => setRefundPayment(null)} className="w-full sm:w-auto">
-                        Cancelar
-                      </Button>
-                      <Button type="submit" variant="destructive" isLoading={isRefunding} className="w-full sm:w-auto">
-                        {isAutomaticApi ? "Confirmar e Processar Estorno" : "Confirmar e Registrar Estorno"}
-                      </Button>
-                    </div>
-                  </>
-                );
-              })()}
+                    {isManualApp && (
+                      <label className="flex items-start gap-2 p-2.5 rounded-xl border border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 cursor-pointer text-[11px] text-slate-700 dark:text-slate-200">
+                        <input
+                          type="checkbox"
+                          checked={confirmManualRefund}
+                          onChange={(e) => setConfirmManualRefund(e.target.checked)}
+                          className="mt-0.5 accent-[var(--primary)]"
+                          required
+                        />
+                        <span>
+                          Estou ciente de que o <strong>{providerName}</strong> não estorna pelo Chamada PSI e confirmo que já solicitei (ou vou solicitar agora) o estorno manualmente no aplicativo/painel do <strong>{providerName}</strong>.
+                        </span>
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2 pt-3 border-t border-slate-200 dark:border-[#2C2C2C]">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setRefundError(null);
+                        setRefundStep(1);
+                      }}
+                      className="w-full sm:w-auto gap-1.5"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Voltar</span>
+                    </Button>
+                    <Button type="submit" variant="destructive" isLoading={isRefunding} className="w-full sm:w-auto">
+                      {isAutomaticApi ? "Confirmar e Processar Estorno" : "Confirmar e Registrar Estorno"}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </form>
           </Modal>
         );

@@ -9,7 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
+import { StepProgress } from "@/components/ui/step-progress";
 import {
+  ArrowLeft,
+  ArrowRight,
   Users,
   Plus,
   Search,
@@ -76,6 +79,8 @@ export default function AdminPatientsPage() {
   const [isLoadingCheck, setIsLoadingCheck] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [confirmationInput, setConfirmationInput] = useState("");
+  const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
+  const [deleteMode, setDeleteMode] = useState<"ARCHIVE" | "PERMANENT">("ARCHIVE");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const fetchPatients = () => {
@@ -110,6 +115,8 @@ export default function AdminPatientsPage() {
     setPatientToDelete(patient);
     setDeletionInfo(null);
     setConfirmationInput("");
+    setDeleteStep(1);
+    setDeleteMode("ARCHIVE");
     setIsLoadingCheck(true);
 
     try {
@@ -367,11 +374,11 @@ export default function AdminPatientsPage() {
         </Card>
       )}
 
-      {/* Modal de Exclusão / Arquivamento de Paciente */}
+      {/* Modal de Exclusão / Arquivamento de Paciente (2 Etapas — Progressive Disclosure) */}
       <Modal
         isOpen={!!patientToDelete}
         onClose={() => !isProcessing && setPatientToDelete(null)}
-        title={deletionInfo?.hasProtectedRecords ? "Arquivar Paciente (Retenção Legal)" : "Excluir Paciente"}
+        title={deletionInfo?.hasProtectedRecords ? "Arquivar ou Excluir Paciente" : "Excluir Paciente"}
       >
         <div className="space-y-4 pt-1">
           {isLoadingCheck ? (
@@ -380,125 +387,204 @@ export default function AdminPatientsPage() {
             </div>
           ) : deletionInfo ? (
             <>
-              {/* Identificação do Paciente */}
-              <div className="p-3 bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] rounded-xl space-y-1">
-                <div className="font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">
-                  {deletionInfo.patient.fullName}
-                </div>
-                <div className="text-xs text-[#737373] dark:text-[#A6A6A6]">{deletionInfo.patient.email}</div>
-              </div>
+              <StepProgress
+                variant="compact"
+                steps={[
+                  { id: 1, label: "Escolher Ação", shortLabel: "Ação" },
+                  { id: 2, label: "Confirmação", shortLabel: "Confirmar" },
+                ]}
+                currentStep={deleteStep}
+                onStepClick={(stepId) => {
+                  if (stepId < deleteStep) setDeleteStep(1);
+                }}
+              />
 
-              {/* Resumo de Dependências */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1A1A1A]">
-                  <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
-                    <FileText className="h-3 w-3" />
-                    <span>Prontuários</span>
+              {deleteStep === 1 && (
+                <div className="space-y-4">
+                  {/* Identificação do Paciente */}
+                  <div className="p-3 bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] rounded-xl space-y-1">
+                    <div className="font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">
+                      {deletionInfo.patient.fullName}
+                    </div>
+                    <div className="text-xs text-[#737373] dark:text-[#A6A6A6]">{deletionInfo.patient.email}</div>
                   </div>
-                  <div className="font-bold text-sm mt-0.5 text-[#171717] dark:text-[#F5F5F5]">{deletionInfo.dependencies.clinicalRecordsCount}</div>
-                </div>
 
-                <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1A1A1A]">
-                  <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    <span>Consultas</span>
-                  </div>
-                  <div className="font-bold text-sm mt-0.5 text-[#171717] dark:text-[#F5F5F5]">{deletionInfo.dependencies.appointmentsCount}</div>
-                </div>
+                  {/* Resumo de Dependências */}
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1A1A1A]">
+                      <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
+                        <FileText className="h-3 w-3 shrink-0" />
+                        <span>Prontuários</span>
+                      </div>
+                      <div className="font-bold text-sm mt-0.5 tabular-nums text-[#171717] dark:text-[#F5F5F5]">{deletionInfo.dependencies.clinicalRecordsCount}</div>
+                    </div>
 
-                <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1A1A1A] col-span-2 sm:col-span-1">
-                  <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
-                    <DollarSign className="h-3 w-3" />
-                    <span>Pagamentos</span>
-                  </div>
-                  <div className="font-bold text-sm mt-0.5 text-[#171717] dark:text-[#F5F5F5]">{deletionInfo.dependencies.paymentsCount}</div>
-                </div>
-              </div>
+                    <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1A1A1A]">
+                      <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
+                        <Calendar className="h-3 w-3 shrink-0" />
+                        <span>Consultas</span>
+                      </div>
+                      <div className="font-bold text-sm mt-0.5 tabular-nums text-[#171717] dark:text-[#F5F5F5]">{deletionInfo.dependencies.appointmentsCount}</div>
+                    </div>
 
-              <div className="space-y-4 pt-1">
-                {/* Opção 1: Inativar Conta */}
-                <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-500/10 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-xs text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                      <Archive className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                      <span>Opção 1: Deixar Conta Inativa (Recomendado)</span>
-                    </span>
-                    <Badge variant="warning" className="text-[10px]">Preserva Prontuários</Badge>
+                    <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1A1A1A]">
+                      <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
+                        <DollarSign className="h-3 w-3 shrink-0" />
+                        <span>Pagamentos</span>
+                      </div>
+                      <div className="font-bold text-sm mt-0.5 tabular-nums text-[#171717] dark:text-[#F5F5F5]">{deletionInfo.dependencies.paymentsCount}</div>
+                    </div>
                   </div>
-                  <p className="text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
-                    Bloqueia o login e agendamentos do paciente, revoga sessões ativas e o oculta da listagem ativa. Todos os prontuários e históricos são mantidos protegidos para guarda legal do CFP/CFM (20 anos). Pode ser reativada a qualquer momento.
-                  </p>
-                  <div className="pt-1 flex justify-end">
+
+                  <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setDeleteMode("ARCHIVE")}
+                      className={`w-full p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        deleteMode === "ARCHIVE"
+                          ? "border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/40"
+                          : "border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#171717] hover:border-amber-400/60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-xs text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                          <Archive className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span>Deixar Conta Inativa (Recomendado)</span>
+                        </span>
+                        <Badge variant="warning" className="text-[10px]">Preserva Prontuários</Badge>
+                      </div>
+                      <p className="text-[11px] text-[#525252] dark:text-[#BDBDBD] mt-1 leading-relaxed">
+                        Bloqueia acesso e oculta da lista ativa, mantendo prontuários protegidos (guarda legal CFP/CFM).
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeleteMode("PERMANENT")}
+                      className={`w-full p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        deleteMode === "PERMANENT"
+                          ? "border-red-500 bg-red-500/10 ring-1 ring-red-500/40"
+                          : "border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#171717] hover:border-red-400/60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-xs text-red-900 dark:text-red-200 flex items-center gap-1.5">
+                          <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />
+                          <span>Apagar Definitivamente</span>
+                        </span>
+                        <Badge variant="destructive" className="text-[10px]">Irreversível</Badge>
+                      </div>
+                      <p className="text-[11px] text-[#525252] dark:text-[#BDBDBD] mt-1 leading-relaxed">
+                        Remove permanentemente a conta e todos os registros vinculados sob responsabilidade do titular.
+                      </p>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-3 border-t border-[#E5E5E5] dark:border-[#333333]">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      isLoading={isProcessing}
-                      onClick={() => handleConfirmAction("ARCHIVE")}
-                      className="border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950 gap-1.5 text-xs font-semibold"
+                      disabled={isProcessing}
+                      onClick={() => setPatientToDelete(null)}
+                      className="w-full sm:w-auto"
                     >
-                      <Archive className="h-3.5 w-3.5" />
-                      <span>Deixar Conta Inativa</span>
+                      Cancelar
                     </Button>
-                  </div>
-                </div>
-
-                {/* Opção 2: Apagar Definitivamente */}
-                <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-500/10 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-xs text-red-900 dark:text-red-200 flex items-center gap-1.5">
-                      <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
-                      <span>Opção 2: Apagar Definitivamente a Conta</span>
-                    </span>
-                    <Badge variant="destructive" className="text-[10px]">Irreversível</Badge>
-                  </div>
-                  <p className="text-xs text-red-950 dark:text-red-200 leading-relaxed">
-                    Exclui permanentemente a conta do paciente e todos os seus registros do sistema. Esta decisão fica sob inteira responsabilidade do profissional titular.
-                  </p>
-
-                  <div className="space-y-1.5 pt-1">
-                    <label className="text-[11px] font-semibold text-red-900 dark:text-red-200 block">
-                      Digite <strong>APAGAR</strong> para autorizar a exclusão definitiva:
-                    </label>
-                    <Input
-                      placeholder='Digite "APAGAR"'
-                      value={confirmationInput}
-                      onChange={(e) => setConfirmationInput(e.target.value)}
-                      className="bg-white dark:bg-[#141414] h-9 text-xs"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-1">
                     <Button
                       type="button"
-                      variant="destructive"
                       size="sm"
-                      isLoading={isProcessing}
-                      disabled={
-                        confirmationInput.trim().toUpperCase() !== "APAGAR" &&
-                        confirmationInput.trim().toUpperCase() !== "EXCLUIR"
-                      }
-                      onClick={() => handleConfirmAction("PERMANENT")}
-                      className="gap-1.5 text-xs font-semibold"
+                      onClick={() => {
+                        setConfirmationInput("");
+                        setDeleteStep(2);
+                      }}
+                      className="w-full sm:w-auto gap-1.5 cursor-pointer"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Apagar Conta Definitivamente</span>
+                      <span>Continuar</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
+              )}
 
-                <div className="flex justify-end pt-2 border-t border-[#E5E5E5] dark:border-[#333333]">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isProcessing}
-                    onClick={() => setPatientToDelete(null)}
-                  >
-                    Fechar / Cancelar
-                  </Button>
+              {deleteStep === 2 && (
+                <div className="space-y-4">
+                  {deleteMode === "ARCHIVE" ? (
+                    <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-500/10 space-y-2">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-amber-900 dark:text-amber-200">
+                        <Archive className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                        <span>Confirmar Inativação de {deletionInfo.patient.fullName}</span>
+                      </div>
+                      <p className="text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
+                        Bloqueia o login e agendamentos, revoga sessões ativas e oculta da listagem ativa. Todos os prontuários e históricos são mantidos protegidos para guarda legal do CFP/CFM e podem ser reativados a qualquer momento.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-500/10 space-y-3">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-red-900 dark:text-red-200">
+                        <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
+                        <span>Confirmar Exclusão Definitiva de {deletionInfo.patient.fullName}</span>
+                      </div>
+                      <p className="text-xs text-red-950 dark:text-red-200 leading-relaxed">
+                        Exclui permanentemente a conta do paciente e todos os seus registros do sistema. Esta decisão é irreversível.
+                      </p>
+                      <div className="space-y-1.5 pt-1">
+                        <label className="text-[11px] font-semibold text-red-900 dark:text-red-200 block">
+                          Digite <strong>APAGAR</strong> para autorizar:
+                        </label>
+                        <Input
+                          placeholder='Digite "APAGAR"'
+                          value={confirmationInput}
+                          onChange={(e) => setConfirmationInput(e.target.value)}
+                          className="bg-white dark:bg-[#141414] h-9 text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2.5 pt-3 border-t border-[#E5E5E5] dark:border-[#333333]">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isProcessing}
+                      onClick={() => setDeleteStep(1)}
+                      className="w-full sm:w-auto gap-1.5"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Voltar</span>
+                    </Button>
+                    {deleteMode === "ARCHIVE" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        isLoading={isProcessing}
+                        onClick={() => handleConfirmAction("ARCHIVE")}
+                        className="w-full sm:w-auto gap-1.5 text-xs font-semibold"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                        <span>Deixar Conta Inativa</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        isLoading={isProcessing}
+                        disabled={
+                          confirmationInput.trim().toUpperCase() !== "APAGAR" &&
+                          confirmationInput.trim().toUpperCase() !== "EXCLUIR"
+                        }
+                        onClick={() => handleConfirmAction("PERMANENT")}
+                        className="w-full sm:w-auto gap-1.5 text-xs font-semibold"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Apagar Definitivamente</span>
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           ) : (
             <div className="py-4 text-center text-xs text-red-500">

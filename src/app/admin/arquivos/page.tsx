@@ -8,9 +8,12 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { StepProgress } from "@/components/ui/step-progress";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useToast } from "@/components/ui/feedback-provider";
 import {
+  ArrowLeft,
+  ArrowRight,
   HardDrive,
   Download,
   Upload,
@@ -312,6 +315,7 @@ export default function AdminStoragePage() {
 
   // Estado do modal de restauração (Fases A - E)
   const [restoreTarget, setRestoreTarget] = useState<BackupJobItem | null>(null);
+  const [restoreStep, setRestoreStep] = useState<1 | 2>(1);
   const [restorePreview, setRestorePreview] = useState<RestorePreviewData | null>(null);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [restorePreviewError, setRestorePreviewError] = useState<string | null>(null);
@@ -788,6 +792,7 @@ export default function AdminStoragePage() {
   const openRestoreModal = useCallback(
     async (backup: BackupJobItem, preloadedPreview?: RestorePreviewData) => {
       setRestoreTarget(backup);
+      setRestoreStep(1);
       setRestoreConfirmInput("");
       setPreserveAdminAccess(true);
       setRestoreExecuteError(null);
@@ -1763,160 +1768,214 @@ export default function AdminStoragePage() {
               </div>
             ) : restorePreview ? (
               <form onSubmit={handleExecuteRestore} className="space-y-4">
-                <Alert variant="warning">
-                  Restaurar este backup substituirá os dados atuais desta instalação pelos dados presentes na cópia de segurança.
-                </Alert>
+                <StepProgress
+                  variant="compact"
+                  steps={[
+                    { id: 1, label: "Diagnóstico", shortLabel: "Diagnóstico" },
+                    { id: 2, label: "Segurança e Confirmação", shortLabel: "Confirmar" },
+                  ]}
+                  currentStep={restoreStep}
+                  allowForwardClick={!isExecutingRestore}
+                  onStepClick={(stepId) => {
+                    if (!isExecutingRestore) {
+                      setRestoreExecuteError(null);
+                      setRestoreStep(stepId as 1 | 2);
+                    }
+                  }}
+                />
 
                 {restoreExecuteError && (
                   <Alert variant="destructive">{restoreExecuteError}</Alert>
                 )}
 
-                <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#191919] p-4 space-y-3 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-[#171717] dark:text-[#F5F5F5] break-all">
-                      {restorePreview.backupJob.filename}
-                    </span>
-                    <Badge variant="success" size="sm">
-                      Pronto para Restauração
-                    </Badge>
-                  </div>
+                {restoreStep === 1 && (
+                  <div className="space-y-4">
+                    <Alert variant="warning">
+                      Restaurar este backup substituirá os dados atuais desta instalação pelos dados presentes na cópia de segurança.
+                    </Alert>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[#525252] dark:text-[#A6A6A6]">
-                    <div>
-                      <span className="block text-[11px]">Criado em</span>
-                      <strong className="text-[#171717] dark:text-[#F5F5F5]">
-                        {formatDateTime(restorePreview.manifest.createdAt)}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="block text-[11px]">Pacientes no backup</span>
-                      <strong className="text-[#171717] dark:text-[#F5F5F5]">
-                        {restorePreview.affectedCounts.patients}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="block text-[11px]">Consultas</span>
-                      <strong className="text-[#171717] dark:text-[#F5F5F5]">
-                        {restorePreview.affectedCounts.appointments}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="block text-[11px]">Prontuários</span>
-                      <strong className="text-[#171717] dark:text-[#F5F5F5]">
-                        {restorePreview.affectedCounts.clinicalRecords}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="block text-[11px]">Serviços / Pagamentos</span>
-                      <strong className="text-[#171717] dark:text-[#F5F5F5]">
-                        {restorePreview.affectedCounts.services} / {restorePreview.affectedCounts.payments}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="block text-[11px]">Arquivos & Mídias</span>
-                      <strong className="text-[#171717] dark:text-[#F5F5F5]">
-                        {restorePreview.affectedCounts.uploadedFilesOnDisk}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <div className="pt-1 border-t border-[#E5E5E5] dark:border-[#2C2C2C] space-y-1.5">
-                    <span className="block text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                      Categorias afetadas:
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {restorePreview.manifest.categories.map((cat) => (
-                        <Badge key={cat} variant="secondary" size="sm">
-                          {cat}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-
-                  {restorePreview.compatibility.notes.length > 0 && (
-                    <div className="pt-1 border-t border-[#E5E5E5] dark:border-[#2C2C2C] text-[11px] text-[#525252] dark:text-[#A6A6A6] space-y-1">
-                      {restorePreview.compatibility.notes.map((note) => (
-                        <p key={note}>• {note}</p>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="pt-1 border-t border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-emerald-700 dark:text-emerald-400">
-                    <span className="inline-flex items-center gap-1">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      <span>SHA-256 verificado</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      <span>Banco conectado</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      <span>Diretórios graváveis</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      <span>Snapshot de segurança automático (Fase C)</span>
-                    </span>
-                  </div>
-                </div>
-
-                {isExecutingRestore ? (
-                  <Alert variant="info">
-                    Executando restauração controlada em etapas: criando snapshot de segurança da base atual, restaurando banco de dados/arquivos e validando referências finais. Não feche esta janela.
-                  </Alert>
-                ) : (
-                  <div className="space-y-3">
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/20 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={preserveAdminAccess}
-                        onChange={(e) => setPreserveAdminAccess(e.target.checked)}
-                        className="mt-0.5 rounded border-emerald-400 text-[var(--primary)] focus:ring-[var(--primary)]"
-                      />
-                      <span className="text-xs leading-relaxed">
-                        <strong className="block text-emerald-900 dark:text-emerald-300">
-                          Manter meu e-mail e senha administrativos atuais deste servidor (Recomendado)
-                        </strong>
-                        <span className="text-emerald-800/90 dark:text-emerald-400/90">
-                          Evita que a restauração sobrescreva seu login atual pelas credenciais antigas do backup (ex.: admin de desenvolvimento).
+                    <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#191919] p-4 space-y-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-[#171717] dark:text-[#F5F5F5] break-all">
+                          {restorePreview.backupJob.filename}
                         </span>
-                      </span>
-                    </label>
+                        <Badge variant="success" size="sm">
+                          Pronto para Restauração
+                        </Badge>
+                      </div>
 
-                    <Input
-                      label='Para confirmar a substituição completa dos dados atuais, digite "RESTAURAR":'
-                      placeholder="RESTAURAR"
-                      value={restoreConfirmInput}
-                      onChange={(e) => setRestoreConfirmInput(e.target.value)}
-                      autoComplete="off"
-                      spellCheck={false}
-                      helperText="Um snapshot automático de recuperação será criado antes da substituição para permitir rollback em caso de falha."
-                    />
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[#525252] dark:text-[#A6A6A6]">
+                        <div>
+                          <span className="block text-[11px]">Criado em</span>
+                          <strong className="text-[#171717] dark:text-[#F5F5F5]">
+                            {formatDateTime(restorePreview.manifest.createdAt)}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="block text-[11px]">Pacientes no backup</span>
+                          <strong className="text-[#171717] dark:text-[#F5F5F5]">
+                            {restorePreview.affectedCounts.patients}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="block text-[11px]">Consultas</span>
+                          <strong className="text-[#171717] dark:text-[#F5F5F5]">
+                            {restorePreview.affectedCounts.appointments}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="block text-[11px]">Prontuários</span>
+                          <strong className="text-[#171717] dark:text-[#F5F5F5]">
+                            {restorePreview.affectedCounts.clinicalRecords}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="block text-[11px]">Serviços / Pagamentos</span>
+                          <strong className="text-[#171717] dark:text-[#F5F5F5]">
+                            {restorePreview.affectedCounts.services} / {restorePreview.affectedCounts.payments}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="block text-[11px]">Arquivos & Mídias</span>
+                          <strong className="text-[#171717] dark:text-[#F5F5F5]">
+                            {restorePreview.affectedCounts.uploadedFilesOnDisk}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="pt-1 border-t border-[#E5E5E5] dark:border-[#2C2C2C] space-y-1.5">
+                        <span className="block text-[11px] text-[#737373] dark:text-[#A6A6A6]">
+                          Categorias afetadas:
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {restorePreview.manifest.categories.map((cat) => (
+                            <Badge key={cat} variant="secondary" size="sm">
+                              {cat}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+
+                      {restorePreview.compatibility.notes.length > 0 && (
+                        <div className="pt-1 border-t border-[#E5E5E5] dark:border-[#2C2C2C] text-[11px] text-[#525252] dark:text-[#A6A6A6] space-y-1">
+                          {restorePreview.compatibility.notes.map((note) => (
+                            <p key={note}>• {note}</p>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="pt-1 border-t border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-emerald-700 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <span>SHA-256 verificado</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <span>Banco conectado</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <span>Diretórios graváveis</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <span>Snapshot automático (Fase C)</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center sm:justify-end gap-2.5 pt-2 w-full">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={closeRestoreModal}
+                        disabled={isExecutingRestore}
+                        className="w-full sm:w-auto"
+                      >
+                        Cancelar
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => setRestoreStep(2)}
+                        className="w-full sm:w-auto gap-1.5"
+                      >
+                        <span>Continuar</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center sm:justify-end gap-2.5 pt-2 w-full">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={closeRestoreModal}
-                    disabled={isExecutingRestore}
-                    className="w-full sm:w-auto"
-                  >
-                    Cancelar
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="destructive"
-                    isLoading={isExecutingRestore}
-                    disabled={restoreConfirmInput.trim() !== "RESTAURAR"}
-                    className="w-full sm:w-auto"
-                  >
-                    <RotateCcw className="h-4 w-4 shrink-0" />
-                    <span>Restaurar Backup</span>
-                  </Button>
-                </div>
+                {restoreStep === 2 && (
+                  <div className="space-y-4">
+                    <div className="px-3.5 py-2.5 rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#191919] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-mono font-semibold text-[#171717] dark:text-[#F5F5F5] truncate">
+                        {restorePreview.backupJob.filename}
+                      </span>
+                      <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
+                        {restorePreview.affectedCounts.patients} pac. • {restorePreview.affectedCounts.appointments} cons.
+                      </span>
+                    </div>
+
+                    {isExecutingRestore ? (
+                      <Alert variant="info">
+                        Executando restauração controlada em etapas: criando snapshot de segurança da base atual, restaurando banco de dados/arquivos e validando referências finais. Não feche esta janela.
+                      </Alert>
+                    ) : (
+                      <div className="space-y-3">
+                        <label className="flex items-start gap-3 p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/20 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={preserveAdminAccess}
+                            onChange={(e) => setPreserveAdminAccess(e.target.checked)}
+                            className="mt-0.5 rounded border-emerald-400 text-[var(--primary)] focus:ring-[var(--primary)]"
+                          />
+                          <span className="text-xs leading-relaxed">
+                            <strong className="block text-emerald-900 dark:text-emerald-300">
+                              Manter meu e-mail e senha administrativos atuais deste servidor (Recomendado)
+                            </strong>
+                            <span className="text-emerald-800/90 dark:text-emerald-400/90">
+                              Evita que a restauração sobrescreva seu login atual pelas credenciais antigas do backup (ex.: admin de desenvolvimento).
+                            </span>
+                          </span>
+                        </label>
+
+                        <Input
+                          label='Para confirmar a substituição completa dos dados atuais, digite "RESTAURAR":'
+                          placeholder="RESTAURAR"
+                          value={restoreConfirmInput}
+                          onChange={(e) => setRestoreConfirmInput(e.target.value)}
+                          autoComplete="off"
+                          spellCheck={false}
+                          helperText="Um snapshot automático de recuperação será criado antes da substituição para permitir rollback em caso de falha."
+                        />
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center sm:justify-between gap-2.5 pt-2 w-full">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setRestoreStep(1)}
+                        disabled={isExecutingRestore}
+                        className="w-full sm:w-auto gap-1.5"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>Voltar</span>
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="destructive"
+                        isLoading={isExecutingRestore}
+                        disabled={restoreConfirmInput.trim() !== "RESTAURAR"}
+                        className="w-full sm:w-auto"
+                      >
+                        <RotateCcw className="h-4 w-4 shrink-0" />
+                        <span>Restaurar Backup</span>
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </form>
             ) : null}
           </div>

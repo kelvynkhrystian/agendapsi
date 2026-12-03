@@ -18,9 +18,16 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
+import { StepProgress } from "@/components/ui/step-progress";
+import {
+  ClinicalMoodFace,
+  ClinicalMoodPicker,
+  getClinicalMoodInfo,
+} from "@/components/clinical/clinical-mood-scale";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   ArrowLeft,
+  ArrowRight,
   User,
   Calendar,
   FileText,
@@ -164,19 +171,6 @@ interface PatientDetail {
   }>;
 }
 
-const moodScaleLabels = [
-  { val: 1, emoji: "😫", label: "Angustiado / Crise" },
-  { val: 2, emoji: "😞", label: "Muito Triste" },
-  { val: 3, emoji: "🙁", label: "Triste" },
-  { val: 4, emoji: "😐", label: "Desanimado" },
-  { val: 5, emoji: "😌", label: "Neutro / Estável" },
-  { val: 6, emoji: "🙂", label: "Levemente Animado" },
-  { val: 7, emoji: "😊", label: "Bem / Animado" },
-  { val: 8, emoji: "😃", label: "Muito Bem" },
-  { val: 9, emoji: "🤩", label: "Produtivo / Otimista" },
-  { val: 10, emoji: "✨", label: "Eufórico / Radiante" },
-];
-
 const clinicalTemplates = [
   {
     name: "Evolução Padrão",
@@ -246,9 +240,14 @@ export default function AdminPatientDetailPage({
   const [isLoadingCheck, setIsLoadingCheck] = useState(false);
   const [isProcessingPatient, setIsProcessingPatient] = useState(false);
   const [confirmationInput, setConfirmationInput] = useState("");
+  const [deletePatientStep, setDeletePatientStep] = useState<1 | 2>(1);
+  const [deletePatientMode, setDeletePatientMode] = useState<"ARCHIVE" | "PERMANENT">("ARCHIVE");
 
   // Modal Novo Prontuário
   const [isNewRecordModalOpen, setIsNewRecordModalOpen] = useState(false);
+  const [newRecordStep, setNewRecordStep] = useState<1 | 2 | 3>(1);
+  const [newRecordError, setNewRecordError] = useState<string | null>(null);
+  const [selectedTemplateName, setSelectedTemplateName] = useState<string | null>(null);
   const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 16));
   const [selectedAppointmentId, setSelectedAppointmentId] = useState("");
   const [newMood, setNewMood] = useState<number | undefined>(undefined);
@@ -258,6 +257,8 @@ export default function AdminPatientDetailPage({
 
   // Modal Edição de Prontuário
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editRecordStep, setEditRecordStep] = useState<1 | 2>(1);
+  const [editRecordError, setEditRecordError] = useState<string | null>(null);
   const [editingRecord, setEditingRecord] = useState<ClinicalRecordItem | null>(null);
   const [editMood, setEditMood] = useState<number | undefined>(undefined);
   const [editSummary, setEditSummary] = useState("");
@@ -270,11 +271,29 @@ export default function AdminPatientDetailPage({
 
   // Modal Enviar Documento (Task 2)
   const [isUploadDocModalOpen, setIsUploadDocModalOpen] = useState(false);
+  const [uploadDocStep, setUploadDocStep] = useState<1 | 2>(1);
+  const [uploadDocError, setUploadDocError] = useState<string | null>(null);
   const [docTitle, setDocTitle] = useState("");
   const [docDescription, setDocDescription] = useState("");
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docShareDays, setDocShareDays] = useState("30");
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+
+  // Reset de etapas ao abrir os modais progressivos
+  useEffect(() => {
+    if (isNewRecordModalOpen) {
+      setNewRecordStep(1);
+      setNewRecordError(null);
+      setSelectedTemplateName(null);
+    }
+  }, [isNewRecordModalOpen]);
+
+  useEffect(() => {
+    if (isUploadDocModalOpen) {
+      setUploadDocStep(1);
+      setUploadDocError(null);
+    }
+  }, [isUploadDocModalOpen]);
 
   // Modal Visualizar Respostas de Anamnese (Task 5)
   const [isViewAnamnesisModalOpen, setIsViewAnamnesisModalOpen] = useState(false);
@@ -535,6 +554,8 @@ export default function AdminPatientDetailPage({
     if (!patient) return;
     setDeletionInfo(null);
     setConfirmationInput("");
+    setDeletePatientStep(1);
+    setDeletePatientMode("ARCHIVE");
     setIsDeletePatientModalOpen(true);
     setIsLoadingCheck(true);
 
@@ -664,6 +685,8 @@ export default function AdminPatientDetailPage({
     setEditMood(record.moodRating);
     setEditSummary(record.summary || "");
     setEditNoteContent(record.noteRichText);
+    setEditRecordStep(1);
+    setEditRecordError(null);
     setIsEditModalOpen(true);
   };
 
@@ -1151,7 +1174,7 @@ export default function AdminPatientDetailPage({
             {patient.clinicalRecords.length > 0 ? (
               <div className="space-y-4">
                 {patient.clinicalRecords.map((record) => {
-                  const moodInfo = moodScaleLabels.find((m) => m.val === record.moodRating);
+                  const moodInfo = getClinicalMoodInfo(record.moodRating);
 
                   return (
                     <Card
@@ -1179,10 +1202,12 @@ export default function AdminPatientDetailPage({
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
                           {moodInfo && (
-                            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[var(--primary)]/10 border border-[var(--primary)]/20 rounded-full text-xs">
-                              <span>{moodInfo.emoji}</span>
-                              <span className="font-semibold text-[var(--primary)]">
-                                {record.moodRating}/10: {moodInfo.label}
+                            <div
+                              className={`flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 border rounded-full text-xs ${moodInfo.toneBg} ${moodInfo.toneBorder}`}
+                            >
+                              <ClinicalMoodFace value={moodInfo.val} size={20} />
+                              <span className={`font-semibold ${moodInfo.toneText}`}>
+                                {record.moodRating}/10 · {moodInfo.label}
                               </span>
                             </div>
                           )}
@@ -1776,141 +1801,269 @@ export default function AdminPatientDetailPage({
         </Card>
       )}
 
-      {/* MODAL 1: REGISTRAR NOVO PRONTUÁRIO */}
+      {/* MODAL 1: REGISTRAR NOVO PRONTUÁRIO (3 ETAPAS — PROGRESSIVE DISCLOSURE) */}
       <Modal
         isOpen={isNewRecordModalOpen}
         onClose={() => setIsNewRecordModalOpen(false)}
         title="Registrar Nova Evolução Clínica"
-        description={`Adicionar anotação confidencial ao prontuário de ${patient.fullName}.`}
-        maxWidth="xl"
+        description={`Anotação confidencial no prontuário de ${patient.fullName}.`}
+        maxWidth="lg"
       >
         <form onSubmit={handleCreateRecord} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-1">
-                Data e Horário da Sessão:
-              </label>
-              <Input
-                type="datetime-local"
-                value={sessionDate}
-                onChange={(e) => setSessionDate(e.target.value)}
-                required
-              />
-            </div>
+          <StepProgress
+            variant="compact"
+            steps={[
+              { id: 1, label: "Contexto", shortLabel: "Contexto" },
+              { id: 2, label: "Estado Emocional", shortLabel: "Humor" },
+              { id: 3, label: "Evolução Clínica", shortLabel: "Evolução" },
+            ]}
+            currentStep={newRecordStep}
+            allowForwardClick={Boolean(sessionDate)}
+            onStepClick={(stepId) => {
+              if (stepId > 1 && !sessionDate) {
+                setNewRecordError("Informe a data e o horário da sessão para continuar.");
+                return;
+              }
+              setNewRecordError(null);
+              setNewRecordStep(stepId as 1 | 2 | 3);
+            }}
+          />
 
-            <div>
-              <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-1">
-                Vincular a Consulta (Opcional):
-              </label>
-              <select
-                className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] px-3 py-2 text-xs text-[#171717] dark:text-[#F5F5F5] outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] transition-all shadow-2xs"
-                value={selectedAppointmentId}
-                onChange={(e) => setSelectedAppointmentId(e.target.value)}
-              >
-                <option value="">Sem vínculo direto</option>
-                {patient.appointments.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {formatDate(a.startAt)} às {formatTime(a.startAt)} — {a.service.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          {newRecordError && <Alert variant="destructive">{newRecordError}</Alert>}
 
-          {/* Escala de Humor */}
-          <div>
-            <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-1.5">
-              Escala de Humor / Estado Geral do Paciente (1 a 10):
-            </label>
-            <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-              {moodScaleLabels.map((m) => (
-                <button
-                  key={m.val}
-                  type="button"
-                  onClick={() => setNewMood(m.val === newMood ? undefined : m.val)}
-                  title={m.label}
-                  className={`p-2 rounded-xl text-center border transition-all cursor-pointer ${
-                    newMood === m.val
-                      ? "border-[var(--primary)] bg-[var(--primary)]/10 font-bold text-[var(--primary)] ring-2 ring-[var(--primary)]/30"
-                      : "border-[#E5E5E5] bg-white hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/[0.04] dark:border-[#333333] dark:bg-[#1A1A1A] dark:hover:bg-[#242424]"
-                  }`}
-                >
-                  <div className="text-base">{m.emoji}</div>
-                  <div className="text-[11px] font-semibold mt-0.5">{m.val}</div>
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* ETAPA 1: CONTEXTO DA SESSÃO E MODELO RÁPIDO */}
+          {newRecordStep === 1 && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-1.5">
+                    Data e Horário da Sessão *
+                  </label>
+                  <Input
+                    type="datetime-local"
+                    value={sessionDate}
+                    onChange={(e) => {
+                      setSessionDate(e.target.value);
+                      setNewRecordError(null);
+                    }}
+                    required
+                  />
+                </div>
 
-          {/* Modelos Rápidos */}
-          <div>
-            <div className="flex items-center gap-1.5 text-xs text-[#737373] dark:text-[#A6A6A6] font-medium mb-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--primary)]" />
-              <span>Inserir Modelo Clínico Rápido:</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {clinicalTemplates.map((tpl) => (
+                <div>
+                  <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-1.5">
+                    Vincular a Consulta (Opcional)
+                  </label>
+                  <select
+                    className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] px-3 py-2 text-xs text-[#171717] dark:text-[#F5F5F5] outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] transition-all shadow-2xs"
+                    value={selectedAppointmentId}
+                    onChange={(e) => setSelectedAppointmentId(e.target.value)}
+                  >
+                    <option value="">Sem vínculo direto</option>
+                    {patient.appointments.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {formatDate(a.startAt)} às {formatTime(a.startAt)} — {a.service.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#404040] dark:text-[#E5E5E5]">
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--primary)]" />
+                    <span>Estrutura Clínica Rápida (Opcional)</span>
+                  </div>
+                  {selectedTemplateName && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTemplateName(null);
+                        setNewNoteContent("");
+                      }}
+                      className="text-[11px] font-medium text-[#737373] hover:text-[#171717] dark:text-[#A6A6A6] dark:hover:text-white transition-colors cursor-pointer"
+                    >
+                      Limpar modelo
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {clinicalTemplates.map((tpl) => {
+                    const active = selectedTemplateName === tpl.name;
+                    return (
+                      <button
+                        key={tpl.name}
+                        type="button"
+                        onClick={() => {
+                          setSelectedTemplateName(tpl.name);
+                          setNewNoteContent(tpl.content);
+                        }}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                          active
+                            ? "border-[var(--primary)] bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]/30"
+                            : "border-[#E5E5E5] dark:border-[#303030] bg-[#FAFAFA] dark:bg-[#171717] hover:border-[var(--primary)]/40 hover:bg-white dark:hover:bg-[#1F1F1F]"
+                        }`}
+                      >
+                        <span className="block text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] leading-snug">
+                          {tpl.name}
+                        </span>
+                        <span className="block text-[11px] text-[#737373] dark:text-[#9A9A9A] mt-1">
+                          {active ? "Aplicado ao rascunho" : "Preencher estrutura base"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-4 border-t border-[#E5E5E5] dark:border-[#303030]">
                 <Button
-                  key={tpl.name}
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => setNewNoteContent(tpl.content)}
+                  onClick={() => setIsNewRecordModalOpen(false)}
+                  className="w-full sm:w-auto"
                 >
-                  {tpl.name}
+                  Cancelar
                 </Button>
-              ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    if (!sessionDate) {
+                      setNewRecordError("Informe a data e o horário da sessão para avançar.");
+                      return;
+                    }
+                    setNewRecordError(null);
+                    setNewRecordStep(2);
+                  }}
+                  className="w-full sm:w-auto gap-1.5 cursor-pointer"
+                >
+                  <span>Continuar</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
 
-          <div>
-            <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-2">
-              Resumo Executivo da Sessão (Opcional):
-            </label>
-            <Input
-              placeholder="Ex: Manejo de ansiedade e intervenções comportamentais."
-              value={newSummary}
-              onChange={(e) => setNewSummary(e.target.value)}
-            />
-          </div>
+          {/* ETAPA 2: ESTADO EMOCIONAL / ESCALA DE HUMOR 1-10 */}
+          {newRecordStep === 2 && (
+            <div className="space-y-4">
+              <ClinicalMoodPicker value={newMood} onChange={setNewMood} />
 
-          <div>
-            <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-2">
-              Evolução e Anotações Clínicas da Sessão: *
-            </label>
-            <textarea
-              className="flex min-h-[160px] w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] p-3.5 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] leading-relaxed outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] font-mono transition-all shadow-2xs"
-              placeholder="Descreva as queixas, intervenções realizadas, tarefas e evolução do paciente..."
-              value={newNoteContent}
-              onChange={(e) => setNewNoteContent(e.target.value)}
-              required
-            />
-          </div>
+              <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2.5 pt-4 border-t border-[#E5E5E5] dark:border-[#303030]">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setNewRecordStep(1)}
+                  className="w-full sm:w-auto gap-1.5"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Voltar</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setNewRecordStep(3)}
+                  className="w-full sm:w-auto gap-1.5 cursor-pointer"
+                >
+                  <span>{newMood ? "Continuar" : "Pular humor"}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
 
-          <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3 pt-4 border-t border-[#E5E5E5] dark:border-[#333333]">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsNewRecordModalOpen(false)}
-              className="w-full sm:w-auto"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              className="w-full sm:w-auto bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
-              disabled={isSubmittingRecord}
-            >
-              {isSubmittingRecord ? "Salvando..." : "Gravar no Prontuário"}
-            </Button>
-          </div>
+          {/* ETAPA 3: RESUMO EXECUTIVO E EVOLUÇÃO CLÍNICA */}
+          {newRecordStep === 3 && (() => {
+            const selectedMoodInfo = getClinicalMoodInfo(newMood);
+            return (
+              <div className="space-y-4">
+                {/* Resumo discreto do contexto e humor definidos */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-[#E5E5E5] dark:border-[#303030] bg-[#F8F8F8] dark:bg-[#171717] text-xs">
+                  <div className="flex items-center gap-2 text-[#525252] dark:text-[#BDBDBD]">
+                    <Calendar className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+                    <span className="font-medium tabular-nums">
+                      {sessionDate ? formatDate(new Date(sessionDate).toISOString()) : "—"}
+                      {sessionDate ? ` às ${formatTime(new Date(sessionDate).toISOString())}` : ""}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNewRecordStep(2)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold hover:opacity-85 transition-opacity cursor-pointer"
+                  >
+                    {selectedMoodInfo ? (
+                      <>
+                        <ClinicalMoodFace value={selectedMoodInfo.val} size={20} />
+                        <span className={selectedMoodInfo.toneText}>
+                          {selectedMoodInfo.val}/10 · {selectedMoodInfo.shortLabel}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[#737373] dark:text-[#9A9A9A] underline decoration-dotted">
+                        + Adicionar humor
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-1.5">
+                    Resumo Executivo da Sessão (Opcional)
+                  </label>
+                  <Input
+                    placeholder="Ex: Manejo de ansiedade e intervenções comportamentais."
+                    value={newSummary}
+                    onChange={(e) => setNewSummary(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-1.5">
+                    Evolução e Anotações Clínicas da Sessão *
+                  </label>
+                  <textarea
+                    className="flex min-h-[190px] w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] p-3.5 text-xs sm:text-sm text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] leading-relaxed outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] transition-all shadow-2xs"
+                    placeholder="Descreva as queixas, intervenções realizadas, tarefas e evolução do paciente..."
+                    value={newNoteContent}
+                    onChange={(e) => {
+                      setNewNoteContent(e.target.value);
+                      setNewRecordError(null);
+                    }}
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2.5 pt-4 border-t border-[#E5E5E5] dark:border-[#303030]">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setNewRecordStep(2)}
+                    className="w-full sm:w-auto gap-1.5"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Voltar</span>
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="w-full sm:w-auto bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
+                    disabled={isSubmittingRecord}
+                  >
+                    {isSubmittingRecord ? "Salvando..." : "Gravar no Prontuário"}
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
         </form>
       </Modal>
 
-      {/* MODAL 2: EDITAR PRONTUÁRIO */}
+      {/* MODAL 2: EDITAR PRONTUÁRIO (2 ETAPAS — PROGRESSIVE DISCLOSURE) */}
       <Modal
         isOpen={isEditModalOpen}
         onClose={() => {
@@ -1918,95 +2071,115 @@ export default function AdminPatientDetailPage({
           setEditingRecord(null);
         }}
         title="Editar Evolução de Prontuário"
-        description="Alterações em prontuário salvam uma cópia da versão anterior na auditoria."
-        maxWidth="xl"
+        description="Alterações em prontuário preservam a versão anterior na trilha de auditoria."
+        maxWidth="lg"
       >
         <form onSubmit={handleUpdateRecord} className="space-y-4">
-          <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-xs space-y-1 text-amber-900 dark:text-amber-200">
-            <div className="flex items-center gap-1.5 font-bold">
-              <ShieldCheck className="h-4 w-4" />
-              <span>Conformidade Ética e Trilha de Auditoria</span>
-            </div>
-            <p>
-              Em conformidade com a Resolução CFP nº 01/2009 e LGPD, o texto atual será copiado para o histórico de revisões antes de aplicar a nova versão. O registro original nunca é perdido.
-            </p>
-          </div>
+          <StepProgress
+            variant="compact"
+            steps={[
+              { id: 1, label: "Humor e Resumo", shortLabel: "Humor" },
+              { id: 2, label: "Conteúdo Clínico", shortLabel: "Conteúdo" },
+            ]}
+            currentStep={editRecordStep}
+            allowForwardClick
+            onStepClick={(stepId) => {
+              setEditRecordError(null);
+              setEditRecordStep(stepId as 1 | 2);
+            }}
+          />
 
-          {editingRecord && (
-            <div className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-              Sessão realizada em: <strong>{formatDate(editingRecord.sessionDate)}</strong>
+          {editRecordError && <Alert variant="destructive">{editRecordError}</Alert>}
+
+          {editRecordStep === 1 && (
+            <div className="space-y-4">
+              <div className="px-3.5 py-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <p className="leading-relaxed">
+                  <strong>Auditoria CFP nº 01/2009:</strong> a versão atual
+                  {editingRecord ? ` (sessão de ${formatDate(editingRecord.sessionDate)})` : ""} será
+                  preservada no histórico de revisões antes de salvar.
+                </p>
+              </div>
+
+              <ClinicalMoodPicker value={editMood} onChange={setEditMood} compact />
+
+              <div>
+                <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-1.5">
+                  Resumo da Sessão
+                </label>
+                <Input
+                  value={editSummary}
+                  onChange={(e) => setEditSummary(e.target.value)}
+                  placeholder="Resumo sucinto da sessão..."
+                />
+              </div>
+
+              <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-4 border-t border-[#E5E5E5] dark:border-[#303030]">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setIsEditModalOpen(false);
+                    setEditingRecord(null);
+                  }}
+                  className="w-full sm:w-auto"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setEditRecordStep(2)}
+                  className="w-full sm:w-auto gap-1.5 cursor-pointer"
+                >
+                  <span>Editar Conteúdo</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
           )}
 
-          <div>
-            <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-2">
-              Escala de Humor / Estado Geral:
-            </label>
-            <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
-              {moodScaleLabels.map((m) => (
-                <button
-                  key={m.val}
+          {editRecordStep === 2 && (
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-1.5">
+                  Conteúdo do Prontuário Clínico *
+                </label>
+                <textarea
+                  className="flex min-h-[210px] w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] p-3.5 text-xs sm:text-sm text-[#171717] dark:text-[#F5F5F5] leading-relaxed outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] transition-all shadow-2xs"
+                  value={editNoteContent}
+                  onChange={(e) => {
+                    setEditNoteContent(e.target.value);
+                    setEditRecordError(null);
+                  }}
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2.5 pt-4 border-t border-[#E5E5E5] dark:border-[#303030]">
+                <Button
                   type="button"
-                  onClick={() => setEditMood(m.val === editMood ? undefined : m.val)}
-                  title={m.label}
-                  className={`p-2 rounded-xl text-center border transition-all cursor-pointer ${
-                    editMood === m.val
-                      ? "border-[var(--primary)] bg-[var(--primary)]/10 font-bold text-[var(--primary)] ring-2 ring-[var(--primary)]/30"
-                      : "border-[#E5E5E5] bg-white hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/[0.04] dark:border-[#333333] dark:bg-[#1A1A1A] dark:hover:bg-[#242424]"
-                  }`}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditRecordStep(1)}
+                  className="w-full sm:w-auto gap-1.5"
                 >
-                  <div className="text-base">{m.emoji}</div>
-                  <div className="text-[11px] font-semibold mt-0.5">{m.val}</div>
-                </button>
-              ))}
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Voltar</span>
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="w-full sm:w-auto bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
+                  disabled={isUpdatingRecord}
+                >
+                  {isUpdatingRecord ? "Salvando..." : "Salvar Revisão"}
+                </Button>
+              </div>
             </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-2">
-              Resumo da Sessão:
-            </label>
-            <Input
-              value={editSummary}
-              onChange={(e) => setEditSummary(e.target.value)}
-              placeholder="Resumo sucinto da sessão..."
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block mb-2">
-              Conteúdo do Prontuário Clínico: *
-            </label>
-            <textarea
-              className="flex min-h-[180px] w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] p-3.5 text-xs text-[#171717] dark:text-[#F5F5F5] leading-relaxed outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] font-mono transition-all shadow-2xs"
-              value={editNoteContent}
-              onChange={(e) => setEditNoteContent(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3 pt-4 border-t border-[#E5E5E5] dark:border-[#333333]">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setIsEditModalOpen(false);
-                setEditingRecord(null);
-              }}
-              className="w-full sm:w-auto"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              className="w-full sm:w-auto bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
-              disabled={isUpdatingRecord}
-            >
-              {isUpdatingRecord ? "Salvando..." : "Salvar Revisão"}
-            </Button>
-          </div>
+          )}
         </form>
       </Modal>
 
@@ -2064,102 +2237,174 @@ export default function AdminPatientDetailPage({
         </div>
       </Modal>
 
-      {/* MODAL 4: ENVIAR DOCUMENTO (TASK 2) */}
+      {/* MODAL 4: ENVIAR DOCUMENTO (2 ETAPAS — PROGRESSIVE DISCLOSURE) */}
       <Modal
         isOpen={isUploadDocModalOpen}
         onClose={() => setIsUploadDocModalOpen(false)}
         title="Enviar Documento ao Paciente"
-        description={`Faça o upload de relatórios, atestados ou laudos para ${patient.fullName}.`}
+        description={`Envie relatórios, atestados ou laudos para ${patient.fullName}.`}
         maxWidth="md"
       >
         <form onSubmit={handleUploadDocument} className="space-y-4 text-xs">
-          <div className="space-y-2">
-            <label className="font-semibold text-[#404040] dark:text-[#E5E5E5] block">
-              Título do Documento (Opcional):
-            </label>
-            <Input
-              placeholder="Ex: Atestado de Comparecimento, Relatório Clínico..."
-              value={docTitle}
-              onChange={(e) => setDocTitle(e.target.value)}
-            />
-            <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6] block">
-              Se omitido, o nome original do arquivo será utilizado como título.
-            </span>
-          </div>
+          <StepProgress
+            variant="compact"
+            steps={[
+              { id: 1, label: "Arquivo e Dados", shortLabel: "Arquivo" },
+              { id: 2, label: "Vigência e Envio", shortLabel: "Envio" },
+            ]}
+            currentStep={uploadDocStep}
+            allowForwardClick={Boolean(docFile)}
+            onStepClick={(stepId) => {
+              if (stepId === 2 && !docFile) {
+                setUploadDocError("Selecione um arquivo antes de avançar.");
+                return;
+              }
+              setUploadDocError(null);
+              setUploadDocStep(stepId as 1 | 2);
+            }}
+          />
 
-          <div className="space-y-2">
-            <label className="font-semibold text-[#404040] dark:text-[#E5E5E5] block">
-              Arquivo (.PDF, .JPG, .PNG, .WEBP): *
-            </label>
-            <input
-              type="file"
-              required
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"
-              onChange={(e) => setDocFile(e.target.files?.[0] || null)}
-              className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] px-3.5 py-2 text-xs text-[#171717] dark:text-[#F5F5F5] file:mr-3.5 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[var(--primary)]/10 file:text-[var(--primary)] hover:file:bg-[var(--primary)]/20 transition-all shadow-2xs"
-            />
-            <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6] block">
-              Tamanho máximo permitido: 25 MB.
-            </span>
-          </div>
+          {uploadDocError && <Alert variant="destructive">{uploadDocError}</Alert>}
 
-          <div className="space-y-2">
-            <label className="font-semibold text-[#404040] dark:text-[#E5E5E5] block">
-              Descrição / Observações (Opcional):
-            </label>
-            <textarea
-              rows={2}
-              className="flex w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] p-3 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] outline-none transition-all shadow-2xs"
-              placeholder="Ex: Declaração para comprovação de presença em sessão psicológica."
-              value={docDescription}
-              onChange={(e) => setDocDescription(e.target.value)}
-            />
-          </div>
+          {uploadDocStep === 1 && (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="font-semibold text-[#404040] dark:text-[#E5E5E5] block">
+                  Arquivo (.PDF, .JPG, .PNG, .WEBP, .DOCX) *
+                </label>
+                <input
+                  type="file"
+                  required
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"
+                  onChange={(e) => {
+                    setDocFile(e.target.files?.[0] || null);
+                    setUploadDocError(null);
+                  }}
+                  className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] px-3.5 py-2 text-xs text-[#171717] dark:text-[#F5F5F5] file:mr-3.5 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[var(--primary)]/10 file:text-[var(--primary)] hover:file:bg-[var(--primary)]/20 transition-all shadow-2xs"
+                />
+                <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6] block">
+                  {docFile
+                    ? `Selecionado: ${docFile.name} (${(docFile.size / 1024).toFixed(0)} KB)`
+                    : "Tamanho máximo permitido: 25 MB."}
+                </span>
+              </div>
 
-          <div className="space-y-2">
-            <label className="font-semibold text-[#404040] dark:text-[#E5E5E5] block">
-              Prazo de Expiração do Acesso:
-            </label>
-            <select
-              className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] px-3.5 py-2 text-xs text-[#171717] dark:text-[#F5F5F5] outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] transition-all shadow-2xs cursor-pointer"
-              value={docShareDays}
-              onChange={(e) => setDocShareDays(e.target.value)}
-            >
-              <option value="15">15 dias</option>
-              <option value="30">30 dias (Padrão)</option>
-              <option value="60">60 dias</option>
-              <option value="90">90 dias</option>
-              <option value="0">Sem expiração (Acesso permanente)</option>
-            </select>
-          </div>
+              <div className="space-y-1.5">
+                <label className="font-semibold text-[#404040] dark:text-[#E5E5E5] block">
+                  Título do Documento (Opcional)
+                </label>
+                <Input
+                  placeholder="Ex: Atestado de Comparecimento, Relatório Clínico..."
+                  value={docTitle}
+                  onChange={(e) => setDocTitle(e.target.value)}
+                />
+              </div>
 
-          {/* Preview da data calculada de expiração (Task 2) */}
-          <div className="p-3.5 bg-[var(--primary)]/10 border border-[var(--primary)]/20 rounded-xl text-[#171717] dark:text-[#F5F5F5] text-xs flex items-center gap-2">
-            <Clock className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-            <span>
-              <strong>Previsão de vigência:</strong> {getCalculatedExpirationText(docShareDays)}
-            </span>
-          </div>
+              <div className="space-y-1.5">
+                <label className="font-semibold text-[#404040] dark:text-[#E5E5E5] block">
+                  Observações ao Paciente (Opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  className="flex w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] p-3 text-xs text-[#171717] dark:text-[#F5F5F5] placeholder:text-[#737373] focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] outline-none transition-all shadow-2xs"
+                  placeholder="Ex: Declaração para comprovação de presença em sessão."
+                  value={docDescription}
+                  onChange={(e) => setDocDescription(e.target.value)}
+                />
+              </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3 pt-4 border-t border-[#E5E5E5] dark:border-[#333333]">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsUploadDocModalOpen(false)}
-              className="w-full sm:w-auto"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              className="w-full sm:w-auto bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
-              disabled={isUploadingDoc || !docFile}
-            >
-              {isUploadingDoc ? "Enviando..." : "Enviar ao Paciente"}
-            </Button>
-          </div>
+              <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-4 border-t border-[#E5E5E5] dark:border-[#333333]">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsUploadDocModalOpen(false)}
+                  className="w-full sm:w-auto"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    if (!docFile) {
+                      setUploadDocError("Selecione um arquivo para continuar.");
+                      return;
+                    }
+                    setUploadDocError(null);
+                    setUploadDocStep(2);
+                  }}
+                  className="w-full sm:w-auto gap-1.5 cursor-pointer"
+                >
+                  <span>Continuar</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {uploadDocStep === 2 && (
+            <div className="space-y-4">
+              {docFile && (
+                <div className="p-3 rounded-xl border border-[#E5E5E5] dark:border-[#303030] bg-[#F8F8F8] dark:bg-[#171717] flex items-center gap-2.5">
+                  <FileCheck2 className="h-4 w-4 text-[var(--primary)] shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-[#171717] dark:text-[#F5F5F5] truncate">
+                      {docTitle.trim() || docFile.name}
+                    </p>
+                    <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] truncate">
+                      {docFile.name} • {(docFile.size / 1024).toFixed(0)} KB
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="font-semibold text-[#404040] dark:text-[#E5E5E5] block">
+                  Prazo de Expiração do Acesso
+                </label>
+                <select
+                  className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] px-3.5 py-2 text-xs text-[#171717] dark:text-[#F5F5F5] outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] transition-all shadow-2xs cursor-pointer"
+                  value={docShareDays}
+                  onChange={(e) => setDocShareDays(e.target.value)}
+                >
+                  <option value="15">15 dias</option>
+                  <option value="30">30 dias (Padrão)</option>
+                  <option value="60">60 dias</option>
+                  <option value="90">90 dias</option>
+                  <option value="0">Sem expiração (Acesso permanente)</option>
+                </select>
+              </div>
+
+              <div className="p-3.5 bg-[var(--primary)]/10 border border-[var(--primary)]/20 rounded-xl text-[#171717] dark:text-[#F5F5F5] text-xs flex items-center gap-2">
+                <Clock className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                <span>
+                  <strong>Previsão de vigência:</strong> {getCalculatedExpirationText(docShareDays)}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2.5 pt-4 border-t border-[#E5E5E5] dark:border-[#333333]">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setUploadDocStep(1)}
+                  className="w-full sm:w-auto gap-1.5"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Voltar</span>
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="w-full sm:w-auto bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
+                  disabled={isUploadingDoc || !docFile}
+                >
+                  {isUploadingDoc ? "Enviando..." : "Enviar ao Paciente"}
+                </Button>
+              </div>
+            </div>
+          )}
         </form>
       </Modal>
 
@@ -2367,10 +2612,11 @@ export default function AdminPatientDetailPage({
       </Modal>
 
       {/* Modal de Exclusão / Arquivamento do Paciente */}
+      {/* MODAL EXCLUSÃO / ARQUIVAMENTO DE PACIENTE (2 ETAPAS — PROGRESSIVE DISCLOSURE) */}
       <Modal
         isOpen={isDeletePatientModalOpen}
         onClose={() => !isProcessingPatient && setIsDeletePatientModalOpen(false)}
-        title={deletionInfo?.hasProtectedRecords ? "Arquivar Paciente (Retenção Legal)" : "Excluir Paciente"}
+        title={deletionInfo?.hasProtectedRecords ? "Arquivar ou Excluir Paciente" : "Excluir Paciente"}
       >
         <div className="space-y-4 pt-1">
           {isLoadingCheck ? (
@@ -2379,124 +2625,205 @@ export default function AdminPatientDetailPage({
             </div>
           ) : deletionInfo ? (
             <>
-              <div className="p-3 bg-[#F8F8F8] dark:bg-[#1B1B1B] border border-[#E5E5E5] dark:border-[#393939] rounded-xl space-y-1">
-                <div className="font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">
-                  {patient.fullName}
-                </div>
-                <div className="text-xs text-[#737373] dark:text-[#A6A6A6] break-all">{patient.email}</div>
-              </div>
+              <StepProgress
+                variant="compact"
+                steps={[
+                  { id: 1, label: "Escolher Ação", shortLabel: "Ação" },
+                  { id: 2, label: "Confirmação", shortLabel: "Confirmar" },
+                ]}
+                currentStep={deletePatientStep}
+                onStepClick={(stepId) => {
+                  if (stepId < deletePatientStep) setDeletePatientStep(1);
+                }}
+              />
 
-              {/* Resumo de Dependências */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020]">
-                  <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
-                    <FileText className="h-3 w-3" />
-                    <span>Prontuários</span>
+              {deletePatientStep === 1 && (
+                <div className="space-y-4">
+                  <div className="p-3 bg-[#F8F8F8] dark:bg-[#1B1B1B] border border-[#E5E5E5] dark:border-[#393939] rounded-xl flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-[#171717] dark:text-[#F5F5F5] truncate">
+                        {patient.fullName}
+                      </div>
+                      <div className="text-xs text-[#737373] dark:text-[#A6A6A6] break-all">{patient.email}</div>
+                    </div>
                   </div>
-                  <div className="font-bold text-sm mt-0.5">{deletionInfo.dependencies.clinicalRecordsCount}</div>
-                </div>
 
-                <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020]">
-                  <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    <span>Consultas</span>
-                  </div>
-                  <div className="font-bold text-sm mt-0.5">{deletionInfo.dependencies.appointmentsCount}</div>
-                </div>
+                  {/* Resumo de Dependências */}
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020]">
+                      <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
+                        <FileText className="h-3 w-3 shrink-0" />
+                        <span>Prontuários</span>
+                      </div>
+                      <div className="font-bold text-sm mt-0.5 tabular-nums">{deletionInfo.dependencies.clinicalRecordsCount}</div>
+                    </div>
 
-                <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020] col-span-2 sm:col-span-1">
-                  <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
-                    <DollarSign className="h-3 w-3" />
-                    <span>Pagamentos</span>
-                  </div>
-                  <div className="font-bold text-sm mt-0.5">{deletionInfo.dependencies.paymentsCount}</div>
-                </div>
-              </div>
+                    <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020]">
+                      <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
+                        <Calendar className="h-3 w-3 shrink-0" />
+                        <span>Consultas</span>
+                      </div>
+                      <div className="font-bold text-sm mt-0.5 tabular-nums">{deletionInfo.dependencies.appointmentsCount}</div>
+                    </div>
 
-              <div className="space-y-4 pt-1">
-                {/* Opção 1: Inativar Conta */}
-                <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-500/10 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-xs text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                      <Archive className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                      <span>Opção 1: Deixar Conta Inativa (Recomendado)</span>
-                    </span>
-                    <Badge variant="warning" className="text-[10px]">Preserva Prontuários</Badge>
+                    <div className="p-2.5 rounded-lg border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020]">
+                      <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex items-center gap-1">
+                        <DollarSign className="h-3 w-3 shrink-0" />
+                        <span>Pagamentos</span>
+                      </div>
+                      <div className="font-bold text-sm mt-0.5 tabular-nums">{deletionInfo.dependencies.paymentsCount}</div>
+                    </div>
                   </div>
-                  <p className="text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
-                    Bloqueia o login e o agendamento do paciente, revoga sessões ativas e o oculta da listagem ativa. Todos os prontuários e históricos são mantidos protegidos para guarda legal do CFP/CFM (20 anos). Pode ser reativada a qualquer momento com 1 clique.
-                  </p>
-                  <div className="pt-1 flex justify-end">
+
+                  <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setDeletePatientMode("ARCHIVE")}
+                      className={`w-full p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        deletePatientMode === "ARCHIVE"
+                          ? "border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/40"
+                          : "border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#171717] hover:border-amber-400/60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-xs text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                          <Archive className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span>Deixar Conta Inativa (Recomendado)</span>
+                        </span>
+                        <Badge variant="warning" className="text-[10px]">Preserva Prontuários</Badge>
+                      </div>
+                      <p className="text-[11px] text-[#525252] dark:text-[#BDBDBD] mt-1 leading-relaxed">
+                        Bloqueia acesso e oculta da lista ativa, mantendo prontuários protegidos (guarda legal CFP/CFM).
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeletePatientMode("PERMANENT")}
+                      className={`w-full p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        deletePatientMode === "PERMANENT"
+                          ? "border-red-500 bg-red-500/10 ring-1 ring-red-500/40"
+                          : "border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#171717] hover:border-red-400/60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-xs text-red-900 dark:text-red-200 flex items-center gap-1.5">
+                          <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />
+                          <span>Apagar Definitivamente</span>
+                        </span>
+                        <Badge variant="destructive" className="text-[10px]">Irreversível</Badge>
+                      </div>
+                      <p className="text-[11px] text-[#525252] dark:text-[#BDBDBD] mt-1 leading-relaxed">
+                        Remove permanentemente a conta e todos os registros vinculados sob responsabilidade do titular.
+                      </p>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-3 border-t border-[#E5E5E5] dark:border-[#333333]">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      isLoading={isProcessingPatient}
-                      onClick={() => handleConfirmDeleteOrArchivePatient("ARCHIVE")}
-                      className="border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950 gap-1.5 text-xs font-semibold"
+                      disabled={isProcessingPatient}
+                      onClick={() => setIsDeletePatientModalOpen(false)}
+                      className="w-full sm:w-auto"
                     >
-                      <Archive className="h-3.5 w-3.5" />
-                      <span>Deixar Conta Inativa</span>
+                      Cancelar
                     </Button>
-                  </div>
-                </div>
-
-                {/* Opção 2: Apagar Definitivamente */}
-                <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-500/10 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-xs text-red-900 dark:text-red-200 flex items-center gap-1.5">
-                      <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
-                      <span>Opção 2: Apagar Definitivamente a Conta</span>
-                    </span>
-                    <Badge variant="destructive" className="text-[10px]">Irreversível</Badge>
-                  </div>
-                  <p className="text-xs text-red-950 dark:text-red-200 leading-relaxed">
-                    Exclui permanentemente a conta do paciente e todos os seus registros do sistema. Esta decisão fica sob inteira responsabilidade do profissional titular.
-                  </p>
-
-                  <div className="space-y-1.5 pt-1">
-                    <label className="text-[11px] font-semibold text-red-900 dark:text-red-200 block">
-                      Digite <strong>APAGAR</strong> para autorizar a exclusão definitiva:
-                    </label>
-                    <Input
-                      placeholder='Digite "APAGAR"'
-                      value={confirmationInput}
-                      onChange={(e) => setConfirmationInput(e.target.value)}
-                      className="bg-white dark:bg-[#141414] h-9 text-xs"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-1">
                     <Button
                       type="button"
-                      variant="destructive"
                       size="sm"
-                      isLoading={isProcessingPatient}
-                      disabled={
-                        confirmationInput.trim().toUpperCase() !== "APAGAR" &&
-                        confirmationInput.trim().toUpperCase() !== "EXCLUIR"
-                      }
-                      onClick={() => handleConfirmDeleteOrArchivePatient("PERMANENT")}
-                      className="gap-1.5 text-xs font-semibold"
+                      onClick={() => {
+                        setConfirmationInput("");
+                        setDeletePatientStep(2);
+                      }}
+                      className="w-full sm:w-auto gap-1.5 cursor-pointer"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Apagar Conta Definitivamente</span>
+                      <span>Continuar</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
+              )}
 
-                <div className="flex justify-end pt-2 border-t border-[#E5E5E5] dark:border-[#333333]">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isProcessingPatient}
-                    onClick={() => setIsDeletePatientModalOpen(false)}
-                  >
-                    Fechar / Cancelar
-                  </Button>
+              {deletePatientStep === 2 && (
+                <div className="space-y-4">
+                  {deletePatientMode === "ARCHIVE" ? (
+                    <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-500/10 space-y-2">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-amber-900 dark:text-amber-200">
+                        <Archive className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                        <span>Confirmar Inativação de {patient.fullName}</span>
+                      </div>
+                      <p className="text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
+                        O login e novos agendamentos serão bloqueados e as sessões ativas revogadas. Todos os prontuários e históricos permanecem protegidos e a conta pode ser reativada a qualquer momento com 1 clique.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-500/10 space-y-3">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-red-900 dark:text-red-200">
+                        <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
+                        <span>Confirmar Exclusão Definitiva de {patient.fullName}</span>
+                      </div>
+                      <p className="text-xs text-red-950 dark:text-red-200 leading-relaxed">
+                        Esta ação exclui permanentemente a conta do paciente e todos os seus registros do sistema. Não será possível desfazer.
+                      </p>
+                      <div className="space-y-1.5 pt-1">
+                        <label className="text-[11px] font-semibold text-red-900 dark:text-red-200 block">
+                          Digite <strong>APAGAR</strong> para autorizar:
+                        </label>
+                        <Input
+                          placeholder='Digite "APAGAR"'
+                          value={confirmationInput}
+                          onChange={(e) => setConfirmationInput(e.target.value)}
+                          className="bg-white dark:bg-[#141414] h-9 text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2.5 pt-3 border-t border-[#E5E5E5] dark:border-[#333333]">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isProcessingPatient}
+                      onClick={() => setDeletePatientStep(1)}
+                      className="w-full sm:w-auto gap-1.5"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Voltar</span>
+                    </Button>
+                    {deletePatientMode === "ARCHIVE" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        isLoading={isProcessingPatient}
+                        onClick={() => handleConfirmDeleteOrArchivePatient("ARCHIVE")}
+                        className="w-full sm:w-auto gap-1.5 text-xs font-semibold"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                        <span>Deixar Conta Inativa</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        isLoading={isProcessingPatient}
+                        disabled={
+                          confirmationInput.trim().toUpperCase() !== "APAGAR" &&
+                          confirmationInput.trim().toUpperCase() !== "EXCLUIR"
+                        }
+                        onClick={() => handleConfirmDeleteOrArchivePatient("PERMANENT")}
+                        className="w-full sm:w-auto gap-1.5 text-xs font-semibold"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Apagar Definitivamente</span>
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           ) : (
             <div className="py-4 text-center text-xs text-red-500">
