@@ -957,7 +957,8 @@ export default function AdminPatientDetailPage({
                   {patient.guardians[0].fullName} ({patient.guardians[0].relationship})
                 </div>
                 <div>
-                  CPF: {patient.guardians[0].cpf} • Tel: {patient.guardians[0].phone}
+                  {patient.guardians[0].cpf ? `CPF: ${patient.guardians[0].cpf} • ` : ""}
+                  Tel: {patient.guardians[0].phone}
                 </div>
               </div>
             )}

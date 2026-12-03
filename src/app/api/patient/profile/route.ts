@@ -135,11 +135,13 @@ export async function PATCH(req: NextRequest) {
       data: {
         fullName: data.fullName,
         phone: data.phone,
-        cpf: cleanCpf,
-        birthDate: parsedBirthDate,
-        gender: data.gender || null,
-        address: data.address || null,
-        emergencyContact: data.emergencyContact || null,
+        ...(data.cpf !== undefined ? { cpf: cleanCpf } : {}),
+        ...(data.birthDate !== undefined ? { birthDate: parsedBirthDate } : {}),
+        ...(data.gender !== undefined ? { gender: data.gender || null } : {}),
+        ...(data.address !== undefined ? { address: data.address || null } : {}),
+        ...(data.emergencyContact !== undefined
+          ? { emergencyContact: data.emergencyContact || null }
+          : {}),
         ...(data.smsOptIn !== undefined
           ? {
               smsOptIn: data.smsOptIn,

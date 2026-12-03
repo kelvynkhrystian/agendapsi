@@ -16,7 +16,7 @@ import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { normalizeBrazilianPhoneInput, normalizeCpfInput } from "@/lib/ux-helpers";
+import { normalizeBrazilianPhoneInput } from "@/lib/ux-helpers";
 import {
   ArrowLeft,
   User,
@@ -49,7 +49,6 @@ export default function AdminNovoPacientePage() {
   // Proteção ao menor de 18 anos (LGPD)
   const [isMinor, setIsMinor] = useState(false);
   const [guardianFullName, setGuardianFullName] = useState("");
-  const [guardianCpf, setGuardianCpf] = useState("");
   const [guardianPhone, setGuardianPhone] = useState("");
   const [guardianRelationship, setGuardianRelationship] = useState("Mãe");
 
@@ -111,9 +110,9 @@ export default function AdminNovoPacientePage() {
       setErrorMessage("A senha deve ter no mínimo 8 caracteres.");
       return;
     }
-    if (isMinor && (!guardianFullName.trim() || !guardianCpf.trim() || !guardianPhone.trim())) {
+    if (isMinor && (!guardianFullName.trim() || !guardianPhone.trim())) {
       setErrorMessage(
-        "Para menores de 18 anos, informe nome, CPF e telefone do responsável legal."
+        "Para menores de 18 anos, informe nome e telefone do responsável legal."
       );
       return;
     }
@@ -132,7 +131,6 @@ export default function AdminNovoPacientePage() {
           sendAccessEmail,
           isMinor,
           guardianFullName: isMinor ? guardianFullName.trim() : undefined,
-          guardianCpf: isMinor ? guardianCpf.trim() : undefined,
           guardianPhone: isMinor ? guardianPhone.trim() : undefined,
           guardianRelationship: isMinor ? guardianRelationship : undefined,
         }),
@@ -170,7 +168,6 @@ export default function AdminNovoPacientePage() {
     setSendAccessEmail(true);
     setIsMinor(false);
     setGuardianFullName("");
-    setGuardianCpf("");
     setGuardianPhone("");
     setErrorMessage(null);
   };
@@ -443,31 +440,22 @@ export default function AdminNovoPacientePage() {
                       />
                     </div>
                     <Input
-                      label="CPF do Responsável *"
-                      value={guardianCpf}
-                      onChange={(e) => setGuardianCpf(normalizeCpfInput(e.target.value))}
-                      placeholder="000.000.000-00"
-                      required={isMinor}
-                    />
-                    <Input
                       label="Telefone do Responsável *"
                       value={guardianPhone}
                       onChange={(e) => setGuardianPhone(normalizeBrazilianPhoneInput(e.target.value))}
                       placeholder="(11) 99999-9999"
                       required={isMinor}
                     />
-                    <div className="sm:col-span-2">
-                      <Select
-                        label="Grau de Parentesco"
-                        value={guardianRelationship}
-                        onChange={(e) => setGuardianRelationship(e.target.value)}
-                      >
-                        <option value="Mãe">Mãe</option>
-                        <option value="Pai">Pai</option>
-                        <option value="Tutor Legal">Tutor Legal</option>
-                        <option value="Outro">Outro</option>
-                      </Select>
-                    </div>
+                    <Select
+                      label="Grau de Parentesco"
+                      value={guardianRelationship}
+                      onChange={(e) => setGuardianRelationship(e.target.value)}
+                    >
+                      <option value="Mãe">Mãe</option>
+                      <option value="Pai">Pai</option>
+                      <option value="Tutor Legal">Tutor Legal</option>
+                      <option value="Outro">Outro</option>
+                    </Select>
                   </div>
                 </div>
               )}

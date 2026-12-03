@@ -30,17 +30,16 @@ const registerSchema = z
     (data) => {
       if (data.isMinor) {
         return !!(
-          data.guardianFullName &&
-          data.guardianCpf &&
-          data.guardianPhone &&
-          data.guardianRelationship
+          data.guardianFullName?.trim() &&
+          data.guardianPhone?.trim() &&
+          data.guardianRelationship?.trim()
         );
       }
       return true;
     },
     {
       message:
-        "Para pacientes menores de idade, os dados do responsável legal são obrigatórios.",
+        "Para pacientes menores de idade, informe o nome, telefone e parentesco do responsável legal.",
       path: ["guardianFullName"],
     }
   );

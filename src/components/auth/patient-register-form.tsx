@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import {
   normalizeBrazilianPhoneInput,
-  normalizeCpfInput,
   evaluatePasswordStrength,
 } from "@/lib/ux-helpers";
 import {
@@ -59,7 +58,6 @@ export function PatientRegisterForm({
   // Menor de Idade
   const [isMinor, setIsMinor] = useState(false);
   const [guardianFullName, setGuardianFullName] = useState("");
-  const [guardianCpf, setGuardianCpf] = useState("");
   const [guardianPhone, setGuardianPhone] = useState("");
   const [guardianRelationship, setGuardianRelationship] = useState("Mãe");
 
@@ -87,8 +85,8 @@ export function PatientRegisterForm({
     }
 
     if (isMinor) {
-      if (!guardianFullName.trim() || !guardianCpf.trim() || !guardianPhone.trim()) {
-        setError("Para pacientes menores de 18 anos, todos os dados do responsável legal são obrigatórios.");
+      if (!guardianFullName.trim() || !guardianPhone.trim()) {
+        setError("Para pacientes menores de 18 anos, informe o nome e o telefone do responsável legal.");
         return;
       }
     }
@@ -113,7 +111,6 @@ export function PatientRegisterForm({
 
       if (isMinor) {
         payload.guardianFullName = guardianFullName.trim();
-        payload.guardianCpf = guardianCpf.replace(/\D/g, "");
         payload.guardianPhone = guardianPhone.trim();
         payload.guardianRelationship = guardianRelationship;
       }
@@ -240,15 +237,6 @@ export function PatientRegisterForm({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Input
-                label="CPF do Responsável *"
-                required
-                placeholder="000.000.000-00"
-                value={guardianCpf}
-                onChange={(e) => setGuardianCpf(normalizeCpfInput(e.target.value))}
-                className="h-10 text-xs"
-              />
-
-              <Input
                 label="WhatsApp do Responsável *"
                 type="tel"
                 required
@@ -257,22 +245,22 @@ export function PatientRegisterForm({
                 onChange={(e) => setGuardianPhone(normalizeBrazilianPhoneInput(e.target.value))}
                 className="h-10 text-xs"
               />
-            </div>
 
-            <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-slate-700">
-                Grau de Parentesco
-              </label>
-              <select
-                value={guardianRelationship}
-                onChange={(e) => setGuardianRelationship(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
-              >
-                <option value="Mãe">Mãe</option>
-                <option value="Pai">Pai</option>
-                <option value="Tutor Legal">Tutor Legal</option>
-                <option value="Outro">Outro</option>
-              </select>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-medium text-slate-700">
+                  Grau de Parentesco
+                </label>
+                <select
+                  value={guardianRelationship}
+                  onChange={(e) => setGuardianRelationship(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
+                >
+                  <option value="Mãe">Mãe</option>
+                  <option value="Pai">Pai</option>
+                  <option value="Tutor Legal">Tutor Legal</option>
+                  <option value="Outro">Outro</option>
+                </select>
+              </div>
             </div>
           </div>
         )}

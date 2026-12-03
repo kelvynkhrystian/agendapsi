@@ -419,7 +419,7 @@ export default function AdminEditarPacientePage({
                     Responsável Legal Cadastrado:
                   </span>
                   <p>
-                    <strong>{patient.guardians[0].fullName}</strong> ({patient.guardians[0].relationship || "Responsável"}) — CPF: {patient.guardians[0].cpf || "Não informado"} • Tel: {patient.guardians[0].phone || "Não informado"}
+                    <strong>{patient.guardians[0].fullName}</strong> ({patient.guardians[0].relationship || "Responsável"}) — {patient.guardians[0].cpf ? `CPF: ${patient.guardians[0].cpf} • ` : ""}Tel: {patient.guardians[0].phone || "Não informado"}
                   </p>
                 </div>
               )}

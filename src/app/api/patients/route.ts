@@ -134,9 +134,9 @@ export async function POST(req: NextRequest) {
       if (age < 18) isMinor = true;
     }
 
-    if (isMinor && (!data.guardianFullName?.trim() || !data.guardianCpf?.trim() || !data.guardianPhone?.trim())) {
+    if (isMinor && (!data.guardianFullName?.trim() || !data.guardianPhone?.trim())) {
       return NextResponse.json(
-        { error: "Para pacientes menores de 18 anos, informe nome, CPF e telefone do responsável legal." },
+        { error: "Para pacientes menores de 18 anos, informe nome e telefone do responsável legal." },
         { status: 400 }
       );
     }

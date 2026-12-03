@@ -70,7 +70,7 @@ export const INFORMATION_PAGES_DEFAULTS: Record<string, InformationPageDefault> 
 
 <h3>B. Dados de Menores de Idade e Responsáveis Legais (Art. 14 da LGPD)</h3>
 <ul>
-  <li><strong>Campos Coletados:</strong> Nome completo do responsável legal, CPF do responsável, telefone de contato, e-mail e vínculo de representação (mãe, pai, tutor legal ou curador).</li>
+  <li><strong>Campos Coletados:</strong> Nome completo do responsável legal, telefone de contato e vínculo de representação (mãe, pai, tutor legal ou curador).</li>
   <li><strong>Finalidades Específicas:</strong> Cumprimento obrigatório do Estatuto da Criança e do Adolescente (ECA - Lei nº 8.069/1990) e do Art. 14 da LGPD, viabilizando o consentimento formal e informado prévio para o atendimento psicológico de crianças e adolescentes.</li>
 </ul>
 

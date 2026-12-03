@@ -285,7 +285,6 @@ test("Integrações 1 — Contratos de Segurança (RBAC, Zod, Criptografia, LGPD
   // Consentimento opcional de SMS desmarcado por padrão
   for (const formPath of [
     "src/app/cadastro/page.tsx",
-    "src/app/paciente/perfil/page.tsx",
     "src/app/admin/pacientes/novo/page.tsx",
     "src/app/admin/pacientes/[id]/editar/page.tsx",
   ]) {

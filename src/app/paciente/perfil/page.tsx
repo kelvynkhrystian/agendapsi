@@ -7,12 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
-import { User, Phone, KeyRound, CheckCircle2, AlertTriangle, ShieldCheck, Info } from "pulsoicon-react";
+import { useToast } from "@/components/ui/feedback-provider";
+import { User, KeyRound, CheckCircle2, AlertTriangle, ShieldCheck, Info } from "pulsoicon-react";
 
 interface GuardianInfo {
   id: string;
   fullName: string;
-  cpf: string;
   phone: string;
   relationship?: string;
 }
@@ -22,23 +22,8 @@ interface PatientProfile {
   fullName: string;
   email: string;
   phone: string;
-  cpf?: string | null;
-  birthDate?: string | null;
   isMinor: boolean;
-  gender?: string | null;
-  address?: string | null;
-  emergencyContact?: string | null;
-  smsOptIn?: boolean;
-  smsOptInAt?: string | null;
   guardians?: GuardianInfo[];
-}
-
-function maskCpf(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  if (digits.length <= 3) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
-  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
 function maskPhone(value: string): string {
@@ -50,18 +35,13 @@ function maskPhone(value: string): string {
 }
 
 export default function PatientProfilePage() {
+  const { toast } = useToast();
   const [profile, setProfile] = useState<PatientProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Campos do formulário de dados cadastrais
+  // Campos essenciais do perfil: somente Nome, Telefone e E-mail
   const [fullName, setFullName] = useState("");
-  const [cpf, setCpf] = useState("");
-  const [birthDate, setBirthDate] = useState("");
-  const [gender, setGender] = useState("");
   const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [emergencyContact, setEmergencyContact] = useState("");
-  const [smsOptIn, setSmsOptIn] = useState(false);
 
   // Estados de feedback do Perfil
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -86,15 +66,7 @@ export default function PatientProfilePage() {
         if (data.patient) {
           setProfile(data.patient);
           setFullName(data.patient.fullName || "");
-          setCpf(data.patient.cpf ? maskCpf(data.patient.cpf) : "");
-          setBirthDate(
-            data.patient.birthDate ? new Date(data.patient.birthDate).toISOString().slice(0, 10) : ""
-          );
-          setGender(data.patient.gender || "");
           setPhone(data.patient.phone ? maskPhone(data.patient.phone) : "");
-          setAddress(data.patient.address || "");
-          setEmergencyContact(data.patient.emergencyContact || "");
-          setSmsOptIn(Boolean(data.patient.smsOptIn));
         }
       }
     } catch (e) {
@@ -108,7 +80,6 @@ export default function PatientProfilePage() {
     fetchProfile();
   }, []);
 
-  // Salvamento direto do perfil (sem necessidade de aprovação de Administrador)
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setProfileSaveError(null);
@@ -120,43 +91,41 @@ export default function PatientProfilePage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fullName,
-          cpf: cpf ? cpf.replace(/\D/g, "") : null,
-          birthDate: birthDate || null,
-          gender: gender || null,
-          phone,
-          address: address || null,
-          emergencyContact: emergencyContact || null,
-          smsOptIn,
+          fullName: fullName.trim(),
+          phone: phone.trim(),
         }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        setProfileSaveError(data.error || "Erro ao salvar informações do perfil.");
+        const msg = data.error || "Erro ao salvar informações do perfil.";
+        setProfileSaveError(msg);
+        toast.error(msg);
         setIsSavingProfile(false);
         return;
       }
 
       setProfile(data.patient);
       setProfileSaveSuccess(true);
-      setTimeout(() => setProfileSaveSuccess(false), 5000);
+      toast.success("Perfil atualizado com sucesso!");
+      setTimeout(() => setProfileSaveSuccess(false), 4000);
     } catch {
-      setProfileSaveError("Erro de comunicação com o servidor.");
+      const msg = "Erro de comunicação com o servidor.";
+      setProfileSaveError(msg);
+      toast.error(msg);
     } finally {
       setIsSavingProfile(false);
     }
   };
 
-  // Alteração de senha
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordErrorMessage(null);
     setPasswordSuccessMessage(null);
 
-    if (newPassword.length < 6) {
-      setPasswordErrorMessage("A nova senha deve ter no mínimo 6 caracteres.");
+    if (newPassword.length < 8) {
+      setPasswordErrorMessage("A nova senha deve ter no mínimo 8 caracteres.");
       return;
     }
 
@@ -177,21 +146,26 @@ export default function PatientProfilePage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setPasswordErrorMessage(data.error || "Não foi possível alterar a senha.");
+        const msg = data.error || "Não foi possível alterar a senha.";
+        setPasswordErrorMessage(msg);
+        toast.error(msg);
         setIsSubmittingPassword(false);
         return;
       }
 
       setPasswordSuccessMessage("Senha alterada com sucesso!");
+      toast.success("Senha alterada com sucesso!");
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       setTimeout(() => {
         setIsPasswordModalOpen(false);
         setPasswordSuccessMessage(null);
-      }, 2000);
+      }, 1500);
     } catch {
-      setPasswordErrorMessage("Erro de comunicação ao alterar senha.");
+      const msg = "Erro de comunicação ao alterar senha.";
+      setPasswordErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsSubmittingPassword(false);
     }
@@ -201,10 +175,7 @@ export default function PatientProfilePage() {
     return (
       <div className="space-y-6 w-full">
         <div className="h-8 w-60 bg-[#E5E5E5] dark:bg-[#242424] rounded animate-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="h-72 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl animate-pulse" />
-          <div className="h-72 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl animate-pulse" />
-        </div>
+        <div className="h-64 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl animate-pulse" />
       </div>
     );
   }
@@ -212,9 +183,11 @@ export default function PatientProfilePage() {
   return (
     <div className="space-y-6 w-full">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">Meu Perfil de Paciente</h1>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+          Meu Perfil de Paciente
+        </h1>
         <p className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">
-          Gerencie suas informações cadastrais, canais de contato e credenciais de segurança.
+          Gerencie seu nome, telefone de contato, e-mail e senha de acesso.
         </p>
       </div>
 
@@ -232,20 +205,19 @@ export default function PatientProfilePage() {
         </Alert>
       )}
 
-      <form onSubmit={handleSaveProfile} className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* SEÇÃO 1: DADOS PESSOAIS */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <User className="h-4 w-4 text-primary" />
-                <CardTitle className="text-base">Dados Pessoais</CardTitle>
-              </div>
-              <CardDescription>
-                Seus dados cadastrais principais vinculados ao consultório
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+      <form onSubmit={handleSaveProfile} className="space-y-5">
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-2">
+              <User className="h-4 w-4 text-primary" />
+              <CardTitle className="text-base">Dados da Conta</CardTitle>
+            </div>
+            <CardDescription>
+              Suas informações essenciais de identificação e contato
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Nome Completo *"
                 value={fullName}
@@ -255,60 +227,6 @@ export default function PatientProfilePage() {
               />
 
               <Input
-                label="CPF"
-                value={cpf}
-                onChange={(e) => setCpf(maskCpf(e.target.value))}
-                placeholder="000.000.000-00"
-                maxLength={14}
-              />
-
-              <Input
-                label="Data de Nascimento"
-                type="date"
-                value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
-              />
-
-              <Input
-                label="Gênero / Identidade"
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                placeholder="Ex: Feminino, Masculino, Não-binário..."
-              />
-
-              {profile.isMinor && (
-                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800 text-xs space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-200">
-                    <Info className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    <span>Paciente Menor de Idade</span>
-                  </div>
-                  <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
-                    Cadastro sob proteção de menor de idade vinculado a responsável legal.
-                  </p>
-                  {profile.guardians && profile.guardians.length > 0 && (
-                    <div className="pt-1 border-t border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200">
-                      <strong>Responsável:</strong> {profile.guardians[0].fullName} ({profile.guardians[0].relationship || "Responsável"})<br />
-                      <strong>CPF:</strong> {maskCpf(profile.guardians[0].cpf || "")} • <strong>Tel:</strong> {maskPhone(profile.guardians[0].phone || "")}
-                    </div>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* SEÇÃO 2: INFORMAÇÕES DE CONTATO */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-primary" />
-                <CardTitle className="text-base">Informações de Contato</CardTitle>
-              </div>
-              <CardDescription>
-                Telefone, endereço e canais para contato clínico
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Input
                 label="Telefone / WhatsApp *"
                 value={phone}
                 onChange={(e) => setPhone(maskPhone(e.target.value))}
@@ -316,67 +234,43 @@ export default function PatientProfilePage() {
                 required
                 maxLength={15}
               />
+            </div>
 
-              <Input
-                label="E-mail de Cadastro"
-                type="email"
-                value={profile.email}
-                disabled
-                readOnly
-                helperText="O e-mail de acesso está desabilitado para edição direta nesta etapa e será tratado separadamente com confirmação segura por token."
-              />
+            <Input
+              label="E-mail de Cadastro"
+              type="email"
+              value={profile.email}
+              disabled
+              readOnly
+              helperText="Utilizado para acesso à sua conta. Caso precise alterar o e-mail, solicite ao profissional."
+            />
 
-              <Input
-                label="Endereço Residencial"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Rua, número, complemento, bairro, cidade/UF"
-              />
-
-              <Input
-                label="Contato de Emergência"
-                value={emergencyContact}
-                onChange={(e) => setEmergencyContact(e.target.value)}
-                placeholder="Nome e telefone de pessoa próxima"
-              />
-
-              <div className="pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-                <label className="flex items-start gap-2.5 cursor-pointer text-xs text-[#404040] dark:text-[#D0D0D0]">
-                  <input
-                    type="checkbox"
-                    checked={smsOptIn}
-                    onChange={(e) => setSmsOptIn(e.target.checked)}
-                    className="mt-0.5 rounded border-[#CCCCCC] dark:border-[#525252] accent-[var(--primary)] h-4 w-4 shrink-0 cursor-pointer"
-                  />
-                  <span className="space-y-0.5">
-                    <span className="font-semibold block text-[#171717] dark:text-[#F5F5F5]">
-                      Receber lembretes de consultas por SMS (opcional)
-                    </span>
-                    <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6] block leading-relaxed">
-                      Autoriza o consultório a enviar confirmações e lembretes por SMS para o celular informado.
-                      {profile.smsOptIn && profile.smsOptInAt ? (
-                        <span className="block tabular-nums">
-                          Autorizado em{" "}
-                          {new Intl.DateTimeFormat("pt-BR").format(new Date(profile.smsOptInAt))}.
-                        </span>
-                      ) : null}
-                    </span>
-                  </span>
-                </label>
+            {profile.isMinor && (
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 text-xs space-y-1.5">
+                <div className="flex items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-200">
+                  <Info className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>Paciente Menor de Idade</span>
+                </div>
+                {profile.guardians && profile.guardians.length > 0 && (
+                  <div className="text-[11px] text-amber-900 dark:text-amber-200">
+                    <strong>Responsável:</strong> {profile.guardians[0].fullName} (
+                    {profile.guardians[0].relationship || "Responsável"}) •{" "}
+                    <strong>Tel:</strong> {maskPhone(profile.guardians[0].phone || "")}
+                  </div>
+                )}
               </div>
-            </CardContent>
-          </Card>
-        </div>
+            )}
 
-        {/* BOTÃO DE SALVAMENTO DIRETO DO PERFIL */}
-        <div className="flex justify-end">
-          <Button type="submit" size="md" isLoading={isSavingProfile} className="w-full sm:w-auto">
-            Salvar alterações
-          </Button>
-        </div>
+            <div className="flex justify-end pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
+              <Button type="submit" size="md" isLoading={isSavingProfile} className="w-full sm:w-auto">
+                Salvar alterações
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </form>
 
-      {/* SEÇÃO 3: SEGURANÇA E ACESSO DA CONTA */}
+      {/* SEGURANÇA E ACESSO DA CONTA */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
@@ -384,12 +278,11 @@ export default function PatientProfilePage() {
             <CardTitle className="text-base">Acesso e Segurança da Conta</CardTitle>
           </div>
           <CardDescription>
-            Gerenciamento do seu identificador de login e credenciais de acesso
+            Credenciais utilizadas para entrar no portal do paciente
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent>
           <div className="p-4 bg-[#F8F8F8] dark:bg-[#141414] rounded-xl space-y-4 border border-[#E5E5E5] dark:border-[#2C2C2C]">
-            {/* E-MAIL DE ACESSO */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
               <div className="space-y-0.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -401,23 +294,18 @@ export default function PatientProfilePage() {
                   </Badge>
                 </div>
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  Utilizado para autenticação no sistema. A alteração de e-mail é tratada em fluxo de segurança dedicado (Fase 2).
+                  Identificador principal da sua conta no consultório.
                 </p>
               </div>
-
-              <Badge variant="outline" className="text-[11px] text-[#737373] dark:text-[#A6A6A6] self-start sm:self-center shrink-0">
-                Edição desabilitada nesta etapa
-              </Badge>
             </div>
 
-            {/* SENHA DE ACESSO */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <span className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5]">
                   Senha de Acesso:
                 </span>
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  Protegida com criptografia de ponta a ponta. Você pode redefini-la fornecendo sua senha atual.
+                  Você pode definir uma nova senha a qualquer momento confirmando sua senha atual.
                 </p>
               </div>
 
@@ -461,11 +349,12 @@ export default function PatientProfilePage() {
           />
 
           <Input
-            label="Nova Senha (mínimo 6 caracteres) *"
+            label="Nova Senha (mínimo 8 caracteres) *"
             type="password"
             placeholder="Digite a nova senha"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
+            minLength={8}
             required
           />
 
@@ -475,6 +364,7 @@ export default function PatientProfilePage() {
             placeholder="Repita a nova senha"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
+            minLength={8}
             required
           />
 
