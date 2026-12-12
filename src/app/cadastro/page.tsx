@@ -94,22 +94,28 @@ function RegisterContent() {
   return (
     <div
       data-theme="light"
-      className="min-h-screen flex flex-col justify-between bg-[#FDFCFB] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between bg-[#FDFCFB] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       {/* 1. Header Oficial Dedicado e Minimalista */}
       <BookingHeader
+        siteLayout
         logoHorizontalUrl={site?.logoHorizontalUrl}
         logoUrl={site?.logoUrl}
         clinicName={site?.clinicName}
         professionalName={profile?.displayName || profile?.fullName}
+        crpCrm={profile?.crpCrm}
         shouldShowLocation={site?.showLocation}
-        visibleSections={sectionsConfig}
+        visibleSections={{
+          atendimentos: sectionsConfig?.atendimentos?.isVisible,
+          diferenciais: sectionsConfig?.diferenciais?.isVisible !== false && (sectionsConfig?.diferenciais?.items?.length ?? 1) > 0,
+          comoFunciona: sectionsConfig?.comoFunciona?.isVisible,
+        }}
         onBack={handleBack}
       />
 
       {/* 2. Conteúdo Principal Centralizado */}
       <main className="flex-1 flex items-center justify-center px-4 pt-24 sm:pt-28 pb-12">
-        <div className="w-full max-w-lg mx-auto">
+        <div className="w-full md:max-w-lg mx-auto">
           <div className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
             {/* Cabeçalho do Card */}
             <div className="text-center space-y-2">

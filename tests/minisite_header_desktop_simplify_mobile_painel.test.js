@@ -11,9 +11,9 @@ test("1. Desktop profile pill: contém apenas avatar circular clicável ('Acessa
   const loginStartIndex = desktopAuth.lastIndexOf("<Link");
   const profilePill = desktopAuth.slice(desktopAuth.indexOf('data-testid="minisite-profile-pill"'), loginStartIndex);
 
-  // Mantém a mesma função de cápsula glass e altura da navegação central
-  assert.ok(profilePill.includes("getDesktopGlassPillClass(isScrolled)"));
-  assert.ok(profilePill.includes("inline-flex items-center justify-center"));
+  // A conta compartilha a cápsula da navegação
+  assert.ok(profilePill.includes("bg-[var(--button-bg,var(--primary))]"));
+  assert.ok(profilePill.includes("inline-flex shrink-0 items-center"));
 
   // Remove primeiro nome e rótulo 'Painel' da versão desktop
   assert.equal(profilePill.includes("{firstName}"), false);
@@ -25,11 +25,11 @@ test("1. Desktop profile pill: contém apenas avatar circular clicável ('Acessa
   assert.ok(profilePill.includes('href={dashboardUrl}'));
   assert.ok(profilePill.includes('title="Acessar painel"'));
   assert.ok(profilePill.includes('aria-label="Acessar painel"'));
-  assert.ok(profilePill.includes("rounded-full bg-[var(--primary)] text-white"));
+  assert.ok(profilePill.includes("rounded-full bg-white/20"));
   assert.ok(profilePill.includes("{initials}"));
 
   // Divisor sutil vertical + botão Sair preservados
-  assert.ok(profilePill.includes("w-px h-5"));
+  assert.ok(profilePill.includes("h-4 w-px"));
   assert.ok(profilePill.includes('onClick={handleLogout}'));
   assert.ok(profilePill.includes('aria-label="Sair da conta"'));
 
@@ -73,9 +73,8 @@ test("3. Cabeçalho móvel com espaçamento, cápsula de vidro e alinhamento seg
   assert.ok(mobileHeader.includes("flex items-center justify-between"), "Logo e botão do menu devem manter alinhamento vertical centralizado");
   assert.ok(mobileHeader.includes("rounded-full") && mobileHeader.includes("supports-[backdrop-filter]:backdrop-blur-xl"));
 
-  // Tamanhos originais de logo desktop intactos
   const desktopHeader = src.split("CABEÇALHO DESKTOP")[1].split("MENU MÓVEL EXPANSÍVEL")[0];
-  assert.ok(desktopHeader.includes("h-8 md:h-9 lg:h-10 w-auto max-w-[200px] lg:max-w-[240px] object-contain"));
+  assert.ok(desktopHeader.includes("max-w-[min(100%,192px)]") && desktopHeader.includes("object-contain"));
 
   // Drawer sincronizado abaixo da barra aberta com respiro vertical
   const drawerBlock = src.split('id="mobile-navigation-menu"')[1];

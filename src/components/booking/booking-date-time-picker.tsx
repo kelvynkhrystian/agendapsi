@@ -25,11 +25,16 @@ export interface BookingDateTimePickerProps {
   maxWeeks?: number;
   alreadySelectedStartAts?: string[];
   compact?: boolean;
+  availabilityServiceId?: string;
 }
 
 function parseDateYMD(ymd: string): Date {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(y, m - 1, d, 12, 0, 0);
+}
+
+function formatCalendarDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function addDays(d: Date, days: number): Date {
@@ -60,9 +65,10 @@ export function BookingDateTimePicker({
   maxWeeks = 4,
   alreadySelectedStartAts = [],
   compact = false,
+  availabilityServiceId,
 }: BookingDateTimePickerProps) {
   const todayStr = useMemo(() => toLocalDateString(new Date(), timezone), [timezone]);
-  const baseMonday = useMemo(() => getMonday(new Date()), []);
+  const baseMonday = useMemo(() => getMonday(parseDateYMD(todayStr)), [todayStr]);
 
   const alreadySelectedSet = useMemo(
     () => new Set(alreadySelectedStartAts),
@@ -72,6 +78,11 @@ export function BookingDateTimePicker({
   // Controla o deslocamento da semana (0 = esta semana, 1 = próxima semana...)
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [showUnavailable, setShowUnavailable] = useState<boolean>(false);
+  const [availabilityAttempt, setAvailabilityAttempt] = useState(0);
+  const [checkedWeek, setCheckedWeek] = useState<{
+    key: string;
+    dates: Record<string, boolean | null>;
+  } | null>(null);
 
   // Sincroniza a semana exibida caso selectedDate avance automaticamente (Lei de Tesler)
   useEffect(() => {
@@ -95,6 +106,37 @@ export function BookingDateTimePicker({
     return addDays(baseMonday, weekOffset * 7);
   }, [baseMonday, weekOffset]);
 
+  const weekAvailabilityKey = `${availabilityServiceId}:${timezone}:${todayStr}:${weekOffset}:${availabilityAttempt}`;
+  const checkedDates = checkedWeek?.key === weekAvailabilityKey ? checkedWeek.dates : undefined;
+  const isCheckingWeek = Boolean(availabilityServiceId && !checkedDates);
+  const hasWeekCheckError = checkedDates && Object.values(checkedDates).includes(null);
+
+  useEffect(() => {
+    if (!availabilityServiceId) return;
+
+    const controller = new AbortController();
+    const dates = Array.from({ length: 7 }, (_, index) =>
+      formatCalendarDate(addDays(currentMonday, index))
+    ).filter((date) => date >= todayStr);
+
+    void Promise.all(dates.map(async (date) => {
+      try {
+        const params = new URLSearchParams({ date, serviceId: availabilityServiceId });
+        const response = await fetch(`/api/availability/slots?${params}`, { signal: controller.signal });
+        const result: unknown = response.ok ? await response.json() : null;
+        return [date, Array.isArray(result) ? result.some((slot: Slot) => slot.available) : null] as const;
+      } catch {
+        return [date, null] as const;
+      }
+    })).then((entries) => {
+      if (!controller.signal.aborted) {
+        setCheckedWeek({ key: weekAvailabilityKey, dates: Object.fromEntries(entries) });
+      }
+    });
+
+    return () => controller.abort();
+  }, [availabilityServiceId, currentMonday, todayStr, weekAvailabilityKey]);
+
   // Gera os 7 dias da semana exibida
   const weekDays = useMemo(() => {
     const dayNames = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
@@ -110,7 +152,7 @@ export function BookingDateTimePicker({
 
     return Array.from({ length: 7 }, (_, i) => {
       const d = addDays(currentMonday, i);
-      const dateStr = toLocalDateString(d, timezone);
+      const dateStr = formatCalendarDate(d);
       const isPast = dateStr < todayStr;
       const isToday = dateStr === todayStr;
       const isSelected = selectedDate === dateStr;
@@ -126,7 +168,7 @@ export function BookingDateTimePicker({
         isSelected,
       };
     });
-  }, [currentMonday, timezone, todayStr, selectedDate]);
+  }, [currentMonday, todayStr, selectedDate]);
 
   // Título e intervalo de datas da semana atual
   const { weekTitle, dateRangeText } = useMemo(() => {
@@ -242,7 +284,18 @@ export function BookingDateTimePicker({
         {/* Grade com os 7 Dias da Semana */}
         <div className="grid grid-cols-7 gap-1 sm:gap-2">
           {weekDays.map((day) => {
-            const isClickable = !day.isPast;
+            const hasSlots = checkedDates?.[day.dateStr] === true && day.isSelected && !isLoadingSlots && !slotError
+              ? slots.some((slot) => slot.available)
+              : checkedDates?.[day.dateStr];
+            const isClickable = !day.isPast && (!availabilityServiceId || hasSlots === true);
+            const isSelected = day.isSelected && isClickable;
+            const title = day.isPast
+              ? "Data no passado"
+              : hasSlots === false
+                ? "Sem horários disponíveis"
+                : hasSlots === null
+                  ? "Disponibilidade não confirmada"
+                  : isCheckingWeek ? "Consultando horários" : day.fullDayName;
 
             return (
               <button
@@ -251,17 +304,19 @@ export function BookingDateTimePicker({
                 disabled={!isClickable}
                 onClick={() => onSelectDate(day.dateStr)}
                 className={`flex flex-col items-center justify-center py-2.5 px-1 rounded-xl transition-all duration-150 select-none ${
-                  day.isSelected
+                  isSelected
                     ? "bg-[var(--primary)] text-white shadow-sm ring-2 ring-[var(--primary)]/30 font-bold cursor-pointer"
                     : isClickable
                     ? "bg-slate-50/70 dark:bg-[#1B1B1B] border border-slate-200/80 dark:border-[#2C2C2C] hover:border-[var(--primary)]/50 hover:bg-white dark:hover:bg-[#242424] text-slate-800 dark:text-[#F5F5F5] cursor-pointer"
                     : "opacity-35 bg-slate-50 dark:bg-[#121212] border border-transparent text-slate-400 dark:text-[#666666] cursor-not-allowed"
                 }`}
-                title={!isClickable ? "Data no passado" : day.fullDayName}
+                title={title}
+                aria-label={`${day.fullDayName}, ${day.dayNumber}${!isClickable ? `, ${title}` : ""}`}
+                aria-pressed={isSelected}
               >
                 <span
                   className={`text-[11px] leading-tight ${
-                    day.isSelected
+                    isSelected
                       ? "text-white/90 font-medium"
                       : "text-slate-500 dark:text-[#A6A6A6] font-normal"
                   }`}
@@ -271,19 +326,28 @@ export function BookingDateTimePicker({
 
                 <span
                   className={`font-heading text-sm sm:text-base font-bold tabular-nums mt-0.5 leading-none ${
-                    day.isSelected ? "text-white" : "text-slate-900 dark:text-[#F5F5F5]"
+                    isSelected ? "text-white" : "text-slate-900 dark:text-[#F5F5F5]"
                   }`}
                 >
                   {day.dayNumber}
                 </span>
 
-                {day.isToday && !day.isSelected && (
+                {day.isToday && isClickable && !isSelected && (
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-1" />
                 )}
               </button>
             );
           })}
         </div>
+        {isCheckingWeek && <p role="status" className="text-xs text-slate-500">Consultando horários da semana…</p>}
+        {hasWeekCheckError && (
+          <p role="status" className="text-xs text-slate-600">
+            Algumas datas não puderam ser verificadas. {" "}
+            <button type="button" onClick={() => setAvailabilityAttempt((attempt) => attempt + 1)} className="font-semibold underline">
+              Tentar novamente
+            </button>
+          </p>
+        )}
       </div>
 
       {/* Aviso discreto quando o próximo dia livre foi selecionado automaticamente (Lei de Tesler) */}

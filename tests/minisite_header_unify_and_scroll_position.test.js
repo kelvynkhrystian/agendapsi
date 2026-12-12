@@ -3,47 +3,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-test("1. Cabeçalho desktop: Navegação, Login e Perfil compartilham exatamente a mesma altura e superfície glass", () => {
-  const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
-  const src = fs.readFileSync(headerPath, "utf-8");
-
-  assert.ok(
-    src.includes('const DESKTOP_PILL_HEIGHT_CLASS = "h-[50px] lg:h-[54px]";'),
-    "Altura das pílulas desktop deve vir de uma única constante compartilhada baseada na navegação central"
-  );
-  assert.ok(
-    src.includes("function getDesktopGlassPillClass(scrolled: boolean): string"),
-    "Superfície de vidro das três pílulas deve usar um único utilitário compartilhado"
-  );
-
-  // Exatamente 3 usos da função utilitária no JSX desktop (<nav>, perfil autenticado e Login)
-  const navBlock = src.split("<nav")[1].split("</nav>")[0];
-  const authBlock = src.split('id="hero-header-auth"')[1].split("MENU MÓVEL EXPANSÍVEL")[0];
-
-  assert.ok(navBlock.includes("getDesktopGlassPillClass(isScrolled)"), "Navegação central deve usar getDesktopGlassPillClass");
-  assert.ok(authBlock.includes("getDesktopGlassPillClass(isScrolled)"), "Bloco auth deve usar getDesktopGlassPillClass");
-
-  const profilePillBlock = authBlock.split('data-testid="minisite-profile-pill"')[1].split('data-testid="minisite-login-pill"')[0];
-  const loginPillBlock = authBlock.split('data-testid="minisite-login-pill"')[1].split("</Link>")[0];
-
-  assert.ok(
-    authBlock.indexOf("getDesktopGlassPillClass(isScrolled)") < authBlock.indexOf('data-testid="minisite-login-pill"') ||
-      profilePillBlock !== undefined,
-    "Pílula de perfil deve aplicar getDesktopGlassPillClass"
-  );
-  assert.ok(
-    authBlock.split("getDesktopGlassPillClass(isScrolled)").length === 3,
-    "As exatas duas ramificações de auth (Perfil + Login) devem invocar getDesktopGlassPillClass"
-  );
-
-  // Sem fundos divergentes hardcoded na pílula de perfil ou no Login
-  assert.equal(authBlock.includes("bg-black/55"), false, "Não deve manter bg-black/55 divergente");
-  assert.equal(authBlock.includes("bg-black/68"), false, "Não deve manter bg-black/68 divergente");
-  assert.equal(authBlock.includes("hover:lg:bg-black/50"), false, "Não deve sobrescrever o glass padrão no botão Login");
-
-  // Texto e ícone brancos no Login desktop
-  assert.ok(loginPillBlock.includes("lg:text-white"), "Texto e ícone do Login devem permanecer brancos no desktop");
-  assert.ok(loginPillBlock.includes("<LogIn") && loginPillBlock.includes("<span>Login</span>"));
+test("1. Cabeçalho desktop reúne a navegação e a conta em uma cápsula", () => {
+  const src = fs.readFileSync(path.join(process.cwd(), "src", "components", "minisite", "header.tsx"), "utf-8");
+  const desktop = src.split('id="hero-header-desktop"')[1].split("MENU MÓVEL EXPANSÍVEL")[0];
+  const surface = desktop.split('id="hero-header-logo"')[0];
+  assert.ok(surface.includes("rounded-full") && surface.includes("backdrop-blur-md"));
+  assert.ok(desktop.indexOf('id="hero-header-logo"') < desktop.indexOf('id="hero-header-pill"'));
+  assert.ok(desktop.indexOf('id="hero-header-pill"') < desktop.indexOf('id="hero-header-auth"'));
 });
 
 test("2. Cabeçalho autenticado: Desktop simplificado (avatar + logout) e mobile substitui 'ADMIN' por 'Painel' conforme papel", () => {
@@ -79,12 +45,10 @@ test("3. Menu desktop simplificado e cabeçalho mobile preservados", () => {
   const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
   const src = fs.readFileSync(headerPath, "utf-8");
 
-  const desktopNav = src.split("<nav")[1].split("</nav>")[0];
-  for (const required of ["Início", "Sobre Mim", "Como Funciona", "Localização"]) {
-    assert.ok(desktopNav.includes(required), `Link '${required}' deve estar presente no menu desktop`);
-  }
-  assert.equal(desktopNav.includes("Atendimentos"), false, "'Atendimentos' deve permanecer fora do menu desktop");
-  assert.equal(desktopNav.includes("Diferenciais"), false, "'Diferenciais' deve permanecer fora do menu desktop");
+  assert.ok(src.includes("desktopNavItems.map"));
+  assert.match(src, /\{!isInnerPage && \(\s*<nav\s+id="hero-header-pill"/);
+  assert.match(src, /isInnerPage\s*\? "grid-cols-\[1fr_auto_1fr\]"/);
+  assert.ok(src.includes("const sectionHref"));
 
   // Layout mobile permanece independente do cabeçalho desktop
   assert.ok(src.includes('id="hero-header-mobile"'), "Cabeçalho mobile deve manter identificador dedicado");

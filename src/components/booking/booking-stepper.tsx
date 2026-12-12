@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Check } from "pulsoicon-react";
 
 export interface BookingStepperProps {
@@ -9,78 +8,69 @@ export interface BookingStepperProps {
 }
 
 const STEPS = [
-  { num: 1, label: "Serviço", shortLabel: "Serviço" },
-  { num: 2, label: "Data e Horário", shortLabel: "Horário" },
-  { num: 3, label: "Identificação", shortLabel: "Identificação" },
-  { num: 4, label: "Pagamento", shortLabel: "Pagamento" },
+  { num: 1, label: "Serviço" },
+  { num: 2, label: "Data e Horário" },
+  { num: 3, label: "Identificação" },
+  { num: 4, label: "Pagamento" },
 ] as const;
 
 export function BookingStepper({ currentStep, onStepClick }: BookingStepperProps) {
   return (
-    <div className="w-full max-w-md mx-auto mb-6 sm:mb-8 select-none">
-      <div className="flex items-center justify-between">
-        {STEPS.map((step, index) => {
-          const isCompleted = currentStep > step.num;
-          const isCurrent = currentStep === step.num;
-          const canNavigate = Boolean(onStepClick && isCompleted);
+    <section aria-label="Progresso do agendamento" className="mx-auto mb-6 w-full max-w-xl sm:mb-8">
+      <ol className="grid grid-cols-4 rounded-3xl border border-[#EFE6DF] bg-white px-1 py-3.5 shadow-[0_5px_18px_rgba(58,37,24,0.08)] sm:px-3 sm:py-4.5">
+        {STEPS.map(({ num, label }) => {
+          const isCompleted = currentStep > num;
+          const isCurrent = currentStep === num;
+          const canNavigate = isCompleted && Boolean(onStepClick);
 
           return (
-            <React.Fragment key={step.num}>
-              {/* Nó do Passo */}
+            <li key={num} className="relative min-w-0">
+              {num < STEPS.length && (
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-4 left-1/2 h-0.5 w-full -translate-y-1/2 motion-safe:transition-colors sm:top-5 ${
+                    isCompleted ? "bg-[var(--button-bg,var(--primary))]" : "bg-[#DBD5D0]"
+                  }`}
+                />
+              )}
               <button
                 type="button"
                 disabled={!canNavigate}
-                onClick={() => canNavigate && onStepClick?.(step.num)}
-                className={`flex flex-col items-center gap-1.5 shrink-0 rounded-lg px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
-                  canNavigate ? "cursor-pointer hover:opacity-90" : "cursor-default"
-                }`}
+                onClick={() => onStepClick?.(num)}
                 aria-current={isCurrent ? "step" : undefined}
+                aria-label={isCompleted ? `${label}, concluída` : undefined}
+                className={`group relative z-10 mx-auto flex w-full min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:gap-1.5 ${
+                  canNavigate ? "cursor-pointer" : "cursor-default"
+                }`}
               >
-                <div
-                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${
-                    isCompleted
-                      ? "bg-[var(--primary)] text-white shadow-xs"
-                      : isCurrent
-                      ? "bg-[var(--primary)] text-white shadow-sm ring-4 ring-[var(--primary)]/20 scale-105"
-                      : "bg-slate-100 text-slate-400 border border-slate-200"
-                  }`}
-                >
-                  {isCompleted ? (
-                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                  ) : (
-                    <span>{step.num}</span>
-                  )}
-                </div>
-
                 <span
-                  className={`text-xs tracking-tight transition-colors duration-200 ${
-                    isCurrent
-                      ? "font-bold text-[var(--primary)]"
-                      : isCompleted
-                      ? "font-medium text-slate-700"
-                      : "font-medium text-slate-600"
+                  aria-hidden="true"
+                  className={`grid size-8 shrink-0 place-items-center rounded-full border-2 text-sm font-bold sm:size-10 sm:text-lg ${
+                    isCompleted
+                      ? "border-transparent bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#fff)] group-enabled:group-hover:brightness-110"
+                      : isCurrent
+                        ? "border-[var(--primary)] bg-white text-[var(--primary-text,var(--primary))]"
+                        : "border-[#DBD5D0] bg-[#FAF8F6] text-[#625B55]"
                   }`}
                 >
-                  {/* No mobile muito pequeno usa o label curto, no desktop/tablet usa o label completo */}
-                  <span className="hidden min-[380px]:inline">{step.label}</span>
-                  <span className="inline min-[380px]:hidden">{step.shortLabel}</span>
+                  {isCompleted ? <Check className="size-4 sm:size-5" /> : num}
+                </span>
+                <span
+                  className={`mt-0.5 text-[10px] leading-tight font-semibold tracking-tight min-[380px]:text-xs sm:text-sm ${
+                    isCurrent
+                      ? "text-[#642E17]"
+                      : isCompleted
+                        ? "text-[var(--primary-text,var(--primary))]"
+                        : "text-[#514944]"
+                  }`}
+                >
+                  {label}
                 </span>
               </button>
-
-              {/* Linha Conectora entre os Passos */}
-              {index < STEPS.length - 1 && (
-                <div className="flex-1 mx-1.5 sm:mx-2.5 mb-5">
-                  <div
-                    className={`h-0.5 w-full rounded-full transition-colors duration-300 ${
-                      currentStep > step.num ? "bg-[var(--primary)]" : "bg-slate-200"
-                    }`}
-                  />
-                </div>
-              )}
-            </React.Fragment>
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ol>
+    </section>
   );
 }

@@ -21,30 +21,11 @@ test("1. O cabeçalho móvel mantém o efeito de vidro no topo e ao rolar", () =
   assert.ok(mobileBar.includes("supports-[backdrop-filter]:bg-white/75"));
   assert.ok(mobileBar.includes("duration-[250ms]"));
 
-  // Desktop (#hero-header-desktop): também transparente no topo e branco sólido #FFFFFF em largura total ao rolar (~250ms)
-  const desktopContainer = src.split('id="hero-header-desktop"')[1].split('grid-cols-[1fr_auto_1fr]')[0];
-  assert.ok(
-    desktopContainer.includes("isScrolled") &&
-      desktopContainer.includes("bg-[#FFFFFF]") &&
-      desktopContainer.includes("transition-[background-color,box-shadow]") &&
-      desktopContainer.includes("duration-[250ms]"),
-    "Container desktop (#hero-header-desktop) deve ficar branco sólido #FFFFFF com transição ~250ms ao rolar"
-  );
-  assert.ok(
-    desktopContainer.includes("bg-transparent shadow-none backdrop-blur-none"),
-    "Container desktop deve permanecer transparente no topo da página"
-  );
-  assert.equal(desktopContainer.includes("backdrop-blur-md"), false);
-  assert.equal(desktopContainer.includes("backdrop-blur-lg"), false);
-  assert.ok(
-    !desktopContainer.includes("bg-white/"),
-    "Fundo do container desktop no scroll deve ser branco sólido #FFFFFF sem transparência"
-  );
-
-  // <header> externo preserva neutralidade e pílulas de vidro centrais/auth preservam getDesktopGlassPillClass
+  const desktop = src.split('id="hero-header-desktop"')[1].split('id="hero-header-logo"')[0];
+  assert.ok(desktop.includes("bg-[#FFF9F5]/55") && desktop.includes("bg-[#FFF9F5]/75"));
+  assert.ok(desktop.includes("backdrop-blur-md"));
   const headerTag = src.match(/<header[\s\S]*?>/)[0];
-  assert.ok(headerTag.includes("bg-transparent") && !headerTag.includes("bg-[#FFFFFF]"));
-  assert.ok(src.includes("getDesktopGlassPillClass(isScrolled)"));
+  assert.ok(headerTag.includes("bg-transparent"));
 });
 
 test("2. CTA Final Mobile vs Desktop: textos simplificados apenas no mobile preservando integralmente o desktop", () => {

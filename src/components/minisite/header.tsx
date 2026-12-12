@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
+  ArrowLeft,
   X,
   LogIn,
   LogOut,
@@ -37,21 +38,7 @@ export interface MiniSiteHeaderProps {
     comoFunciona?: boolean;
   };
   currentUser?: HeaderUser | null;
-}
-
-const DESKTOP_PILL_HEIGHT_CLASS = "h-[50px] lg:h-[54px]";
-
-/**
- * Superfície glassmorphism compartilhada para as três pílulas do cabeçalho desktop
- * (Navegação central, botão Login e pílula de Perfil autenticado), garantindo altura,
- * cor de fundo, opacidade, desfoque, borda e sombra rigorosamente idênticos.
- */
-function getDesktopGlassPillClass(scrolled: boolean): string {
-  const surfaceClasses = scrolled
-    ? "bg-white/95 backdrop-blur-lg border-[#E2DDD5] shadow-[0_8px_28px_rgba(0,0,0,0.08)] lg:bg-black/75 lg:backdrop-blur-lg lg:border-white/20 lg:shadow-[0_8px_32px_rgba(0,0,0,0.25)]"
-    : "bg-white/80 backdrop-blur-md border-[#E7E2DA]/90 shadow-[0_4px_20px_rgba(0,0,0,0.04)] lg:bg-black/65 lg:backdrop-blur-md lg:border-white/20 lg:shadow-[0_4px_24px_rgba(0,0,0,0.15)]";
-
-  return `${DESKTOP_PILL_HEIGHT_CLASS} rounded-full border transition-all duration-300 ${surfaceClasses}`;
+  onBack?: () => void;
 }
 
 export function MiniSiteHeader({
@@ -63,6 +50,7 @@ export function MiniSiteHeader({
   shouldShowLocation = false,
   visibleSections,
   currentUser = null,
+  onBack,
 }: MiniSiteHeaderProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -70,6 +58,7 @@ export function MiniSiteHeader({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("inicio");
   const [logoError, setLogoError] = useState(false);
+  const isInnerPage = Boolean(onBack);
 
   useEffect(() => {
     setLogoError(false);
@@ -125,6 +114,7 @@ export function MiniSiteHeader({
 
   // Detecção automática da seção ativa conforme a rolagem da página
   useEffect(() => {
+    if (isInnerPage) return;
     const sectionIds = ["inicio"];
     if (visibleSections?.atendimentos !== false) sectionIds.push("atendimentos");
     sectionIds.push("sobre");
@@ -152,6 +142,7 @@ export function MiniSiteHeader({
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
   }, [
+    isInnerPage,
     shouldShowLocation,
     visibleSections?.atendimentos,
     visibleSections?.diferenciais,
@@ -186,24 +177,20 @@ export function MiniSiteHeader({
 
   // Previne rolagem excessiva do fundo quando o menu móvel está aberto
   useEffect(() => {
-    if (isMenuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    if (!isMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [isMenuOpen]);
 
   const handleLinkClick = () => {
     setIsMenuOpen(false);
-    document.body.style.overflow = "";
   };
 
   const handleLogoClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    setIsMenuOpen(false);
-    document.body.style.overflow = "";
+    handleLinkClick();
 
     if (typeof window !== "undefined" && window.location.pathname === "/") {
       e.preventDefault();
@@ -227,37 +214,39 @@ export function MiniSiteHeader({
   };
 
   const handleMobileNavClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-    e.preventDefault();
-    setIsMenuOpen(false);
-    document.body.style.overflow = "";
+    handleLinkClick();
+    scrollToSection(e, id, 76);
+  };
 
+  const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, id: string, headerOffset = 84) => {
+    if (isInnerPage || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
     const el = document.getElementById(id);
     if (el) {
-      const headerOffset = 76;
       const elementPosition = el.getBoundingClientRect().top;
       const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
       window.scrollTo({
         top: offsetPosition,
-        behavior: "smooth",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       });
       setActiveSection(id);
     }
   };
 
-  const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-    e.preventDefault();
-    const el = document.getElementById(id);
-    if (el) {
-      const headerOffset = 84;
-      const elementPosition = el.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: "smooth",
-      });
-      setActiveSection(id);
-    }
-  };
+  const sectionHref = (id: string) => isInnerPage ? `/#${id}` : `#${id}`;
+  const backButton = onBack && (
+    <button
+      type="button"
+      onClick={() => {
+        handleLinkClick();
+        onBack();
+      }}
+      aria-label="Voltar"
+      className="grid size-11 shrink-0 place-items-center rounded-full text-slate-800 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+    >
+      <ArrowLeft className="size-5" aria-hidden="true" />
+    </button>
+  );
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -267,7 +256,6 @@ export function MiniSiteHeader({
     } finally {
       setUser(null);
       setIsMenuOpen(false);
-      document.body.style.overflow = "";
       window.location.href = "/";
     }
   };
@@ -290,6 +278,9 @@ export function MiniSiteHeader({
     if (item.id === "como-funciona" && visibleSections?.comoFunciona === false) return false;
     return true;
   });
+  const desktopNavItems = mobileNavItems.filter(
+    ({ id }) => id !== "atendimentos" && id !== "diferenciais"
+  );
 
   return (
     <header
@@ -314,12 +305,12 @@ export function MiniSiteHeader({
                 }`
           }`}
         >
-          {/* LADO ESQUERDO: Logo Horizontal Oficial ampliada em 1.5x no mobile com alvo tátil acessível */}
+          {backButton}
           <Link
             id="hero-header-mobile-logo"
             href="/"
             onClick={handleLogoClick}
-            className="min-h-[44px] min-w-[44px] flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 cursor-pointer"
+            className={`min-h-[44px] min-w-[44px] flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 cursor-pointer ${isInnerPage ? "absolute left-1/2 -translate-x-1/2 justify-center" : ""}`}
             aria-label="Voltar ao início"
           >
             {logoHorizontalUrl ? (
@@ -356,173 +347,111 @@ export function MiniSiteHeader({
             aria-label={isMenuOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
             aria-expanded={isMenuOpen}
             aria-controls="mobile-navigation-menu"
-            className="-mr-2 w-11 h-11 inline-flex items-center justify-center rounded-full bg-transparent text-slate-800 hover:text-slate-950 hover:bg-black/5 active:bg-black/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer shrink-0"
+            className="-mr-2 ml-auto w-11 h-11 inline-flex items-center justify-center rounded-full bg-transparent text-slate-800 hover:text-slate-950 hover:bg-black/5 active:bg-black/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer shrink-0"
           >
             {isMenuOpen ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}
           </button>
         </div>
       </div>
 
-      {/* ================= 2. CABEÇALHO DESKTOP (>= 768px: TRANSPARENTE NO TOPO, BRANCO SÓLIDO NO SCROLL) ================= */}
-      <div
-        id="hero-header-desktop"
-        className={`hidden md:block w-full py-3.5 lg:py-4 transition-[background-color,box-shadow] duration-[250ms] ease-out ${
-          isScrolled
-            ? "bg-[#FFFFFF] shadow-[0_2px_16px_rgba(15,23,42,0.08)] backdrop-blur-none pointer-events-auto"
-            : "bg-transparent shadow-none backdrop-blur-none pointer-events-none"
-        }`}
-      >
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center w-full max-w-6xl xl:max-w-7xl mx-auto px-4 lg:px-6 pointer-events-none">
-          {/* LADO ESQUERDO: Logo Horizontal Oficial Sem Rótulo "PSI" */}
-          <div id="hero-header-logo" ref={logoRef} className="flex items-center justify-start pointer-events-auto">
+      {/* ================= 2. CABEÇALHO DESKTOP ================= */}
+      <div id="hero-header-desktop" className="hidden w-full px-4 pt-3.5 md:block lg:pt-4">
+        <div
+          className={`pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-[#E8D9CD]/65 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
+            isInnerPage
+              ? "grid-cols-[1fr_auto_1fr]"
+              : "grid-cols-[minmax(7rem,1fr)_minmax(0,max-content)_minmax(5.25rem,1fr)] lg:grid-cols-[minmax(9rem,1fr)_minmax(0,max-content)_minmax(9rem,1fr)]"
+          } ${
+            isScrolled
+              ? "bg-[#FFF9F5]/75 shadow-[0_8px_25px_rgba(56,34,18,0.1)]"
+              : "bg-[#FFF9F5]/55 shadow-[0_4px_16px_rgba(56,34,18,0.07)]"
+          }`}
+        >
+          {isInnerPage && <div className="justify-self-start">{backButton}</div>}
+
+          <div id="hero-header-logo" ref={logoRef} className="flex min-w-0 items-center">
             <Link
               href="/"
               onClick={handleLogoClick}
-              className="flex items-center gap-2.5 font-bold text-[var(--primary)] group shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 cursor-pointer"
+              className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg font-heading font-bold text-[#392013] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
               aria-label="Voltar ao início"
             >
-              {logoHorizontalUrl ? (
+              {logoHorizontalUrl || logoUrl ? (
                 <img
-                  src={logoHorizontalUrl}
+                  src={logoHorizontalUrl || logoUrl || undefined}
+                  onError={() => setLogoError(true)}
                   alt={neutralFallbackName}
-                  className="h-8 md:h-9 lg:h-10 w-auto max-w-[200px] lg:max-w-[240px] object-contain transition-transform group-hover:scale-[1.02]"
-                />
-              ) : logoUrl ? (
-                <img
-                  src={logoUrl}
-                  alt={neutralFallbackName}
-                  className="h-8 md:h-9 w-auto max-w-[160px] object-contain rounded-sm"
+                  className="h-8 w-auto min-w-0 max-w-[min(100%,150px)] object-contain lg:max-w-[min(100%,192px)]"
                 />
               ) : (
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`w-8 h-8 md:w-9 md:h-9 rounded-lg flex items-center justify-center font-serif font-black text-lg transition-colors duration-[250ms] ${
-                      isScrolled
-                        ? "bg-[var(--primary)]/10 text-[var(--primary)]"
-                        : "bg-[var(--primary)]/10 lg:bg-white/15 text-[var(--primary)] lg:text-white"
-                    }`}
-                  >
-                    Ψ
-                  </div>
-                  <span
-                    className={`text-base lg:text-lg tracking-tight font-semibold transition-colors duration-[250ms] ${
-                      isScrolled ? "text-slate-900" : "text-slate-900 lg:text-white"
-                    }`}
-                  >
-                    {neutralFallbackName}
-                  </span>
-                </div>
+                <span className="truncate text-sm">{neutralFallbackName}</span>
               )}
             </Link>
           </div>
 
-          {/* CENTRO: Cápsula de Navegação Flutuante Centralizada (Floating Pill Navigation) */}
-          <div id="hero-header-pill" ref={pillRef} className="flex items-center justify-center pointer-events-auto">
+          {!isInnerPage && (
             <nav
+              id="hero-header-pill"
+              ref={pillRef}
               aria-label="Navegação principal"
-              className={`inline-flex items-center gap-0.5 lg:gap-1 p-1 md:p-1.5 lg:p-1.5 ${getDesktopGlassPillClass(isScrolled)}`}
+              className="flex min-w-0 items-center gap-0.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none]"
             >
-              <a
-                href="#inicio"
-                onClick={(e) => scrollToSection(e, "inicio")}
-                className={`h-full inline-flex items-center px-3.5 py-1.5 md:px-4 md:py-2 lg:px-5 lg:py-2 rounded-full font-heading font-medium text-xs md:text-sm lg:text-[16px] leading-5 lg:leading-6 tracking-normal whitespace-nowrap transition-all duration-200 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 ${
-                  activeSection === "inicio"
-                    ? "shadow-xs font-semibold text-white"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-black/[0.04] lg:text-white/90 lg:hover:text-white lg:hover:bg-white/15"
-                }`}
-                style={activeSection === "inicio" ? { backgroundColor: "var(--button-bg, var(--primary))", color: "#ffffff" } : undefined}
-              >
-                Início
-              </a>
-              <a
-                href="#sobre"
-                onClick={(e) => scrollToSection(e, "sobre")}
-                className={`h-full inline-flex items-center px-3.5 py-1.5 md:px-4 md:py-2 lg:px-5 lg:py-2 rounded-full font-heading font-medium text-xs md:text-sm lg:text-[16px] leading-5 lg:leading-6 tracking-normal whitespace-nowrap transition-all duration-200 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 ${
-                  activeSection === "sobre"
-                    ? "shadow-xs font-semibold text-white"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-black/[0.04] lg:text-white/90 lg:hover:text-white lg:hover:bg-white/15"
-                }`}
-                style={activeSection === "sobre" ? { backgroundColor: "var(--button-bg, var(--primary))", color: "#ffffff" } : undefined}
-              >
-                Sobre Mim
-              </a>
-              {visibleSections?.comoFunciona !== false && (
-                <a
-                  href="#como-funciona"
-                  onClick={(e) => scrollToSection(e, "como-funciona")}
-                  className={`h-full inline-flex items-center px-3.5 py-1.5 md:px-4 md:py-2 lg:px-5 lg:py-2 rounded-full font-heading font-medium text-xs md:text-sm lg:text-[16px] leading-5 lg:leading-6 tracking-normal whitespace-nowrap transition-all duration-200 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 ${
-                    activeSection === "como-funciona"
-                      ? "shadow-xs font-semibold text-white"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-black/[0.04] lg:text-white/90 lg:hover:text-white lg:hover:bg-white/15"
-                  }`}
-                  style={activeSection === "como-funciona" ? { backgroundColor: "var(--button-bg, var(--primary))", color: "#ffffff" } : undefined}
-                >
-                  Como Funciona
-                </a>
-              )}
-              {shouldShowLocation && (
-                <a
-                  href="#localizacao"
-                  onClick={(e) => scrollToSection(e, "localizacao")}
-                  className={`h-full inline-flex items-center px-3.5 py-1.5 md:px-4 md:py-2 lg:px-5 lg:py-2 rounded-full font-heading font-medium text-xs md:text-sm lg:text-[16px] leading-5 lg:leading-6 tracking-normal whitespace-nowrap transition-all duration-200 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 ${
-                    activeSection === "localizacao"
-                      ? "shadow-xs font-semibold text-white"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-black/[0.04] lg:text-white/90 lg:hover:text-white lg:hover:bg-white/15"
-                  }`}
-                  style={activeSection === "localizacao" ? { backgroundColor: "var(--button-bg, var(--primary))", color: "#ffffff" } : undefined}
-                >
-                  Localização
-                </a>
-              )}
+              {desktopNavItems.map(({ id, label }) => {
+                const isActive = activeSection === id;
+                return (
+                  <Link
+                    key={id}
+                    href={sectionHref(id)}
+                    onClick={(e) => scrollToSection(e, id)}
+                    aria-current={isActive ? "location" : undefined}
+                    className={`inline-flex min-h-9 shrink-0 items-center rounded-full px-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)] lg:px-3.5 lg:text-sm ${
+                      isActive
+                        ? "bg-[var(--button-bg,var(--primary))] text-white"
+                        : "text-[#392013] hover:bg-[var(--primary)]/10 hover:text-[#26160D]"
+                    }`}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
             </nav>
-          </div>
+          )}
 
-          {/* LADO DIREITO: Autenticação (Pill compacto unificado: Avatar -> Painel + Sair, ou Login) */}
-          <div id="hero-header-auth" ref={authRef} className="flex items-center justify-end gap-2.5 shrink-0 pointer-events-auto">
+          <div id="hero-header-auth" ref={authRef} className="flex min-w-0 items-center justify-end">
             {user ? (
-              <div
-                data-testid="minisite-profile-pill"
-                className={`inline-flex items-center justify-center gap-1.5 px-2 py-1 md:py-1.5 lg:py-1.5 ${getDesktopGlassPillClass(isScrolled)}`}
-              >
+              <div data-testid="minisite-profile-pill" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--button-bg,var(--primary))] p-1 text-white">
                 {hasDashboardAccess ? (
                   <Link
                     href={dashboardUrl}
                     title="Acessar painel"
                     aria-label="Acessar painel"
                     data-testid="minisite-profile-avatar-link"
-                    className="w-8 h-8 lg:w-9 lg:h-9 rounded-full bg-[var(--primary)] text-white inline-flex items-center justify-center font-heading font-bold text-xs tracking-tight shrink-0 shadow-xs select-none hover:brightness-110 active:scale-[0.97] transition-[filter,transform] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 lg:focus-visible:ring-white/80 cursor-pointer"
+                    className="inline-flex size-8 items-center justify-center rounded-full bg-white/20 text-xs font-bold hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-white"
                   >
                     <span aria-hidden="true">{initials}</span>
                   </Link>
                 ) : (
-                  <span
-                    aria-hidden="true"
-                    className="w-8 h-8 lg:w-9 lg:h-9 rounded-full bg-[var(--primary)] text-white inline-flex items-center justify-center font-heading font-bold text-xs tracking-tight shrink-0 shadow-xs select-none"
-                  >
-                    {initials}
-                  </span>
+                  <span aria-hidden="true" className="inline-flex size-8 items-center justify-center rounded-full bg-white/20 text-xs font-bold">{initials}</span>
                 )}
-
-                <span className="w-px h-5 bg-slate-300/70 lg:bg-white/20 shrink-0" aria-hidden="true" />
-
+                <span className="h-4 w-px bg-white/35" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={handleLogout}
                   disabled={isLoggingOut}
                   title="Sair da conta"
                   aria-label="Sair da conta"
-                  className="w-8 h-8 lg:w-9 lg:h-9 rounded-full inline-flex items-center justify-center text-slate-700 hover:bg-black/[0.06] active:bg-black/10 lg:text-white lg:hover:bg-white/15 lg:active:bg-white/25 disabled:opacity-60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 lg:focus-visible:ring-white/70 shrink-0"
+                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60"
                 >
-                  <LogOut className="h-4 w-4 text-current" />
+                  <LogOut className="size-4" aria-hidden="true" />
                 </button>
               </div>
             ) : (
               <Link
                 href="/login"
                 data-testid="minisite-login-pill"
-                className={`inline-flex items-center justify-center gap-2 px-4 md:px-5 lg:px-5 font-heading font-semibold text-xs md:text-sm lg:text-[16px] leading-5 lg:leading-6 whitespace-nowrap cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 lg:focus-visible:ring-white/70 text-slate-700 hover:text-[var(--primary)] hover:border-[var(--primary)]/40 lg:text-white hover:lg:text-white hover:lg:border-white/35 ${getDesktopGlassPillClass(isScrolled)}`}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--button-bg,var(--primary))] px-3.5 text-xs font-bold text-white transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] lg:text-sm"
               >
-                <LogIn className="h-4 w-4 md:h-4.5 md:w-4.5 text-slate-600 lg:text-white shrink-0" />
+                <LogIn className="size-4" aria-hidden="true" />
                 <span>Login</span>
               </Link>
             )}
@@ -536,10 +465,7 @@ export function MiniSiteHeader({
           {/* Fundo Escurecido com Fechamento ao Tocar (abaixo do header flutuante z-30) */}
           <div
             className="fixed inset-0 bg-black/45 backdrop-blur-xs z-30 md:hidden animate-backdrop-fade pointer-events-auto cursor-pointer"
-            onClick={() => {
-              setIsMenuOpen(false);
-              document.body.style.overflow = "";
-            }}
+            onClick={handleLinkClick}
             aria-hidden="true"
           />
 
@@ -557,11 +483,11 @@ export function MiniSiteHeader({
               <div className="flex flex-col space-y-1.5">
                 {mobileNavItems.map((item, index) => {
                   const Icon = item.icon;
-                  const isActive = activeSection === item.id;
+                  const isActive = !isInnerPage && activeSection === item.id;
                   return (
                     <a
                       key={item.id}
-                      href={`#${item.id}`}
+                      href={sectionHref(item.id)}
                       onClick={(e) => handleMobileNavClick(e, item.id)}
                       className={`animate-block-stagger flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                         isActive

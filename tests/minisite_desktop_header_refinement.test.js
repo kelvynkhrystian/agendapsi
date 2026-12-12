@@ -3,31 +3,12 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 
-test("1. Tipografia Desktop Ampliada (~1.5x) e Cápsula Proporcional", () => {
-  const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
-  const content = fs.readFileSync(headerPath, "utf-8");
-
-  // Links de navegação com tamanho ampliado em telas desktop (lg:text-[16px] / lg:text-[17px])
-  assert.ok(
-    content.includes("lg:text-[16px]") || content.includes("lg:text-[17px]"),
-    "Links de navegação devem possuir tipografia ampliada em torno de 1.5x (16-17px) em desktop"
-  );
-
-  // Botão de login com tipografia ampliada proporcional
-  assert.ok(
-    content.includes("lg:text-[16px]") || content.includes("lg:text-[17px]"),
-    "Botão de login deve acompanhar a tipografia ampliada no desktop"
-  );
-
-  // Espaçamento e padding proporcionais na cápsula
-  assert.ok(
-    content.includes("lg:px-4.5") || content.includes("lg:px-5"),
-    "Cápsula deve possuir padding horizontal proporcional à tipografia"
-  );
-  assert.ok(
-    content.includes("lg:py-2") || content.includes("lg:py-2.5"),
-    "Cápsula deve possuir padding vertical proporcional à tipografia"
-  );
+test("1. Cápsula desktop compacta com navegação e ação de conta", () => {
+  const src = fs.readFileSync(path.join(process.cwd(), "src", "components", "minisite", "header.tsx"), "utf-8");
+  const desktop = src.split('id="hero-header-desktop"')[1].split("MENU MÓVEL EXPANSÍVEL")[0];
+  assert.ok(desktop.includes("max-w-6xl") && desktop.includes("rounded-full"));
+  assert.ok(desktop.includes('aria-label="Navegação principal"'));
+  assert.ok(desktop.includes('data-testid="minisite-login-pill"'));
 });
 
 test("2. Remoção da Faixa Branca Horizontal: Container Externo Totalmente Transparente", () => {
@@ -62,20 +43,20 @@ test("2. Remoção da Faixa Branca Horizontal: Container Externo Totalmente Tran
   );
 });
 
-test("3. Composição Flutuante em 3 Áreas Independentes com Superfícies Próprias", () => {
+test("3. Logo, navegação e conta compartilham a cápsula desktop", () => {
   const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
   const content = fs.readFileSync(headerPath, "utf-8");
 
   // Grid simétrico de 3 áreas no desktop
-  assert.ok(content.includes("grid-cols-[1fr_auto_1fr]"), "Deve manter 3 colunas independentes");
+  assert.ok(content.includes("grid-cols-[minmax(7rem,1fr)_minmax(0,max-content)_minmax(5.25rem,1fr)]"), "Deve manter 3 colunas independentes");
   assert.ok(content.includes("ref={logoRef}"), "Área esquerda: Logo");
   assert.ok(content.includes("ref={pillRef}"), "Área central: Cápsula de navegação");
   assert.ok(content.includes("ref={authRef}"), "Área direita: Login / Usuário");
 
   // Apenas as ilhas individuais possuem superfícies translúcidas
   assert.ok(
-    content.includes("backdrop-blur-md") || content.includes("backdrop-blur-lg"),
-    "Apenas as ilhas de navegação e login devem possuir backdrop blur"
+    content.includes("backdrop-blur-md"),
+    "A cápsula externa deve ter desfoque de fundo"
   );
   assert.ok(
     content.includes("rounded-full"),
@@ -118,7 +99,7 @@ test("5. Comportamento ao Rolar (Scroll Appearance): Sem Faixa Branca Mesmo em S
   // Durante o scroll, o container externo permanece transparente
   // e apenas as cápsulas ganham sutil reforço de desfoque/sombra
   assert.ok(
-    content.includes("isScrolled") && content.includes("bg-white/95 backdrop-blur-lg"),
+    content.includes("isScrolled") && content.includes("bg-[#FFF9F5]/75"),
     "Cápsula de navegação reforça sutilmente o desfoque ao rolar"
   );
   assert.ok(
@@ -136,7 +117,7 @@ test("6. Integração com Cores do Tema e Preservação de Modo Claro", () => {
 
   // Cores dinâmicas do tema aplicadas
   assert.ok(
-    headerContent.includes("backgroundColor: \"var(--primary)\""),
+    headerContent.includes("bg-[var(--button-bg,var(--primary))] text-white"),
     "Item ativo deve utilizar cor primária dinâmica do tema"
   );
   assert.ok(
@@ -155,13 +136,9 @@ test("7. Preservação de Funcionalidades de Navegação e Responsividade Móvel
   const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
   const content = fs.readFileSync(headerPath, "utf-8");
 
-  // Links essenciais do menu desktop simplificado
-  assert.ok(content.includes('href="#inicio"'), "Desktop deve conter link para Início");
-  assert.ok(content.includes('href="#sobre"'), "Desktop deve conter link para Sobre Mim");
-  assert.ok(content.includes('href="#como-funciona"'), "Desktop deve conter link para Como Funciona");
-  assert.ok(content.includes('href="#localizacao"'), "Desktop deve conter link para Localização");
-  assert.ok(!content.includes('href="#atendimentos"'), "Desktop não deve conter link para Atendimentos");
-  assert.ok(!content.includes('href="#diferenciais"'), "Desktop não deve conter link para Diferenciais");
+  assert.ok(content.includes('href={sectionHref(id)}'));
+  assert.ok(content.includes('id: "inicio"') && content.includes('id: "sobre"'));
+  assert.ok(content.includes('id: "como-funciona"') && content.includes('id: "localizacao"'));
 
   // Navegação móvel preservada na íntegra via mobileNavItems
   assert.ok(content.includes('id: "atendimentos"'), "Mobile deve preservar link para Atendimentos");

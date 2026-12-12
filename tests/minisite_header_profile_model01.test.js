@@ -58,25 +58,17 @@ test("2. Modelo 01 Simplificado — Pílula Inteiriça & Glass: Somente avatar c
 
   const desktopAuthSection = src.split('id="hero-header-auth"')[1].split("MENU MÓVEL EXPANSÍVEL")[0];
 
-  // Contêiner único coeso reutilizando o utilitário compartilhado getDesktopGlassPillClass (mesma altura e vidro do menu central)
-  assert.ok(src.includes("function getDesktopGlassPillClass(scrolled: boolean)"));
   assert.ok(desktopAuthSection.includes('data-testid="minisite-profile-pill"'));
-  assert.ok(desktopAuthSection.includes("inline-flex items-center"));
-  assert.ok(desktopAuthSection.includes("getDesktopGlassPillClass(isScrolled)"));
-  assert.ok(src.includes("rounded-full") && src.includes("backdrop-blur-"));
-  assert.ok(
-    (src.includes("lg:bg-black/65") || src.includes("lg:bg-black/35")) &&
-      src.includes("lg:border-white/20")
-  );
+  assert.ok(desktopAuthSection.includes("bg-[var(--button-bg,var(--primary))]"));
 
   // Avatar circular à esquerda clicável ("Acessar painel"), divisor vertical e logout integrado à direita
-  assert.ok(desktopAuthSection.includes("w-8 h-8 lg:w-9 lg:h-9 rounded-full bg-[var(--primary)] text-white"));
+  assert.ok(desktopAuthSection.includes("size-8 items-center justify-center rounded-full bg-white/20"));
   assert.ok(desktopAuthSection.includes("{initials}"));
   assert.strictEqual(desktopAuthSection.includes("{firstName}"), false, "Desktop não deve exibir primeiro nome visível na pílula");
   assert.strictEqual(desktopAuthSection.includes("Painel"), false, "Desktop não deve exibir rótulo visível 'Painel' na pílula");
   assert.ok(desktopAuthSection.includes('title="Acessar painel"'));
   assert.ok(desktopAuthSection.includes('aria-label="Acessar painel"'));
-  assert.ok(desktopAuthSection.includes("w-px h-5") && desktopAuthSection.includes("lg:bg-white/20"));
+  assert.ok(desktopAuthSection.includes("h-4 w-px bg-white/35"));
 
   // O botão de logout é irmão do Link (evita navegação acidental) e está dentro da mesma pílula
   const pillInner = desktopAuthSection.split('data-testid="minisite-profile-pill"')[1].split('data-testid="minisite-login-pill"')[0];
@@ -84,7 +76,7 @@ test("2. Modelo 01 Simplificado — Pílula Inteiriça & Glass: Somente avatar c
   assert.ok(pillInner.includes("</Link>"), "Link do painel deve encerrar antes do divisor e botão de logout");
   assert.ok(pillInner.indexOf("</Link>") < pillInner.indexOf("onClick={handleLogout}"), "Botão de logout não pode ficar aninhado dentro do <Link>");
   assert.ok(pillInner.includes('aria-label="Sair da conta"'));
-  assert.ok(pillInner.includes("w-8 h-8 lg:w-9 lg:h-9 rounded-full") && pillInner.includes("lg:hover:bg-white/15"));
+  assert.ok(pillInner.includes("size-8") && pillInner.includes("hover:bg-white/20"));
 
   // Garante que nome completo nunca é exposto no cabeçalho
   assert.strictEqual(desktopAuthSection.includes("{user.name}"), false);

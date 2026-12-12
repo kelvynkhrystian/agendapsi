@@ -21,7 +21,7 @@ import { CookieBanner } from "@/components/cookie-consent/cookie-banner";
 import { CookiePreferencesTrigger } from "@/components/cookie-consent/cookie-preferences-trigger";
 import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
 import { detectExistingFrames, getLocalMediaDimensions } from "@/lib/minisite-media";
-import { getDiferencialPortrait, orderSiteServices, parseSiteSectionsConfig, DEVELOPER_ATTRIBUTION } from "@/lib/site-sections";
+import { getDiferencialPortrait, getServicePortraits, orderSiteServices, parseSiteSectionsConfig, DEVELOPER_ATTRIBUTION } from "@/lib/site-sections";
 import {
   formatFullAddress,
   getGoogleMapsDestinationUrl,
@@ -54,7 +54,7 @@ import {
 } from "@/components/ui/pulso-server-icons";
 
 const bookingCtaClassName =
-  "inline-flex min-h-[54px] max-w-full items-center justify-center gap-2 rounded-2xl bg-[var(--button-bg,var(--primary))] px-3 py-3.5 text-center font-heading text-[17px] sm:text-[18px] lg:text-sm font-semibold text-[var(--button-fg,#ffffff)] shadow-md transition-all [overflow-wrap:anywhere] hover:shadow-lg hover:brightness-110 active:scale-[0.98] min-[360px]:px-6 sm:px-7 lg:min-h-12";
+  "inline-flex min-h-[54px] max-w-full items-center justify-center gap-2 bg-[var(--button-bg,var(--primary))] px-3 py-3.5 text-center font-heading text-[17px] sm:text-[18px] lg:text-sm font-semibold text-[var(--button-fg,#ffffff)] shadow-md transition-all [overflow-wrap:anywhere] hover:shadow-lg hover:brightness-110 active:scale-[0.98] min-[360px]:px-6 sm:px-7 lg:min-h-12";
 
 function hexToRgbTriplet(hex: string): string {
   const match = /^#([0-9A-Fa-f]{6})$/.exec(hex.trim());
@@ -213,6 +213,7 @@ export default async function HomePage() {
     aboutMediaType === "FRAME_ANIMATION"
       ? aboutFrames.length > 0
       : Boolean(aboutMediaUrl);
+  const hasAboutPhoto = hasAboutMedia && aboutMediaType === "IMAGE";
   const aboutDimensionsSource = hasAboutMedia
     ? aboutMediaType === "FRAME_ANIMATION" && aboutFrames.length > 0
       ? aboutPosterUrl && !/\.(mp4|webm|mov|avi)(\?|#|$)/i.test(aboutPosterUrl)
@@ -285,10 +286,7 @@ export default async function HomePage() {
   // Configurações Dinâmicas das Seções do Site
   const sections = parseSiteSectionsConfig(site?.sectionsConfigJson);
   const orderedServices = orderSiteServices(services, sections.siteServiceOrder);
-  const servicePortraits = ["dif-1", "dif-2"].map((id) => {
-    const item = sections.diferenciais.items.find((diferencial) => diferencial.id === id);
-    return getDiferencialPortrait(item ?? { id }, professionalName);
-  });
+  const servicePortraits = getServicePortraits(sections.diferenciais.items, professionalName);
   const visibleDiferenciais = sections.diferenciais.items.filter(
     (item) => item.isVisible && item.title.trim().length > 0
   );
@@ -567,7 +565,7 @@ export default async function HomePage() {
               <div className="hero-cta-item w-full lg:w-auto shrink-0">
                 <Link
                   href="/agendar"
-                  className={`${bookingCtaClassName} w-full lg:w-auto`}
+                  className={`${bookingCtaClassName} w-full rounded-full lg:w-auto`}
                 >
                   <Calendar className="h-5 w-5 lg:h-4 lg:w-4 shrink-0" aria-hidden="true" />
                   <span>Agende sua sessão aqui!</span>
@@ -580,7 +578,7 @@ export default async function HomePage() {
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full lg:w-auto inline-flex items-center justify-center gap-2 lg:gap-2 h-[54px] lg:h-12 py-3.5 px-3 min-[360px]:px-6 sm:px-7 rounded-2xl font-heading font-semibold text-[17px] sm:text-[18px] lg:text-sm text-white bg-[#221B16] hover:bg-[#181310] shadow-sm hover:shadow-md hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    className="w-full lg:w-auto inline-flex items-center justify-center gap-2 lg:gap-2 h-[54px] lg:h-12 py-3.5 px-3 min-[360px]:px-6 sm:px-7 rounded-full font-heading font-semibold text-[17px] sm:text-[18px] lg:text-sm text-white bg-[#221B16] hover:bg-[#181310] shadow-sm hover:shadow-md hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <WhatsAppIcon className="h-[22px] w-[22px] lg:h-4.5 lg:w-4.5 text-white shrink-0" variant="white" />
                     <span className="text-white whitespace-nowrap">Chamar no WhatsApp</span>
@@ -751,7 +749,7 @@ export default async function HomePage() {
             </div>
 
             <div className="text-center pt-2">
-              <Link href="/agendar" className={bookingCtaClassName}>
+              <Link href="/agendar" className={`${bookingCtaClassName} rounded-2xl`}>
                 <Calendar className="h-5 w-5 lg:h-4 lg:w-4 shrink-0" aria-hidden="true" />
                 <span>{sections.atendimentos.ctaLabel}</span>
               </Link>
@@ -765,11 +763,17 @@ export default async function HomePage() {
         <div className="max-w-4xl mx-auto">
           <div className="p-6 sm:p-10 rounded-3xl bg-white border border-[#EFE9DF] shadow-xs flex flex-col md:flex-row items-center gap-8 lg:gap-10">
             {/* MEDIA SLOT 2: Ambiente do Consultório / Segundo Retrato Independente */}
-            <div id="sobre-media" className="w-full md:w-5/12 shrink-0">
+            <div id="sobre-media" className="relative isolate w-full max-w-sm shrink-0 px-3 pt-2 pb-3 md:w-5/12">
               <div
-                className={`w-full ${
-                  hasAboutMedia ? "max-h-[500px]" : "aspect-4/3"
-                } rounded-2xl border border-[#EFE9DF] overflow-hidden relative shadow-inner bg-gradient-to-tr from-[#EBE3D5] to-[#F5EFEB] flex items-center justify-center`}
+                aria-hidden="true"
+                className="absolute inset-x-3 inset-y-4 z-0 -translate-x-1.5 translate-y-1 -rotate-9 rounded-[1.75rem] bg-linear-to-br from-[#FF8A21] to-[var(--primary,#C84B05)]"
+              />
+              <div
+                className={`relative z-10 flex w-full -rotate-4 items-center justify-center overflow-hidden rounded-[1.75rem] border-2 border-[#FFF9F2] bg-linear-to-br from-[#FFF8EE] to-[#FFE4CA] shadow-[0_8px_22px_rgba(116,59,24,0.16)] ${
+                  hasAboutPhoto
+                    ? "aspect-square [&_img]:size-full [&_img]:object-cover [&_img]:mix-blend-multiply"
+                    : hasAboutMedia ? "max-h-[500px]" : "aspect-4/3"
+                }`}
               >
                 <MiniSiteMediaPlayer
                   slot="about"
@@ -788,7 +792,7 @@ export default async function HomePage() {
                   intrinsicWidth={aboutDimensions?.width}
                   intrinsicHeight={aboutDimensions?.height}
                   altText="Consultório e Espaço Terapêutico"
-                  className="rounded-2xl"
+                  className={hasAboutPhoto ? "h-full" : undefined}
                 />
               </div>
             </div>

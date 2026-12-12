@@ -11,9 +11,9 @@ test("1. Cabeçalho Desktop: Layout em 3 áreas com cápsula de navegação perf
 
   // Grid simétrico de 3 colunas que garante a centralização matemática independente
   assert.strictEqual(
-    content.includes("grid-cols-[1fr_auto_1fr]"),
+    content.includes("grid-cols-[minmax(7rem,1fr)_minmax(0,max-content)_minmax(5.25rem,1fr)]"),
     true,
-    "Deve utilizar grid-cols-[1fr_auto_1fr] para manter o pill centralizado independente do tamanho da logo ou login"
+    "Deve utilizar grid-cols-[minmax(7rem,1fr)_minmax(0,max-content)_minmax(5.25rem,1fr)] para manter o pill centralizado independente do tamanho da logo ou login"
   );
 
   // 3 áreas presentes na estrutura desktop
@@ -22,41 +22,13 @@ test("1. Cabeçalho Desktop: Layout em 3 áreas com cápsula de navegação perf
   assert.strictEqual(content.includes("ref={authRef}"), true, "Deve conter ref para a área direita (Auth)");
 });
 
-test("2. Floating Pill Navigation: Estilo cápsula arredondada, itens corretos e destaque com cor do tema", () => {
-  const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
-  const content = fs.readFileSync(headerPath, "utf-8");
-
-  // Estilização do pill
-  assert.strictEqual(content.includes("rounded-full"), true, "Deve possuir formato totalmente arredondado (pill)");
-  assert.strictEqual(content.includes("backdrop-blur"), true, "Deve possuir fundo com desfoque suave (backdrop-blur)");
-  assert.strictEqual(content.includes("shadow-"), true, "Deve possuir sombra sutil e refinada");
-
-  // Itens de navegação simplificados no pill desktop (exatamente 4 em ordem)
-  const navMatch = content.match(/<nav[\s\S]*?<\/nav>/);
-  assert.strictEqual(Boolean(navMatch), true, "Tag <nav> do pill desktop deve existir");
-  const navHtml = navMatch[0];
-
-  const desktopItems = ["Início", "Sobre Mim", "Como Funciona", "Localização"];
-  let lastIdx = -1;
-  for (const item of desktopItems) {
-    const idx = navHtml.indexOf(item);
-    assert.strictEqual(idx > lastIdx, true, `Pill desktop deve conter '${item}' na ordem correta`);
-    lastIdx = idx;
-  }
-  assert.strictEqual(navHtml.includes("Atendimentos"), false, "Pill desktop não deve conter 'Atendimentos'");
-  assert.strictEqual(navHtml.includes("Diferenciais"), false, "Pill desktop não deve conter 'Diferenciais'");
-
-  // Destaque do item ativo com a cor do tema configurada
-  assert.strictEqual(
-    content.includes("backgroundColor: \"var(--primary)\""),
-    true,
-    "Item ativo deve receber a cor primária dinâmica do tema selecionado"
-  );
-  assert.strictEqual(
-    content.includes("text-white"),
-    true,
-    "Item ativo deve ter contraste nítido com texto branco"
-  );
+test("2. A cápsula desktop lista a navegação pública e destaca a seção ativa", () => {
+  const src = fs.readFileSync(path.join(process.cwd(), "src", "components", "minisite", "header.tsx"), "utf-8");
+  const nav = src.split('id="hero-header-pill"')[1].split("</nav>")[0];
+  assert.ok(nav.includes("desktopNavItems.map"));
+  assert.ok(nav.includes("bg-[var(--button-bg,var(--primary))] text-white"));
+  assert.ok(nav.includes("aria-current"));
+  assert.ok(src.includes('id !== "atendimentos" && id !== "diferenciais"'));
 });
 
 test("3. Detecção Automática de Seção e Rolagem Suave com Compensação de Altura", () => {
@@ -70,7 +42,7 @@ test("3. Detecção Automática de Seção e Rolagem Suave com Compensação de 
   // Rolagem suave com offset
   assert.strictEqual(content.includes("scrollToSection"), true, "Deve possuir função dedicada de scroll suave");
   assert.strictEqual(content.includes("headerOffset"), true, "Deve descontar a altura do cabeçalho sticky");
-  assert.strictEqual(content.includes('behavior: "smooth"'), true, "Deve realizar scroll suave");
+  assert.strictEqual(content.includes('? "auto" : "smooth"'), true, "Deve realizar scroll suave");
 });
 
 test("4. Micro-animações GSAP: Entrada fluida coordenada de logo, cápsula e autenticação com suporte a reduced-motion", () => {
@@ -105,8 +77,8 @@ test("5. Responsividade: Mobile mantém drawer e desktop recebe o novo visual de
   // Desktop pill (ativado em md: via container #hero-header-desktop com grid de 3 áreas)
   assert.strictEqual(
     content.includes('id="hero-header-desktop"') &&
-      content.includes("hidden md:block") &&
-      content.includes("grid grid-cols-[1fr_auto_1fr]"),
+      content.includes("md:block") &&
+      content.includes("grid-cols-[minmax(7rem,1fr)_minmax(0,max-content)_minmax(5.25rem,1fr)]"),
     true,
     "Layout pill desktop deve ser ativado em md: (>= 768px)"
   );

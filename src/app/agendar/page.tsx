@@ -2,9 +2,12 @@
 
 import React, { Suspense, useEffect, useState, useRef, useTransition } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import gsap from "gsap";
-import { cn, formatBRL, formatDate, toLocalDateString } from "@/lib/utils";
+import { cn, formatBRL, formatDate } from "@/lib/utils";
+import { getServicePortraits, orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
+import serviceCardStyles from "../atendimentos.module.css";
 import {
   formatCountdown,
   buildGoogleCalendarUrl,
@@ -212,7 +215,7 @@ function BookingPageContent() {
   // Dados do consultório e profissional
   const [site, setSite] = useState<SiteSettingsData | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [sectionsConfig, setSectionsConfig] = useState<any>(null);
+  const [sectionsConfig, setSectionsConfig] = useState<SiteSectionsConfig | null>(null);
   const [publishedLegalPageIds, setPublishedLegalPageIds] = useState<string[] | null>(null);
 
   // Estados de seleção do agendamento
@@ -406,17 +409,23 @@ function BookingPageContent() {
     if (step !== 2) return;
 
     if (selectedService && selectedDate) {
-      let cancelled = false;
+      const controller = new AbortController();
       setIsLoadingSlots(true);
       setSlotError(null);
 
-      fetch(`/api/availability/slots?date=${selectedDate}&serviceId=${selectedService.id}`)
+      const fetchSlots = (date: string) => {
+        const params = new URLSearchParams({ date, serviceId: selectedService.id });
+        return fetch(`/api/availability/slots?${params}`, { signal: controller.signal });
+      };
+
+      fetchSlots(selectedDate)
         .then(async (r) => {
-          if (cancelled) return;
           const data = await r.json();
+          if (controller.signal.aborted) return;
           if (!r.ok) {
             setSlotError(data.error || "Não foi possível verificar a disponibilidade para esta data.");
             setSlots([]);
+            setSelectedSlot(null);
             setIsLoadingSlots(false);
             return;
           }
@@ -430,26 +439,23 @@ function BookingPageContent() {
             autoAdvancedForServiceRef.current !== selectedService.id
           ) {
             autoAdvancedForServiceRef.current = selectedService.id;
-            const [y, m, d] = selectedDate.split("-").map(Number);
-            const base = new Date(y, m - 1, d, 12, 0, 0);
+            const base = new Date(`${selectedDate}T00:00:00Z`);
 
-            for (let offset = 1; offset <= 7; offset++) {
+            for (let offset = 1; offset <= 7 && !controller.signal.aborted; offset++) {
               const probe = new Date(base);
-              probe.setDate(base.getDate() + offset);
-              const probeStr = toLocalDateString(probe, "America/Sao_Paulo");
+              probe.setUTCDate(base.getUTCDate() + offset);
+              const probeStr = probe.toISOString().slice(0, 10);
               try {
-                const probeRes = await fetch(
-                  `/api/availability/slots?date=${probeStr}&serviceId=${selectedService.id}`
-                );
-                if (!probeRes.ok || cancelled) continue;
+                const probeRes = await fetchSlots(probeStr);
+                if (!probeRes.ok) continue;
                 const probeData: Slot[] = await probeRes.json();
+                if (controller.signal.aborted) return;
                 if (Array.isArray(probeData) && probeData.some((s) => s.available)) {
-                  if (!cancelled) {
-                    setAutoSelectedNotice(
-                      "Sem horários livres hoje — selecionamos automaticamente o próximo dia disponível."
-                    );
-                    setSelectedDate(probeStr);
-                  }
+                  setAutoSelectedNotice(
+                    "Sem horários nesta data. Selecionamos automaticamente o próximo dia disponível."
+                  );
+                  setSelectedSlot(null);
+                  setSelectedDate(probeStr);
                   return;
                 }
               } catch {
@@ -458,22 +464,24 @@ function BookingPageContent() {
             }
           }
 
-          if (!cancelled) {
+          if (!controller.signal.aborted) {
             setSlots(fetchedSlots);
+            setSelectedSlot((slot) =>
+              slot ? fetchedSlots.find((candidate) => candidate.available && candidate.startAt === slot.startAt) ?? null : null
+            );
             setIsLoadingSlots(false);
           }
         })
         .catch((e) => {
-          if (cancelled) return;
+          if (controller.signal.aborted) return;
           console.error(e);
           setSlotError("Erro de comunicação com o servidor ao consultar horários.");
           setSlots([]);
+          setSelectedSlot(null);
           setIsLoadingSlots(false);
         });
 
-      return () => {
-        cancelled = true;
-      };
+      return () => controller.abort();
     } else {
       setSlots([]);
       setSlotError(null);
@@ -496,6 +504,10 @@ function BookingPageContent() {
 
   // Seleção de Serviço (Etapa 1)
   const handleSelectService = (s: Service) => {
+    if (s.id !== selectedService?.id) {
+      setSelectedSlot(null);
+      setSlots([]);
+    }
     setSelectedService(s);
     setSelectedModality(s.modality === "BOTH" ? "ONLINE" : s.modality);
     setError(null);
@@ -672,10 +684,11 @@ function BookingPageContent() {
   return (
     <div
       data-theme="light"
-      className="min-h-screen flex flex-col justify-between bg-[#FDFCFB] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between bg-[#FDFCFB] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
       <BookingHeader
+        siteLayout
         logoHorizontalUrl={site?.logoHorizontalUrl}
         logoUrl={site?.logoUrl}
         clinicName={site?.clinicName}
@@ -707,19 +720,16 @@ function BookingPageContent() {
           !isConfirmed && step === 1 ? "max-w-4xl" : "max-w-xl"
         }`}
       >
-        {/* Stepper Horizontal Conectado (Lei da Conectividade Uniforme) */}
         {!isConfirmed && (
-          <div className="max-w-xl mx-auto w-full">
-            <BookingStepper
-              currentStep={step}
-              onStepClick={(target) => {
-                if (target < step) {
-                  setError(null);
-                  setStep(target);
-                }
-              }}
-            />
-          </div>
+          <BookingStepper
+            currentStep={step}
+            onStepClick={(target) => {
+              if (target < step) {
+                setError(null);
+                setStep(target);
+              }
+            }}
+          />
         )}
 
         {/* Contador regressivo de reserva temporária nas etapas 3 e 4 (Zeigarnik + Parkinson) */}
@@ -1040,10 +1050,15 @@ function BookingPageContent() {
                 const hasPresential = services.some((s) => s.modality === "PRESENTIAL" || s.modality === "BOTH");
                 const showModalityFilter = services.length > 3 && hasOnline && hasPresential;
 
+                const orderedServices = orderSiteServices(services, sectionsConfig?.siteServiceOrder ?? []);
+                const servicePortraits = getServicePortraits(
+                  sectionsConfig?.diferenciais?.items ?? [],
+                  profile?.displayName || profile?.fullName || ""
+                );
                 const filteredServices =
                   modalityFilter === "ALL"
-                    ? services
-                    : services.filter(
+                    ? orderedServices
+                    : orderedServices.filter(
                         (s) => s.modality === modalityFilter || s.modality === "BOTH"
                       );
 
@@ -1085,7 +1100,7 @@ function BookingPageContent() {
 
                     {/* Skeleton inicial (Limiar de Doherty) */}
                     {isLoadingServices && services.length === 0 ? (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
                         {[1, 2, 3, 4].map((idx) => (
                           <div
                             key={idx}
@@ -1096,112 +1111,69 @@ function BookingPageContent() {
                     ) : (
                       /* Grade de Cards de Serviço (2 colunas no desktop) */
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {filteredServices.map((service) => {
+                        {filteredServices.map((service, index) => {
                           const isSelected = selectedService?.id === service.id;
                           const isFeatured = featuredServiceId === service.id;
                           const ServiceIcon = getServiceIcon(service);
+                          const portrait = servicePortraits[index % servicePortraits.length];
+                          const modality = service.modality === "ONLINE"
+                            ? "Online"
+                            : service.modality === "PRESENTIAL" ? "Presencial" : "Online ou presencial";
 
                           return (
-                            <div
+                            <button
                               key={service.id}
-                              role="button"
-                              tabIndex={0}
+                              type="button"
+                              aria-pressed={isSelected}
                               onClick={() => handleSelectService(service)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  handleSelectService(service);
-                                }
-                              }}
-                              className={`group h-full w-full text-left p-5 rounded-2xl border transition-all duration-200 cursor-pointer select-none flex flex-col justify-between gap-4 ${
-                                isSelected
-                                  ? "border-[var(--primary)] bg-[var(--primary)]/[0.04] shadow-md ring-2 ring-[var(--primary)]/20"
-                                  : isFeatured
-                                  ? "border-[var(--primary)]/35 bg-white hover:border-[var(--primary)]/70 hover:shadow-[0_12px_28px_-12px_rgba(15,23,42,0.14)] hover:-translate-y-0.5"
-                                  : "border-slate-200/90 bg-white hover:border-[var(--primary)]/45 hover:shadow-[0_12px_28px_-12px_rgba(15,23,42,0.12)] hover:-translate-y-0.5"
-                              }`}
+                              className={`${serviceCardStyles.card} ${serviceCardStyles.bookingCard} flex h-full w-full cursor-pointer flex-col justify-between gap-3 px-5 py-5 text-left motion-safe:hover:brightness-105`}
                             >
-                              <div className="space-y-3.5">
-                                {/* Topo do Card: Ícone, Badge destaque e Indicador de Seleção */}
-                                <div className="flex items-start justify-between gap-3">
-                                  <div
-                                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
-                                      isSelected
-                                        ? "bg-[var(--primary)] text-white shadow-xs"
-                                        : "bg-[var(--primary)]/10 text-[var(--primary)] ring-1 ring-[var(--primary)]/15 group-hover:bg-[var(--primary)] group-hover:text-white"
-                                    }`}
-                                  >
-                                    <ServiceIcon className="w-5 h-5" />
-                                  </div>
-
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    {isFeatured && (
-                                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary-text,var(--button-bg,var(--primary)))] bg-[var(--primary)]/10 border border-[var(--primary)]/20 px-2.5 py-0.5 rounded-full">
-                                        <Star className="w-3 h-3" /> Mais procurado
-                                      </span>
-                                    )}
-                                    <div
-                                      className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                                        isSelected
-                                          ? "bg-[var(--primary)] text-white shadow-xs"
-                                          : "border-2 border-slate-300 bg-white group-hover:border-[var(--primary)]/60"
-                                      }`}
-                                    >
-                                      {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.8]" />}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Nome + Modalidade + Descrição */}
-                                <div className="space-y-1.5">
-                                  <h2 className="font-heading font-bold text-slate-900 text-base leading-snug group-hover:text-[var(--primary-text,var(--button-bg,var(--primary)))] transition-colors">
-                                    {service.name}
-                                  </h2>
-
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    {service.modality === "ONLINE" && (
-                                      <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200/60 px-2.5 py-0.5 rounded-full">
-                                        <Video className="w-3.5 h-3.5" /> Online
-                                      </span>
-                                    )}
-                                    {service.modality === "PRESENTIAL" && (
-                                      <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-full">
-                                        <MapPin className="w-3.5 h-3.5" /> Presencial
-                                      </span>
-                                    )}
-                                    {service.modality === "BOTH" && (
-                                      <span className="inline-flex items-center gap-1 text-xs font-medium text-purple-700 bg-purple-50 border border-purple-200/60 px-2.5 py-0.5 rounded-full">
-                                        Online ou Presencial
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {service.description && (
-                                    <p className="text-xs text-slate-500 pt-1 line-clamp-2 leading-relaxed">
-                                      {service.description}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-
-                              {/* Linha Inferior: Duração à esquerda e Preço à direita */}
-                              <div className="flex items-center justify-between pt-3.5 border-t border-slate-100">
-                                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-                                  <Clock className="w-3.5 h-3.5 text-slate-400" />
-                                  <span>{service.durationMinutes} minutos</span>
-                                </span>
-
-                                {service.isFree || service.priceCents === 0 ? (
-                                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-                                    Gratuito
+                              <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+                                {portrait ? (
+                                  <span className="relative block h-24 w-12 shrink-0 sm:w-14">
+                                    <Image src={portrait} alt="" fill sizes="56px" className="object-contain" />
                                   </span>
                                 ) : (
-                                  <span className="font-heading text-base sm:text-lg font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] tabular-nums">
+                                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--service-icon-bg)] text-[var(--service-icon)]">
+                                    <ServiceIcon className="size-6" aria-hidden="true" />
+                                  </span>
+                                )}
+                                <span className="min-w-0 space-y-1.5 border-s border-[var(--service-line)] ps-3">
+                                  <span className="flex items-start justify-between gap-2">
+                                    <span className="min-w-0 font-heading text-base font-extrabold leading-tight [overflow-wrap:anywhere] sm:text-lg">
+                                      {service.name}
+                                    </span>
+                                    <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full border border-current ${isSelected ? "bg-[var(--service-free-text)] text-[var(--service-check-text)]" : ""}`}>
+                                      {isSelected && <Check className="size-3.5" />}
+                                    </span>
+                                  </span>
+                                  <span className="block text-xs font-bold">{modality}</span>
+                                  {service.description && (
+                                    <span className="block text-xs leading-relaxed [overflow-wrap:anywhere]">
+                                      {service.description}
+                                    </span>
+                                  )}
+                                  {isFeatured && (
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold">
+                                      <Star className="size-3.5" aria-hidden="true" /> Mais procurado
+                                    </span>
+                                  )}
+                                </span>
+                              </span>
+                              <span className="flex items-center justify-between gap-2 border-t border-[var(--service-line)] pt-3">
+                                <span className="inline-flex items-center gap-1.5 text-sm font-bold">
+                                  <Clock className="size-4" aria-hidden="true" />
+                                  {service.durationMinutes} min
+                                </span>
+                                {service.isFree || service.priceCents === 0 ? (
+                                  <span className="text-sm font-extrabold text-[var(--service-free-text)]">Gratuito</span>
+                                ) : (
+                                  <span className="whitespace-nowrap rounded-full bg-[#FFF7EC] px-3 py-1 font-heading text-sm font-extrabold text-[#863408] tabular-nums">
                                     {formatBRL(service.priceCents)}
                                   </span>
                                 )}
-                              </div>
-                            </div>
+                              </span>
+                            </button>
                           );
                         })}
                       </div>
@@ -1271,9 +1243,13 @@ function BookingPageContent() {
 
               {/* Seletor Semanal e Grade de Horários */}
               <BookingDateTimePicker
+                availabilityServiceId={selectedService?.id}
                 selectedDate={selectedDate}
                 onSelectDate={(d) => {
+                  if (d === selectedDate) return;
                   setAutoSelectedNotice(null);
+                  setSelectedSlot(null);
+                  setSlots([]);
                   setSelectedDate(d);
                 }}
                 slots={slots}
@@ -1836,7 +1812,7 @@ function BookingPageContent() {
 
       {/* Barra Sticky Mobile no Polegar (Lei de Fitts — 02/18) */}
       {!isConfirmed && (step === 1 || step === 2 || step === 4) && (
-        <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg">
+        <div className="booking-mobile-actions sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg">
           {step === 1 && (
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">

@@ -4,6 +4,7 @@
   --service-icon: var(--primary-text, var(--primary));
   --service-inset: #efcba8;
   --service-free-text: var(--primary-text, #c2410c);
+  --service-check-text: #fff;
   position: relative;
   border: 1px solid #ebc49e;
   border-radius: 1.25rem;
@@ -27,6 +28,7 @@
   --service-icon: #fff9ed;
   --service-inset: rgb(255 222 175 / 0.72);
   --service-free-text: #fff;
+  --service-check-text: #863408;
   border-color: #efba85;
   background: linear-gradient(
     150deg,
@@ -42,9 +44,15 @@
   outline-offset: 5px;
 }
 
+.bookingCard[aria-pressed="true"] {
+  outline: 2px solid var(--primary-text, var(--primary));
+  outline-offset: 3px;
+}
+
 @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
   .card { transition: rotate 180ms ease, box-shadow 180ms ease; }
   .card:nth-child(odd) { rotate: -1.65deg; }
   .card:nth-child(even) { rotate: 1.65deg; }
   .card:is(:hover, :focus-visible) { rotate: 0deg; }
+  .bookingCard[aria-pressed="true"] { rotate: 0deg; }
 }

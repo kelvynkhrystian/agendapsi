@@ -15,9 +15,9 @@ test("1. Mobile Header: Logo ampliada em 1.5x com proporção preservada e hambu
   assert.equal(mobileBlock.includes("scale("), false, "Não deve escalar por CSS transform");
   assert.equal(mobileBlock.includes("scale-50"), false, "Não deve deixar espaço residual por CSS scale");
 
-  // Desktop mantém dimensões originais inalteradas
+  // A logo desktop preserva suas proporções dentro da cápsula.
   const desktopBlock = src.split("CABEÇALHO DESKTOP")[1].split("MENU MÓVEL EXPANSÍVEL")[0];
-  assert.ok(desktopBlock.includes("h-8 md:h-9 lg:h-10 w-auto max-w-[200px] lg:max-w-[240px] object-contain"));
+  assert.ok(desktopBlock.includes("max-w-[min(100%,192px)]") && desktopBlock.includes("object-contain"));
 });
 
 test("2. Cabeçalho móvel em cápsula de vidro com painel de fundo sólido ao abrir", () => {

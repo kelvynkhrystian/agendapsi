@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-test("1. Sobre Mim (#sobre) remove proporção fixa aspect-4/3 quando há mídia e limita altura em até 500px", () => {
+test("1. Sobre Mim (#sobre) enquadra a foto e mantém a proporção de vídeos e sequências", () => {
   const pageSrc = fs.readFileSync(
     path.join(process.cwd(), "src", "app", "page.tsx"),
     "utf-8"
@@ -17,16 +17,16 @@ test("1. Sobre Mim (#sobre) remove proporção fixa aspect-4/3 quando há mídia
     "page.tsx deve resolver intrinsic dimensions do slot about"
   );
 
-  // Wrapper do slot Sobre Mim usa max-h-[500px] sem aspect-4/3 quando há mídia configurada
   const sobreSectionStart = pageSrc.indexOf('id="sobre"');
   const sobreSectionEnd = pageSrc.indexOf("</section>", sobreSectionStart);
   const sobreBlock = pageSrc.slice(sobreSectionStart, sobreSectionEnd);
 
   assert.ok(sobreBlock.includes('id="sobre-media"'), "Deve preservar #sobre-media");
   assert.ok(sobreBlock.includes('id="sobre-content"'), "Deve preservar #sobre-content");
+  assert.match(sobreBlock, /hasAboutPhoto\s+\? "aspect-square \[&_img\]:size-full \[&_img\]:object-cover/);
   assert.ok(
     sobreBlock.includes('hasAboutMedia ? "max-h-[500px]" : "aspect-4/3"'),
-    "Não deve forçar aspect-4/3 quando houver mídia no Sobre Mim, aplicando max-h-[500px]"
+    "Vídeos e sequências mantêm proporção intrínseca e altura máxima de 500px"
   );
   assert.ok(
     sobreBlock.includes("intrinsicWidth={aboutDimensions?.width}") &&

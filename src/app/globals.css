@@ -619,14 +619,20 @@
 }
 
 @media (width < 48rem) {
-  .minisite-root {
+  .minisite-root,
+  .public-flow-root {
     --minisite-mobile-width: 0.9;
     --minisite-mobile-gutter: calc((1 - var(--minisite-mobile-width)) * 50%);
   }
 
   .minisite-root > #main-content > section:not(#inicio),
   .minisite-root #hero-content,
-  .minisite-root > #contato {
+  .minisite-root > #contato,
+  .public-flow-root > :is(main, footer, .booking-mobile-actions) {
     padding-inline: var(--minisite-mobile-gutter);
+  }
+
+  .public-flow-root > main {
+    max-width: none;
   }
 }

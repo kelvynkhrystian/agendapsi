@@ -49,3 +49,17 @@ test("Valida que BookingHeader possui todas as opções de navegação completas
     "/agendar deve configurar a visibilidade de diferenciais"
   );
 });
+
+test("Agendamento, login e cadastro usam o cabeçalho da home com navegação de retorno", () => {
+  const read = (...parts) => fs.readFileSync(path.join(process.cwd(), "src", ...parts), "utf-8");
+  const booking = read("components", "booking", "booking-header.tsx");
+  assert.ok(booking.includes("if (siteLayout) return <MiniSiteHeader {...props} />"));
+  for (const route of ["agendar", "login", "cadastro"]) {
+    const page = read("app", route, "page.tsx");
+    assert.match(page, /<BookingHeader\s+siteLayout[\s\S]*?onBack=\{handleBack\}/);
+    assert.ok(page.includes("public-flow-root"));
+  }
+  const shared = read("components", "minisite", "header.tsx");
+  assert.match(shared, /aria-label="Voltar"/);
+  assert.ok(shared.includes("absolute left-1/2 -translate-x-1/2"));
+});

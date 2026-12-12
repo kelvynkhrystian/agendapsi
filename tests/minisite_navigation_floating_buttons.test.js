@@ -45,9 +45,10 @@ test("1. MiniSiteHeader — Ausência da Marca 'PSI' e Uso Estrito da Logo Horiz
     "Não deve exibir rótulo textual ao lado da logo horizontal no mobile"
   );
 
-  const desktopLogoBranch = content.split("logoHorizontalUrl ? (")[2].split(": logoUrl ? (")[0];
+  const desktopLogoBranch = content.split('id="hero-header-logo"')[1].split("<nav")[0];
+  assert.ok(desktopLogoBranch.includes("src={logoHorizontalUrl || logoUrl || undefined}"));
   assert.strictEqual(
-    desktopLogoBranch.includes("<span"),
+    desktopLogoBranch.split(") : (")[0].includes("<span"),
     false,
     "Não deve exibir rótulo textual ao lado da logo horizontal no desktop"
   );
@@ -156,14 +157,14 @@ test("5. MiniSiteHeader — Drawer de Navegação Móvel Completo", () => {
     );
   }
   assert.strictEqual(
-    content.includes('href={`#${item.id}`}'),
+    content.includes('href={sectionHref(item.id)}') && content.includes('isInnerPage ? `/#${id}` : `#${id}`'),
     true,
     "Menu móvel deve renderizar links âncora dinâmicos para cada seção"
   );
 
   // Localização condicional
   assert.strictEqual(
-    content.includes("shouldShowLocation && ("),
+    content.includes('shouldShowLocation ? [{ id: "localizacao"'),
     true,
     "Link de Localização deve ser exibido condicionalmente"
   );
