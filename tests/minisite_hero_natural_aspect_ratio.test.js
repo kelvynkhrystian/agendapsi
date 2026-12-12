@@ -105,8 +105,8 @@ test("Hero Media: GSAP e layout fluido sem overflow horizontal", () => {
     "GSAP não deve escalar ou animar #hero-media-container durante a entrada da página"
   );
   assert.ok(
-    controllerContent.includes('clearProps: "transform,opacity"'),
-    "GSAP deve limpar transform/opacity do conteúdo animado após a entrada (opacidade final = 1)"
+    controllerContent.includes('clearProps: "transform"'),
+    "GSAP deve limpar a transformação do conteúdo animado após a entrada"
   );
 
   // Proteção contra overflow horizontal

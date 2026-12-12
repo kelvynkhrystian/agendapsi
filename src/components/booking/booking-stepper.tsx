@@ -58,7 +58,7 @@ export function BookingStepper({ currentStep, onStepClick }: BookingStepperProps
                 <span
                   className={`mt-0.5 text-[10px] leading-tight font-semibold tracking-tight min-[380px]:text-xs sm:text-sm ${
                     isCurrent
-                      ? "text-[#642E17]"
+                      ? "text-[var(--public-accent-ink)]"
                       : isCompleted
                         ? "text-[var(--primary-text,var(--primary))]"
                         : "text-[#514944]"

@@ -2,7 +2,7 @@
   --card-width: min(74vw, 19rem);
   position: relative;
   display: flex;
-  gap: 1.75rem;
+  gap: 0.75rem;
   margin-inline: -1rem;
   padding: 1.125rem max(1.25rem, calc((100% + 2rem - var(--card-width)) / 2)) 2rem;
   overflow-x: auto;
@@ -28,14 +28,13 @@
 .card {
   --arc-angle: 2deg;
   --arc-drop: 0.25rem;
-  --card-inner-stroke: rgb(117 71 40 / 0.23);
   position: relative;
   flex: 0 0 var(--card-width);
   min-block-size: clamp(23rem, calc(var(--card-width) * 1.46), 28rem);
   scroll-snap-align: center;
   rotate: var(--arc-angle);
   translate: 0 var(--arc-drop);
-  box-shadow: 0 7px 16px rgb(76 39 17 / 0.13);
+  box-shadow: 0 7px 16px var(--public-accent-shadow);
 }
 
 .card::after {
@@ -48,17 +47,25 @@
   pointer-events: none;
 }
 
+.card[data-variant="cream"] {
+  --card-inner-stroke: color-mix(in srgb, var(--primary) 46%, transparent);
+  --card-fade: var(--public-accent-soft);
+  border-color: color-mix(in srgb, var(--primary) 80%, white);
+  background-image: linear-gradient(145deg, white, var(--public-accent-tint));
+  color: var(--public-accent-ink);
+}
+
 .card[data-variant="orange"] {
-  --card-fade: color-mix(in srgb, var(--primary) 41%, #39180c);
-  --card-inner-stroke: rgb(255 248 233 / 0.54);
-  border-color: color-mix(in srgb, var(--primary) 65%, #62280e);
+  --card-fade: color-mix(in srgb, var(--button-bg, var(--primary)) 56%, #171717);
+  --card-inner-stroke: rgb(255 255 255 / 0.54);
+  border-color: var(--button-bg, var(--primary));
   background-image: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--primary) 78%, #5d230b),
-    var(--primary) 42%,
+    color-mix(in srgb, var(--button-bg, var(--primary)) 82%, #171717),
+    var(--button-bg, var(--primary)) 42%,
     var(--card-fade) 100%
   );
-  color: #fff8e9;
+  color: #fff;
 }
 
 .caption {
@@ -73,7 +80,7 @@
 }
 
 .card[data-variant="orange"] .caption {
-  text-shadow: 0 1px 2px rgb(45 16 5 / 0.46);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.46);
 }
 
 .card:nth-child(4n + 1),

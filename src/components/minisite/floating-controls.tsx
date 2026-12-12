@@ -14,6 +14,7 @@ export function MiniSiteFloatingControls({
   showFloatingWhatsApp = true,
 }: MiniSiteFloatingControlsProps) {
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [isPastHero, setIsPastHero] = useState(false);
   const [cookieBannerVisible, setCookieBannerVisible] = useState(false);
 
   // Evita sobreposição dos botões flutuantes enquanto o banner de cookies estiver aberto
@@ -41,17 +42,30 @@ export function MiniSiteFloatingControls({
     };
   }, []);
 
-  // Monitora o scroll da página para exibir o botão de voltar ao topo
-  // após rolar aproximadamente uma altura de viewport (> 350px / window.innerHeight)
   useEffect(() => {
+    const hero = document.getElementById("inicio");
+    const mobile = window.matchMedia("(width < 48rem)");
+
     const handleScroll = () => {
       const threshold = window.innerHeight || 400;
       setShowBackToTop(window.scrollY > 350 || window.scrollY > threshold);
+
+      if (mobile.matches) {
+        const sectionEntry = Math.max(160, window.innerHeight * 0.25);
+        setIsPastHero(!hero || (window.scrollY > 0 && hero.getBoundingClientRect().bottom <= sectionEntry));
+      }
     };
 
     handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    window.addEventListener("resize", handleScroll);
+    const observer = hero ? new ResizeObserver(handleScroll) : null;
+    if (hero) observer?.observe(hero);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
+      observer?.disconnect();
+    };
   }, []);
 
   const scrollToTop = () => {
@@ -77,7 +91,7 @@ export function MiniSiteFloatingControls({
     >
       {/* 1. BOTÃO FLUTUANTE DO WHATSAPP (SUPERIOR) — PADRÃO 52x52px */}
       {hasWhatsApp && (
-        <aside aria-label="Atendimento via WhatsApp" className="pointer-events-auto">
+        <aside aria-label="Atendimento via WhatsApp" className={`pointer-events-auto ${isPastHero ? "block" : "hidden md:block"}`}>
           <a
             href={whatsappUrl!}
             target="_blank"

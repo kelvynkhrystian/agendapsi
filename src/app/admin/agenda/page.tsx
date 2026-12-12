@@ -167,6 +167,12 @@ const HOURS = [
   "19:00",
 ];
 
+function calendarDateKey(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export default function AdminAgendaPage() {
   const { toast } = useToast();
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
@@ -187,8 +193,11 @@ export default function AdminAgendaPage() {
   // Dia selecionado para a visualização diária
   const [selectedDayDate, setSelectedDayDate] = useState<Date>(() => new Date());
 
-  // Mês exibido no Mini Calendário
   const [miniCalMonth, setMiniCalMonth] = useState<Date>(() => new Date());
+  const [calendarDays, setCalendarDays] = useState<{ range: string; days: Set<string> } | null>(null);
+  const [calendarLoadError, setCalendarLoadError] = useState<string | null>(null);
+  const [calendarRevision, setCalendarRevision] = useState(0);
+  const refreshCalendar = () => setCalendarRevision((revision) => revision + 1);
 
   const [viewMode, setViewMode] = useState<"week" | "day" | "list">("week");
   const hasUserSelectedViewRef = useRef(false);
@@ -477,6 +486,7 @@ export default function AdminAgendaPage() {
       setIsSubmitting(false);
       setAgendaFeedback("Agendamento criado com sucesso.");
       fetchAppointments();
+      refreshCalendar();
     } catch {
       setModalError("Erro de comunicação com o servidor.");
       setIsSubmitting(false);
@@ -507,6 +517,7 @@ export default function AdminAgendaPage() {
         setSelectedAppt(null);
         setIsRescheduling(false);
         fetchAppointments();
+        refreshCalendar();
       } else {
         setStatusActionError(data?.error || "Não foi possível atualizar o status da consulta.");
       }
@@ -554,6 +565,7 @@ export default function AdminAgendaPage() {
       setAgendaFeedback(okMsg);
       toast.success(okMsg);
       fetchAppointments();
+      refreshCalendar();
     } catch {
       const msg = "Erro de comunicação ao apagar o agendamento.";
       setStatusActionError(msg);
@@ -660,6 +672,7 @@ export default function AdminAgendaPage() {
       setSelectedRescheduleSlot(null);
       setRescheduleSuccessBanner("Consulta remarcada com sucesso.");
       setAgendaFeedback("Consulta remarcada com sucesso.");
+      refreshCalendar();
 
       const movedDate = new Date(updatedAppt.startAt);
       const weekEnd = new Date(currentWeekStart);
@@ -713,7 +726,7 @@ export default function AdminAgendaPage() {
     }
 
     // Preenche até completar grade de 35 ou 42 dias
-    const remaining = 35 - days.length;
+    const remaining = Math.max(35, Math.ceil(days.length / 7) * 7) - days.length;
     if (remaining > 0) {
       for (let i = 1; i <= remaining; i++) {
         days.push({ date: new Date(year, month + 1, i), isCurrentMonth: false });
@@ -722,6 +735,33 @@ export default function AdminAgendaPage() {
 
     return days;
   }, [miniCalMonth]);
+
+  const calendarStart = calendarDateKey(miniCalDays[0].date);
+  const lastCalendarDay = miniCalDays[miniCalDays.length - 1].date;
+  const calendarEnd = calendarDateKey(new Date(
+    lastCalendarDay.getFullYear(), lastCalendarDay.getMonth(), lastCalendarDay.getDate() + 1
+  ));
+  const calendarRange = new URLSearchParams({ start: calendarStart, end: calendarEnd }).toString();
+  const markedDays = calendarDays?.range === calendarRange ? calendarDays.days : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setCalendarLoadError(null);
+
+    fetch(`/api/admin/agenda/calendar-days?${calendarRange}`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Falha ao carregar as datas do calendário.");
+        const data: { days: string[] } = await res.json();
+        if (!controller.signal.aborted) {
+          setCalendarDays({ range: calendarRange, days: new Set(data.days) });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCalendarLoadError(calendarRange);
+      });
+
+    return () => controller.abort();
+  }, [calendarRange, calendarRevision]);
 
   // Estatísticas rápidas da semana
   const stats = useMemo(() => {
@@ -1241,7 +1281,7 @@ export default function AdminAgendaPage() {
               <div className="flex items-center justify-between">
                 <span className="font-heading font-bold text-xs uppercase tracking-wider text-[var(--primary)] dark:text-[#F5F5F5] flex items-center gap-1.5">
                   <CalendarDays className="h-4 w-4 text-[var(--primary)] dark:text-[#C0C0C0]" />
-                  MINI CALENDÁRIO
+                  Calendário
                 </span>
                 <div className="flex items-center gap-1">
                   <button
@@ -1292,13 +1332,7 @@ export default function AdminAgendaPage() {
                   const isSelected =
                     selectedDayDate.toDateString() === item.date.toDateString();
                   const dayLabel = `${WEEKDAY_FULL_NAMES[item.date.getDay()]}, ${item.date.getDate()} de ${MONTH_NAMES[item.date.getMonth()]} de ${item.date.getFullYear()}`;
-                  const hasAppointments = appointments.some((appt) => {
-                    const aDate = new Date(appt.startAt);
-                    return (
-                      aDate.toDateString() === item.date.toDateString() &&
-                      appt.status !== "CANCELLED"
-                    );
-                  });
+                  const hasAppointments = markedDays?.has(calendarDateKey(item.date));
 
                   return (
                     <button
@@ -1319,16 +1353,22 @@ export default function AdminAgendaPage() {
                       }`}
                     >
                       {item.date.getDate()}
-                      {hasAppointments && !isSelected && (
+                      {hasAppointments && (
                         <span
                           aria-hidden="true"
-                          className="absolute bottom-0.5 h-1 w-1 rounded-full bg-[var(--primary)]"
+                          className={`absolute bottom-0.5 h-1 w-1 rounded-full ${isSelected ? "bg-current" : "bg-[var(--primary)]"}`}
                         />
                       )}
                     </button>
                   );
                 })}
               </div>
+              {calendarLoadError === calendarRange && (
+                <p role="status" className="mt-2 text-xs text-[#737373] dark:text-[#A6A6A6]">
+                  Não foi possível carregar os marcadores. {" "}
+                  <button type="button" onClick={refreshCalendar} className="font-semibold underline">Tentar novamente</button>
+                </p>
+              )}
             </CardContent>
           </Card>
 

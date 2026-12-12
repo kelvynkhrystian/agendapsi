@@ -204,7 +204,7 @@ function LoginContent() {
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[#FDFCFB] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       {/* 1. Header Oficial Dedicado e Minimalista */}
       <BookingHeader
@@ -283,7 +283,7 @@ function LoginContent() {
                   className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs"
                   style={{
                     backgroundColor: "var(--button-bg, var(--primary))",
-                    color: "var(--button-text, #ffffff)",
+                    color: "var(--button-fg, #ffffff)",
                   }}
                 >
                   <ShieldCheck className="h-4 w-4 mr-2" />
@@ -379,7 +379,7 @@ function LoginContent() {
                 className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs mt-2"
                 style={{
                   backgroundColor: "var(--button-bg, var(--primary))",
-                  color: "var(--button-text, #ffffff)",
+                  color: "var(--button-fg, #ffffff)",
                 }}
               >
                 <LogIn className="h-4 w-4 mr-2" />
@@ -402,15 +402,12 @@ function LoginContent() {
 
             {/* Ação Secundária: Cadastro de Paciente */}
             <div>
-              <Link href={registerHref} className="block w-full">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full h-11 rounded-xl text-xs sm:text-sm font-semibold border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-[var(--primary)] transition-colors"
-                >
-                  <UserCheck className="h-4 w-4 mr-2" />
-                  Criar Cadastro de Paciente
-                </Button>
+              <Link
+                href={registerHref}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--public-accent-border)] text-xs font-semibold text-[var(--primary-text,var(--primary))] transition-colors hover:bg-[var(--public-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:text-sm"
+              >
+                <UserCheck className="size-4" aria-hidden="true" />
+                Criar Cadastro de Paciente
               </Link>
             </div>
           </div>
@@ -435,7 +432,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#FDFCFB]">
+        <div className="min-h-screen flex items-center justify-center bg-[var(--theme-bg,#FDFCFB)]">
           <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
         </div>
       }

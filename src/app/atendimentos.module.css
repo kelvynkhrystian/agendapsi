@@ -1,16 +1,16 @@
 .card {
-  --service-line: rgb(159 86 45 / 0.35);
-  --service-icon-bg: #ffe4cf;
+  --service-line: color-mix(in srgb, var(--primary) 32%, transparent);
+  --service-icon-bg: var(--public-accent-tint);
   --service-icon: var(--primary-text, var(--primary));
-  --service-inset: #efcba8;
-  --service-free-text: var(--primary-text, #c2410c);
+  --service-inset: var(--public-accent-border);
+  --service-free-text: var(--primary-text, var(--primary));
   --service-check-text: #fff;
   position: relative;
-  border: 1px solid #ebc49e;
+  border: 1px solid var(--public-accent-border);
   border-radius: 1.25rem;
-  background: linear-gradient(145deg, #fffdfa, #fff0df);
-  color: #392013;
-  box-shadow: 0 3px 0 #edc49d, 0 11px 24px rgb(113 53 20 / 0.13);
+  background: linear-gradient(145deg, white, var(--public-accent-soft));
+  color: var(--public-accent-ink);
+  box-shadow: 0 3px 0 var(--public-accent-border), 0 11px 24px var(--public-accent-shadow);
 }
 
 .card::after {
@@ -23,20 +23,20 @@
 }
 
 .card:nth-child(odd) {
-  --service-line: rgb(255 248 231 / 0.45);
-  --service-icon-bg: rgb(255 244 209 / 0.18);
-  --service-icon: #fff9ed;
-  --service-inset: rgb(255 222 175 / 0.72);
+  --service-line: rgb(255 255 255 / 0.45);
+  --service-icon-bg: rgb(255 255 255 / 0.18);
+  --service-icon: white;
+  --service-inset: color-mix(in srgb, var(--primary) 30%, white);
   --service-free-text: #fff;
-  --service-check-text: #863408;
-  border-color: #efba85;
+  --service-check-text: var(--primary-text, var(--primary));
+  border-color: var(--public-accent-border);
   background: linear-gradient(
     150deg,
-    color-mix(in srgb, var(--primary) 90%, #7b2a0a),
-    color-mix(in srgb, var(--primary) 65%, #672306)
+    var(--button-bg, var(--primary)),
+    color-mix(in srgb, var(--button-bg, var(--primary)) 72%, #171717)
   );
-  color: #fff9ef;
-  box-shadow: 0 3px 0 #bd601f, 0 12px 26px rgb(113 53 20 / 0.2);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--button-bg, var(--primary)), 0 12px 26px var(--public-accent-shadow);
 }
 
 .card:focus-visible {
@@ -54,5 +54,20 @@
   .card:nth-child(odd) { rotate: -1.65deg; }
   .card:nth-child(even) { rotate: 1.65deg; }
   .card:is(:hover, :focus-visible) { rotate: 0deg; }
-  .bookingCard[aria-pressed="true"] { rotate: 0deg; }
+  .card.stepCard:nth-child(n) { rotate: -2.25deg; }
+  .card.bookingCard:nth-child(n) {
+    rotate: none;
+    transition: rotate 200ms ease, translate 200ms ease, box-shadow 200ms ease, filter 200ms ease;
+  }
+}
+
+@media (width >= 64rem) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card.bookingCard:nth-child(n):hover {
+    z-index: 1;
+    rotate: -1.75deg;
+    translate: 0 -4px;
+    box-shadow: 0 4px 0 var(--service-inset), 0 16px 32px var(--public-accent-shadow);
+  }
+
+  .card.bookingCard:nth-child(even):hover { rotate: 1.75deg; }
 }

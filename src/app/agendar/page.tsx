@@ -684,7 +684,7 @@ function BookingPageContent() {
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[#FDFCFB] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
       <BookingHeader
@@ -1168,7 +1168,7 @@ function BookingPageContent() {
                                 {service.isFree || service.priceCents === 0 ? (
                                   <span className="text-sm font-extrabold text-[var(--service-free-text)]">Gratuito</span>
                                 ) : (
-                                  <span className="whitespace-nowrap rounded-full bg-[#FFF7EC] px-3 py-1 font-heading text-sm font-extrabold text-[#863408] tabular-nums">
+                                  <span className="whitespace-nowrap rounded-full bg-[var(--public-accent-soft)] px-3 py-1 font-heading text-sm font-extrabold text-[var(--primary-text,var(--primary))] tabular-nums">
                                     {formatBRL(service.priceCents)}
                                   </span>
                                 )}
@@ -1910,7 +1910,7 @@ export default function BookingPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#FDFCFB] text-slate-500 text-xs">
+        <div className="min-h-screen flex items-center justify-center bg-[var(--theme-bg,#FDFCFB)] text-slate-500 text-xs">
           Carregando agendamento...
         </div>
       }

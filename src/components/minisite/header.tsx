@@ -298,10 +298,10 @@ export function MiniSiteHeader({
           className={`relative z-50 flex items-center justify-between gap-1.5 sm:gap-2 w-full min-h-11 px-4 py-2 pointer-events-auto transition-[background-color,border-color,box-shadow] duration-[250ms] ease-out motion-reduce:transition-none ${
             isMenuOpen
               ? "rounded-t-2xl rounded-b-none border border-slate-200/90 border-b-slate-100 bg-white shadow-none"
-              : `rounded-full border border-[#E8D9CD]/80 bg-white/95 supports-[backdrop-filter]:backdrop-blur-xl supports-[backdrop-filter]:backdrop-saturate-150 ${
+              : `rounded-full border border-[var(--public-accent-border)]/45 bg-white/95 supports-[backdrop-filter]:backdrop-blur-xl supports-[backdrop-filter]:backdrop-saturate-150 ${
                   isScrolled
-                    ? "shadow-[0_6px_20px_rgba(56,34,18,0.12)] supports-[backdrop-filter]:bg-white/75"
-                    : "shadow-[0_3px_12px_rgba(56,34,18,0.07)] supports-[backdrop-filter]:bg-white/60"
+                    ? "shadow-[0_6px_20px_rgba(0,0,0,0.12)] supports-[backdrop-filter]:bg-white/75"
+                    : "shadow-[0_3px_12px_rgba(0,0,0,0.07)] supports-[backdrop-filter]:bg-white/60"
                 }`
           }`}
         >
@@ -357,14 +357,14 @@ export function MiniSiteHeader({
       {/* ================= 2. CABEÇALHO DESKTOP ================= */}
       <div id="hero-header-desktop" className="hidden w-full px-4 pt-3.5 md:block lg:pt-4">
         <div
-          className={`pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-[#E8D9CD]/65 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
+          className={`pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-[var(--public-accent-border)]/40 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
             isInnerPage
               ? "grid-cols-[1fr_auto_1fr]"
               : "grid-cols-[minmax(7rem,1fr)_minmax(0,max-content)_minmax(5.25rem,1fr)] lg:grid-cols-[minmax(9rem,1fr)_minmax(0,max-content)_minmax(9rem,1fr)]"
           } ${
             isScrolled
-              ? "bg-[#FFF9F5]/75 shadow-[0_8px_25px_rgba(56,34,18,0.1)]"
-              : "bg-[#FFF9F5]/55 shadow-[0_4px_16px_rgba(56,34,18,0.07)]"
+              ? "bg-[var(--public-accent-soft)]/75 shadow-[0_8px_25px_rgba(0,0,0,0.1)]"
+              : "bg-[var(--public-accent-soft)]/55 shadow-[0_4px_16px_rgba(0,0,0,0.07)]"
           }`}
         >
           {isInnerPage && <div className="justify-self-start">{backButton}</div>}
@@ -373,7 +373,7 @@ export function MiniSiteHeader({
             <Link
               href="/"
               onClick={handleLogoClick}
-              className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg font-heading font-bold text-[#392013] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+              className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg font-heading font-bold text-[var(--public-accent-ink)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
               aria-label="Voltar ao início"
             >
               {logoHorizontalUrl || logoUrl ? (
@@ -407,7 +407,7 @@ export function MiniSiteHeader({
                     className={`inline-flex min-h-9 shrink-0 items-center rounded-full px-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)] lg:px-3.5 lg:text-sm ${
                       isActive
                         ? "bg-[var(--button-bg,var(--primary))] text-white"
-                        : "text-[#392013] hover:bg-[var(--primary)]/10 hover:text-[#26160D]"
+                        : "text-[var(--public-accent-ink)] hover:bg-[var(--primary)]/10 hover:text-slate-950"
                     }`}
                   >
                     {label}

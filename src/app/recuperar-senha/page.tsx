@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { useToast } from "@/components/ui/feedback-provider";
 import { BookingHeader } from "@/components/booking/booking-header";
+import type { SiteSectionsConfig } from "@/lib/site-sections";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import {
   KeyRound,
@@ -68,7 +69,7 @@ function RecoverPasswordContent() {
   // Dados do consultório e do profissional
   const [site, setSite] = useState<SiteSettingsData | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [sectionsConfig, setSectionsConfig] = useState<any>(null);
+  const [sectionsConfig, setSectionsConfig] = useState<SiteSectionsConfig | null>(null);
 
   // Estados do formulário de recuperação
   const [email, setEmail] = useState("");
@@ -265,21 +266,27 @@ function RecoverPasswordContent() {
   return (
     <div
       data-theme="light"
-      className="min-h-screen flex flex-col justify-between bg-[#FDFCFB] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
       <BookingHeader
+        siteLayout
         logoHorizontalUrl={site?.logoHorizontalUrl}
         logoUrl={site?.logoUrl}
         clinicName={site?.clinicName}
         professionalName={profile?.displayName || profile?.fullName}
+        crpCrm={profile?.crpCrm}
         shouldShowLocation={site?.showLocation}
-        visibleSections={sectionsConfig}
+        visibleSections={{
+          atendimentos: sectionsConfig?.atendimentos?.isVisible,
+          diferenciais: sectionsConfig?.diferenciais?.isVisible !== false && (sectionsConfig?.diferenciais?.items?.length ?? 1) > 0,
+          comoFunciona: sectionsConfig?.comoFunciona?.isVisible,
+        }}
         onBack={handleBack}
       />
 
       {/* 2. Container Principal de Recuperação de Senha (Mobile-First) */}
-      <main className="pt-20 sm:pt-22 md:pt-24 pb-12 sm:pb-16 px-3.5 sm:px-6 max-w-md mx-auto w-full flex-1 relative z-10 flex flex-col justify-center">
+      <main className="pt-20 sm:pt-22 md:pt-24 pb-12 sm:pb-16 px-4 md:max-w-[30rem] mx-auto w-full flex-1 relative z-10 flex flex-col justify-center">
         <div className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
           {/* Ícone de Destaque com Cor do Tema */}
           <div className="w-14 h-14 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center mx-auto shadow-xs">
@@ -552,7 +559,7 @@ export default function RecoverPasswordPage() {
       fallback={
         <div
           data-theme="light"
-          className="min-h-screen flex items-center justify-center bg-[#FDFCFB]"
+          className="min-h-screen flex items-center justify-center bg-[var(--theme-bg,#FDFCFB)]"
         >
           <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
         </div>

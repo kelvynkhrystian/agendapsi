@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const ts = require("typescript");
+const { NextRequest } = require("next/server");
 
 test("Phase 4 Agenda — 1. Layout Rebrand: Cabeçalho com Mês/Ano, Navegação e Modos de Visão", () => {
   const agendaPath = path.join(process.cwd(), "src", "app", "admin", "agenda", "page.tsx");
@@ -36,13 +38,12 @@ test("Phase 4 Agenda — 1. Layout Rebrand: Cabeçalho com Mês/Ano, Navegação
   assert.ok(content.includes("Novo Agendamento"), "Deve conter botão para criar novo agendamento");
 });
 
-test("Phase 4 Agenda — 2. Mini Calendário Lateral Interativo e Resumo da Semana", () => {
+test("Phase 4 Agenda — 2. Calendário Lateral Interativo e Resumo da Semana", () => {
   const agendaPath = path.join(process.cwd(), "src", "app", "admin", "agenda", "page.tsx");
   const content = fs.readFileSync(agendaPath, "utf-8");
 
-  // Mini Calendário Header e Navegação
-  assert.ok(content.includes("MINI CALENDÁRIO"), "Deve conter o card de MINI CALENDÁRIO em Português do Brasil");
-  assert.ok(!content.includes("Mini Calendar"), "Rótulo em inglês 'Mini Calendar' deve ter sido removido");
+  // Calendário e navegação
+  assert.match(content, /<CalendarDays[^>]*\/>\s+Calendário\s+<\/span>/);
   assert.ok(content.includes("WEEKDAY_FULL_NAMES"), "Deve conter nomes completos dos dias da semana em pt-BR");
   assert.ok(content.includes("handleMiniCalPrevMonth"), "Deve permitir retroceder o mês no Mini Calendário");
   assert.ok(content.includes("handleMiniCalNextMonth"), "Deve permitir avançar o mês no Mini Calendário");
@@ -66,6 +67,62 @@ test("Phase 4 Agenda — 2. Mini Calendário Lateral Interativo e Resumo da Sema
   assert.ok(content.includes("Confirmadas"), "Deve exibir total de consultas confirmadas");
   assert.ok(content.includes("Teleconsultas Online"), "Deve exibir métrica de teleconsultas");
   assert.ok(content.includes("Presenciais no Consultório"), "Deve exibir métrica de atendimentos presenciais");
+});
+
+test("Calendário retorna somente os dias do intervalo visível com agendamentos válidos, no fuso do consultório", async () => {
+  function loadSource(relativePath, dependencies = {}) {
+    const filename = path.join(process.cwd(), relativePath);
+    const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+      fileName: filename,
+    });
+    const exports = {};
+    new Function("exports", "require", outputText)(exports, (name) => dependencies[name] ?? require(name));
+    return exports;
+  }
+
+  let user = null;
+  const appointments = [
+    ["2026-12-01T02:59:00Z", "CONFIRMED"],
+    ["2026-12-03T13:00:00Z", "CONFIRMED"],
+    ["2026-12-03T14:00:00Z", "CONFIRMED"],
+    ["2026-12-20T13:00:00Z", "CANCELLED"],
+    ["2026-12-24T02:30:00Z", "CONFIRMED"],
+    ["2027-01-01T03:00:00Z", "CONFIRMED"],
+  ];
+  let queryCount = 0;
+  const { GET } = loadSource("src/app/api/admin/agenda/calendar-days/route.ts", {
+    "@/lib/auth": { getSession: async () => user },
+    "@/lib/utils": loadSource("src/lib/utils.ts", { "./translations": loadSource("src/lib/translations.ts") }),
+    "@/lib/prisma": { prisma: {
+      systemSettings: { findUnique: async () => ({ timezone: "America/Sao_Paulo" }) },
+      appointment: { findMany: async ({ where, select }) => {
+        queryCount++;
+        assert.deepStrictEqual(select, { startAt: true });
+        assert.deepStrictEqual(where.status, { not: "CANCELLED" });
+        assert.strictEqual(where.startAt.gte.toISOString(), "2026-12-01T03:00:00.000Z");
+        assert.strictEqual(where.startAt.lt.toISOString(), "2027-01-01T03:00:00.000Z");
+        return appointments
+          .map(([startAt, status]) => ({ startAt: new Date(startAt), status }))
+          .filter(({ startAt, status }) => startAt >= where.startAt.gte && startAt < where.startAt.lt && status !== where.status.not)
+          .map(({ startAt }) => ({ startAt }));
+      } },
+    } },
+  });
+
+  const request = new NextRequest("http://localhost/api/admin/agenda/calendar-days?start=2026-12-01&end=2027-01-01");
+  assert.strictEqual((await GET(request)).status, 401);
+  user = { role: "PATIENT" };
+  assert.strictEqual((await GET(request)).status, 403);
+  user = { role: "ADMIN" };
+  const invalidRange = new NextRequest("http://localhost/api/admin/agenda/calendar-days?start=2026-12-01&end=2027-02-01");
+  assert.strictEqual((await GET(invalidRange)).status, 400);
+  assert.strictEqual(queryCount, 0);
+
+  const result = await GET(request);
+  assert.strictEqual(result.status, 200);
+  assert.deepStrictEqual(await result.json(), { days: ["2026-12-03", "2026-12-23"] });
+  assert.strictEqual(queryCount, 1);
 });
 
 test("Phase 4 Agenda — 3. Modos de Exibição: Semana, Dia e Lista Cronológica", () => {

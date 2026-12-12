@@ -400,7 +400,7 @@ export function PatientRegisterForm({
         className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs mt-2"
         style={{
           backgroundColor: "var(--button-bg, var(--primary))",
-          color: "var(--button-text, #ffffff)",
+          color: "var(--button-fg, #ffffff)",
         }}
       >
         {submitLabel}

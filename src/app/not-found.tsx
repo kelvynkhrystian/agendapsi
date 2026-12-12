@@ -1,34 +1,31 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { FileQuestion, Home, ArrowLeft } from "@/components/ui/pulso-server-icons";
+
+const actionClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5] text-center">
-      <div className="w-16 h-16 rounded-2xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] mb-6">
-        <FileQuestion className="h-8 w-8" />
+    <main data-theme="light" className="public-flow-root grid min-h-screen place-items-center bg-[var(--theme-bg,#FDFCFB)] py-12 text-center text-slate-900">
+      <div className="w-[90%] max-w-md rounded-3xl border border-[var(--public-accent-border)]/55 bg-white p-6 shadow-sm sm:p-9">
+        <div className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl bg-[var(--public-accent-tint)] text-[var(--primary-text,var(--primary))]">
+          <FileQuestion className="size-7" aria-hidden="true" />
+        </div>
+        <p className="mb-1 text-xs font-semibold text-[var(--primary-text,var(--primary))]">Erro 404</p>
+        <h1 className="font-heading text-2xl font-bold tracking-tight">Página não encontrada</h1>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+          O endereço que você tentou acessar não existe, foi movido ou está temporariamente indisponível.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <Link href="/" className={`${actionClass} bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#fff)] hover:brightness-110`}>
+            <Home className="size-4" aria-hidden="true" />
+            Página inicial
+          </Link>
+          <Link href="/login" className={`${actionClass} border border-[var(--public-accent-border)] bg-white text-[var(--primary-text,var(--primary))] hover:bg-[var(--public-accent-soft)]`}>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Acessar conta
+          </Link>
+        </div>
       </div>
-
-      <h1 className="text-4xl font-extrabold tracking-tight mb-2">404</h1>
-      <h2 className="text-xl font-semibold mb-3">Página não encontrada</h2>
-      <p className="max-w-md text-sm text-[#737373] dark:text-[#A6A6A6] mb-8">
-        O endereço que você tentou acessar não existe, foi movido ou está temporariamente indisponível.
-      </p>
-
-      <div className="flex gap-4">
-        <Link href="/">
-          <Button variant="primary" className="gap-2">
-            <Home className="h-4 w-4" />
-            <span>Página Inicial</span>
-          </Button>
-        </Link>
-        <Link href="/login">
-          <Button variant="outline" className="gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            <span>Acessar Conta</span>
-          </Button>
-        </Link>
-      </div>
-    </div>
+    </main>
   );
 }

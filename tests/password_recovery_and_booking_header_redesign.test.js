@@ -8,9 +8,9 @@ test("1. Recuperar Senha: Identidade visual consistente com /agendar, Light Mode
   assert.ok(fs.existsSync(filePath), "Arquivo /recuperar-senha/page.tsx deve existir");
   const content = fs.readFileSync(filePath, "utf-8");
 
-  // Modo claro estrito e background consistente com /agendar (#FDFCFB)
+  // Modo claro estrito e fundo configurável, com o mesmo padrão de /agendar
   assert.ok(content.includes('data-theme="light"'), "Deve forçar data-theme light");
-  assert.ok(content.includes("bg-[#FDFCFB]"), "Deve utilizar o fundo claro neutro padronizado #FDFCFB");
+  assert.ok(content.includes("bg-[var(--theme-bg,#FDFCFB)]"), "Deve aplicar o fundo configurado do tema");
   assert.equal(
     content.includes("ThemeToggle"),
     false,
@@ -29,11 +29,12 @@ test("2. Recuperar Senha: Cabeçalho com BookingHeader, branding dinâmico e sem
 
   // Reutilização do BookingHeader com botão voltar
   assert.ok(content.includes("<BookingHeader"), "Deve renderizar o BookingHeader dedicado");
+  assert.match(content, /<BookingHeader\s+siteLayout/);
   assert.ok(content.includes("onBack={handleBack}"), "Deve vincular onBack à navegação segura");
 
   // Branding dinâmico vindo da API
   assert.ok(content.includes('fetch("/api/site/settings"'), "Deve carregar configurações de site");
-  assert.ok(content.includes('fetch("/api/profile"'), "Deve carregar perfil profissional");
+  assert.ok(content.includes('setProfile(data.profile)'), "Deve carregar o perfil profissional enviado junto das configurações públicas");
   assert.ok(content.includes("logoHorizontalUrl={site?.logoHorizontalUrl}"), "Deve passar logo horizontal");
   assert.ok(content.includes("logoUrl={site?.logoUrl}"), "Deve passar logo quadrada");
   assert.ok(content.includes("clinicName={site?.clinicName}"), "Deve passar nome do consultório dinâmico");

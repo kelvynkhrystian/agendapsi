@@ -95,8 +95,9 @@ test("2. Ordem estrita da timeline coordenada (1 Header -> 2 CRP -> 3 Nome -> 4 
   );
 
   // Entradas espaciais do Hero vêm de baixo para cima (y > 0 ou yPercent > 0)
-  const yFromMatches = [...tl.matchAll(/\{\s*y:\s*(-?\d+),\s*opacity:\s*0\s*\}/g)].map((m) => Number(m[1]));
+  const yFromMatches = [...tl.matchAll(/\{\s*y:\s*(-?\d+)\s*\}/g)].map((m) => Number(m[1]));
   assert.ok(yFromMatches.length >= 4, "Header, CRP, CTAs e Benefícios devem animar de baixo para cima (y > 0)");
+  assert.doesNotMatch(tl, /opacity\s*:/, "Blocos do Hero entram por deslocamento");
   for (const yVal of yFromMatches) {
     assert.ok(yVal > 0 && yVal <= 40, `Deslocamento inicial deve ser sutil e de baixo para cima (recebido y: ${yVal})`);
   }
@@ -141,7 +142,7 @@ test("4. Desktop preservado (SplitText words + mask lines) vs Mobile (Typewriter
   // Desktop mantém Especialidade palavra por palavra (~15-20px, ~0.5s) e Descrição linha a linha
   assert.ok(controllerSrc.includes('type: "words"'), "Desktop: especialidade deve manter SplitText palavra por palavra");
   assert.ok(controllerSrc.includes("specialtySplit.words"), "Desktop: animação da especialidade deve atingir cada palavra");
-  assert.ok(controllerSrc.includes("{ y: 18, opacity: 0 }") && controllerSrc.includes("duration: 0.5"), "Desktop: palavras da especialidade devem entrar suavemente em ~0.5s");
+  assert.ok(controllerSrc.includes('mask: "words"') && controllerSrc.includes("{ y: 18 }") && controllerSrc.includes("duration: 0.5"), "Desktop: palavras da especialidade deslizam dentro da máscara em ~0.5s");
   assert.ok(
     controllerSrc.includes("const specialtyStartTime = desktopNameHandle.tween") &&
       controllerSrc.includes("desktopNameHandle.duration"),

@@ -23,11 +23,11 @@ test("1. Seção Como Funciona restaurada para o card branco limpo pré-folhas c
     "Não deve renderizar folhas decorativas, onda orgânica ou conectores de timeline"
   );
   assert.ok(
-    pageSrc.includes("max-w-4xl mx-auto") &&
+    pageSrc.includes("max-w-6xl mx-auto") &&
       pageSrc.includes("sections.comoFunciona.isVisible") &&
       pageSrc.includes("sections.comoFunciona.title") &&
       pageSrc.includes("sections.comoFunciona.subtitle"),
-    "Deve manter largura max-w-4xl e leitura dinâmica de sections.comoFunciona"
+    "Deve manter espaço para os três cards e leitura dinâmica de sections.comoFunciona"
   );
   assert.ok(
     pageSrc.includes('href="/agendar"') &&
@@ -49,8 +49,9 @@ test("2. Passos de Como Funciona usam ícones animados pulsoicon-react com data-
     "Cada passo deve usar ComoFuncionaStepIcon dentro de card com data-icon-trigger"
   );
   assert.ok(
-    pageSrc.includes("{index + 1}. {step.title}"),
-    "Títulos dos passos devem seguir o formato clássico numerado (1., 2., 3.)"
+    pageSrc.includes('<span className="sr-only">Passo </span>{index + 1}') &&
+      pageSrc.includes('${atendimentosStyles.card} ${atendimentosStyles.stepCard}'),
+    "Cada card deve usar borda dupla e número de etapa acessível"
   );
   assert.ok(
     stepIconSrc.includes('from "pulsoicon-react"') &&
@@ -61,8 +62,8 @@ test("2. Passos de Como Funciona usam ícones animados pulsoicon-react com data-
     "ComoFuncionaStepIcon deve animar ícones pulsoicon-react via IntersectionObserver/ciclo/hover respeitando reduced-motion"
   );
   assert.ok(
-    stepIconSrc.includes("w-13 h-13 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)]"),
-    "Caixa dos ícones deve manter o estilo original rounded-2xl com bg-[var(--primary)]/10"
+    stepIconSrc.includes("text-[var(--service-icon,var(--primary))]"),
+    "Ícone deve herdar a cor do card"
   );
 });
 
@@ -73,9 +74,9 @@ test("3. MotionController de Como Funciona restaura entrada limpa no ScrollTrigg
   );
 
   assert.ok(
-    controllerSrc.includes('trigger: "#como-funciona"') &&
-      controllerSrc.includes('"#como-funciona-header"') &&
-      controllerSrc.includes('"#como-funciona-steps > div"'),
+    controllerSrc.includes('enterOnScroll("#como-funciona-header"') &&
+      /enterOnScroll\(\s*"#como-funciona-steps > div"/.test(controllerSrc) &&
+      controllerSrc.includes('scrollTrigger: { trigger, start: "top 96%", once: true }'),
     "Deve animar cabeçalho e cards de passo via ScrollTrigger"
   );
   assert.ok(

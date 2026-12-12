@@ -16,6 +16,7 @@ import { MiniSiteMotionController } from "@/components/minisite/motion-controlle
 import { MiniSitePreloader } from "@/components/minisite/site-preloader";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import { ComoFuncionaStepIcon } from "@/components/minisite/como-funciona-step-icon";
+import { TestimonialsCarousel } from "@/components/minisite/testimonials-carousel";
 import { HeroScrollIndicator } from "@/components/minisite/hero-scroll-indicator";
 import { CookieBanner } from "@/components/cookie-consent/cookie-banner";
 import { CookiePreferencesTrigger } from "@/components/cookie-consent/cookie-preferences-trigger";
@@ -300,9 +301,9 @@ export default async function HomePage() {
           title: step.title,
           description: step.description,
         }));
-  const publishedTestimonials = sections.depoimentos.items.filter(
-    (item) => item.isVisible && item.consentConfirmed && item.quote.trim().length > 0
-  );
+  const publishedTestimonials = sections.depoimentos.items
+    .filter((item) => item.isVisible && item.consentConfirmed && item.quote.trim().length > 0)
+    .slice(0, 5);
   const hasFooterPrivacyLink = publishedPageIds.has("privacy") && sections.rodape.showPrivacyLink;
   const hasFooterTermsLink = publishedPageIds.has("terms") && sections.rodape.showTermsLink;
   const hasFooterLgpdLink = publishedPageIds.has("lgpd") && sections.rodape.showLgpdLink;
@@ -337,7 +338,7 @@ export default async function HomePage() {
   return (
     <div
       data-theme="light"
-      className="minisite-root light min-h-screen flex flex-col bg-[#FDFCFB] text-slate-900 selection:bg-[var(--primary)] selection:text-white font-sans overflow-x-hidden"
+      className="minisite-root light min-h-screen flex flex-col bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white font-sans overflow-x-hidden"
     >
       {/* ================= TELA DE CARREGAMENTO DO SITE (2s + ABERTURA 50/50) ================= */}
       <MiniSitePreloader brandLabel={professionalName} durationMs={2000} />
@@ -738,7 +739,7 @@ export default async function HomePage() {
                           Gratuito
                         </span>
                       ) : (
-                        <span className="whitespace-nowrap rounded-full bg-[#FFF7EC] px-3 py-1 font-heading text-sm font-extrabold text-[#863408] tabular-nums">
+                        <span className="whitespace-nowrap rounded-full bg-[var(--public-accent-soft)] px-3 py-1 font-heading text-sm font-extrabold text-[var(--primary-text,var(--primary))] tabular-nums">
                           {formatBRL(service.priceCents)}
                         </span>
                       )}
@@ -766,10 +767,10 @@ export default async function HomePage() {
             <div id="sobre-media" className="relative isolate w-full max-w-sm shrink-0 px-3 pt-2 pb-3 md:w-5/12">
               <div
                 aria-hidden="true"
-                className="absolute inset-x-3 inset-y-4 z-0 -translate-x-1.5 translate-y-1 -rotate-9 rounded-[1.75rem] bg-linear-to-br from-[#FF8A21] to-[var(--primary,#C84B05)]"
+                className="absolute inset-x-3 inset-y-4 z-0 -translate-x-1.5 translate-y-1 -rotate-9 rounded-[1.75rem] bg-linear-to-br from-[var(--primary)] to-[var(--button-bg,var(--primary))]"
               />
               <div
-                className={`relative z-10 flex w-full -rotate-4 items-center justify-center overflow-hidden rounded-[1.75rem] border-2 border-[#FFF9F2] bg-linear-to-br from-[#FFF8EE] to-[#FFE4CA] shadow-[0_8px_22px_rgba(116,59,24,0.16)] ${
+                className={`relative z-10 flex w-full -rotate-4 items-center justify-center overflow-hidden rounded-[1.75rem] border-2 border-[var(--public-accent-soft)] bg-linear-to-br from-white to-[var(--public-accent-tint)] shadow-[0_8px_22px_var(--public-accent-shadow)] ${
                   hasAboutPhoto
                     ? "aspect-square [&_img]:size-full [&_img]:object-cover [&_img]:mix-blend-multiply"
                     : hasAboutMedia ? "max-h-[500px]" : "aspect-4/3"
@@ -850,7 +851,7 @@ export default async function HomePage() {
                   <div
                     key={item.id}
                     data-variant={index % 2 === 0 ? "orange" : "cream"}
-                    className={`${diferenciaisStyles.card} isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E6C8B0] bg-linear-to-br from-[#FFFCF8] to-[#F4DEC6] text-[#47271B] [--card-fade:#FFF4E8]`}
+                    className={`${diferenciaisStyles.card} isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border`}
                   >
                     <h3 className="relative z-0 px-4 pt-5 text-center font-heading text-[clamp(1.4rem,4.8vw,1.85rem)] font-black uppercase leading-none tracking-tight [overflow-wrap:anywhere] lg:text-[1.45rem] xl:text-[1.7rem]">
                       {item.title}
@@ -893,10 +894,10 @@ export default async function HomePage() {
       {/* ================= 5. COMO FUNCIONA (Referência Visual) ================= */}
       {sections.comoFunciona.isVisible && (
         <section id="como-funciona" className="py-16 px-4 bg-[#F8F5EE] scroll-mt-20">
-          <div className="max-w-4xl mx-auto">
+          <div className="max-w-6xl mx-auto">
             <div
               id="como-funciona-card"
-              className="p-6 sm:p-10 rounded-3xl bg-white border border-[#EFE9DF] shadow-xs space-y-8"
+              className="p-3.5 pt-7 sm:p-8 lg:p-10 rounded-3xl bg-white border border-[#EFE9DF] shadow-xs space-y-8"
             >
               <div id="como-funciona-header" className="text-center space-y-2">
                 {sections.comoFunciona.eyebrow && (
@@ -923,24 +924,26 @@ export default async function HomePage() {
                 )}
               </div>
 
-              {/* 3 Passos Conectados */}
-              <div id="como-funciona-steps" className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
+              <div id="como-funciona-steps" className="mx-auto grid max-w-xl grid-cols-1 gap-4 lg:max-w-none lg:grid-cols-3 lg:gap-5 lg:py-2">
                 {comoFuncionaSteps.map((step, index) => (
                   <div
                     key={step.id || step.number || index}
                     data-step={step.number}
                     data-icon-trigger
-                    className="como-funciona-step group flex flex-col items-center text-center space-y-2.5 p-3 rounded-2xl hover:bg-[#FAF8F5] transition-colors"
+                    className={`${atendimentosStyles.card} ${atendimentosStyles.stepCard} como-funciona-step flex min-w-0 flex-col gap-3 px-4 pb-5 pt-4 sm:px-5 sm:pb-6`}
                   >
-                    <ComoFuncionaStepIcon
-                      iconName={step.icon}
-                      stepIndex={index}
-                      className="h-6 w-6"
-                    />
-                    <h3 className="font-heading font-bold text-sm text-slate-900">
-                      {index + 1}. {step.title}
-                    </h3>
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    <span className="grid size-8 place-items-center self-end rounded-full bg-[var(--public-accent-soft)] text-base font-black tabular-nums text-[var(--primary-text,var(--primary))] ring-1 ring-[var(--service-inset)]">
+                      <span className="sr-only">Passo </span>{index + 1}
+                    </span>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div aria-hidden="true" className="shrink-0 border-r border-[var(--service-line)] pr-3">
+                        <ComoFuncionaStepIcon iconName={step.icon} stepIndex={index} className="size-8 sm:size-9" />
+                      </div>
+                      <h3 className="min-w-0 font-heading text-base leading-tight font-black uppercase tracking-tight [overflow-wrap:anywhere] xl:text-lg">
+                        {step.title}
+                      </h3>
+                    </div>
+                    <p className="text-sm leading-relaxed">
                       {step.description}
                     </p>
                   </div>
@@ -965,70 +968,48 @@ export default async function HomePage() {
       {sections.depoimentos.isVisible && publishedTestimonials.length > 0 && (
         <section id="depoimentos" className="py-16 sm:py-20 px-4 bg-white">
           <div className="max-w-2xl mx-auto space-y-8 text-center">
-            <div className="space-y-2">
+            <div id="depoimentos-header" className="space-y-2">
               {sections.depoimentos.eyebrow && (
                 <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
                   — {sections.depoimentos.eyebrow} —
                 </span>
               )}
-              <h2 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              <h2 id="depoimentos-title" className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 {sections.depoimentos.title}
               </h2>
             </div>
 
-            {/* Card(s) de Depoimento Autorizado & Conformidade Ética CFP */}
-            <div className="space-y-4">
-              {publishedTestimonials.map((dep, idx) => {
-                const authorInitial = (dep.author.trim().charAt(0) || "P").toUpperCase();
-                const starCount = Math.min(5, Math.max(1, Number(dep.rating) || 5));
-                return (
-                  <div
-                    key={dep.id || idx}
-                    id={idx === 0 ? "depoimento-card" : undefined}
-                    className="depoimento-card p-6 sm:p-8 rounded-3xl bg-[#FCFAF6] border border-[#EFE9DF] shadow-xs space-y-4 text-left relative overflow-hidden"
-                  >
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-[var(--primary)]/15 text-[var(--primary)] font-heading font-bold flex items-center justify-center text-base shrink-0 shadow-2xs">
-                        {authorInitial}
+            <div id="depoimentos-carrossel" className="space-y-4">
+              <TestimonialsCarousel>
+                {publishedTestimonials.map((dep, index) => {
+                  const starCount = Math.min(5, Math.max(1, Number(dep.rating) || 5));
+                  return (
+                    <figure key={dep.id || index} className="depoimento-card flex w-full min-w-0 flex-col justify-between gap-5 rounded-3xl border border-[var(--public-accent-border)] bg-linear-to-br from-white to-[var(--public-accent-soft)] p-5 text-left sm:p-8">
+                      <div className="space-y-3">
+                        <Quote className="size-7 text-[var(--primary-text,var(--primary))]" aria-hidden="true" />
+                        <blockquote className="font-heading text-base font-medium leading-relaxed text-[var(--public-accent-ink)] [overflow-wrap:anywhere] sm:text-lg">
+                          {dep.quote}
+                        </blockquote>
                       </div>
-                      <div className="space-y-1.5 flex-1">
-                        <p className="text-xs sm:text-sm text-slate-700 italic leading-relaxed">
-                          &quot;{dep.quote}&quot;
-                        </p>
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                          <span className="font-heading font-bold text-xs text-[var(--primary-text,var(--button-bg,var(--primary)))]">
-                            {dep.author}
-                            {dep.roleLabel?.trim() ? ` (${dep.roleLabel.trim()})` : ""}
-                          </span>
-                          <div role="img" className="flex items-center text-amber-500 gap-0.5" aria-label={`${starCount} de 5 estrelas`}>
-                            {[...Array(starCount)].map((_, i) => (
-                              <Star key={i} className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                            ))}
-                          </div>
+                      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--public-accent-border)] pt-4">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-[var(--public-accent-ink)] [overflow-wrap:anywhere]">{dep.author}</p>
+                          {dep.roleLabel?.trim() && <p className="text-xs text-slate-600 [overflow-wrap:anywhere]">{dep.roleLabel}</p>}
                         </div>
-                      </div>
-                    </div>
-
-                    {publishedTestimonials.length === 1 && (
-                      <div className="border-t border-[#EFE9DF] pt-3 text-xs text-slate-600 flex items-center gap-1.5">
-                        <Lock className="h-3 w-3 shrink-0" />
-                        <span>
-                          Depoimento publicado sob consentimento livre e esclarecido, em conformidade com o Código de Ética Profissional (CFP).
+                        <span role="img" className="flex items-center gap-0.5 text-[var(--primary-text,var(--primary))]" aria-label={`${starCount} de 5 estrelas`}>
+                          {Array.from({ length: starCount }, (_, i) => <Star key={i} className="size-3.5 fill-current" aria-hidden="true" />)}
                         </span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {publishedTestimonials.length > 1 && (
-                <div className="px-4 py-3 rounded-2xl bg-[#FCFAF6] border border-[#EFE9DF] text-xs text-slate-600 flex items-center justify-center gap-1.5 text-center">
-                  <Lock className="h-3 w-3 shrink-0" />
-                  <span>
-                    Depoimentos publicados sob consentimento livre e esclarecido, em conformidade com o Código de Ética Profissional (CFP).
-                  </span>
-                </div>
-              )}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+              </TestimonialsCarousel>
+              <p className="flex items-start justify-center gap-1.5 text-xs text-slate-600">
+                <Lock className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+                {publishedTestimonials.length === 1
+                  ? "Depoimento publicado sob consentimento livre e esclarecido, em conformidade com o Código de Ética Profissional (CFP)."
+                  : "Depoimentos publicados sob consentimento livre e esclarecido, em conformidade com o Código de Ética Profissional (CFP)."}
+              </p>
             </div>
           </div>
         </section>
@@ -1038,7 +1019,7 @@ export default async function HomePage() {
       {shouldShowLocation && (
         <section id="localizacao" className="py-16 sm:py-20 px-4 bg-[#F8F5EE] border-t border-slate-200/60 scroll-mt-20">
           <div className="max-w-4xl mx-auto space-y-8">
-            <div className="text-center space-y-2">
+            <div id="localizacao-header" className="text-center space-y-2">
               {sections.localizacao.eyebrow && (
                 <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
                   — {sections.localizacao.eyebrow} —

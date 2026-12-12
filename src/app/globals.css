@@ -414,23 +414,13 @@
   }
 }
 
-/* Previne flash de hidratação apenas no conteúdo/header do Hero antes da timeline GSAP iniciar
-   (a mídia do Hero nunca é ocultada nem escalada e inicia imediatamente em tamanho e opacidade finais) */
+/* Reserva o espaço dos textos do Hero até o Typewriter e as máscaras estarem prontos. */
 @media (prefers-reduced-motion: no-preference) {
-  html.hero-anim-pending #hero-header-logo,
-  html.hero-anim-pending #hero-header-pill,
-  html.hero-anim-pending #hero-header-auth,
-  html.hero-anim-pending #hero-header-mobile-logo,
-  html.hero-anim-pending #hero-header-mobile-toggle,
-  html.hero-anim-pending #hero-badge,
   html.hero-anim-pending #hero-name,
   html.hero-anim-pending #hero-title,
   html.hero-anim-pending #hero-accent-line,
-  html.hero-anim-pending #hero-subtitle,
-  html.hero-anim-pending #hero-cta .hero-cta-item,
-  html.hero-anim-pending #hero-benefits .hero-benefit-item,
-  html.hero-anim-pending #hero-scroll-indicator {
-    opacity: 0;
+  html.hero-anim-pending #hero-subtitle {
+    visibility: hidden;
   }
 }
 
@@ -616,6 +606,15 @@
     display: none !important;
     animation: none !important;
   }
+}
+
+.minisite-root,
+.public-flow-root {
+  --public-accent-soft: color-mix(in srgb, var(--primary) 8%, white);
+  --public-accent-tint: color-mix(in srgb, var(--primary) 16%, white);
+  --public-accent-border: color-mix(in srgb, var(--primary) 50%, white);
+  --public-accent-ink: color-mix(in srgb, var(--primary) 30%, #171717);
+  --public-accent-shadow: color-mix(in srgb, var(--primary-text, var(--primary)) 22%, transparent);
 }
 
 @media (width < 48rem) {

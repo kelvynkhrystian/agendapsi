@@ -173,7 +173,7 @@ export function ComoFuncionaStepIcon({
   return (
     <div
       ref={wrapRef}
-      className="como-funciona-icon-wrap w-13 h-13 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-bold shadow-2xs"
+      className="como-funciona-icon-wrap flex items-center justify-center text-[var(--service-icon,var(--primary))]"
     >
       <Icon ref={iconRef} className={className} />
     </div>

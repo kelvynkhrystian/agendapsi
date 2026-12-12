@@ -54,14 +54,13 @@ test("3. MiniSite: ScrollTriggers em seções sem sequestro de rolagem (Normal B
   const controllerPath = path.join(__dirname, "../src/components/minisite/motion-controller.tsx");
   const controllerSrc = fs.readFileSync(controllerPath, "utf8");
 
-  // ScrollTriggers para as seções públicas
-  assert.ok(controllerSrc.includes("trigger: \"#atendimentos\""), "Deve possuir ScrollTrigger para Principais Demandas");
-  assert.ok(controllerSrc.includes("trigger: \"#sobre\""), "Deve possuir ScrollTrigger para Sobre Mim");
-  assert.ok(controllerSrc.includes("trigger: \"#diferenciais\""), "Deve possuir ScrollTrigger para Diferenciais");
-  assert.ok(controllerSrc.includes("trigger: \"#como-funciona\""), "Deve possuir ScrollTrigger para Passo a Passo");
-  assert.ok(controllerSrc.includes("trigger: \"#depoimentos\""), "Deve possuir ScrollTrigger para Depoimentos");
-  assert.ok(controllerSrc.includes("trigger: \"#localizacao\""), "Deve possuir ScrollTrigger para Localização");
-  assert.ok(controllerSrc.includes("trigger: \"#cta-final\""), "Deve possuir ScrollTrigger para CTA Final");
+  const entrances = controllerSrc.split("const enterOnScroll =")[1].split("ScrollTrigger.refresh();")[0];
+  for (const block of ["services-list", "sobre-media", "diferenciais-grid", "como-funciona-steps", "depoimentos", "localizacao-map", "cta-final-box"]) {
+    assert.ok(entrances.includes(`"#${block}`), `Deve animar a entrada de ${block}`);
+  }
+  assert.match(entrances, /scrollTrigger: \{ trigger, start: "top 96%", once: true \}/);
+  assert.match(entrances, /immediateRender: false/);
+  assert.doesNotMatch(entrances, /opacity\s*:/);
 
   // Scroll nativo preservado
   assert.ok(!controllerSrc.includes("overflow: hidden") && !controllerSrc.includes("preventDefault"), "Não deve sequestrar o scroll do navegador");

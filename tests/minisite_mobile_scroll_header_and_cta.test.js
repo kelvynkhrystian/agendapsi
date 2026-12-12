@@ -22,7 +22,7 @@ test("1. O cabeçalho móvel mantém o efeito de vidro no topo e ao rolar", () =
   assert.ok(mobileBar.includes("duration-[250ms]"));
 
   const desktop = src.split('id="hero-header-desktop"')[1].split('id="hero-header-logo"')[0];
-  assert.ok(desktop.includes("bg-[#FFF9F5]/55") && desktop.includes("bg-[#FFF9F5]/75"));
+  assert.ok(desktop.includes("bg-[var(--public-accent-soft)]/55") && desktop.includes("bg-[var(--public-accent-soft)]/75"));
   assert.ok(desktop.includes("backdrop-blur-md"));
   const headerTag = src.match(/<header[\s\S]*?>/)[0];
   assert.ok(headerTag.includes("bg-transparent"));
