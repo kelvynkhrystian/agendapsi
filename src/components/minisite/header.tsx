@@ -296,22 +296,22 @@ export function MiniSiteHeader({
       ref={headerRef}
       className="fixed top-0 left-0 right-0 z-50 w-full bg-transparent border-none shadow-none pointer-events-none transition-all duration-300"
     >
-      {/* ================= 1. CABEÇALHO MOBILE (< 768px: TRANSPARENTE NO TOPO, BRANCO SÓLIDO NO SCROLL) ================= */}
+      {/* ================= 1. CABEÇALHO MOBILE ================= */}
       <div
         id="hero-header-mobile"
-        className={`flex md:hidden w-full px-3 sm:px-4 relative z-50 transition-[background-color,box-shadow] duration-[250ms] ease-out ${
-          isScrolled && !isMenuOpen
-            ? "pb-2 bg-[#FFFFFF] shadow-[0_2px_16px_rgba(15,23,42,0.08)] backdrop-blur-none pointer-events-auto"
-            : `${isMenuOpen ? "pb-0" : "pb-2"} bg-transparent shadow-none backdrop-blur-none pointer-events-none`
-        }`}
+        className={`pointer-events-none relative z-50 flex w-full bg-transparent px-[var(--minisite-mobile-gutter,5%)] md:hidden ${isMenuOpen ? "pb-0" : "pb-2"}`}
         style={{ paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))" }}
       >
         <div
           id="hero-header-mobile-bar"
-          className={`flex items-center justify-between gap-1.5 sm:gap-2 w-full min-h-11 py-2 pointer-events-auto transition-all duration-200 relative z-50 ${
+          className={`relative z-50 flex items-center justify-between gap-1.5 sm:gap-2 w-full min-h-11 px-4 py-2 pointer-events-auto transition-[background-color,border-color,box-shadow] duration-[250ms] ease-out motion-reduce:transition-none ${
             isMenuOpen
-              ? "px-4 bg-white rounded-t-2xl rounded-b-none border border-slate-200/90 border-b-slate-100 shadow-none"
-              : "px-1 bg-transparent border-0 rounded-none shadow-none backdrop-blur-none outline-none"
+              ? "rounded-t-2xl rounded-b-none border border-slate-200/90 border-b-slate-100 bg-white shadow-none"
+              : `rounded-full border border-[#E8D9CD]/80 bg-white/95 supports-[backdrop-filter]:backdrop-blur-xl supports-[backdrop-filter]:backdrop-saturate-150 ${
+                  isScrolled
+                    ? "shadow-[0_6px_20px_rgba(56,34,18,0.12)] supports-[backdrop-filter]:bg-white/75"
+                    : "shadow-[0_3px_12px_rgba(56,34,18,0.07)] supports-[backdrop-filter]:bg-white/60"
+                }`
           }`}
         >
           {/* LADO ESQUERDO: Logo Horizontal Oficial ampliada em 1.5x no mobile com alvo tátil acessível */}
@@ -348,21 +348,6 @@ export function MiniSiteHeader({
             )}
           </Link>
 
-          {/* CENTRO: Selo CRP/CRM no cabeçalho mobile entre a logo e o botão do menu */}
-          {crpCrm ? (
-            <div
-              id="hero-header-mobile-crp"
-              className="flex-1 min-w-0 flex items-center justify-center px-0.5"
-            >
-              <span
-                className="inline-flex max-w-full items-center justify-center truncate rounded-full bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] text-white font-heading font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap px-2.5 min-[360px]:px-3.5 py-1 text-xs leading-tight"
-                title={crpCrm}
-              >
-                {crpCrm}
-              </span>
-            </div>
-          ) : null}
-
           {/* LADO DIREITO: Botão Hamburguer com ícone reduzido em 30% (40px -> 28px) e alvo tátil acessível (>= 44x44px) */}
           <button
             id="hero-header-mobile-toggle"
@@ -371,9 +356,7 @@ export function MiniSiteHeader({
             aria-label={isMenuOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
             aria-expanded={isMenuOpen}
             aria-controls="mobile-navigation-menu"
-            className={`w-11 h-11 inline-flex items-center justify-center rounded-full bg-transparent text-slate-800 hover:text-slate-950 hover:bg-black/5 active:bg-black/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer shrink-0 ${
-              isMenuOpen ? "-mr-2" : "-mr-1.5"
-            }`}
+            className="-mr-2 w-11 h-11 inline-flex items-center justify-center rounded-full bg-transparent text-slate-800 hover:text-slate-950 hover:bg-black/5 active:bg-black/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer shrink-0"
           >
             {isMenuOpen ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}
           </button>
@@ -563,7 +546,7 @@ export function MiniSiteHeader({
           {/* Painel de Navegação Móvel unificado imediatamente abaixo do header */}
           <div
             id="mobile-navigation-menu"
-            className="fixed left-3 right-3 sm:left-4 sm:right-4 max-h-[calc(100vh-5.5rem)] bg-white rounded-b-2xl rounded-t-none border border-t-0 border-slate-200/90 shadow-2xl z-40 md:hidden animate-menu-drawer flex flex-col overflow-y-auto pointer-events-auto"
+            className="fixed inset-x-[var(--minisite-mobile-gutter,5%)] max-h-[calc(100vh-5.5rem)] bg-white rounded-b-2xl rounded-t-none border border-t-0 border-slate-200/90 shadow-2xl z-40 md:hidden animate-menu-drawer flex flex-col overflow-y-auto pointer-events-auto"
             style={{
               top: "calc(70px + env(safe-area-inset-top, 0px))",
               paddingBottom: "max(1.5rem, env(safe-area-inset-bottom, 0px))",
@@ -669,6 +652,11 @@ export function MiniSiteHeader({
                       <span>Login</span>
                     </Button>
                   </Link>
+                )}
+                {crpCrm && (
+                  <p id="mobile-navigation-crp" className="mt-3 px-2 text-center text-xs font-medium leading-relaxed text-slate-600 [overflow-wrap:anywhere]">
+                    {professionalName?.trim() ? `${professionalName.trim()} - ${crpCrm}` : crpCrm}
+                  </p>
                 )}
               </div>
             </div>

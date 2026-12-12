@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { stat } from "node:fs/promises";
+import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { normalizeWhatsAppNumber } from "@/lib/phone-utils";
-import { siteSectionsConfigSchema, parseSiteSectionsConfig } from "@/lib/site-sections";
+import { DIFERENCIAL_PORTRAIT_DIRECTORY, siteSectionsConfigSchema, parseSiteSectionsConfig, siteServiceOrderSchema } from "@/lib/site-sections";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import {
   cleanupReplacedSiteMediaAfterSave,
@@ -44,7 +46,8 @@ const siteSettingsSchema = z.object({
     )
     .optional(),
   benefitsJson: z.string().optional(),
-  sectionsConfig: siteSectionsConfigSchema.partial().optional(),
+  sectionsConfig: siteSectionsConfigSchema.omit({ siteServiceOrder: true }).partial().optional(),
+  siteServiceOrder: siteServiceOrderSchema.optional(),
   sectionsConfigJson: z.string().optional(),
   addressNumber: z.string().optional(),
   addressComplement: z.string().optional(),
@@ -120,20 +123,29 @@ export async function PUT(req: NextRequest) {
       : undefined;
 
     // Se sectionsConfig fornecido parcialmente, faz merge com o existente no banco (ou padrão)
-    let mergedSectionsConfig = undefined;
-    if (data.sectionsConfig) {
-      const currentConfig = parseSiteSectionsConfig(previousSite?.sectionsConfigJson);
-      mergedSectionsConfig = {
-        ...currentConfig,
-        ...data.sectionsConfig,
-      };
-    }
+    const currentConfig = parseSiteSectionsConfig(previousSite?.sectionsConfigJson);
+    const updatedSectionsConfig =
+      data.sectionsConfig || data.sectionsConfigJson !== undefined || data.siteServiceOrder !== undefined
+        ? {
+            ...(data.sectionsConfigJson !== undefined && !data.sectionsConfig
+              ? parseSiteSectionsConfig(data.sectionsConfigJson)
+              : currentConfig),
+            ...data.sectionsConfig,
+            siteServiceOrder: data.siteServiceOrder ?? currentConfig.siteServiceOrder,
+          }
+        : undefined;
+    const computedSectionsConfigJson = updatedSectionsConfig ? JSON.stringify(updatedSectionsConfig) : undefined;
 
-    const computedSectionsConfigJson = mergedSectionsConfig
-      ? JSON.stringify(mergedSectionsConfig)
-      : data.sectionsConfigJson !== undefined
-      ? JSON.stringify(parseSiteSectionsConfig(data.sectionsConfigJson))
-      : undefined;
+    const currentPortraits = new Set(currentConfig.diferenciais.items.map((item) => item.portraitUrl));
+    for (const item of updatedSectionsConfig?.diferenciais.items ?? []) {
+      if (item.portraitUrl && !currentPortraits.has(item.portraitUrl)) {
+        const filePath = path.join(process.cwd(), "storage", "minisite", DIFERENCIAL_PORTRAIT_DIRECTORY, path.basename(item.portraitUrl));
+        const file = await stat(filePath).catch(() => null);
+        if (!file?.isFile()) {
+          return NextResponse.json({ error: "Uma foto selecionada não está mais disponível. Envie a foto novamente." }, { status: 400 });
+        }
+      }
+    }
 
     const normalizedWhatsApp =
       data.whatsappNumber !== undefined

@@ -128,6 +128,9 @@ Na tabela **`SiteSettings`** (modelo Prisma `SiteSettings`, linha fixa `id = "de
   - `heroBgMode`, `heroBgDetectedColor`, `heroBgCustomColor`, `heroBgStatus`, `heroBgMediaRef` (detecção automática de cor de fundo do Hero Desktop)
   - `heroMobileMediaType`, `heroMobileMediaUrl`, `heroMobilePlaybackSpeed`, `heroMobileBgDetectedColor`, `heroMobileBgStatus`, `heroMobileBgMediaRef` (mídia independente e cor automática do Hero Mobile, com fallback automático para o Hero Desktop)
   - `heroPlaybackSpeed`, `aboutPlaybackSpeed` (multiplicadores de velocidade `0.5x`, `1x`, `2x` para vídeos e ZIPs)
+- A ordem dos cards fica em `sectionsConfigJson.diferenciais.items`. Em cada item, `portraitUrl` referencia uma foto pública gerenciada em `storage/minisite/diferenciais/`. Um valor `null` seleciona o ícone, e a ausência do campo permite usar o retrato padrão, quando disponível.
+- A ordem dos serviços na seção **Atendimentos** fica em `sectionsConfigJson.siteServiceOrder`, um array de IDs de `Service`. A configuração é salva em **Serviços → Ordenar no site**.
+- O texto do botão inferior fica em `sectionsConfigJson.atendimentos.ctaLabel` e pode ser editado em **Site → Atendimentos**. O padrão é “Agende aqui!”.
 - **Arquivo de referência:** `src/app/admin/configuracoes/page.tsx` (aba "Aparência").
 
 ### 16. Como uma alteração no banco afeta o frontend?

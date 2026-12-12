@@ -163,6 +163,46 @@ test("4. Conformidade ética CFP, não duplicação de módulos e ausência de c
   );
 });
 
+test("Diferenciais preserva a ordem e a escolha entre foto padrão, foto enviada e ícone", () => {
+  const { cloneDefaultSiteSectionsConfig, getDiferencialPortrait, parseSiteSectionsConfig, siteSectionsConfigSchema } =
+    require("../src/lib/site-sections.ts");
+  const config = cloneDefaultSiteSectionsConfig();
+  const [first, second, third] = config.diferenciais.items;
+  const uploaded = "/api/minisite/media/diferenciais/01234567-abcd-4123-9def-0123456789ab.webp";
+  second.portraitUrl = uploaded;
+  third.portraitUrl = null;
+  config.diferenciais.items = [second, first, third];
+
+  const validated = siteSectionsConfigSchema.parse(config);
+  const [custom, legacy, icon] = parseSiteSectionsConfig(JSON.stringify(validated)).diferenciais.items;
+  assert.deepEqual([custom.id, legacy.id, icon.id], [second.id, first.id, third.id]);
+  assert.equal(getDiferencialPortrait(custom, "Outro profissional"), uploaded);
+  assert.equal(getDiferencialPortrait(legacy, "Helena Cardoso"), "/images/helena-cardoso/escuta.webp");
+  assert.equal(getDiferencialPortrait(legacy, "Outro profissional"), null);
+  assert.equal(getDiferencialPortrait(icon, "Helena Cardoso"), null);
+
+  second.portraitUrl = "/api/minisite/media/diferenciais/../outro.webp";
+  assert.equal(siteSectionsConfigSchema.safeParse(config).success, false);
+});
+
+test("Atendimentos seguem a ordem pública e exibem serviços sem posição por preço", () => {
+  const { orderSiteServices, parseSiteSectionsConfig, siteServiceOrderSchema } =
+    require("../src/lib/site-sections.ts");
+  const services = [
+    { id: "gratuito", name: "Alinhamento", priceCents: 0 },
+    { id: "terapia", name: "Psicoterapia", priceCents: 10000 },
+    { id: "avaliacao", name: "Avaliação", priceCents: 20000 },
+  ];
+  assert.deepEqual(orderSiteServices(services, ["avaliacao", "removido", "terapia"]).map((service) => service.id),
+    ["avaliacao", "terapia", "gratuito"]);
+  assert.deepEqual(parseSiteSectionsConfig(null).siteServiceOrder, []);
+  assert.deepEqual(parseSiteSectionsConfig('{"siteServiceOrder":["terapia","gratuito"]}').siteServiceOrder,
+    ["terapia", "gratuito"]);
+  assert.equal(siteServiceOrderSchema.safeParse(["terapia", "terapia"]).success, false);
+  assert.equal(parseSiteSectionsConfig('{"atendimentos":{"ctaLabel":"Agendar"}}').atendimentos.ctaLabel, "Agende aqui!");
+  assert.equal(parseSiteSectionsConfig('{"atendimentos":{"ctaLabel":"Reservar horário"}}').atendimentos.ctaLabel, "Reservar horário");
+});
+
 test("5. Rodapé Público: crédito oficial exato, link somente em 'KelvynK' e separação do copyright", () => {
   const publicHomePage = readFile("src", "app", "page.tsx");
   const footerStart = publicHomePage.indexOf('<footer id="contato"');
@@ -210,16 +250,18 @@ test("6. Salvamento parcial por seção (Sobre Mim, Localização, etc.) e modo 
 
   // API deve validar sectionsConfig de forma parcial para permitir salvar cada aba individualmente
   assert.ok(
-    adminApiRoute.includes("siteSectionsConfigSchema.partial().optional()"),
+    adminApiRoute.includes("siteSectionsConfigSchema.omit({ siteServiceOrder: true }).partial().optional()"),
     "PUT /api/admin/site/settings deve aceitar salvamento parcial de sectionsConfig por aba"
   );
 
-  const partialSchema = siteSectionsConfigSchema.partial();
+  const partialSchema = siteSectionsConfigSchema.omit({ siteServiceOrder: true }).partial();
   const defaults = cloneDefaultSiteSectionsConfig();
   for (const key of Object.keys(defaults)) {
+    if (key === "siteServiceOrder") continue;
     const parsed = partialSchema.safeParse({ [key]: defaults[key] });
     assert.strictEqual(parsed.success, true, `Salvamento isolado da seção '${key}' deve passar na validação Zod`);
   }
+  assert.deepEqual(partialSchema.parse({ siteServiceOrder: ["servico"] }), {});
 
   // sec-7 deve incluir sectionsConfig.localizacao no payload de salvamento
   assert.ok(

@@ -1,0 +1,50 @@
+.card {
+  --service-line: rgb(159 86 45 / 0.35);
+  --service-icon-bg: #ffe4cf;
+  --service-icon: var(--primary-text, var(--primary));
+  --service-inset: #efcba8;
+  --service-free-text: var(--primary-text, #c2410c);
+  position: relative;
+  border: 1px solid #ebc49e;
+  border-radius: 1.25rem;
+  background: linear-gradient(145deg, #fffdfa, #fff0df);
+  color: #392013;
+  box-shadow: 0 3px 0 #edc49d, 0 11px 24px rgb(113 53 20 / 0.13);
+}
+
+.card::after {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--service-inset);
+  border-radius: 1rem;
+  content: "";
+  pointer-events: none;
+}
+
+.card:nth-child(odd) {
+  --service-line: rgb(255 248 231 / 0.45);
+  --service-icon-bg: rgb(255 244 209 / 0.18);
+  --service-icon: #fff9ed;
+  --service-inset: rgb(255 222 175 / 0.72);
+  --service-free-text: #fff;
+  border-color: #efba85;
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--primary) 90%, #7b2a0a),
+    color-mix(in srgb, var(--primary) 65%, #672306)
+  );
+  color: #fff9ef;
+  box-shadow: 0 3px 0 #bd601f, 0 12px 26px rgb(113 53 20 / 0.2);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--primary-text, var(--primary));
+  outline-offset: 5px;
+}
+
+@media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+  .card { transition: rotate 180ms ease, box-shadow 180ms ease; }
+  .card:nth-child(odd) { rotate: -1.65deg; }
+  .card:nth-child(even) { rotate: 1.65deg; }
+  .card:is(:hover, :focus-visible) { rotate: 0deg; }
+}

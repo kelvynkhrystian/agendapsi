@@ -1245,7 +1245,7 @@ erDiagram
 | `showLocation` | `Boolean` | Sim | `true` | Habilita ou oculta a seção de localização no MiniSite (suporta profissionais 100% online) | `true` |
 | `whatsappDefaultMessage` | `String?` (Text) | Não | `null` | Mensagem inicial personalizada ao iniciar conversa no WhatsApp | `"Olá! Conheci seu trabalho pelo site..."` |
 | `showFloatingWhatsApp` | `Boolean` | Sim | `true` | Exibe ou oculta o botão flutuante de WhatsApp no canto inferior da página | `true` |
-| `sectionsConfigJson` | `String?` (MediumText) | Não | `null` | Configurações estruturadas por seção do Site público (Atendimentos, Sobre Mim, Diferenciais, Como Funciona, Depoimentos com confirmação CFP, Localização, Chamada Final e Rodapé) serializadas em JSON | `'{"atendimentos":{"isVisible":true},"rodape":{"showCookiePreferences":true}}'` |
+| `sectionsConfigJson` | `String?` (MediumText) | Não | Configurações estruturadas das seções do Site público serializadas em JSON. `siteServiceOrder` contém os IDs dos serviços em ordem de exibição. `atendimentos.ctaLabel` guarda o texto do botão inferior, com padrão “Agende aqui!”. Em `diferenciais.items`, a ordem do array é a ordem de exibição e `portraitUrl` indica a URL interna da foto, `null` para usar o ícone ou ausência para usar o retrato padrão, quando disponível. | `'{"siteServiceOrder":[],"atendimentos":{"isVisible":true}}'` |
 | `updatedAt` | `DateTime` | Sim | Auto | Timestamp UTC da última alteração | `2026-11-04T12:00:00.000Z` |
 
 ---

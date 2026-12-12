@@ -227,9 +227,9 @@ test("7. MiniSiteFloatingControls — Preservação dos Botões Flutuantes (What
 
   // WhatsApp Flutuante
   assert.strictEqual(
-    content.includes("bg-[#25D366]"),
+    content.includes("bg-[var(--button-bg,#C2410C)]"),
     true,
-    "Botão WhatsApp deve preservar sua cor verde oficial #25D366"
+    "Botão WhatsApp deve usar a cor dos botões do site com laranja padrão"
   );
 
   // Voltar ao Topo (Back to Top)

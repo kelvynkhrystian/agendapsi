@@ -189,7 +189,7 @@ A ação de reenvio de mensagens (`POST /api/admin/message-logs/[id]/resend`) po
 - O MiniSite público e páginas abertas institucionais operam invariavelmente em modo claro, assegurando identidade visual acolhedora conforme os padrões da psicologia clínica.
 
 ### 10.3 Áreas de Mídia do MiniSite (Hero Desktop, Hero Mobile & Sobre Mim)
-- O painel administrativo oferece exatamente **3 áreas de upload** com reconhecimento automático de arquivo (JPG, JPEG, PNG, WebP, MP4, WebM ou ZIP de frames sequenciais):
+- O painel administrativo oferece **3 áreas de mídia de apresentação** com reconhecimento automático de arquivo (JPG, JPEG, PNG, WebP, MP4, WebM ou ZIP de frames sequenciais):
   1. **Hero — Desktop (`hero`):** Mídia de fundo exibida em telas grandes (`storage/minisite/top/`).
   2. **Hero — Mobile (`hero_mobile`):** Mídia independente exibida no topo do layout mobile (`storage/minisite/top-mobile/`). Caso esteja vazia, utiliza automaticamente a mídia e cor de fundo do **Hero — Desktop** como fallback.
   3. **Sobre Mim (`about`):** Mídia única compartilhada entre desktop e mobile (`storage/minisite/sobre/`).
@@ -205,6 +205,9 @@ A ação de reenvio de mensagens (`POST /api/admin/message-logs/[id]/resend`) po
 - O topo do MiniSite suporta 3 indicadores de benefícios customizáveis com ordenação e visibilidade configurável.
 - Ícones nativos da biblioteca Lucide herdam automaticamente a cor do tema selecionado (`text-[var(--primary)]`).
 - Ícones personalizados enviados em formato SVG são rigorosamente sanitizados no servidor para neutralização de scripts, handlers `onload`/`onerror` e elementos `<foreignObject>`.
+- Em **Site → Diferenciais**, o administrador pode ordenar os cards e atribuir uma foto pública de até 5 MB, em JPG, PNG ou WebP, mediante validação da assinatura do arquivo. A foto aparece após salvar a seção. Um card sem foto usa seu ícone. O site começa pelo laranja, alterna com cards claros e, no celular, abre no primeiro card visível e permite voltar continuamente entre o primeiro e o último.
+- Em **Serviços → Ordenar no site**, o administrador define a sequência dos atendimentos ativos na página inicial. Os serviços sem posição salva aparecem depois, em ordem crescente de preço. O primeiro card é laranja e o segundo é claro, com alternância nas posições seguintes.
+- O botão inferior de **Atendimentos** abre `/agendar` e usa “Agende aqui!” por padrão. O administrador pode editar seu texto em **Site → Atendimentos**.
 
 ### 10.6 Localização Flexível (Suporte a Atendimento 100% Online)
 - Profissionais que realizam atendimentos exclusivamente online podem desativar a seção de localização (`showLocation: false`).

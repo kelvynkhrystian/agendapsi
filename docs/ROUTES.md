@@ -111,6 +111,7 @@ Este documento cataloga **todas as 52 páginas web** e **todos os 142 endpoints 
 | `POST` | `/api/admin/minisite/media/import-local` | Admin Only | Importação de mídia local para o armazenamento gerenciado do Site |
 | `POST` | `/api/admin/minisite/hero-color` | Admin Only | Detecta cor de fundo dominante do Hero (quadros de vídeo, imagem ou ZIP) |
 | `POST` | `/api/admin/minisite/icons/upload` | Admin Only | Upload de ícone personalizado (PNG/SVG/WebP) para benefícios e diferenciais |
+| `POST` | `/api/admin/minisite/diferenciais/upload` | Admin Only | Envia uma foto JPG, PNG ou WebP de até 5 MB para associar a um card de Diferenciais |
 | `GET` | `/api/minisite/media/[...path]` | Público | Serve mídias gerenciadas de `storage/minisite/*` com streaming/Range |
 | `GET, POST` | `/api/admin/storage/cleanup-media` | Admin Only | Escaneia e remove mídias órfãs respeitando período de carência e locks de backup |
 

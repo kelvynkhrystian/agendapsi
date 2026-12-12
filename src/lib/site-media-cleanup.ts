@@ -219,6 +219,7 @@ function classifyCategoryByRelativeKey(area: "minisite" | "public-uploads", relP
     if (normalized === "top" || normalized.startsWith("top/")) return "Hero Desktop";
     if (normalized === "top-mobile" || normalized.startsWith("top-mobile/")) return "Hero Mobile";
     if (normalized === "sobre" || normalized.startsWith("sobre/")) return "Sobre Mim";
+    if (normalized.startsWith("diferenciais/")) return "Fotos dos Diferenciais";
     return "Outras Mídias do Site";
   }
   if (normalized === "branding" || normalized.startsWith("branding/")) return "Logotipos / Identidade Visual";

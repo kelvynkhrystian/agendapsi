@@ -1,6 +1,10 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import Image from "next/image";
+import { DiferenciaisRail } from "./diferenciais-rail";
+import atendimentosStyles from "./atendimentos.module.css";
+import diferenciaisStyles from "./diferenciais.module.css";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { formatBRL } from "@/lib/utils";
@@ -17,7 +21,7 @@ import { CookieBanner } from "@/components/cookie-consent/cookie-banner";
 import { CookiePreferencesTrigger } from "@/components/cookie-consent/cookie-preferences-trigger";
 import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
 import { detectExistingFrames, getLocalMediaDimensions } from "@/lib/minisite-media";
-import { parseSiteSectionsConfig, DEVELOPER_ATTRIBUTION } from "@/lib/site-sections";
+import { getDiferencialPortrait, orderSiteServices, parseSiteSectionsConfig, DEVELOPER_ATTRIBUTION } from "@/lib/site-sections";
 import {
   formatFullAddress,
   getGoogleMapsDestinationUrl,
@@ -38,7 +42,6 @@ import {
   Sparkles,
   Brain,
   Flower2,
-  ChevronRight,
   Target,
   CheckCircle2,
   Compass,
@@ -49,6 +52,9 @@ import {
   Star,
   Quote,
 } from "@/components/ui/pulso-server-icons";
+
+const bookingCtaClassName =
+  "inline-flex min-h-[54px] max-w-full items-center justify-center gap-2 rounded-2xl bg-[var(--button-bg,var(--primary))] px-3 py-3.5 text-center font-heading text-[17px] sm:text-[18px] lg:text-sm font-semibold text-[var(--button-fg,#ffffff)] shadow-md transition-all [overflow-wrap:anywhere] hover:shadow-lg hover:brightness-110 active:scale-[0.98] min-[360px]:px-6 sm:px-7 lg:min-h-12";
 
 function hexToRgbTriplet(hex: string): string {
   const match = /^#([0-9A-Fa-f]{6})$/.exec(hex.trim());
@@ -278,6 +284,11 @@ export default async function HomePage() {
 
   // Configurações Dinâmicas das Seções do Site
   const sections = parseSiteSectionsConfig(site?.sectionsConfigJson);
+  const orderedServices = orderSiteServices(services, sections.siteServiceOrder);
+  const servicePortraits = ["dif-1", "dif-2"].map((id) => {
+    const item = sections.diferenciais.items.find((diferencial) => diferencial.id === id);
+    return getDiferencialPortrait(item ?? { id }, professionalName);
+  });
   const visibleDiferenciais = sections.diferenciais.items.filter(
     (item) => item.isVisible && item.title.trim().length > 0
   );
@@ -396,7 +407,7 @@ export default async function HomePage() {
           aria-hidden="true"
         />
 
-        {/* Topo do Hero: No mobile (< md) o CRP aparece no header entre logo e menu;
+        {/* Topo do Hero: No mobile (< md) o CRP fica dentro do menu aberto;
             no tablet (md..lg) acima da mídia; no desktop (lg+) alinhado à esquerda acima do nome */}
         <div
           id="hero-badge-wrapper"
@@ -510,7 +521,7 @@ export default async function HomePage() {
         </div>
 
         {/* Conteúdo Textual e Ações do Hero: Mobile centralizado e próximo à base suavizada da mídia; Desktop alinhado à esquerda sobre a mídia */}
-        <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 lg:max-w-none lg:mx-0 lg:pl-[7vw] xl:pl-[8vw] lg:pr-8 relative z-20 lg:z-10 order-3 lg:order-2 flex flex-col items-center lg:items-start text-center lg:text-left -mt-3 sm:-mt-4 lg:mt-0">
+        <div id="hero-content" className="w-full max-w-3xl mx-auto px-4 sm:px-6 lg:max-w-none lg:mx-0 lg:pl-[7vw] xl:pl-[8vw] lg:pr-8 relative z-20 lg:z-10 order-3 lg:order-2 flex flex-col items-center lg:items-start text-center lg:text-left -mt-3 sm:-mt-4 lg:mt-0">
           <div className="w-full lg:max-w-xl xl:max-w-2xl flex flex-col items-center lg:items-start text-center lg:text-left lg:[text-shadow:0_1px_3px_rgba(255,255,255,0.6)]">
             {/* Nome, Especialidade e Linha Decorativa com Tipografia Elegante */}
             <div id="hero-title-group" className="space-y-1.5 pt-0 lg:pt-1 mb-4 sm:mb-5 flex flex-col items-center lg:items-start text-center lg:text-left">
@@ -554,14 +565,12 @@ export default async function HomePage() {
               className="flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-3 sm:gap-3.5 w-full max-w-md lg:max-w-none pt-1 mb-3.5 sm:mb-4"
             >
               <div className="hero-cta-item w-full lg:w-auto shrink-0">
-                <Link href="/agendar" className="block w-full lg:w-auto">
-                  <button
-                    type="button"
-                    className="w-full lg:w-auto inline-flex items-center justify-center gap-2 lg:gap-2 h-[54px] lg:h-12 py-3.5 px-3 min-[360px]:px-6 sm:px-7 rounded-2xl font-heading font-semibold text-[17px] sm:text-[18px] lg:text-sm uppercase tracking-wide min-[360px]:tracking-wider shadow-md hover:shadow-lg hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] whitespace-nowrap"
-                  >
-                    <Calendar className="h-5 w-5 lg:h-4 lg:w-4 text-white shrink-0" />
-                    <span className="text-white whitespace-nowrap">Agende sua consulta</span>
-                  </button>
+                <Link
+                  href="/agendar"
+                  className={`${bookingCtaClassName} w-full lg:w-auto`}
+                >
+                  <Calendar className="h-5 w-5 lg:h-4 lg:w-4 shrink-0" aria-hidden="true" />
+                  <span>Agende sua sessão aqui!</span>
                 </Link>
               </div>
 
@@ -635,6 +644,14 @@ export default async function HomePage() {
         </div>
 
         {/* ================= TRANSIÇÃO GRADIENTE INFERIOR NO DESKTOP ================= */}
+        {sections.atendimentos.isVisible && (
+          <div
+            id="hero-bottom-gradient-mobile"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-9 bg-linear-to-b from-white/0 to-white lg:hidden"
+            aria-hidden="true"
+          />
+        )}
+
         {/* Suave fusão vertical na base (inferior 15-25%) conectando o Hero à seção seguinte (#atendimentos, bg-white).
             Preserva o lado direito e topo da mídia 100% visíveis, sem véu ou gradientes horizontais. */}
         <div
@@ -677,10 +694,11 @@ export default async function HomePage() {
             </div>
 
             {/* Cards de Demandas e Serviços Reais do PSI (2 colunas no desktop) */}
-            <div id="services-list" className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-              {services.map((service, index) => {
+            <div id="services-list" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-7 lg:px-2">
+              {orderedServices.map((service, index) => {
                 const icons = [Brain, Heart, Compass, Sparkles, User];
                 const IconComponent = icons[index % icons.length];
+                const portrait = servicePortraits[index % servicePortraits.length];
                 const modalityLabel =
                   service.modality === "ONLINE"
                     ? "Teleconsulta"
@@ -692,54 +710,40 @@ export default async function HomePage() {
                   <Link
                     key={service.id}
                     href={`/agendar?serviceId=${service.id}`}
-                    className="block group h-full"
+                    className={`${atendimentosStyles.card} grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-5 py-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:px-6 lg:py-6`}
                   >
-                    <div className="h-full p-5 sm:p-6 rounded-2xl bg-[#FDFBF7] border border-[#EDE6DB] hover:border-[var(--primary)]/60 hover:bg-white hover:shadow-[0_14px_32px_-14px_rgba(15,23,42,0.14)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-5">
-                      <div className="space-y-4">
-                        {/* Topo: Ícone + Badge de Modalidade */}
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="w-11 h-11 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] ring-1 ring-[var(--primary)]/15 flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-white transition-colors duration-200">
-                            <IconComponent className="h-5 w-5" />
-                          </div>
-                          <span className="inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-[#E8E0D4] text-slate-600">
-                            {modalityLabel}
-                          </span>
-                        </div>
-
-                        {/* Título e Descrição */}
-                        <div className="space-y-1.5">
-                          <h3 className="font-heading font-bold text-base sm:text-[17px] text-slate-900 group-hover:text-[var(--primary)] transition-colors leading-snug">
-                            {service.name}
-                          </h3>
-                          <p className="text-xs sm:text-[13px] text-slate-600 line-clamp-2 leading-relaxed">
-                            {service.description || "Atendimento psicológico clínico personalizado e humanizado."}
-                          </p>
-                        </div>
+                    {portrait ? (
+                      <div className="relative h-24 w-12 min-[375px]:w-14 lg:h-28 lg:w-16">
+                        <Image src={portrait} alt="" fill sizes="(min-width: 1024px) 64px, 56px" className="object-contain" />
                       </div>
-
-                      {/* Rodapé: Duração, Valor e Seta de Ação */}
-                      <div className="flex items-center justify-between gap-3 pt-4 border-t border-[#EFE9DF]">
-                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-600 font-medium">
-                          <Clock className="h-3.5 w-3.5 text-slate-500" />
-                          <span>{service.durationMinutes} min</span>
+                    ) : (
+                      <div className="grid size-12 place-items-center rounded-xl bg-[var(--service-icon-bg)] text-[var(--service-icon)] lg:size-14">
+                        <IconComponent className="size-7" aria-hidden="true" />
+                      </div>
+                    )}
+                    <div className="min-w-0 space-y-1.5 border-s border-[var(--service-line)] ps-4">
+                      <h3 className="font-heading text-lg font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere] lg:text-xl xl:text-[1.4rem]">
+                        {service.name}
+                      </h3>
+                      <p className="text-xs font-semibold">{modalityLabel}</p>
+                      <p className="text-xs leading-relaxed [overflow-wrap:anywhere]">
+                        {service.description || "Atendimento psicológico clínico personalizado e humanizado."}
+                      </p>
+                    </div>
+                    <div className="col-span-2 flex items-center justify-between gap-2 border-t border-[var(--service-line)] pt-3 lg:col-span-1 lg:flex-col lg:items-end lg:border-s lg:border-t-0 lg:ps-4 lg:pt-0">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-bold">
+                        <Clock className="size-4" aria-hidden="true" />
+                        {service.durationMinutes} min
+                      </span>
+                      {service.isFree || service.priceCents === 0 ? (
+                        <span className="text-sm font-extrabold text-[var(--service-free-text)]">
+                          Gratuito
                         </span>
-
-                        <div className="flex items-center gap-3">
-                          {service.isFree || service.priceCents === 0 ? (
-                            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-                              Gratuito
-                            </span>
-                          ) : (
-                            <span className="font-heading text-base sm:text-lg font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] tabular-nums">
-                              {formatBRL(service.priceCents)}
-                            </span>
-                          )}
-
-                          <div className="w-8 h-8 rounded-full bg-white border border-[#E8E0D4] flex items-center justify-center text-slate-400 group-hover:text-white group-hover:bg-[var(--primary)] group-hover:border-[var(--primary)] shrink-0 transition-all duration-200 shadow-2xs">
-                            <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
-                          </div>
-                        </div>
-                      </div>
+                      ) : (
+                        <span className="whitespace-nowrap rounded-full bg-[#FFF7EC] px-3 py-1 font-heading text-sm font-extrabold text-[#863408] tabular-nums">
+                          {formatBRL(service.priceCents)}
+                        </span>
+                      )}
                     </div>
                   </Link>
                 );
@@ -747,11 +751,9 @@ export default async function HomePage() {
             </div>
 
             <div className="text-center pt-2">
-              <Link href="/agendar" className="inline-flex">
-                <span className="inline-flex items-center justify-center gap-2 min-h-[44px] px-7 py-3 rounded-full bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary-text,var(--button-bg,var(--primary)))] font-heading font-semibold text-xs sm:text-sm transition-all hover:gap-2.5 cursor-pointer shadow-2xs">
-                  <span>{sections.atendimentos.ctaLabel}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </span>
+              <Link href="/agendar" className={bookingCtaClassName}>
+                <Calendar className="h-5 w-5 lg:h-4 lg:w-4 shrink-0" aria-hidden="true" />
+                <span>{sections.atendimentos.ctaLabel}</span>
               </Link>
             </div>
           </div>
@@ -821,48 +823,65 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ================= 4. DIFERENCIAIS (Referência Visual) ================= */}
+      {/* ================= 4. DIFERENCIAIS ================= */}
       {sections.diferenciais.isVisible && visibleDiferenciais.length > 0 && (
         <section id="diferenciais" className="py-16 px-4 bg-white scroll-mt-20">
-          <div className="max-w-4xl mx-auto space-y-10">
+          <div className="max-w-6xl mx-auto space-y-10">
             <div id="diferenciais-header" className="text-center space-y-2.5">
               {sections.diferenciais.eyebrow && (
                 <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
                   — {sections.diferenciais.eyebrow} —
                 </span>
               )}
-              <h2 className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+              <h2 id="diferenciais-title" className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
                 {sections.diferenciais.title}
               </h2>
             </div>
 
-            <div id="diferenciais-grid" className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {visibleDiferenciais.map((item) => (
-                <div
-                  key={item.id}
-                  className="p-5 sm:p-6 rounded-2xl bg-[#FCFAF6] border border-[#EFE9DF] hover:border-[var(--primary)]/50 hover:bg-white hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-start gap-4"
-                >
-                  <div className="w-11 h-11 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0 shadow-2xs">
-                    <ThemeIcon
-                      iconName={item.icon}
-                      customIconUrl={item.customIconUrl}
-                      className="h-5 w-5"
-                      alt={item.title}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="font-heading font-bold text-sm text-slate-900">
+            <DiferenciaisRail>
+              {visibleDiferenciais.map((item, index) => {
+                const portrait = getDiferencialPortrait(item, professionalName);
+
+                return (
+                  <div
+                    key={item.id}
+                    data-variant={index % 2 === 0 ? "orange" : "cream"}
+                    className={`${diferenciaisStyles.card} isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E6C8B0] bg-linear-to-br from-[#FFFCF8] to-[#F4DEC6] text-[#47271B] [--card-fade:#FFF4E8]`}
+                  >
+                    <h3 className="relative z-0 px-4 pt-5 text-center font-heading text-[clamp(1.4rem,4.8vw,1.85rem)] font-black uppercase leading-none tracking-tight [overflow-wrap:anywhere] lg:text-[1.45rem] xl:text-[1.7rem]">
                       {item.title}
                     </h3>
+                    {portrait ? (
+                      <div className="relative z-10 -mt-1.5 h-[clamp(14.5rem,56vw,17.5rem)] grow shrink-0 lg:h-64 lg:grow-0 xl:h-72">
+                        <Image
+                          src={portrait}
+                          alt=""
+                          fill
+                          sizes="(min-width: 1280px) 270px, (min-width: 1024px) 24vw, (min-width: 640px) 46vw, 92vw"
+                          className="object-contain object-bottom"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex min-h-24 grow items-center justify-center px-5 py-4" aria-hidden="true">
+                        <ThemeIcon
+                          iconName={item.icon}
+                          customIconUrl={item.customIconUrl}
+                          className="size-8"
+                          alt=""
+                        />
+                      </div>
+                    )}
                     {item.description && (
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p
+                        className={`relative z-20 px-5 pb-5 text-xs font-extrabold uppercase leading-snug tracking-wide [overflow-wrap:anywhere] ${portrait ? `${diferenciaisStyles.caption} lg:grow` : "grow pt-3"}`}
+                      >
                         {item.description}
                       </p>
                     )}
                   </div>
-                </div>
-              ))}
-            </div>
+                );
+              })}
+            </DiferenciaisRail>
           </div>
         </section>
       )}

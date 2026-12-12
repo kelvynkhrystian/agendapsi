@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,9 +17,12 @@ import { useSiteMedia } from "@/components/admin/use-site-media";
 import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
 import {
   SiteSectionsConfig,
+  type DiferencialItemConfig,
   DEFAULT_SITE_SECTIONS_CONFIG,
   DEVELOPER_ATTRIBUTION,
   cloneDefaultSiteSectionsConfig,
+  diferencialPortraitUrlSchema,
+  getDiferencialPortrait,
   parseSiteSectionsConfig,
 } from "@/lib/site-sections";
 import {
@@ -118,11 +122,12 @@ export default function AdminMiniSitePage() {
   // Biblioteca de Ícones Compartilhada (Hero Benefícios, Diferenciais, Como Funciona)
   const [iconPickerTarget, setIconPickerTarget] = useState<IconTarget>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
-  const abandonedIconUrlsRef = useRef<Set<string>>(new Set());
+  const [uploadingPortraitId, setUploadingPortraitId] = useState<string | null>(null);
+  const abandonedMediaUrlsRef = useRef<Set<string>>(new Set());
 
-  const trackAbandonedIconUrl = (url: string | null | undefined) => {
+  const trackAbandonedMediaUrl = (url: string | null | undefined) => {
     if (typeof url === "string" && url.trim().length > 0) {
-      abandonedIconUrlsRef.current.add(url.trim());
+      abandonedMediaUrlsRef.current.add(url.trim());
     }
   };
 
@@ -334,7 +339,7 @@ export default function AdminMiniSitePage() {
       }
 
       if (target.type === "benefit") {
-        trackAbandonedIconUrl(benefits[target.index]?.customIconUrl);
+        trackAbandonedMediaUrl(benefits[target.index]?.customIconUrl);
         setBenefits((prev) => {
           const next = [...prev];
           next[target.index] = {
@@ -344,7 +349,7 @@ export default function AdminMiniSitePage() {
           return next;
         });
       } else {
-        trackAbandonedIconUrl(sectionsConfig.diferenciais.items[target.index]?.customIconUrl);
+        trackAbandonedMediaUrl(sectionsConfig.diferenciais.items[target.index]?.customIconUrl);
         setSectionsConfig((prev) => {
           const items = [...prev.diferenciais.items];
           items[target.index] = {
@@ -367,6 +372,56 @@ export default function AdminMiniSitePage() {
     }
   };
 
+  const updateDiferencial = (id: string, patch: Partial<DiferencialItemConfig>) => {
+    setSectionsConfig((prev) => ({
+      ...prev,
+      diferenciais: {
+        ...prev.diferenciais,
+        items: prev.diferenciais.items.map((item) => item.id === id ? { ...item, ...patch } : item),
+      },
+    }));
+  };
+
+  const moveDiferencial = (index: number, offset: -1 | 1) => {
+    setSectionsConfig((prev) => {
+      const items = [...prev.diferenciais.items];
+      const target = index + offset;
+      if (!items[index] || !items[target]) return prev;
+      [items[index], items[target]] = [items[target], items[index]];
+      return { ...prev, diferenciais: { ...prev.diferenciais, items } };
+    });
+  };
+
+  const handleUploadDiferencialPortrait = async (item: DiferencialItemConfig, file: File) => {
+    setUploadingPortraitId(item.id);
+    setSectionSaveFeedback(null);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      const response = await fetch("/api/admin/minisite/diferenciais/upload", { method: "POST", body: form });
+      const data = await response.json();
+      const url = diferencialPortraitUrlSchema.safeParse(data.url);
+      if (!response.ok || !url.success) {
+        setSectionSaveFeedback({
+          secId: "sec-4",
+          type: "error",
+          message: data.error || "Não foi possível enviar a foto.",
+        });
+        return;
+      }
+      trackAbandonedMediaUrl(item.portraitUrl);
+      updateDiferencial(item.id, { portraitUrl: url.data });
+    } catch {
+      setSectionSaveFeedback({
+        secId: "sec-4",
+        type: "error",
+        message: "Não foi possível enviar a foto. Tente novamente.",
+      });
+    } finally {
+      setUploadingPortraitId(null);
+    }
+  };
+
   const handleUpdateBenefit = (index: number, patch: Partial<HeroBenefitItem>) => {
     setBenefits((prev) => {
       const next = [...prev];
@@ -382,13 +437,13 @@ export default function AdminMiniSitePage() {
   const handleSelectIconFromModal = (iconKey: string) => {
     if (!iconPickerTarget) return;
     if (iconPickerTarget.type === "benefit") {
-      trackAbandonedIconUrl(benefits[iconPickerTarget.index]?.customIconUrl);
+      trackAbandonedMediaUrl(benefits[iconPickerTarget.index]?.customIconUrl);
       handleUpdateBenefit(iconPickerTarget.index, {
         icon: iconKey,
         customIconUrl: null,
       });
     } else if (iconPickerTarget.type === "diferencial") {
-      trackAbandonedIconUrl(sectionsConfig.diferenciais.items[iconPickerTarget.index]?.customIconUrl);
+      trackAbandonedMediaUrl(sectionsConfig.diferenciais.items[iconPickerTarget.index]?.customIconUrl);
       setSectionsConfig((prev) => {
         const items = [...prev.diferenciais.items];
         items[iconPickerTarget.index] = {
@@ -630,6 +685,7 @@ export default function AdminMiniSitePage() {
   };
 
   const handleSaveSection = async (secId: string) => {
+    if (secId === "sec-4" && uploadingPortraitId) return;
     setIsSavingSection(secId);
     setSectionSaveFeedback(null);
 
@@ -646,7 +702,7 @@ export default function AdminMiniSitePage() {
           crpCrm,
           heroSubtitle,
           benefits,
-          abandonedUrls: Array.from(abandonedIconUrlsRef.current),
+          abandonedUrls: Array.from(abandonedMediaUrlsRef.current),
         };
         break;
       case "sec-2":
@@ -673,7 +729,7 @@ export default function AdminMiniSitePage() {
           sectionsConfig: {
             diferenciais: sectionsConfig.diferenciais,
           },
-          abandonedUrls: Array.from(abandonedIconUrlsRef.current),
+          abandonedUrls: Array.from(abandonedMediaUrlsRef.current),
         };
         break;
       case "sec-5":
@@ -863,7 +919,7 @@ export default function AdminMiniSitePage() {
       });
 
       if (secId === "sec-1" || secId === "sec-4") {
-        abandonedIconUrlsRef.current.clear();
+        abandonedMediaUrlsRef.current.clear();
       }
 
       const okMsg = `Alterações de ${secName} salvas e publicadas com sucesso!`;
@@ -917,7 +973,7 @@ export default function AdminMiniSitePage() {
           <Button
             type="button"
             onClick={() => handleSaveSection(secId)}
-            disabled={isSavingThis}
+            disabled={isSavingThis || (secId === "sec-4" && uploadingPortraitId !== null)}
             size="sm"
             className="w-full sm:w-auto gap-2 bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-[var(--button-fg,#ffffff)] font-medium"
           >
@@ -975,7 +1031,7 @@ export default function AdminMiniSitePage() {
           benefits,
           bio,
           sectionsConfig,
-          abandonedUrls: Array.from(abandonedIconUrlsRef.current),
+          abandonedUrls: Array.from(abandonedMediaUrlsRef.current),
         }),
       });
 
@@ -986,7 +1042,7 @@ export default function AdminMiniSitePage() {
         return;
       }
 
-      abandonedIconUrlsRef.current.clear();
+      abandonedMediaUrlsRef.current.clear();
       setSaveMessage("Configurações do Site atualizadas e publicadas com sucesso!");
       setIsSaving(false);
     } catch {
@@ -1300,7 +1356,7 @@ export default function AdminMiniSitePage() {
                         <button
                           type="button"
                           onClick={() => {
-                            trackAbandonedIconUrl(item.customIconUrl);
+                            trackAbandonedMediaUrl(item.customIconUrl);
                             handleUpdateBenefit(index, { customIconUrl: null });
                           }}
                           className="text-[10px] text-red-500 dark:text-rose-400 hover:underline flex items-center justify-center gap-1 w-full cursor-pointer"
@@ -1746,7 +1802,7 @@ export default function AdminMiniSitePage() {
                 <span>Diferenciais</span>
               </CardTitle>
               <CardDescription className="text-xs">
-                Cartões de diferenciais clínicos com ícones personalizáveis exibidos logo após Sobre Mim.
+                Edite as fotos e os textos dos cards. A ordem dos cards define a sequência no site.
               </CardDescription>
             </div>
 
@@ -1755,12 +1811,14 @@ export default function AdminMiniSitePage() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() =>
+                disabled={uploadingPortraitId !== null || isSavingSection === "sec-4"}
+                onClick={() => {
+                  sectionsConfig.diferenciais.items.forEach((item) => trackAbandonedMediaUrl(item.portraitUrl));
                   setSectionsConfig((prev) => ({
                     ...prev,
                     diferenciais: cloneDefaultSiteSectionsConfig().diferenciais,
-                  }))
-                }
+                  }));
+                }}
                 className="text-xs gap-1"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -1811,130 +1869,188 @@ export default function AdminMiniSitePage() {
               />
             </div>
 
+            <p className="text-xs text-[#525252] dark:text-[#A6A6A6]">
+              Os cards visíveis alternam laranja e claro. No celular, o carrossel abre no primeiro card visível.
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {sectionsConfig.diferenciais.items.map((item, idx) => (
-                <div
-                  key={item.id || idx}
-                  className="p-4 rounded-2xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#141414] space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#404040] dark:text-[#D0D0D0]">
-                      Diferencial #{idx + 1}
-                    </span>
-                    <label className="flex items-center gap-1.5 text-xs text-[#525252] dark:text-[#A6A6A6] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={item.isVisible}
+              {sectionsConfig.diferenciais.items.map((item, idx) => {
+                const name = professionalDisplayName || professionalName;
+                const portrait = getDiferencialPortrait(item, name);
+                const original = getDiferencialPortrait({ id: item.id }, name);
+                const busy = uploadingPortraitId !== null || isSavingSection === "sec-4";
+                return (
+                  <div
+                    key={item.id || idx}
+                    className="p-4 rounded-2xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#141414] space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#404040] dark:text-[#D0D0D0]">
+                        Diferencial #{idx + 1}
+                      </span>
+                      <label className="flex items-center gap-1.5 text-xs text-[#525252] dark:text-[#A6A6A6] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={item.isVisible}
+                          onChange={(e) => {
+                            const items = [...sectionsConfig.diferenciais.items];
+                            items[idx] = { ...items[idx], isVisible: e.target.checked };
+                            setSectionsConfig((prev) => ({
+                              ...prev,
+                              diferenciais: { ...prev.diferenciais, items },
+                            }));
+                          }}
+                          className="rounded text-[var(--primary)] focus:ring-[var(--primary)]"
+                        />
+                        <span>Visível</span>
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Button type="button" variant="outline" size="sm" disabled={busy || !!uploadingKey || idx === 0} onClick={() => moveDiferencial(idx, -1)} aria-label={`Subir ${item.title}`}>
+                        Subir
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" disabled={busy || !!uploadingKey || idx === sectionsConfig.diferenciais.items.length - 1} onClick={() => moveDiferencial(idx, 1)} aria-label={`Descer ${item.title}`}>
+                        Descer
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="relative flex h-24 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--primary)]/10 text-[var(--primary)]">
+                        {portrait ? (
+                          <Image src={portrait} alt="" fill sizes="64px" className="object-contain" />
+                        ) : (
+                          <ThemeIcon iconName={item.icon} customIconUrl={item.customIconUrl} className="size-5" alt="" />
+                        )}
+                      </div>
+                      <div className="flex min-w-0 flex-col items-start gap-1.5">
+                        <label className="cursor-pointer rounded-md border border-[#D4D4D4] px-2.5 py-2 text-xs font-semibold focus-within:outline-2 focus-within:outline-[var(--primary)] dark:border-[#494949]">
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="sr-only"
+                            disabled={busy}
+                            aria-label={`Foto de ${item.title}`}
+                            onChange={(event) => {
+                              const file = event.currentTarget.files?.[0];
+                              event.currentTarget.value = "";
+                              if (file) void handleUploadDiferencialPortrait(item, file);
+                            }}
+                          />
+                          {uploadingPortraitId === item.id ? "Enviando foto…" : portrait ? "Trocar foto" : "Adicionar foto"}
+                        </label>
+                        <p className="text-[11px] text-[#525252] dark:text-[#A6A6A6]">JPG, PNG ou WebP até 5 MB</p>
+                        {portrait && (
+                          <button type="button" disabled={busy} className="text-xs font-medium text-red-700 hover:underline dark:text-rose-300" onClick={() => {
+                            trackAbandonedMediaUrl(item.portraitUrl);
+                            updateDiferencial(item.id, { portraitUrl: null });
+                          }}>
+                            Remover foto
+                          </button>
+                        )}
+                        {original && item.portraitUrl !== undefined && (
+                          <button type="button" disabled={busy} className="text-xs font-medium hover:underline" onClick={() => {
+                            trackAbandonedMediaUrl(item.portraitUrl);
+                            updateDiferencial(item.id, { portraitUrl: undefined });
+                          }}>
+                            Restaurar foto original
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {!portrait && (
+                      <>
+                        <div className="flex items-start sm:items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setIconPickerTarget({ type: "diferencial", index: idx })}
+                              className="text-[11px] gap-1 h-8 px-2.5 max-w-full"
+                            >
+                              <Compass className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">Escolher Ícone ({item.icon})</span>
+                            </Button>
+
+                            <label className="cursor-pointer">
+                              <input
+                                type="file"
+                                accept=".png,.svg"
+                                className="hidden"
+                                onChange={(e) => {
+                                  if (e.target.files?.[0]) {
+                                    handleUploadCustomIcon({ type: "diferencial", index: idx }, e.target.files[0]);
+                                  }
+                                }}
+                              />
+                              <div className="h-8 px-2.5 rounded-md border border-[var(--button-outline-border,rgba(244,81,8,0.34))] dark:border-[#333333] bg-[var(--button-outline-bg,#ffffff)] hover:bg-[var(--button-outline-hover-bg,#fff7ed)] text-[var(--button-outline-fg,var(--primary))] dark:bg-[#1E1E1E] dark:hover:bg-[#292929] dark:text-[#F5F5F5] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors">
+                                <Upload className="h-3.5 w-3.5" />
+                                <span>{uploadingKey === `diferencial-${idx}` ? "Enviando..." : "Enviar ícone"}</span>
+                              </div>
+                            </label>
+                          </div>
+                        </div>
+
+                        {item.customIconUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              trackAbandonedMediaUrl(item.customIconUrl);
+                              const items = [...sectionsConfig.diferenciais.items];
+                              items[idx] = { ...items[idx], customIconUrl: null };
+                              setSectionsConfig((prev) => ({
+                                ...prev,
+                                diferenciais: { ...prev.diferenciais, items },
+                              }));
+                            }}
+                            className="text-[10px] text-red-500 dark:text-rose-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Remover ícone customizado</span>
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    <Input
+                      label="Título *"
+                      value={item.title}
+                      onChange={(e) => {
+                        const items = [...sectionsConfig.diferenciais.items];
+                        items[idx] = { ...items[idx], title: e.target.value };
+                        setSectionsConfig((prev) => ({
+                          ...prev,
+                          diferenciais: { ...prev.diferenciais, items },
+                        }));
+                      }}
+                      className="text-xs"
+                      required
+                    />
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-[#404040] dark:text-[#D0D0D0]">
+                        Descrição
+                      </label>
+                      <textarea
+                        rows={2}
+                        className="flex w-full rounded-lg border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#1A1A1A] text-[#171717] dark:text-[#F5F5F5] px-3 py-2 text-xs"
+                        value={item.description}
                         onChange={(e) => {
                           const items = [...sectionsConfig.diferenciais.items];
-                          items[idx] = { ...items[idx], isVisible: e.target.checked };
+                          items[idx] = { ...items[idx], description: e.target.value };
                           setSectionsConfig((prev) => ({
                             ...prev,
                             diferenciais: { ...prev.diferenciais, items },
                           }));
                         }}
-                        className="rounded text-[var(--primary)] focus:ring-[var(--primary)]"
-                      />
-                      <span>Visível</span>
-                    </label>
-                  </div>
-
-                  <div className="flex items-start sm:items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] dark:bg-[#292929] dark:text-[#F5F5F5] flex items-center justify-center shrink-0">
-                      <ThemeIcon
-                        iconName={item.icon}
-                        customIconUrl={item.customIconUrl}
-                        className="h-5 w-5 text-[var(--primary)] dark:text-[#F5F5F5]"
-                        alt={item.title}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setIconPickerTarget({ type: "diferencial", index: idx })}
-                        className="text-[11px] gap-1 h-8 px-2.5 max-w-full"
-                      >
-                        <Compass className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">Escolher Ícone ({item.icon})</span>
-                      </Button>
-
-                      <label className="cursor-pointer">
-                        <input
-                          type="file"
-                          accept=".png,.svg"
-                          className="hidden"
-                          onChange={(e) => {
-                            if (e.target.files?.[0]) {
-                              handleUploadCustomIcon({ type: "diferencial", index: idx }, e.target.files[0]);
-                            }
-                          }}
-                        />
-                        <div className="h-8 px-2.5 rounded-md border border-[var(--button-outline-border,rgba(244,81,8,0.34))] dark:border-[#333333] bg-[var(--button-outline-bg,#ffffff)] hover:bg-[var(--button-outline-hover-bg,#fff7ed)] text-[var(--button-outline-fg,var(--primary))] dark:bg-[#1E1E1E] dark:hover:bg-[#292929] dark:text-[#F5F5F5] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors">
-                          <Upload className="h-3.5 w-3.5" />
-                          <span>{uploadingKey === `diferencial-${idx}` ? "Enviando..." : "Upload"}</span>
-                        </div>
-                      </label>
-                    </div>
                   </div>
-
-                  {item.customIconUrl && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        trackAbandonedIconUrl(item.customIconUrl);
-                        const items = [...sectionsConfig.diferenciais.items];
-                        items[idx] = { ...items[idx], customIconUrl: null };
-                        setSectionsConfig((prev) => ({
-                          ...prev,
-                          diferenciais: { ...prev.diferenciais, items },
-                        }));
-                      }}
-                      className="text-[10px] text-red-500 dark:text-rose-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      <span>Remover ícone customizado</span>
-                    </button>
-                  )}
-
-                  <Input
-                    label="Título *"
-                    value={item.title}
-                    onChange={(e) => {
-                      const items = [...sectionsConfig.diferenciais.items];
-                      items[idx] = { ...items[idx], title: e.target.value };
-                      setSectionsConfig((prev) => ({
-                        ...prev,
-                        diferenciais: { ...prev.diferenciais, items },
-                      }));
-                    }}
-                    className="text-xs"
-                    required
-                  />
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[#404040] dark:text-[#D0D0D0]">
-                      Descrição
-                    </label>
-                    <textarea
-                      rows={2}
-                      className="flex w-full rounded-lg border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#1A1A1A] text-[#171717] dark:text-[#F5F5F5] px-3 py-2 text-xs"
-                      value={item.description}
-                      onChange={(e) => {
-                        const items = [...sectionsConfig.diferenciais.items];
-                        items[idx] = { ...items[idx], description: e.target.value };
-                        setSectionsConfig((prev) => ({
-                          ...prev,
-                          diferenciais: { ...prev.diferenciais, items },
-                        }));
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-            {renderSectionSaveFooter("sec-4", "Diferenciais")}
+{renderSectionSaveFooter("sec-4", "Diferenciais")}
           </CardContent>
         </Card>
       )}

@@ -20,17 +20,16 @@ test("1. Mobile Header: Logo ampliada em 1.5x com proporção preservada e hambu
   assert.ok(desktopBlock.includes("h-8 md:h-9 lg:h-10 w-auto max-w-[200px] lg:max-w-[240px] object-contain"));
 });
 
-test("2. Mobile Header: Completamente transparente, sem cápsula, borda, sombra ou blur quando fechado", () => {
+test("2. Cabeçalho móvel em cápsula de vidro com painel de fundo sólido ao abrir", () => {
   const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
   const src = fs.readFileSync(headerPath, "utf-8");
 
   const mobileBlock = src.split('id="hero-header-mobile"')[1].split("CABEÇALHO DESKTOP")[0];
   assert.ok(mobileBlock.includes("isMenuOpen"));
-  assert.ok(mobileBlock.includes("bg-transparent border-0 rounded-none shadow-none backdrop-blur-none outline-none"));
+  assert.ok(mobileBlock.includes("rounded-full border") && mobileBlock.includes("supports-[backdrop-filter]:backdrop-blur-xl"));
   // Barra mobile transparente quando fechada, com respiro vertical balanceado (py-2 = 8px top/bottom)
-  assert.ok(mobileBlock.includes("min-h-11 py-2"), "Barra mobile deve aplicar respiro vertical py-2 (8px) mantendo altura mínima 44px");
-  assert.equal(mobileBlock.includes("bg-white/40"), false, "Não deve manter cápsula translúcida bg-white/40");
-  assert.equal(mobileBlock.includes("bg-white/95"), false, "Não deve aplicar cápsula branca ao rolar quando fechado");
+  assert.ok(mobileBlock.includes("min-h-11") && mobileBlock.includes("py-2"), "Barra mobile deve aplicar respiro vertical py-2 (8px) mantendo altura mínima 44px");
+  assert.ok(mobileBlock.includes('rounded-t-2xl rounded-b-none border border-slate-200/90 border-b-slate-100 bg-white'));
   assert.equal(mobileBlock.includes("opacity-0"), false, "Não deve ocultar cabeçalho com opacity: 0");
 
   // Drawer aberto mantém leitura nítida e top alinhado à barra mobile aberta (8px + 44px + 16px py-2 + 2px border = 70px)
@@ -38,38 +37,33 @@ test("2. Mobile Header: Completamente transparente, sem cápsula, borda, sombra 
   assert.ok(drawerBlock.includes('top: "calc(70px + env(safe-area-inset-top, 0px))"'));
 });
 
-test("3. Hero & CRP Mobile: CRP exibido no header mobile entre a logo e o menu, vídeo abaixo do CRP, nome em negrito com contorno e +15% no vídeo", () => {
+test("3. CRP no menu móvel, na abertura desktop e no rodapé", () => {
   const pagePath = path.join(process.cwd(), "src", "app", "page.tsx");
   const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
-  const controllerPath = path.join(process.cwd(), "src", "components", "minisite", "motion-controller.tsx");
   const src = fs.readFileSync(pagePath, "utf-8");
   const headerSrc = fs.readFileSync(headerPath, "utf-8");
   const globalsCss = fs.readFileSync(path.join(process.cwd(), "src", "app", "globals.css"), "utf-8");
-  const controllerSrc = fs.readFileSync(controllerPath, "utf-8");
 
   // page.tsx repassa crpCrm para MiniSiteHeader
   assert.ok(src.includes("crpCrm={crpCrm}"), "HomePage deve enviar crpCrm para MiniSiteHeader");
 
-  // Header mobile renderiza CRP estritamente ENTRE #hero-header-mobile-logo e #hero-header-mobile-toggle
+  // O cabeçalho móvel fechado mostra apenas a logo e o botão de menu.
   const mobileBlock = headerSrc.split('id="hero-header-mobile"')[1].split("CABEÇALHO DESKTOP")[0];
   const logoIdx = mobileBlock.indexOf('id="hero-header-mobile-logo"');
-  const crpIdx = mobileBlock.indexOf('id="hero-header-mobile-crp"');
   const toggleIdx = mobileBlock.indexOf('id="hero-header-mobile-toggle"');
-  assert.ok(logoIdx > 0 && crpIdx > logoIdx && toggleIdx > crpIdx, "No mobile (< md), o CRP deve aparecer no header entre a logo e o botão de menu");
-  assert.ok(
-    mobileBlock.includes("{crpCrm}") &&
-      (mobileBlock.includes("bg-[var(--button-bg,var(--primary))]") ||
-        mobileBlock.includes("bg-[var(--primary)]"))
-  );
+  assert.ok(logoIdx > 0 && toggleIdx > logoIdx);
+  assert.equal(mobileBlock.includes("crpCrm"), false);
+  const drawer = headerSrc.split('id="mobile-navigation-menu"')[1];
+  const logoutIndex = drawer.indexOf('aria-label="Sair da conta"');
+  const registrationIndex = drawer.indexOf('id="mobile-navigation-crp"');
+  assert.ok(logoutIndex >= 0 && registrationIndex > logoutIndex);
+  assert.ok(drawer.slice(registrationIndex).includes('${professionalName.trim()} - ${crpCrm}'));
+  assert.match(src.split('<footer id="contato"')[1], /\{professionalName\} • \{crpCrm\}/);
 
-  // Previne FOUC e anima o CRP no header mobile via GSAP
-  assert.ok(globalsCss.includes("#hero-header-mobile-crp"), "globals.css deve incluir #hero-header-mobile-crp na prevenção de flash inicial");
-  assert.ok(controllerSrc.includes("#hero-header-mobile-crp"), "motion-controller.tsx deve animar e garantir visibilidade do #hero-header-mobile-crp");
-
-  // Top padding mobile mantém o vídeo estritamente abaixo do cabeçalho (e abaixo do CRP)
+  // Top padding mobile mantém o vídeo abaixo do cabeçalho.
   assert.ok(
     src.includes("pt-[calc(3.25rem+4px+env(safe-area-inset-top,0px))] md:pt-24 lg:pt-28"),
-    "Hero mobile deve iniciar imediatamente abaixo do cabeçalho garantindo que o vídeo não passe do CRP"
+    "Hero mobile deve iniciar imediatamente abaixo do cabeçalho"
   );
 
   // Badge fora do header fica oculta no mobile (evita duplicidade) e preservada em md+/desktop
@@ -95,6 +89,8 @@ test("3. Hero & CRP Mobile: CRP exibido no header mobile entre a logo e o menu, 
 
   // Fontes dos 2 botões de ação ampliadas em ~1.4x no mobile (12px -> 17px) mantendo desktop lg:text-sm intacto
   const ctaBlock = src.split('id="hero-cta"')[1].split('id="hero-benefits"')[0];
-  const ctaFontMatches = ctaBlock.match(/text-\[17px\] sm:text-\[18px\] lg:text-sm/g) || [];
-  assert.equal(ctaFontMatches.length, 2, "Ambos os botões do Hero devem ampliar a fonte em ~1.4x no mobile preservando desktop lg:text-sm");
+  const ctaFontSizes = /text-\[17px\] sm:text-\[18px\] lg:text-sm/;
+  assert.match(ctaBlock, ctaFontSizes);
+  assert.match(ctaBlock, /bookingCtaClassName/);
+  assert.match(src.split("const bookingCtaClassName")[1].split(";")[0], ctaFontSizes);
 });

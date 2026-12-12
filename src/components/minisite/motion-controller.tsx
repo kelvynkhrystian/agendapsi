@@ -196,7 +196,6 @@ export function MiniSiteMotionController() {
     const mobileHeaderTargets = !isDesktop
       ? [
           document.querySelector("#hero-header-mobile-logo"),
-          document.querySelector("#hero-header-mobile-crp"),
           document.querySelector("#hero-header-mobile-toggle"),
         ].filter((el): el is Element => Boolean(el))
       : [];
@@ -711,16 +710,15 @@ export function MiniSiteMotionController() {
         clearProps: "all",
       });
 
-      const diferencialCards = document.querySelectorAll("#diferenciais-grid > div");
-      if (diferencialCards.length > 0) {
+      const diferencialCards = document.querySelectorAll("#diferenciais-grid > div:not([data-rail-copy])");
+      if (isDesktop && diferencialCards.length > 0) {
         gsap.from(diferencialCards, {
           scrollTrigger: {
             trigger: "#diferenciais-grid",
             start: "top 88%",
             toggleActions: "play none none none",
           },
-          x: isDesktop ? 45 : 0,
-          y: isDesktop ? 0 : 24,
+          x: 45,
           opacity: 0,
           duration: 0.6,
           stagger: 0.08,
@@ -905,7 +903,6 @@ export function MiniSiteMotionController() {
         "#hero-header-pill",
         "#hero-header-auth",
         "#hero-header-mobile-logo",
-        "#hero-header-mobile-crp",
         "#hero-header-mobile-toggle",
         "#hero-badge",
         "#hero-name",

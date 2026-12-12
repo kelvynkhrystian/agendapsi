@@ -63,15 +63,15 @@ test("2. Mobile drawer: substitui badge 'ADMIN' por ação clicável 'Painel' re
   assert.ok(mobileAuth.includes("Sair da conta"), "Botão 'Sair da conta' deve permanecer abaixo do perfil");
 });
 
-test("3. Mobile top header: padding vertical equilibrado (8px topo/base), transparência preservada e alinhamento seguro", () => {
+test("3. Cabeçalho móvel com espaçamento, cápsula de vidro e alinhamento seguro", () => {
   const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
   const src = fs.readFileSync(headerPath, "utf-8");
 
   const mobileHeader = src.split('id="hero-header-mobile"')[1].split("CABEÇALHO DESKTOP")[0];
   assert.ok(mobileHeader.includes('paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))"'), "Safe-area inset deve ser respeitado");
   assert.ok(mobileHeader.includes("py-2"), "Barra superior mobile deve aplicar padding vertical equilibrado de 8px (py-2)");
-  assert.ok(mobileHeader.includes("flex items-center justify-between"), "Logo, CRP e hamburguer devem manter alinhamento vertical centralizado");
-  assert.ok(mobileHeader.includes("bg-transparent border-0 rounded-none shadow-none backdrop-blur-none outline-none"), "Transparência quando fechado deve ser preservada");
+  assert.ok(mobileHeader.includes("flex items-center justify-between"), "Logo e botão do menu devem manter alinhamento vertical centralizado");
+  assert.ok(mobileHeader.includes("rounded-full") && mobileHeader.includes("supports-[backdrop-filter]:backdrop-blur-xl"));
 
   // Tamanhos originais de logo desktop intactos
   const desktopHeader = src.split("CABEÇALHO DESKTOP")[1].split("MENU MÓVEL EXPANSÍVEL")[0];

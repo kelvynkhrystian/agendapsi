@@ -10,9 +10,39 @@ export interface DiferencialItemConfig {
   id: string;
   icon: string;
   customIconUrl?: string | null;
+  portraitUrl?: string | null;
   title: string;
   description: string;
   isVisible: boolean;
+}
+
+export const DIFERENCIAL_PORTRAIT_DIRECTORY = "diferenciais";
+const diferencialPortraitPrefix = `/api/minisite/media/${DIFERENCIAL_PORTRAIT_DIRECTORY}/`;
+export const diferencialPortraitFilename = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:jpg|png|webp)$/;
+
+export const diferencialPortraitUrlSchema = z.string().refine(
+  (url) => url.startsWith(diferencialPortraitPrefix) &&
+    diferencialPortraitFilename.test(url.slice(diferencialPortraitPrefix.length)),
+  "Selecione uma foto válida para o diferencial."
+);
+const optionalDiferencialPortraitUrlSchema = diferencialPortraitUrlSchema.nullable().optional();
+
+const helenaPortraits = new Map([
+  ["dif-1", "escuta.webp"],
+  ["dif-2", "plano.webp"],
+  ["dif-3", "horarios.webp"],
+  ["dif-4", "modalidades.webp"],
+]);
+
+export function getDiferencialPortrait(
+  item: Pick<DiferencialItemConfig, "id" | "portraitUrl">,
+  professionalName: string
+): string | null {
+  if (item.portraitUrl !== undefined) return item.portraitUrl;
+  const filename = professionalName.trim().toLowerCase() === "helena cardoso"
+    ? helenaPortraits.get(item.id)
+    : undefined;
+  return filename ? `/images/helena-cardoso/${filename}` : null;
 }
 
 export interface ComoFuncionaStepConfig {
@@ -34,6 +64,7 @@ export interface DepoimentoItemConfig {
 }
 
 export interface SiteSectionsConfig {
+  siteServiceOrder: string[];
   atendimentos: {
     isVisible: boolean;
     eyebrow: string;
@@ -93,12 +124,13 @@ export interface SiteSectionsConfig {
 }
 
 export const DEFAULT_SITE_SECTIONS_CONFIG: SiteSectionsConfig = {
+  siteServiceOrder: [],
   atendimentos: {
     isVisible: true,
     eyebrow: "Atendimentos",
     title: "Principais Demandas",
     subtitle: "Acompanhamento psicológico para diferentes momentos e desafios da vida.",
-    ctaLabel: "Ver todas as demandas & agendar",
+    ctaLabel: "Agende aqui!",
   },
   sobre: {
     eyebrow: "Trajetória Profissional",
@@ -230,6 +262,7 @@ export const diferencialItemSchema = z.object({
   id: z.string().min(1).max(64),
   icon: z.string().min(1).max(64).default("Sparkles"),
   customIconUrl: z.string().nullable().optional(),
+  portraitUrl: optionalDiferencialPortraitUrlSchema,
   title: z.string().trim().min(1, "Título do diferencial é obrigatório").max(120),
   description: z.string().trim().max(400).default(""),
   isVisible: z.boolean().default(true),
@@ -253,7 +286,26 @@ export const depoimentoItemSchema = z.object({
   isVisible: z.boolean().default(true),
 });
 
+export const siteServiceOrderSchema = z.array(z.string().trim().min(1).max(64)).refine(
+  (ids) => new Set(ids).size === ids.length,
+  "Não repita serviços na ordem de exibição."
+);
+
+export function orderSiteServices<T extends { id: string; priceCents: number; name: string }>(
+  services: readonly T[],
+  order: readonly string[]
+): T[] {
+  const positions = new Map(order.map((id, index) => [id, index]));
+  return [...services].sort((a, b) =>
+    (positions.get(a.id) ?? order.length) - (positions.get(b.id) ?? order.length) ||
+    a.priceCents - b.priceCents ||
+    a.name.localeCompare(b.name, "pt-BR") ||
+    a.id.localeCompare(b.id)
+  );
+}
+
 export const siteSectionsConfigSchema = z.object({
+  siteServiceOrder: siteServiceOrderSchema.default([]),
   atendimentos: z.object({
     isVisible: z.boolean().default(true),
     eyebrow: z.string().trim().max(60).default(DEFAULT_SITE_SECTIONS_CONFIG.atendimentos.eyebrow),
@@ -328,7 +380,12 @@ export function parseSiteSectionsConfig(rawJson: string | null | undefined): Sit
       return defaults;
     }
 
+    const atendimentosCtaLabel = typeof parsed.atendimentos?.ctaLabel === "string"
+      ? parsed.atendimentos.ctaLabel.trim()
+      : "";
+
     return {
+      siteServiceOrder: siteServiceOrderSchema.safeParse(parsed.siteServiceOrder).data ?? [],
       atendimentos: {
         isVisible: parsed.atendimentos?.isVisible ?? defaults.atendimentos.isVisible,
         eyebrow:
@@ -343,10 +400,9 @@ export function parseSiteSectionsConfig(rawJson: string | null | undefined): Sit
           typeof parsed.atendimentos?.subtitle === "string"
             ? parsed.atendimentos.subtitle
             : defaults.atendimentos.subtitle,
-        ctaLabel:
-          typeof parsed.atendimentos?.ctaLabel === "string" && parsed.atendimentos.ctaLabel.trim()
-            ? parsed.atendimentos.ctaLabel.trim()
-            : defaults.atendimentos.ctaLabel,
+        ctaLabel: !atendimentosCtaLabel || ["agendar", "ver todas as demandas & agendar"].includes(atendimentosCtaLabel.toLowerCase())
+          ? defaults.atendimentos.ctaLabel
+          : atendimentosCtaLabel,
       },
       sobre: {
         eyebrow:
@@ -378,6 +434,7 @@ export function parseSiteSectionsConfig(rawJson: string | null | undefined): Sit
                 id: item.id || `dif-${idx + 1}`,
                 icon: item.icon || defaults.diferenciais.items[idx]?.icon || "Sparkles",
                 customIconUrl: item.customIconUrl || null,
+                portraitUrl: optionalDiferencialPortraitUrlSchema.safeParse(item.portraitUrl).data,
                 title: item.title || defaults.diferenciais.items[idx]?.title || "Diferencial",
                 description:
                   typeof item.description === "string"

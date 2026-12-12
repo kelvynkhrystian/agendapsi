@@ -40,11 +40,11 @@ test("1. Localização (#localizacao): ícone do WhatsApp usa cor primária din�
   );
 });
 
-test("2. Preservação estrita do botão flutuante verde e do WhatsApp no Hero", () => {
+test("2. Botão flutuante de WhatsApp acompanha a cor dos botões do site", () => {
   const floatingSrc = readWorkspaceFile("src", "components", "minisite", "floating-controls.tsx");
   assert.ok(
-    floatingSrc.includes("bg-[#25D366]") && floatingSrc.includes('variant="white"'),
-    "Botão flutuante de WhatsApp deve manter cor verde #25D366 inalterada"
+    floatingSrc.includes("bg-[var(--button-bg,#C2410C)]") && floatingSrc.includes('variant="white"'),
+    "Botão flutuante deve usar a cor dos botões do site, com laranja padrão e ícone branco"
   );
 
   const pageSrc = readWorkspaceFile("src", "app", "page.tsx");

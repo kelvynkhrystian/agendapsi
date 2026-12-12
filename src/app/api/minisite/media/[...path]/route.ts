@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import path from "path";
 import fs from "fs";
+import { DIFERENCIAL_PORTRAIT_DIRECTORY, diferencialPortraitFilename } from "@/lib/site-sections";
 
 const MIME_MAP: Record<string, string> = {
   ".png": "image/png",
@@ -25,9 +26,13 @@ export async function GET(
     }
 
     const slot = segments[0];
-    const ALLOWED_SLOTS = ["top", "top-mobile", "sobre"];
+    const ALLOWED_SLOTS = ["top", "top-mobile", "sobre", DIFERENCIAL_PORTRAIT_DIRECTORY];
     if (!ALLOWED_SLOTS.includes(slot)) {
       return NextResponse.json({ error: "Slot de mídia não permitido." }, { status: 403 });
+    }
+    if (slot === DIFERENCIAL_PORTRAIT_DIRECTORY &&
+        (segments.length !== 2 || !diferencialPortraitFilename.test(segments[1]))) {
+      return NextResponse.json({ error: "Foto de diferencial inválida." }, { status: 404 });
     }
 
     // Proteção rigorosa contra Path Traversal

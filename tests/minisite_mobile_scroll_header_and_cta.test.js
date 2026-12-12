@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-test("1. Cabeçalho Mobile Scroll: transparente no topo e branco sólido (#FFFFFF) em área total ao rolar com transição ~250ms", () => {
+test("1. O cabeçalho móvel mantém o efeito de vidro no topo e ao rolar", () => {
   const headerPath = path.join(process.cwd(), "src", "components", "minisite", "header.tsx");
   const src = fs.readFileSync(headerPath, "utf-8");
 
@@ -12,29 +12,14 @@ test("1. Cabeçalho Mobile Scroll: transparente no topo e branco sólido (#FFFFF
   assert.ok(src.includes('window.removeEventListener("scroll", handleScroll)'));
 
   const mobileContainer = src.split('id="hero-header-mobile"')[1].split('id="hero-header-mobile-bar"')[0];
-  assert.ok(
-    mobileContainer.includes("isScrolled && !isMenuOpen"),
-    "Fundo branco no scroll deve aplicar-se apenas quando isScrolled && !isMenuOpen"
-  );
-  assert.ok(
-    mobileContainer.includes("bg-[#FFFFFF]"),
-    "Container mobile inteiro (#hero-header-mobile) deve ficar branco sólido #FFFFFF ao rolar"
-  );
-  assert.ok(
-    mobileContainer.includes("transition-[background-color,box-shadow]") &&
-      mobileContainer.includes("duration-[250ms]"),
-    "Transição de cor/sombra deve durar aproximadamente 250ms"
-  );
-  assert.ok(
-    mobileContainer.includes("bg-transparent shadow-none backdrop-blur-none"),
-    "Estado inicial e retorno ao topo devem restaurar transparência total sem sombra nem blur"
-  );
-  assert.equal(mobileContainer.includes("backdrop-blur-md"), false, "Header mobile não deve usar backdrop blur");
-  assert.equal(mobileContainer.includes("backdrop-blur-lg"), false, "Header mobile não deve usar backdrop blur");
-  assert.ok(
-    !mobileContainer.includes("bg-white/"),
-    "Ao rolar, cabeçalho mobile deve ser branco sólido #FFFFFF sem transparência"
-  );
+  assert.ok(mobileContainer.includes("bg-transparent"));
+  assert.doesNotMatch(mobileContainer, /bg-white|bg-\[#FFFFFF\]/);
+
+  const mobileBar = src.split('id="hero-header-mobile-bar"')[1].split("LADO ESQUERDO")[0];
+  assert.ok(mobileBar.includes("supports-[backdrop-filter]:backdrop-blur-xl"));
+  assert.ok(mobileBar.includes("supports-[backdrop-filter]:bg-white/60"));
+  assert.ok(mobileBar.includes("supports-[backdrop-filter]:bg-white/75"));
+  assert.ok(mobileBar.includes("duration-[250ms]"));
 
   // Desktop (#hero-header-desktop): também transparente no topo e branco sólido #FFFFFF em largura total ao rolar (~250ms)
   const desktopContainer = src.split('id="hero-header-desktop"')[1].split('grid-cols-[1fr_auto_1fr]')[0];

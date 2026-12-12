@@ -421,7 +421,6 @@
   html.hero-anim-pending #hero-header-pill,
   html.hero-anim-pending #hero-header-auth,
   html.hero-anim-pending #hero-header-mobile-logo,
-  html.hero-anim-pending #hero-header-mobile-crp,
   html.hero-anim-pending #hero-header-mobile-toggle,
   html.hero-anim-pending #hero-badge,
   html.hero-anim-pending #hero-name,
@@ -616,5 +615,18 @@
   .hero-typewriter-text.hero-typewriter-finishing .hero-typewriter-revealed::after {
     display: none !important;
     animation: none !important;
+  }
+}
+
+@media (width < 48rem) {
+  .minisite-root {
+    --minisite-mobile-width: 0.9;
+    --minisite-mobile-gutter: calc((1 - var(--minisite-mobile-width)) * 50%);
+  }
+
+  .minisite-root > #main-content > section:not(#inicio),
+  .minisite-root #hero-content,
+  .minisite-root > #contato {
+    padding-inline: var(--minisite-mobile-gutter);
   }
 }

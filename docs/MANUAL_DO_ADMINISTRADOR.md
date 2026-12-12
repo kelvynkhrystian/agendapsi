@@ -100,8 +100,9 @@ O editor do Site segue exatamente a **mesma ordem das 9 seções** que o visitan
 
 1. **Início / Hero:** nome do consultório, nome público, especialidade/título, CRP/CRM, subtítulo, 3 indicadores de benefícios, mídias **Hero — Desktop** e **Hero — Mobile** (imagem, vídeo que toca 1 vez sem repetir ou animação ZIP) e o **Painel Visual de Cor de Fundo do Hero** — onde você pode clicar em **Detectar da mídia** para puxar a cor automaticamente, escolher um preset claro de estúdio ou trocar manualmente vendo a prévia ao vivo.
 2. **Atendimentos:** textos de apresentação da lista automática dos seus serviços ativos.
+   Para mudar a ordem em que os serviços aparecem no site, acesse **Serviços → Ordenar no site**, use **Subir** ou **Descer** e clique em **Salvar ordem**.
 3. **Sobre Mim:** sua biografia/abordagem terapêutica e a foto ou vídeo lateral.
-4. **Diferenciais:** até 8 cartões com ícones da biblioteca ou ícones próprios enviados por você.
+4. **Diferenciais:** edite títulos, descrições e visibilidade dos cards. Use **Adicionar foto** ou **Trocar foto** para enviar uma imagem JPG, PNG ou WebP de até 5 MB. Os cards sem foto usam ícones. Use **Subir** e **Descer** para mudar a ordem e depois clique em **Salvar Alterações (Diferenciais)**.
 5. **Como Funciona:** os 3 passos da jornada do paciente.
 6. **Depoimentos:** cadastre relatos respeitando a ética profissional (apenas depoimentos marcados como visíveis **e** com consentimento confirmado aparecem no site).
 7. **Localização & Contato:** endereço completo, mapa/link do Google Maps (pode ocultar se atender 100% online), WhatsApp comercial, telefone, e-mail público e botão flutuante do WhatsApp.

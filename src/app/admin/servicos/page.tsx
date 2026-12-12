@@ -32,6 +32,7 @@ import {
   EyeOff,
 } from "pulsoicon-react";
 import { HorariosSettingsSection } from "@/components/admin/settings/HorariosSettingsSection";
+import { ServiceSiteOrder } from "@/components/admin/settings/service-site-order";
 import AdminPackagesPage from "../pacotes/page";
 
 interface Service {
@@ -105,6 +106,7 @@ export default function AdminServicesPage() {
   // ================= ABA 1: SERVIÇOS STATE =================
   const [services, setServices] = useState<Service[]>([]);
   const [isLoadingServices, setIsLoadingServices] = useState(true);
+  const [isSiteOrderOpen, setIsSiteOrderOpen] = useState(false);
 
   // Modal State (2 etapas conectadas — Lei da Conectividade Uniforme)
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -498,7 +500,12 @@ export default function AdminServicesPage() {
         </div>
 
         {activeTab === "services" && !isLoadingServices && services.length > 0 && (
-          <div className="flex items-center gap-2 text-xs text-[#737373] dark:text-[#A6A6A6] tabular-nums">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#737373] dark:text-[#A6A6A6] tabular-nums">
+            {activeServicesCount > 0 && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsSiteOrderOpen(true)}>
+                Ordenar no site
+              </Button>
+            )}
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626]">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <strong className="text-[#171717] dark:text-[#F5F5F5]">{activeServicesCount}</strong>
@@ -514,6 +521,8 @@ export default function AdminServicesPage() {
           </div>
         )}
       </div>
+
+      {isSiteOrderOpen && <ServiceSiteOrder services={services} onClose={() => setIsSiteOrderOpen(false)} />}
 
       {/* ================= CONTEÚDO DAS ABAS COM TRANSIÇÃO ================= */}
       <div ref={tabContentRef}>
