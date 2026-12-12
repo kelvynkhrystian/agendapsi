@@ -112,7 +112,7 @@ test("5. Navegação segura do botão Voltar", () => {
 
   // /agendar: step 1 volta para '/', step > 1 volta para step anterior
   assert.ok(agendarSrc.includes("step === 1"), "/agendar deve checar se step === 1");
-  assert.ok(agendarSrc.includes('router.push("/", { transitionTypes: ["booking-back"] })'), "/agendar deve voltar para '/' com a transição inversa no step 1");
+  assert.ok(agendarSrc.includes('step === 1 ? { href: "/", transitionTypes: ["booking-back"] }'), "/agendar deve voltar para '/' com a transição inversa no step 1");
   assert.ok(agendarSrc.includes("prev - 1"), "/agendar deve retornar para prev - 1 nos steps posteriores");
 
   // /login

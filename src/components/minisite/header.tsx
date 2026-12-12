@@ -38,6 +38,7 @@ export interface MiniSiteHeaderProps {
   };
   currentUser?: HeaderUser | null;
   onBack?: () => void;
+  backLink?: { href: string; transitionTypes: string[] };
 }
 
 export function MiniSiteHeader({
@@ -50,6 +51,7 @@ export function MiniSiteHeader({
   visibleSections,
   currentUser = null,
   onBack,
+  backLink,
 }: MiniSiteHeaderProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -57,7 +59,7 @@ export function MiniSiteHeader({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("inicio");
   const [logoError, setLogoError] = useState(false);
-  const isInnerPage = Boolean(onBack);
+  const isInnerPage = Boolean(onBack || backLink);
 
   useEffect(() => {
     setLogoError(false);
@@ -233,7 +235,19 @@ export function MiniSiteHeader({
   };
 
   const sectionHref = (id: string) => isInnerPage ? `/#${id}` : `#${id}`;
-  const backButton = onBack && (
+  const backClassName = "grid size-11 shrink-0 place-items-center rounded-full text-slate-800 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-[var(--primary)]";
+  const backButton = backLink ? (
+    <Link
+      href={backLink.href}
+      transitionTypes={backLink.transitionTypes}
+      prefetch
+      onClick={handleLinkClick}
+      aria-label="Voltar"
+      className={backClassName}
+    >
+      <ArrowLeft className="size-5" aria-hidden="true" />
+    </Link>
+  ) : onBack && (
     <button
       type="button"
       onClick={() => {
@@ -241,7 +255,7 @@ export function MiniSiteHeader({
         onBack();
       }}
       aria-label="Voltar"
-      className="grid size-11 shrink-0 place-items-center rounded-full text-slate-800 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+      className={backClassName}
     >
       <ArrowLeft className="size-5" aria-hidden="true" />
     </button>

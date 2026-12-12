@@ -18,7 +18,7 @@ import {
   Sparkles,
 } from "pulsoicon-react";
 import { extractFirstName, getUserInitials } from "@/lib/header-profile";
-import { MiniSiteHeader } from "@/components/minisite/header";
+import { MiniSiteHeader, type MiniSiteHeaderProps } from "@/components/minisite/header";
 
 export interface BookingHeaderUser {
   name: string;
@@ -28,6 +28,7 @@ export interface BookingHeaderUser {
 export interface BookingHeaderProps {
   siteLayout?: boolean;
   onBack?: () => void;
+  backLink?: MiniSiteHeaderProps["backLink"];
   logoHorizontalUrl?: string | null;
   logoUrl?: string | null;
   clinicName?: string;

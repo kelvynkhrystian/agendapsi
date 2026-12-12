@@ -5,7 +5,7 @@ import Link from "next/link";
 import { BookingPageTransition } from "@/components/minisite/booking-page-transition";
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { cn, formatBRL, formatDate } from "@/lib/utils";
 import { getServicePortraits, orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
 import serviceCardStyles from "../atendimentos.module.css";
@@ -206,7 +206,6 @@ function getProviderMeta(provider: string) {
 }
 
 function BookingPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   // Etapa do wizard: 1 = Serviço, 2 = Data e Horário, 3 = Identificação, 4 = Pagamento
@@ -475,10 +474,6 @@ function BookingPageContent() {
   // Comportamento do botão Voltar do cabeçalho
   const handleBack = () => {
     setError(null);
-    if (isConfirmed || step === 1) {
-      router.push("/", { transitionTypes: ["booking-back"] });
-      return;
-    }
     setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4);
   };
 
@@ -693,6 +688,7 @@ function BookingPageContent() {
             : null
         }
         onBack={handleBack}
+        backLink={isConfirmed || step === 1 ? { href: "/", transitionTypes: ["booking-back"] } : undefined}
       />
 
       {/* 2. Container Principal de Agendamento (Mobile-First, expande para 2 colunas na etapa de serviços) */}
