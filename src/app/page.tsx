@@ -10,6 +10,7 @@ import { getSession } from "@/lib/auth";
 import { formatBRL } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { MiniSiteMediaPlayer } from "@/components/minisite/media-player";
+import { BookingPageTransition } from "@/components/minisite/booking-page-transition";
 import { MiniSiteHeader } from "@/components/minisite/header";
 import { MiniSiteFloatingControls } from "@/components/minisite/floating-controls";
 import { MiniSiteMotionController } from "@/components/minisite/motion-controller";
@@ -55,7 +56,7 @@ import {
 } from "@/components/ui/pulso-server-icons";
 
 const bookingCtaClassName =
-  "inline-flex min-h-[54px] max-w-full items-center justify-center gap-2 bg-[var(--button-bg,var(--primary))] px-3 py-3.5 text-center font-heading text-[17px] sm:text-[18px] lg:text-sm font-semibold text-[var(--button-fg,#ffffff)] shadow-md transition-all [overflow-wrap:anywhere] hover:shadow-lg hover:brightness-110 active:scale-[0.98] min-[360px]:px-6 sm:px-7 lg:min-h-12";
+  "public-action inline-flex min-h-[54px] max-w-full items-center justify-center gap-2 bg-[var(--button-bg,var(--primary))] px-3 py-3.5 text-center font-heading font-semibold text-[var(--button-fg,#ffffff)] shadow-md transition-all [overflow-wrap:anywhere] hover:shadow-lg hover:brightness-110 active:scale-[0.98] min-[360px]:px-6 sm:px-7 lg:min-h-12";
 
 function hexToRgbTriplet(hex: string): string {
   const match = /^#([0-9A-Fa-f]{6})$/.exec(hex.trim());
@@ -335,7 +336,7 @@ export default async function HomePage() {
       : effectiveHeroBgColor;
   const mobileHeroBgRgb = hexToRgbTriplet(effectiveMobileHeroBgColor);
 
-  return (
+  const content = (
     <div
       data-theme="light"
       className="minisite-root light min-h-screen flex flex-col bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white font-sans overflow-x-hidden"
@@ -566,6 +567,7 @@ export default async function HomePage() {
               <div className="hero-cta-item w-full lg:w-auto shrink-0">
                 <Link
                   href="/agendar"
+                  transitionTypes={["booking-forward"]}
                   className={`${bookingCtaClassName} w-full rounded-full lg:w-auto`}
                 >
                   <Calendar className="h-5 w-5 lg:h-4 lg:w-4 shrink-0" aria-hidden="true" />
@@ -579,7 +581,7 @@ export default async function HomePage() {
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full lg:w-auto inline-flex items-center justify-center gap-2 lg:gap-2 h-[54px] lg:h-12 py-3.5 px-3 min-[360px]:px-6 sm:px-7 rounded-full font-heading font-semibold text-[17px] sm:text-[18px] lg:text-sm text-white bg-[#221B16] hover:bg-[#181310] shadow-sm hover:shadow-md hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    className="public-action w-full lg:w-auto inline-flex items-center justify-center gap-2 lg:gap-2 h-[54px] lg:h-12 py-3.5 px-3 min-[360px]:px-6 sm:px-7 rounded-full font-heading font-semibold text-white bg-[#221B16] hover:bg-[#181310] shadow-sm hover:shadow-md hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <WhatsAppIcon className="h-[22px] w-[22px] lg:h-4.5 lg:w-4.5 text-white shrink-0" variant="white" />
                     <span className="text-white whitespace-nowrap">Chamar no WhatsApp</span>
@@ -682,7 +684,7 @@ export default async function HomePage() {
                   — {sections.atendimentos.eyebrow} —
                 </span>
               )}
-              <h2 className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+              <h2 data-reveal-title className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
                 {sections.atendimentos.title}
               </h2>
               {sections.atendimentos.subtitle && (
@@ -709,6 +711,7 @@ export default async function HomePage() {
                   <Link
                     key={service.id}
                     href={`/agendar?serviceId=${service.id}`}
+                    transitionTypes={["booking-forward"]}
                     className={`${atendimentosStyles.card} grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-5 py-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:px-6 lg:py-6`}
                   >
                     {portrait ? (
@@ -721,11 +724,11 @@ export default async function HomePage() {
                       </div>
                     )}
                     <div className="min-w-0 space-y-1.5 border-s border-[var(--service-line)] ps-4">
-                      <h3 className="font-heading text-lg font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere] lg:text-xl xl:text-[1.4rem]">
+                      <h3 data-reveal-title className="font-heading text-lg font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere] lg:text-xl xl:text-[1.4rem]">
                         {service.name}
                       </h3>
                       <p className="text-xs font-semibold">{modalityLabel}</p>
-                      <p className="text-xs leading-relaxed [overflow-wrap:anywhere]">
+                      <p data-reveal-part className="text-xs leading-relaxed [overflow-wrap:anywhere]">
                         {service.description || "Atendimento psicológico clínico personalizado e humanizado."}
                       </p>
                     </div>
@@ -749,8 +752,8 @@ export default async function HomePage() {
               })}
             </div>
 
-            <div className="text-center pt-2">
-              <Link href="/agendar" className={`${bookingCtaClassName} rounded-2xl`}>
+            <div id="atendimentos-cta" className="text-center pt-2">
+              <Link href="/agendar" transitionTypes={["booking-forward"]} className={`${bookingCtaClassName} rounded-2xl`}>
                 <Calendar className="h-5 w-5 lg:h-4 lg:w-4 shrink-0" aria-hidden="true" />
                 <span>{sections.atendimentos.ctaLabel}</span>
               </Link>
@@ -806,18 +809,18 @@ export default async function HomePage() {
                     {sections.sobre.eyebrow}
                   </span>
                 )}
-                <h2 className="font-heading text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                <h2 data-reveal-title className="font-heading text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
                   {sections.sobre.title}
                 </h2>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <p data-reveal-part className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {aboutText}
               </p>
 
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                <Link href="/agendar">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-heading font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:underline">
+              <div data-reveal-part className="pt-2 flex flex-wrap items-center gap-3">
+                <Link href="/agendar" transitionTypes={["booking-forward"]}>
+                  <span className="public-action inline-flex items-center gap-1.5 font-heading font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:underline">
                     <span>{sections.sobre.ctaLabel}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
@@ -838,7 +841,7 @@ export default async function HomePage() {
                   — {sections.diferenciais.eyebrow} —
                 </span>
               )}
-              <h2 id="diferenciais-title" className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+              <h2 id="diferenciais-title" data-reveal-title className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
                 {sections.diferenciais.title}
               </h2>
             </div>
@@ -853,7 +856,7 @@ export default async function HomePage() {
                     data-variant={index % 2 === 0 ? "orange" : "cream"}
                     className={`${diferenciaisStyles.card} isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border`}
                   >
-                    <h3 className="relative z-0 px-4 pt-5 text-center font-heading text-[clamp(1.4rem,4.8vw,1.85rem)] font-black uppercase leading-none tracking-tight [overflow-wrap:anywhere] lg:text-[1.45rem] xl:text-[1.7rem]">
+                    <h3 data-reveal-title className="relative z-0 px-4 pt-5 text-center font-heading text-[clamp(1.4rem,4.8vw,1.85rem)] font-black uppercase leading-none tracking-tight [overflow-wrap:anywhere] lg:text-[1.45rem] xl:text-[1.7rem]">
                       {item.title}
                     </h3>
                     {portrait ? (
@@ -878,6 +881,7 @@ export default async function HomePage() {
                     )}
                     {item.description && (
                       <p
+                        data-reveal-part
                         className={`relative z-20 px-5 pb-5 text-xs font-extrabold uppercase leading-snug tracking-wide [overflow-wrap:anywhere] ${portrait ? `${diferenciaisStyles.caption} lg:grow` : "grow pt-3"}`}
                       >
                         {item.description}
@@ -910,6 +914,7 @@ export default async function HomePage() {
                 )}
                 <h2
                   id="como-funciona-title"
+                  data-reveal-title
                   className="font-heading text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight"
                 >
                   {sections.comoFunciona.title || DEFAULT_COMO_FUNCIONA_HEADER_FALLBACK.title}
@@ -917,6 +922,7 @@ export default async function HomePage() {
                 {(sections.comoFunciona.subtitle ?? DEFAULT_COMO_FUNCIONA_HEADER_FALLBACK.subtitle) && (
                   <p
                     id="como-funciona-subtitle"
+                    data-reveal-part
                     className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed"
                   >
                     {sections.comoFunciona.subtitle ?? DEFAULT_COMO_FUNCIONA_HEADER_FALLBACK.subtitle}
@@ -939,11 +945,11 @@ export default async function HomePage() {
                       <div aria-hidden="true" className="shrink-0 border-r border-[var(--service-line)] pr-3">
                         <ComoFuncionaStepIcon iconName={step.icon} stepIndex={index} className="size-8 sm:size-9" />
                       </div>
-                      <h3 className="min-w-0 font-heading text-base leading-tight font-black uppercase tracking-tight [overflow-wrap:anywhere] xl:text-lg">
+                      <h3 data-reveal-title className="min-w-0 font-heading text-base leading-tight font-black uppercase tracking-tight [overflow-wrap:anywhere] xl:text-lg">
                         {step.title}
                       </h3>
                     </div>
-                    <p className="text-sm leading-relaxed">
+                    <p data-reveal-part className="text-sm leading-relaxed">
                       {step.description}
                     </p>
                   </div>
@@ -953,7 +959,8 @@ export default async function HomePage() {
               <div id="como-funciona-cta" className="text-center pt-2">
                 <Link
                   href="/agendar"
-                  className="inline-flex items-center justify-center gap-2 text-xs sm:text-sm px-8 py-3 min-h-[46px] rounded-2xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] hover:brightness-110 active:brightness-95 active:scale-[0.98] font-heading font-semibold shadow-xs transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-white select-none"
+                  transitionTypes={["booking-forward"]}
+                  className="public-action inline-flex items-center justify-center gap-2 px-5 sm:px-8 py-3 min-h-[46px] rounded-2xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] hover:brightness-110 active:brightness-95 active:scale-[0.98] font-heading font-semibold shadow-xs transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-white select-none"
                 >
                   <span>{sections.comoFunciona.ctaLabel || "Iniciar Agendamento Online"}</span>
                   <ArrowRight className="h-4 w-4 shrink-0" />
@@ -974,7 +981,7 @@ export default async function HomePage() {
                   — {sections.depoimentos.eyebrow} —
                 </span>
               )}
-              <h2 id="depoimentos-title" className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              <h2 id="depoimentos-title" data-reveal-title className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 {sections.depoimentos.title}
               </h2>
             </div>
@@ -987,7 +994,7 @@ export default async function HomePage() {
                     <figure key={dep.id || index} className="depoimento-card flex w-full min-w-0 flex-col justify-between gap-5 rounded-3xl border border-[var(--public-accent-border)] bg-linear-to-br from-white to-[var(--public-accent-soft)] p-5 text-left sm:p-8">
                       <div className="space-y-3">
                         <Quote className="size-7 text-[var(--primary-text,var(--primary))]" aria-hidden="true" />
-                        <blockquote className="font-heading text-base font-medium leading-relaxed text-[var(--public-accent-ink)] [overflow-wrap:anywhere] sm:text-lg">
+                        <blockquote data-reveal-part className="font-heading text-base font-medium leading-relaxed text-[var(--public-accent-ink)] [overflow-wrap:anywhere] sm:text-lg">
                           {dep.quote}
                         </blockquote>
                       </div>
@@ -1025,7 +1032,7 @@ export default async function HomePage() {
                   — {sections.localizacao.eyebrow} —
                 </span>
               )}
-              <h2 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              <h2 data-reveal-title className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 {sections.localizacao.title}
               </h2>
               {sections.localizacao.subtitle && (
@@ -1039,7 +1046,7 @@ export default async function HomePage() {
               {/* Informações de Endereço e Contato */}
               <div id="localizacao-info" className="p-6 rounded-3xl bg-white border border-[#EFE9DF] shadow-xs flex flex-col justify-between space-y-4">
                 <div className="space-y-4">
-                  <div className="flex items-start gap-3.5">
+                  <div data-reveal-part className="flex items-start gap-3.5">
                     <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
                       <MapPin className="h-5 w-5" />
                     </div>
@@ -1053,7 +1060,7 @@ export default async function HomePage() {
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3.5">
+                  <div data-reveal-part className="flex items-start gap-3.5">
                     <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
                       <WhatsAppIcon className="h-5 w-5 text-[var(--primary)]" variant="monochrome" />
                     </div>
@@ -1067,7 +1074,7 @@ export default async function HomePage() {
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3.5">
+                  <div data-reveal-part className="flex items-start gap-3.5">
                     <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
                       <Mail className="h-5 w-5" />
                     </div>
@@ -1084,10 +1091,11 @@ export default async function HomePage() {
 
                 {mapsDestinationUrl && (
                   <a
+                    data-reveal-part
                     href={mapsDestinationUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white hover:bg-[var(--primary)]/[0.04] text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/30 hover:border-[var(--primary)]/60 text-xs font-heading font-semibold shadow-2xs transition-colors"
+                    className="public-action inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white hover:bg-[var(--primary)]/[0.04] text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/30 hover:border-[var(--primary)]/60 text-xs font-heading font-semibold shadow-2xs transition-colors"
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-current" />
                     <span>Como Chegar via Google Maps</span>
@@ -1114,10 +1122,10 @@ export default async function HomePage() {
                       <MapPin className="h-6 w-6" />
                     </div>
                     <div className="space-y-1">
-                      <h3 className="font-heading font-bold text-xs sm:text-sm text-slate-800">
+                      <h3 data-reveal-title className="font-heading font-bold text-xs sm:text-sm text-slate-800">
                         Mapa Interativo do Consultório
                       </h3>
-                      <p className="text-xs text-slate-600 max-w-xs leading-relaxed">
+                      <p data-reveal-part className="text-xs text-slate-600 max-w-xs leading-relaxed">
                         Próximo a transporte público, pontos de referência e fácil acesso.
                       </p>
                     </div>
@@ -1126,7 +1134,7 @@ export default async function HomePage() {
                         href={mapsDestinationUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs font-heading font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:underline inline-flex items-center gap-1"
+                        className="public-action font-heading font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:underline inline-flex items-center gap-1"
                       >
                         <span>Abrir visualização no Google Maps</span>
                         <ArrowRight className="h-3 w-3" />
@@ -1156,7 +1164,7 @@ export default async function HomePage() {
                   <Calendar className="h-6 w-6 md:h-7 md:w-7 text-white" />
                 </div>
                 <div className="space-y-1.5 md:space-y-1 max-w-full">
-                  <h2 className="font-heading text-lg min-[360px]:text-xl md:text-2xl font-extrabold text-white tracking-tight leading-snug">
+                  <h2 data-reveal-title className="font-heading text-lg min-[360px]:text-xl md:text-2xl font-extrabold text-white tracking-tight leading-snug">
                     {sections.chamadaFinal.mobileHeading === "Agende sua consulta!" ? (
                       <span className="md:hidden">Agende sua consulta!</span>
                     ) : (
@@ -1169,7 +1177,7 @@ export default async function HomePage() {
                     )}
                   </h2>
                   {(sections.chamadaFinal.mobileSubtitle || sections.chamadaFinal.subtitle) && (
-                    <p className="text-[13px] min-[360px]:text-sm text-white/95 md:text-white/90 leading-relaxed">
+                    <p data-reveal-part className="text-[13px] min-[360px]:text-sm text-white/95 md:text-white/90 leading-relaxed">
                       {sections.chamadaFinal.mobileSubtitle === "Bem-estar e independência emocional." ? (
                         <span className="md:hidden">Bem-estar e independência emocional.</span>
                       ) : (
@@ -1185,24 +1193,23 @@ export default async function HomePage() {
                 </div>
               </div>
 
-              <div className="w-full md:w-auto flex justify-center md:justify-end shrink-0 relative z-10">
-                <Link href="/agendar" className="block w-full sm:w-auto shrink-0">
-                  <button
-                    type="button"
-                    className="w-full sm:w-auto px-4 min-[360px]:px-6 sm:px-7 py-3.5 rounded-2xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-white font-heading font-bold text-[13px] min-[360px]:text-sm tracking-tight sm:tracking-normal sm:whitespace-nowrap shadow-md hover:bg-white/95 hover:shadow-lg active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 text-center"
-                  >
-                    {sections.chamadaFinal.mobileCtaLabel === "Agenda agora pelo app!" ? (
-                      <span className="md:hidden">Agenda agora pelo app!</span>
-                    ) : (
-                      <span className="md:hidden">{sections.chamadaFinal.mobileCtaLabel}</span>
-                    )}
-                    {sections.chamadaFinal.ctaLabel === "Agendar agora sua consulta pelo app" ? (
-                      <span className="hidden md:inline">Agendar agora sua consulta pelo app</span>
-                    ) : (
-                      <span className="hidden md:inline">{sections.chamadaFinal.ctaLabel}</span>
-                    )}
-                    <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                  </button>
+              <div data-reveal-part className="w-full md:w-auto flex justify-center md:justify-end shrink-0 relative z-10">
+                <Link
+                  href="/agendar"
+                  transitionTypes={["booking-forward"]}
+                  className="public-action flex w-full items-center justify-center gap-2 rounded-2xl border border-white bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] px-4 py-3.5 text-center font-heading font-bold tracking-tight shadow-md transition-all hover:bg-white/95 hover:shadow-lg active:scale-[0.98] sm:w-auto sm:px-6 lg:whitespace-nowrap"
+                >
+                  {sections.chamadaFinal.mobileCtaLabel === "Agenda agora pelo app!" ? (
+                    <span className="md:hidden">Agenda agora pelo app!</span>
+                  ) : (
+                    <span className="md:hidden">{sections.chamadaFinal.mobileCtaLabel}</span>
+                  )}
+                  {sections.chamadaFinal.ctaLabel === "Agendar agora sua consulta pelo app" ? (
+                    <span className="hidden md:inline">Agendar agora sua consulta pelo app</span>
+                  ) : (
+                    <span className="hidden md:inline">{sections.chamadaFinal.ctaLabel}</span>
+                  )}
+                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -1217,7 +1224,7 @@ export default async function HomePage() {
           {/* Dados do Consultório e Ética */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-5 text-center sm:text-left text-slate-600">
             <div className="space-y-1">
-              <p className="font-heading font-bold text-slate-800 text-sm">{clinicName}</p>
+              <p data-reveal-title className="font-heading font-bold text-slate-800 text-sm">{clinicName}</p>
               <p className="text-xs text-slate-600">
                 {professionalName} • {crpCrm}
               </p>
@@ -1233,7 +1240,7 @@ export default async function HomePage() {
               hasFooterLgpdLink ||
               hasFooterEthicsLink ||
               sections.rodape.showCookiePreferences) && (
-              <div className="flex flex-col items-center sm:items-end gap-1 text-xs font-medium">
+              <div data-reveal-part className="flex flex-col items-center sm:items-end gap-1 text-xs font-medium">
                 {(hasFooterPrivacyLink || hasFooterTermsLink || hasFooterLgpdLink) && (
                   <div className="flex flex-wrap justify-center sm:justify-end items-center gap-x-4 gap-y-1">
                     {hasFooterPrivacyLink && (
@@ -1297,4 +1304,6 @@ export default async function HomePage() {
       <MiniSiteMotionController />
     </div>
   );
+
+  return <BookingPageTransition>{content}</BookingPageTransition>;
 }

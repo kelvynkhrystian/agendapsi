@@ -2,6 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -268,6 +269,7 @@ function RecoverPasswordContent() {
       data-theme="light"
       className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
+      <PublicFlowMotion />
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
       <BookingHeader
         siteLayout
@@ -287,7 +289,7 @@ function RecoverPasswordContent() {
 
       {/* 2. Container Principal de Recuperação de Senha (Mobile-First) */}
       <main className="pt-20 sm:pt-22 md:pt-24 pb-12 sm:pb-16 px-4 md:max-w-[30rem] mx-auto w-full flex-1 relative z-10 flex flex-col justify-center">
-        <div className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
+        <div data-flow-reveal className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
           {/* Ícone de Destaque com Cor do Tema */}
           <div className="w-14 h-14 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center mx-auto shadow-xs">
             <KeyRound className="h-7 w-7" />

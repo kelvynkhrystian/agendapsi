@@ -2,6 +2,7 @@
 
 import React, { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
+import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BookingHeader } from "@/components/booking/booking-header";
 import { SiteFooter } from "@/components/minisite/site-footer";
@@ -96,6 +97,7 @@ function RegisterContent() {
       data-theme="light"
       className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
+      <PublicFlowMotion />
       {/* 1. Header Oficial Dedicado e Minimalista */}
       <BookingHeader
         siteLayout
@@ -116,7 +118,7 @@ function RegisterContent() {
       {/* 2. Conteúdo Principal Centralizado */}
       <main className="flex-1 flex items-center justify-center px-4 pt-24 sm:pt-28 pb-12">
         <div className="w-full md:max-w-lg mx-auto">
-          <div className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
+          <div data-flow-reveal className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
             {/* Cabeçalho do Card */}
             <div className="text-center space-y-2">
               <div className="mx-auto w-12 h-12 rounded-2xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] mb-2 shadow-xs">

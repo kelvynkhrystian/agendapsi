@@ -2,9 +2,10 @@
 
 import React, { Suspense, useEffect, useState, useRef, useTransition } from "react";
 import Link from "next/link";
+import { BookingPageTransition } from "@/components/minisite/booking-page-transition";
+import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import gsap from "gsap";
 import { cn, formatBRL, formatDate } from "@/lib/utils";
 import { getServicePortraits, orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
 import serviceCardStyles from "../atendimentos.module.css";
@@ -207,7 +208,6 @@ function getProviderMeta(provider: string) {
 function BookingPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const stepContainerRef = useRef<HTMLDivElement>(null);
 
   // Etapa do wizard: 1 = Serviço, 2 = Data e Horário, 3 = Identificação, 4 = Pagamento
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -379,27 +379,11 @@ function BookingPageContent() {
     }
   }, [searchParams, services]);
 
-  // Animação GSAP suave e retorno ao topo ao trocar de etapa (evita ocultar o Stepper atrás do header)
+  // Ao trocar de etapa, volta ao topo para mostrar o indicador de progresso.
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     }
-    if (!stepContainerRef.current) return;
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (prefersReduced) {
-      stepContainerRef.current.style.opacity = "1";
-      stepContainerRef.current.style.transform = "none";
-      return;
-    }
-
-    gsap.fromTo(
-      stepContainerRef.current,
-      { opacity: 0, y: 10 },
-      { opacity: 1, y: 0, duration: 0.28, ease: "power2.out" }
-    );
   }, [step, isConfirmed]);
 
   // Consulta horários disponíveis quando serviço e data forem selecionados
@@ -491,15 +475,11 @@ function BookingPageContent() {
   // Comportamento do botão Voltar do cabeçalho
   const handleBack = () => {
     setError(null);
-    if (isConfirmed) {
-      router.push("/");
+    if (isConfirmed || step === 1) {
+      router.push("/", { transitionTypes: ["booking-back"] });
       return;
     }
-    if (step === 1) {
-      router.push("/");
-    } else {
-      setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4);
-    }
+    setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4);
   };
 
   // Seleção de Serviço (Etapa 1)
@@ -686,6 +666,7 @@ function BookingPageContent() {
       data-theme="light"
       className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
+      <PublicFlowMotion />
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
       <BookingHeader
         siteLayout
@@ -771,7 +752,7 @@ function BookingPageContent() {
                   setHoldExpiresAt(null);
                   setStep(2);
                 }}
-                className="text-xs font-semibold text-rose-700 hover:underline shrink-0 cursor-pointer"
+                className="public-action font-semibold text-rose-700 hover:underline shrink-0 cursor-pointer"
               >
                 Escolher novamente
               </button>
@@ -787,7 +768,7 @@ function BookingPageContent() {
         )}
 
         {/* Conteúdo Dinâmico do Passo com Animação GSAP */}
-        <div ref={stepContainerRef} className="w-full">
+        <div className="w-full">
           {/* ================= TELA DE SUCESSO ================= */}
           {isConfirmed ? (
             <div className="text-center py-6 px-4 bg-white border border-slate-200/90 rounded-3xl shadow-sm space-y-6">
@@ -969,7 +950,7 @@ function BookingPageContent() {
                         href={gcalUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs"
+                        className="public-action inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs"
                       >
                         <CalendarPlus className="w-4 h-4 text-[var(--primary)] shrink-0" />
                         <span>Google Calendar</span>
@@ -986,7 +967,7 @@ function BookingPageContent() {
                           });
                           downloadIcsFile(`consulta-${selectedDate}.ics`, ics);
                         }}
-                        className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs cursor-pointer"
+                        className="public-action inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs cursor-pointer"
                       >
                         <Download className="w-4 h-4 text-[var(--primary)] shrink-0" />
                         <span>Apple / Outlook (.ics)</span>
@@ -1025,7 +1006,7 @@ function BookingPageContent() {
                   </Button>
                 </Link>
 
-                <Link href="/" className="block w-full">
+                <Link href="/" transitionTypes={["booking-back"]} className="block w-full">
                   <Button variant="outline" className="w-full h-12 rounded-xl text-sm font-semibold border-slate-200">
                     Voltar ao Início
                   </Button>
@@ -1086,7 +1067,7 @@ function BookingPageContent() {
                             key={opt.id}
                             type="button"
                             onClick={() => setModalityFilter(opt.id)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                            className={`public-action px-2.5 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
                               modalityFilter === opt.id
                                 ? "bg-white text-slate-900 shadow-xs"
                                 : "text-slate-600 hover:text-slate-900"
@@ -1126,6 +1107,7 @@ function BookingPageContent() {
                               type="button"
                               aria-pressed={isSelected}
                               onClick={() => handleSelectService(service)}
+                              data-flow-reveal
                               className={`${serviceCardStyles.card} ${serviceCardStyles.bookingCard} flex h-full w-full cursor-pointer flex-col justify-between gap-3 px-5 py-5 text-left motion-safe:hover:brightness-105`}
                             >
                               <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
@@ -1216,7 +1198,7 @@ function BookingPageContent() {
                     <button
                       type="button"
                       onClick={() => setSelectedModality("ONLINE")}
-                      className={`py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      className={`public-action py-2.5 px-2.5 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                         selectedModality === "ONLINE"
                           ? "bg-[var(--primary)] text-white shadow-xs"
                           : "bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100"
@@ -1228,7 +1210,7 @@ function BookingPageContent() {
                     <button
                       type="button"
                       onClick={() => setSelectedModality("PRESENTIAL")}
-                      className={`py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      className={`public-action py-2.5 px-2.5 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                         selectedModality === "PRESENTIAL"
                           ? "bg-[var(--primary)] text-white shadow-xs"
                           : "bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100"
@@ -1326,7 +1308,7 @@ function BookingPageContent() {
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="text-[11px] text-[var(--primary)] font-semibold hover:underline shrink-0"
+                  className="public-action text-[var(--primary)] font-semibold hover:underline shrink-0"
                 >
                   Alterar
                 </button>
@@ -1360,14 +1342,14 @@ function BookingPageContent() {
                   <button
                     type="button"
                     onClick={handleLogoutAccount}
-                    className="text-xs text-slate-500 hover:text-slate-800 underline text-center w-full block pt-1"
+                    className="public-action text-slate-500 hover:text-slate-800 underline text-center w-full block pt-1"
                   >
                     Não é você? Trocar de conta
                   </button>
                 </div>
               ) : (
                 /* Formulário Alternável: Já sou paciente vs Novo paciente */
-                <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+                <div data-flow-reveal className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
                   {/* Segmented Control */}
                   <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl gap-1">
                     <button
@@ -1376,7 +1358,7 @@ function BookingPageContent() {
                         setAuthMode("login");
                         setError(null);
                       }}
-                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      className={`public-action py-2 px-2.5 rounded-lg font-semibold transition-all cursor-pointer ${
                         authMode === "login"
                           ? "bg-white text-slate-900 shadow-xs font-bold"
                           : "text-slate-600 hover:text-slate-900"
@@ -1390,7 +1372,7 @@ function BookingPageContent() {
                         setAuthMode("register");
                         setError(null);
                       }}
-                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      className={`public-action py-2 px-2.5 rounded-lg font-semibold transition-all cursor-pointer ${
                         authMode === "register"
                           ? "bg-white text-slate-900 shadow-xs font-bold"
                           : "text-slate-600 hover:text-slate-900"
@@ -1613,12 +1595,12 @@ function BookingPageContent() {
                     </h2>
 
                     {/* Filtro por Método: Pix | Cartão | Presencial */}
-                    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl text-[11px] font-semibold text-slate-600 self-start sm:self-auto">
+                    <div className="flex max-w-full flex-wrap items-center gap-1 bg-slate-100 p-0.5 rounded-xl text-[11px] font-semibold text-slate-600 self-start sm:self-auto">
                       <button
                         type="button"
                         onClick={() => setPaymentFilter("ALL")}
                         className={cn(
-                          "px-2.5 py-1 rounded-lg transition-all",
+                          "public-action px-2.5 py-1 rounded-lg transition-all",
                           paymentFilter === "ALL" ? "bg-white text-slate-900 shadow-2xs font-bold" : "hover:text-slate-900"
                         )}
                       >
@@ -1632,7 +1614,7 @@ function BookingPageContent() {
                           if (onlineGw) setSelectedGateway(onlineGw.provider);
                         }}
                         className={cn(
-                          "px-2 py-1 rounded-lg transition-all flex items-center gap-1",
+                          "public-action px-2 py-1 rounded-lg transition-all flex items-center gap-1",
                           paymentFilter === "PIX" ? "bg-white text-emerald-700 shadow-2xs font-bold" : "hover:text-slate-900"
                         )}
                       >
@@ -1647,7 +1629,7 @@ function BookingPageContent() {
                           if (onlineGw) setSelectedGateway(onlineGw.provider);
                         }}
                         className={cn(
-                          "px-2 py-1 rounded-lg transition-all flex items-center gap-1",
+                          "public-action px-2 py-1 rounded-lg transition-all flex items-center gap-1",
                           paymentFilter === "CARD" ? "bg-white text-indigo-700 shadow-2xs font-bold" : "hover:text-slate-900"
                         )}
                       >
@@ -1662,7 +1644,7 @@ function BookingPageContent() {
                           if (inPersonGw) setSelectedGateway("IN_PERSON");
                         }}
                         className={cn(
-                          "px-2 py-1 rounded-lg transition-all flex items-center gap-1",
+                          "public-action px-2 py-1 rounded-lg transition-all flex items-center gap-1",
                           paymentFilter === "IN_PERSON" ? "bg-white text-slate-900 shadow-2xs font-bold" : "hover:text-slate-900"
                         )}
                       >
@@ -1908,14 +1890,16 @@ function BookingPageContent() {
 
 export default function BookingPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[var(--theme-bg,#FDFCFB)] text-slate-500 text-xs">
-          Carregando agendamento...
-        </div>
-      }
-    >
-      <BookingPageContent />
-    </Suspense>
+    <BookingPageTransition>
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-[var(--theme-bg,#FDFCFB)] text-slate-500 text-xs">
+            Carregando agendamento...
+          </div>
+        }
+      >
+        <BookingPageContent />
+      </Suspense>
+    </BookingPageTransition>
   );
 }

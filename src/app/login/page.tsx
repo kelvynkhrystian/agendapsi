@@ -2,6 +2,7 @@
 
 import React, { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
+import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -206,6 +207,7 @@ function LoginContent() {
       data-theme="light"
       className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
+      <PublicFlowMotion />
       {/* 1. Header Oficial Dedicado e Minimalista */}
       <BookingHeader
         siteLayout
@@ -226,7 +228,7 @@ function LoginContent() {
       {/* 2. Conteúdo Principal Centralizado */}
       <main className="flex-1 flex items-center justify-center px-4 pt-20 sm:pt-28 pb-8 sm:pb-12">
         <div className="w-full md:max-w-md mx-auto my-auto">
-          <div className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
+          <div data-flow-reveal className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
             {/* Cabeçalho do Card */}
             <div className="text-center space-y-2">
               <div className="mx-auto w-12 h-12 rounded-2xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] mb-2 shadow-xs">
@@ -404,7 +406,7 @@ function LoginContent() {
             <div>
               <Link
                 href={registerHref}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--public-accent-border)] text-xs font-semibold text-[var(--primary-text,var(--primary))] transition-colors hover:bg-[var(--public-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:text-sm"
+                className="public-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--public-accent-border)] text-xs font-semibold text-[var(--primary-text,var(--primary))] transition-colors hover:bg-[var(--public-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:text-sm"
               >
                 <UserCheck className="size-4" aria-hidden="true" />
                 Criar Cadastro de Paciente

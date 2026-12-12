@@ -87,10 +87,12 @@ test("3. CRP no menu móvel, na abertura desktop e no rodapé", () => {
   assert.ok(mediaPlayerSrc.includes("/ 1.1828") && mediaPlayerSrc.includes("hero-mobile-enlarged-media"), "Vídeo mobile deve aplicar fator acumulado atualizado (1.1828x) preservando proporção sem distorção");
   assert.ok(globalsCss.includes(".hero-mobile-enlarged-media") && globalsCss.includes("--hero-mobile-enlarged-aspect"), "Regra CSS de ampliação deve isolar-se abaixo do breakpoint desktop");
 
-  // Fontes dos 2 botões de ação ampliadas em ~1.4x no mobile (12px -> 17px) mantendo desktop lg:text-sm intacto
+  // Botões da hero e demais ações públicas compartilham a mesma escala responsiva.
   const ctaBlock = src.split('id="hero-cta"')[1].split('id="hero-benefits"')[0];
-  const ctaFontSizes = /text-\[17px\] sm:text-\[18px\] lg:text-sm/;
-  assert.match(ctaBlock, ctaFontSizes);
+  assert.match(ctaBlock, /public-action/);
   assert.match(ctaBlock, /bookingCtaClassName/);
-  assert.match(src.split("const bookingCtaClassName")[1].split(";")[0], ctaFontSizes);
+  assert.match(src.split("const bookingCtaClassName")[1].split(";")[0], /public-action/);
+  assert.match(globalsCss, /--public-action-font-size: 17px/);
+  assert.match(globalsCss, /--public-action-font-size: 18px/);
+  assert.match(globalsCss, /--public-action-font-size: 14px/);
 });

@@ -49,12 +49,18 @@
   outline-offset: 3px;
 }
 
+.stepCard {
+  --step-scroll-x: 0px;
+  --step-scroll-y: 0px;
+  transform: translate(var(--step-scroll-x), var(--step-scroll-y));
+}
+
 @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
   .card { transition: rotate 180ms ease, box-shadow 180ms ease; }
   .card:nth-child(odd) { rotate: -1.65deg; }
   .card:nth-child(even) { rotate: 1.65deg; }
   .card:is(:hover, :focus-visible) { rotate: 0deg; }
-  .card.stepCard:nth-child(n) { rotate: -2.25deg; }
+  .card.stepCard:nth-child(n),
   .card.bookingCard:nth-child(n) {
     rotate: none;
     transition: rotate 200ms ease, translate 200ms ease, box-shadow 200ms ease, filter 200ms ease;
@@ -62,6 +68,7 @@
 }
 
 @media (width >= 64rem) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card.stepCard:nth-child(n):hover,
   .card.bookingCard:nth-child(n):hover {
     z-index: 1;
     rotate: -1.75deg;

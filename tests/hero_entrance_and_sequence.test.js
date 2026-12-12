@@ -57,15 +57,14 @@ test("2. Ordem estrita da timeline coordenada (1 Header -> 2 CRP -> 3 Nome -> 4 
 
   // Separação estrita entre sequência Mobile (< 1024px) e sequência Desktop (>= 1024px)
   const afterBranch = tl.split("if (!isHeroDesktop)")[1];
-  const [mobileBranch, desktopBranch] = afterBranch.split("\n    } else {\n");
+  const [mobileBranch, desktopBranch] = afterBranch.split(/\r?\n    \} else \{\r?\n/);
   assert.ok(mobileBranch && desktopBranch, "Ramos mobile (!isHeroDesktop) e desktop (else) devem estar claramente delimitados");
 
   const desktopOrderedSteps = [
     "3 — NOME PROFISSIONAL",
     "4 — ESPECIALIDADE",
     "5 — DESCRIÇÃO",
-    "6 — BOTÕES DE AÇÃO HERO",
-    "7 — ITENS DE BENEFÍCIO",
+    "appendHeroActions(heroTl)",
   ];
   let desktopPrev = -1;
   for (const label of desktopOrderedSteps) {
@@ -80,8 +79,7 @@ test("2. Ordem estrita da timeline coordenada (1 Header -> 2 CRP -> 3 Nome -> 4 
     "4 — ESPECIALIDADE",
     "5 — LINHA DECORATIVA HORIZONTAL",
     "6 — DESCRIÇÃO",
-    "7 — BOTÕES DE AÇÃO HERO",
-    "8 — ITENS DE BENEFÍCIO",
+    "appendHeroActions(targetTl)",
   ];
   let mobilePrev = -1;
   for (const label of mobileOrderedSteps) {
@@ -94,10 +92,14 @@ test("2. Ordem estrita da timeline coordenada (1 Header -> 2 CRP -> 3 Nome -> 4 
     "Mobile abaixo da dobra deve iniciar sequência textual coordenada via ScrollTrigger"
   );
 
-  // Entradas espaciais do Hero vêm de baixo para cima (y > 0 ou yPercent > 0)
+  const actions = src.split("const appendHeroActions =")[1].split("const preloaderEl =")[0];
+  assert.ok(actions.indexOf("Array.from(ctaItems)") < actions.indexOf("Array.from(benefitItems)"));
+  assert.match(actions, /gsap\.set\(items, \{ visibility: "hidden", y: distance \}\)/);
+  assert.match(actions, /visibility: "visible",\s*y: 0,\s*duration: 0.4,\s*stagger: 0.4/);
+
   const yFromMatches = [...tl.matchAll(/\{\s*y:\s*(-?\d+)\s*\}/g)].map((m) => Number(m[1]));
-  assert.ok(yFromMatches.length >= 4, "Header, CRP, CTAs e Benefícios devem animar de baixo para cima (y > 0)");
-  assert.doesNotMatch(tl, /opacity\s*:/, "Blocos do Hero entram por deslocamento");
+  assert.ok(yFromMatches.length >= 3, "Header e CRP devem entrar de baixo para cima");
+  assert.doesNotMatch(tl + actions, /opacity\s*:/, "Blocos do Hero entram por deslocamento");
   for (const yVal of yFromMatches) {
     assert.ok(yVal > 0 && yVal <= 40, `Deslocamento inicial deve ser sutil e de baixo para cima (recebido y: ${yVal})`);
   }
@@ -152,7 +154,7 @@ test("4. Desktop preservado (SplitText words + mask lines) vs Mobile (Typewriter
   // Desktop: Descrição linha a linha mascarada com autoSplit e revert seguro
   assert.ok(controllerSrc.includes('type: "lines"') && controllerSrc.includes('mask: "lines"'), "Desktop: descrição deve manter SplitText com máscara linha a linha");
   assert.ok(controllerSrc.includes("autoSplit: true") && controllerSrc.includes("onSplit:"), "Desktop: descrição deve usar re-split responsivo autoSplit do SplitText");
-  assert.ok(controllerSrc.includes("yPercent: 105") && controllerSrc.includes("duration: 0.6"), "Desktop: linhas da descrição devem surgir suavemente em ~0.6s");
+  assert.ok(controllerSrc.includes("yPercent: 105") && controllerSrc.includes("stagger: { amount: 0.18 }"), "Desktop: linhas da descrição devem surgir em sequência");
   assert.ok(controllerSrc.includes("specialtySplit?.revert()") && controllerSrc.includes("subtitleSplit?.revert()"), "SplitText deve restaurar o DOM original no cleanup");
 
   // Mobile reutiliza createTypewriterTween para Nome, Especialidade e Descrição com Linha Decorativa entre especialidade e descrição

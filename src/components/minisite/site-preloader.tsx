@@ -102,6 +102,12 @@ export function MiniSitePreloader({
   useEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return;
 
+    const htmlEl = document.documentElement;
+    if (!htmlEl.hasAttribute("data-home-preload")) {
+      setPhase("done");
+      return;
+    }
+
     let cancelled = false;
     let rafId: number | undefined;
     let fadeTimer: number | undefined;
@@ -115,7 +121,6 @@ export function MiniSitePreloader({
     );
     setReducedMotion(prefersReduced);
 
-    const htmlEl = document.documentElement;
     const bodyEl = document.body;
     const prevHtmlOverflow = htmlEl.style.overflow;
     const prevBodyOverflow = bodyEl.style.overflow;
@@ -234,6 +239,10 @@ export function MiniSitePreloader({
       unlockScroll();
     };
   }, [durationMs, maxWaitMs]);
+
+  useEffect(() => {
+    if (phase === "done") document.documentElement.removeAttribute("data-home-preload");
+  }, [phase]);
 
   if (phase === "done") {
     return null;

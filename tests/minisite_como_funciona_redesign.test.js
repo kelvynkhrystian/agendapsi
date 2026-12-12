@@ -76,7 +76,8 @@ test("3. MotionController de Como Funciona restaura entrada limpa no ScrollTrigg
   assert.ok(
     controllerSrc.includes('enterOnScroll("#como-funciona-header"') &&
       /enterOnScroll\(\s*"#como-funciona-steps > div"/.test(controllerSrc) &&
-      controllerSrc.includes('scrollTrigger: { trigger, start: "top 96%", once: true }'),
+      controllerSrc.includes('end: "clamp(top 65%)"') &&
+      controllerSrc.includes("scrub: 0.55"),
     "Deve animar cabeçalho e cards de passo via ScrollTrigger"
   );
   assert.ok(

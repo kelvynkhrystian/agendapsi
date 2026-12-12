@@ -2,6 +2,7 @@
 
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
+import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,7 +73,8 @@ function ResetPasswordForm() {
 
   return (
     <main data-theme="light" className="public-flow-root grid min-h-screen place-items-center bg-[var(--theme-bg,#FDFCFB)] py-12">
-      <div className="w-[90%] max-w-md">
+      <PublicFlowMotion />
+      <div data-flow-reveal className="w-[90%] max-w-md">
         <Card className="rounded-3xl border border-[var(--public-accent-border)]/55 bg-white shadow-sm">
           <CardHeader className="space-y-2 text-center">
             <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-[var(--public-accent-tint)] text-[var(--primary-text,var(--primary))]">

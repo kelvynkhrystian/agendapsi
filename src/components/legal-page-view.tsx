@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { sanitizeCustomHtml } from "@/lib/sanitize";
 import { CookieBanner } from "@/components/cookie-consent/cookie-banner";
 import { CookiePreferencesTrigger } from "@/components/cookie-consent/cookie-preferences-trigger";
+import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import { Stethoscope, ArrowLeft, AlertTriangle } from "@/components/ui/pulso-server-icons";
 
 interface LegalPageViewProps {
@@ -34,22 +35,23 @@ export async function LegalPageView({ slug, defaultTitle }: LegalPageViewProps) 
   const cleanContent = sanitizeCustomHtml(rawContent);
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[#F8F8F8] text-[#171717]">
+    <div className="public-flow-root min-h-screen flex flex-col justify-between bg-[#F8F8F8] text-[#171717]">
+      <PublicFlowMotion />
       {/* ================= CABEÇALHO PÚBLICO (SEMPRE LIGHT MODE) ================= */}
       <header className="border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
           <Link href="/" aria-label="Voltar ao início" className="flex items-center gap-2.5 font-bold text-lg text-[var(--primary)] hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 rounded-lg">
             {site?.logoHorizontalUrl ? (
               <img
                 src={site.logoHorizontalUrl}
                 alt={site?.clinicName || "Chamada PSI"}
-                className="h-8 max-h-8 w-auto object-contain"
+                className="h-8 max-h-8 w-auto max-w-36 object-contain sm:max-w-56"
               />
             ) : site?.logoUrl ? (
               <img
                 src={site.logoUrl}
                 alt={site?.clinicName || "Chamada PSI"}
-                className="h-8 max-h-8 w-auto object-contain"
+                className="h-8 max-h-8 w-auto max-w-36 object-contain sm:max-w-56"
               />
             ) : (
               <div className="flex items-center gap-2">
@@ -62,7 +64,7 @@ export async function LegalPageView({ slug, defaultTitle }: LegalPageViewProps) 
           <div className="flex items-center gap-4">
             <Link
               href="/"
-              className="text-xs font-semibold text-slate-600 hover:text-[var(--primary)] transition-colors inline-flex items-center gap-1.5"
+              className="public-action font-semibold text-slate-600 hover:text-[var(--primary)] transition-colors inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="h-4 w-4" />
               <span>Voltar ao Início</span>
@@ -97,6 +99,7 @@ export async function LegalPageView({ slug, defaultTitle }: LegalPageViewProps) 
               </div>
 
               <div
+                data-legal-contents
                 className="prose prose-slate max-w-none text-xs sm:text-sm text-slate-700 leading-relaxed space-y-4"
                 dangerouslySetInnerHTML={{ __html: cleanContent }}
               />
@@ -111,7 +114,7 @@ export async function LegalPageView({ slug, defaultTitle }: LegalPageViewProps) 
               <div className="pt-2">
                 <Link
                   href="/"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-[var(--primary)] text-white rounded-xl hover:opacity-90 transition-opacity"
+                  className="public-action inline-flex items-center gap-1.5 px-4 py-2 font-medium bg-[var(--button-bg,var(--primary))] text-white rounded-xl hover:opacity-90 transition-opacity"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>Retornar ao Site</span>

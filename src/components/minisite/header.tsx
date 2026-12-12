@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import {
   Menu,
   ArrowLeft,
@@ -449,7 +448,7 @@ export function MiniSiteHeader({
               <Link
                 href="/login"
                 data-testid="minisite-login-pill"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--button-bg,var(--primary))] px-3.5 text-xs font-bold text-white transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] lg:text-sm"
+                className="public-action inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--button-bg,var(--primary))] px-3.5 text-xs font-bold text-white transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] lg:text-sm"
               >
                 <LogIn className="size-4" aria-hidden="true" />
                 <span>Login</span>
@@ -561,22 +560,20 @@ export function MiniSiteHeader({
                       onClick={handleLogout}
                       disabled={isLoggingOut}
                       aria-label="Sair da conta"
-                      className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--primary)]/50 hover:border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)]/8 active:bg-[var(--primary)]/15 disabled:opacity-60 transition-all duration-200 cursor-pointer shadow-xs"
+                      className="public-action w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold border border-[var(--primary)]/50 hover:border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)]/8 active:bg-[var(--primary)]/15 disabled:opacity-60 transition-all duration-200 cursor-pointer shadow-xs"
                     >
                       <LogOut className="h-4 w-4 text-[var(--primary)]" />
                       <span>Sair da conta</span>
                     </button>
                   </div>
                 ) : (
-                  <Link href="/login" onClick={handleLinkClick} className="block w-full">
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      className="w-full gap-2 text-sm font-semibold rounded-xl h-11 min-h-[44px] py-2.5 cursor-pointer shadow-xs"
-                    >
-                      <LogIn className="h-4 w-4 text-current" />
-                      <span>Login</span>
-                    </Button>
+                  <Link
+                    href="/login"
+                    onClick={handleLinkClick}
+                    className="public-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--public-accent-border)] bg-white px-3 py-2.5 font-semibold text-[var(--primary-text,var(--primary))] shadow-xs hover:bg-[var(--public-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                  >
+                    <LogIn className="size-4" aria-hidden="true" />
+                    <span>Login</span>
                   </Link>
                 )}
                 {crpCrm && (

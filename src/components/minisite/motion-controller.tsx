@@ -35,7 +35,7 @@ export function MiniSiteMotionController() {
 
     // Se o usuário prefere redução de movimento, garante visibilidade imediata e cancela movimentos espaciais
     if (isReducedMotion()) rootEl?.classList.remove("hero-anim-pending");
-    if (isReducedMotion()) return;
+    if (isReducedMotion() || !rootEl?.hasAttribute("data-home-preload")) return;
 
     const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
     const isHeroDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
@@ -51,9 +51,7 @@ export function MiniSiteMotionController() {
     const heroAccentLineEl = document.querySelector("#hero-accent-line") as HTMLElement | null;
     const heroSubtitleEl = document.querySelector("#hero-subtitle") as HTMLElement | null;
     const heroSubtitleTextEl = document.querySelector("#hero-subtitle-text") as HTMLElement | null;
-    const ctaContainer = document.querySelector("#hero-cta") as HTMLElement | null;
     const ctaItems = document.querySelectorAll("#hero-cta .hero-cta-item");
-    const benefitsContainer = document.querySelector("#hero-benefits") as HTMLElement | null;
     const benefitItems = document.querySelectorAll("#hero-benefits .hero-benefit-item");
 
     const typewriterEntries: Array<{ handle: TypewriterHandle; target: HTMLElement }> = [];
@@ -130,8 +128,8 @@ export function MiniSiteMotionController() {
             { yPercent: 105 },
             {
               yPercent: 0,
-              duration: 0.6,
-              stagger: 0.1,
+              duration: self.lines.length > 1 ? 0.52 : 0.7,
+              stagger: { amount: 0.18 },
               ease: "power3.out",
               clearProps: "transform",
               onComplete: () => {
@@ -149,19 +147,25 @@ export function MiniSiteMotionController() {
       });
     };
 
-    // Verifica se elementos do Hero no Mobile estão inicialmente fora/abaixo da dobra visível
-    const isBelowMobileFold = (el: Element | null, thresholdRatio = 0.88) => {
-      if (isHeroDesktop || !el || typeof window === "undefined") return false;
-      if (window.scrollY > 40) return true;
-      const rect = el.getBoundingClientRect();
-      return rect.top >= viewportHeight * thresholdRatio;
-    };
+    const appendHeroActions = (timeline: gsap.core.Timeline) => {
+      const groups = [
+        { items: Array.from(ctaItems), distance: 36 },
+        { items: Array.from(benefitItems), distance: 28 },
+        { items: gsap.utils.toArray<Element>("#hero-scroll-indicator"), distance: 18 },
+      ];
 
-    const isHeroElementBelowMobileFold = (el: Element | null) => {
-      if (isHeroDesktop || !el || typeof window === "undefined") return false;
-      if (window.scrollY > 40) return false;
-      const rect = el.getBoundingClientRect();
-      return rect.top >= viewportHeight * 0.9;
+      for (const { items, distance } of groups) {
+        if (items.length === 0) continue;
+        gsap.set(items, { visibility: "hidden", y: distance });
+        timeline.to(items, {
+          visibility: "visible",
+          y: 0,
+          duration: 0.4,
+          stagger: 0.4,
+          ease: "power3.out",
+          clearProps: "visibility,transform",
+        });
+      }
     };
 
     // ============================================================================
@@ -242,7 +246,8 @@ export function MiniSiteMotionController() {
     }
 
     let mobileHeroTextTl: gsap.core.Timeline | null = null;
-    const deferHeroTextToMobileScroll = !isHeroDesktop && isBelowMobileFold(heroNameEl, 0.85);
+    const deferHeroTextToMobileScroll = !isHeroDesktop && heroNameEl &&
+      heroNameEl.getBoundingClientRect().top >= viewportHeight * 0.85;
 
     if (!isHeroDesktop) {
       // ==========================================================================
@@ -284,8 +289,7 @@ export function MiniSiteMotionController() {
 
       const populateMobileHeroSequence = (
         targetTl: gsap.core.Timeline,
-        initialOffset: number,
-        allowBelowFoldTriggers: boolean
+        initialOffset: number
       ) => {
         // 3 — NOME PROFISSIONAL (Typewriter via utilitário compartilhado)
         const nameStart = initialOffset;
@@ -325,139 +329,7 @@ export function MiniSiteMotionController() {
         if (mobileSubtitleHandle.tween) {
           targetTl.add(mobileSubtitleHandle.tween, subtitleStart);
         }
-        const subtitleEnd = subtitleStart + mobileSubtitleHandle.duration;
-
-        // 7 — BOTÕES DE AÇÃO HERO (Appointment e WhatsApp de baixo para cima)
-        const ctaStart = subtitleEnd;
-        let ctaDeferred = false;
-        let ctaUnlocked = false;
-        let mobileCtaTween: gsap.core.Tween | null = null;
-
-        if (ctaItems.length > 0) {
-          if (allowBelowFoldTriggers && isHeroElementBelowMobileFold(ctaContainer)) {
-            ctaDeferred = true;
-            gsap.fromTo(
-              ctaItems,
-              { y: 36 },
-              {
-                y: 0,
-                duration: 0.45,
-                stagger: 0.08,
-                ease: "power3.out",
-                immediateRender: false,
-                clearProps: "transform",
-                scrollTrigger: {
-                  trigger: "#hero-cta",
-                  start: "top 92%",
-                  once: true,
-                },
-              }
-            );
-          } else {
-            mobileCtaTween = gsap.fromTo(
-              ctaItems,
-              { y: 36 },
-              {
-                y: 0,
-                duration: 0.45,
-                stagger: 0.08,
-                ease: "power3.out",
-                immediateRender: false,
-                clearProps: "transform",
-                onStart: () => {
-                  ctaUnlocked = true;
-                },
-              }
-            );
-            targetTl.add(mobileCtaTween, ctaStart);
-
-            if (!allowBelowFoldTriggers) {
-              ScrollTrigger.create({
-                trigger: ctaContainer || "#hero-cta",
-                start: "top 42%",
-                once: true,
-                onEnter: () => {
-                  if (!ctaUnlocked) {
-                    ctaUnlocked = true;
-                    mobileCtaTween?.kill();
-                    gsap.to(ctaItems, {
-                      y: 0,
-                      duration: 0.36,
-                      stagger: 0.06,
-                      ease: "power3.out",
-                      clearProps: "transform",
-                    });
-                  }
-                },
-              });
-            }
-          }
-        }
-
-        // 8 — ITENS DE BENEFÍCIO (Acolhimento, Saúde, Bem-estar com stagger sutil)
-        const benefitsStart = ctaStart + (ctaItems.length > 0 ? 0.14 : 0);
-        let benefitsUnlocked = false;
-        let mobileBenefitsTween: gsap.core.Tween | null = null;
-
-        if (benefitItems.length > 0) {
-          if (allowBelowFoldTriggers && (ctaDeferred || isHeroElementBelowMobileFold(benefitsContainer))) {
-            gsap.fromTo(
-              benefitItems,
-              { y: 28 },
-              {
-                y: 0,
-                duration: 0.45,
-                stagger: 0.09,
-                ease: "power3.out",
-                immediateRender: false,
-                clearProps: "transform",
-                scrollTrigger: {
-                  trigger: "#hero-benefits",
-                  start: "top 93%",
-                  once: true,
-                },
-              }
-            );
-          } else {
-            mobileBenefitsTween = gsap.fromTo(
-              benefitItems,
-              { y: 28 },
-              {
-                y: 0,
-                duration: 0.45,
-                stagger: 0.09,
-                ease: "power3.out",
-                immediateRender: false,
-                clearProps: "transform",
-                onStart: () => {
-                  benefitsUnlocked = true;
-                },
-              }
-            );
-            targetTl.add(mobileBenefitsTween, benefitsStart);
-
-            if (!allowBelowFoldTriggers) {
-              ScrollTrigger.create({
-                trigger: benefitsContainer || "#hero-benefits",
-                start: "top 45%",
-                once: true,
-                onEnter: () => {
-                  if (!benefitsUnlocked) {
-                    benefitsUnlocked = true;
-                    mobileBenefitsTween?.kill();
-                    gsap.to(benefitItems, {
-                      y: 0,
-                      duration: 0.36,
-                      stagger: 0.07,
-                      ease: "power3.out",
-                      clearProps: "transform",
-                    });
-                  }
-                },
-              });
-            }
-          }
-        }
+        appendHeroActions(targetTl);
       };
 
       if (deferHeroTextToMobileScroll) {
@@ -469,9 +341,9 @@ export function MiniSiteMotionController() {
             once: true,
           },
         });
-        populateMobileHeroSequence(mobileHeroTextTl, 0, false);
+        populateMobileHeroSequence(mobileHeroTextTl, 0);
       } else {
-        populateMobileHeroSequence(heroTl, 0.2, true);
+        populateMobileHeroSequence(heroTl, 0.2);
       }
     } else {
       // ==========================================================================
@@ -498,59 +370,12 @@ export function MiniSiteMotionController() {
       }
 
       // 5 — DESCRIÇÃO / SUBTÍTULO DE ACOLHIMENTO (SplitText máscara linha a linha)
-      const subtitleStartTime = specialtyStartTime + (specialtyTween ? 0.24 : 0);
+      const subtitleStartTime = heroTl.duration();
       if (desktopSubtitleTarget) {
         mountDesktopSubtitleMaskSplit(heroTl, subtitleStartTime);
       }
 
-      // 6 — BOTÕES DE AÇÃO HERO ("Agende sua consulta" e "Chamar no WhatsApp")
-      const ctaStartTime = (desktopSubtitleTarget ? subtitleStartTime : specialtyStartTime) + 0.22;
-      if (ctaItems.length > 0) {
-        heroTl.fromTo(
-          ctaItems,
-          { y: 36 },
-          {
-            y: 0,
-            duration: 0.5,
-            stagger: 0.08,
-            ease: "power3.out",
-            clearProps: "transform",
-          },
-          ctaStartTime
-        );
-      }
-
-      // 7 — ITENS DE BENEFÍCIO (Acolhimento, Saúde, Bem-estar)
-      const benefitsStartTime = ctaStartTime + (ctaItems.length > 0 ? 0.14 : 0);
-      if (benefitItems.length > 0) {
-        heroTl.fromTo(
-          benefitItems,
-          { y: 28 },
-          {
-            y: 0,
-            duration: 0.5,
-            stagger: 0.09,
-            ease: "power3.out",
-            clearProps: "transform",
-          },
-          benefitsStartTime
-        );
-      }
-
-      // Indicador de scroll animado no Hero desktop (revelação suave ao final da sequência)
-      if (document.querySelector("#hero-scroll-indicator")) {
-        heroTl.fromTo(
-          "#hero-scroll-indicator",
-          { y: 18 },
-          {
-            y: 0,
-            duration: 0.48,
-            ease: "power3.out",
-            clearProps: "transform",
-          },
-          benefitsStartTime + 0.1
-        );
-      }
+      appendHeroActions(heroTl);
     }
 
     // Todos os estados iniciais do Hero já foram preparados — remove bloqueio anti-flash do HTML
@@ -579,112 +404,6 @@ export function MiniSiteMotionController() {
         window.clearTimeout(preloaderFallbackTimer);
       };
     }
-
-    // ============================================================================
-    // 1.8 TRANSIÇÃO PARALLAX DO HERO NO DESKTOP (GSAP ScrollTrigger independente)
-    // ============================================================================
-    const mm = gsap.matchMedia();
-    mm.add("(min-width: 1024px)", () => {
-      if (document.querySelector("#hero-parallax-layer") && document.querySelector("#inicio")) {
-        gsap.to("#hero-parallax-layer", {
-          scrollTrigger: {
-            trigger: "#inicio",
-            start: "top top",
-            end: "bottom top",
-            scrub: 0.6,
-            invalidateOnRefresh: true,
-          },
-          yPercent: 12,
-          ease: "none",
-        });
-      }
-    });
-
-    // Cada bloco entra quando chega à viewport. No mobile, o trilho de Diferenciais
-    // se desloca como um conjunto para manter o gesto de deslizar entre os cards.
-    const enterOnScroll = (selector: string, movement: gsap.TweenVars, group?: string) => {
-      const blocks = gsap.utils.toArray<HTMLElement>(selector);
-      if (blocks.length === 0) return;
-
-      const enter = (targets: HTMLElement | HTMLElement[], trigger: Element) => {
-        gsap.from(targets, {
-          duration: 0.64,
-          ease: "power3.out",
-          immediateRender: false,
-          clearProps: "transform",
-          ...movement,
-          scrollTrigger: { trigger, start: "top 96%", once: true },
-        });
-      };
-
-      const groupTrigger = group ? document.querySelector(group) : null;
-      if (groupTrigger) {
-        enter(blocks, groupTrigger);
-      } else {
-        blocks.forEach((block) => enter(block, block));
-      }
-    };
-
-    enterOnScroll("#atendimentos-header", { y: 30 });
-    enterOnScroll("#services-list > a", { y: 48, scale: 0.97 });
-
-    enterOnScroll("#sobre-media", { x: isDesktop ? -58 : -18, y: 28, duration: 0.76 });
-    enterOnScroll(
-      "#sobre-content > *",
-      { x: isDesktop ? 44 : 0, y: isDesktop ? 8 : 30, stagger: 0.06 },
-      "#sobre-content"
-    );
-
-    enterOnScroll("#diferenciais-header", { y: 30 });
-    if (isHeroDesktop) {
-      enterOnScroll(
-        "#diferenciais-grid > div:not([data-rail-copy])",
-        { y: (index: number) => index % 2 === 0 ? 48 : 30, stagger: 0.07 },
-        "#diferenciais-grid"
-      );
-    } else {
-      enterOnScroll("#diferenciais-grid", { y: 46, duration: 0.72 });
-    }
-
-    enterOnScroll("#como-funciona-header", { y: 28 });
-    enterOnScroll(
-      "#como-funciona-steps > div",
-      { x: isDesktop ? -24 : 0, y: isDesktop ? 28 : 40, stagger: 0.07 },
-      isDesktop ? "#como-funciona-steps" : undefined
-    );
-    enterOnScroll("#como-funciona-cta", { y: 26, duration: 0.52 });
-
-    const stepHoverCleanups: Array<() => void> = [];
-    if (window.matchMedia("(hover: hover)").matches) {
-      document.querySelectorAll("#como-funciona-steps > div").forEach((stepEl) => {
-        const iconWrap = stepEl.querySelector(".como-funciona-icon-wrap");
-        if (!iconWrap) return;
-
-        const handleMouseEnter = () => {
-          gsap.to(iconWrap, { y: -5, duration: 0.25, ease: "power2.out", overwrite: "auto" });
-        };
-        const handleMouseLeave = () => {
-          gsap.to(iconWrap, { y: 0, duration: 0.28, ease: "power2.out", overwrite: "auto", clearProps: "transform" });
-        };
-        stepEl.addEventListener("mouseenter", handleMouseEnter);
-        stepEl.addEventListener("mouseleave", handleMouseLeave);
-        stepHoverCleanups.push(() => {
-          stepEl.removeEventListener("mouseenter", handleMouseEnter);
-          stepEl.removeEventListener("mouseleave", handleMouseLeave);
-          gsap.killTweensOf(iconWrap);
-          gsap.set(iconWrap, { clearProps: "transform" });
-        });
-      });
-    }
-
-    enterOnScroll("#depoimentos-header", { y: 28 });
-    enterOnScroll("#depoimentos-carrossel", { x: isDesktop ? 36 : 0, y: 32 });
-    enterOnScroll("#localizacao-header", { y: 28 });
-    enterOnScroll("#localizacao-info", { x: isDesktop ? -44 : 0, y: 34 });
-    enterOnScroll("#localizacao-map", { x: isDesktop ? 44 : 0, y: 44, duration: 0.72 });
-    enterOnScroll("#cta-final-box", { scale: 0.96, y: 46, duration: 0.72 });
-
-    ScrollTrigger.refresh();
 
     // Failsafe após o término previsto da sequência principal: garante visibilidade caso alguma trigger falhe
     const preloaderBufferMs = shouldWaitForPreloader ? 2800 : 0;
@@ -716,13 +435,155 @@ export function MiniSiteMotionController() {
 
     return () => {
       preloaderReleaseCleanup?.();
-      stepHoverCleanups.forEach((cleanup) => cleanup());
       clearTimeout(failSafeTimer);
       typewriterEntries.forEach(({ handle }) => handle.cleanup());
       specialtySplit?.revert();
       subtitleSplit?.revert();
-      mm.revert();
       rootEl?.classList.remove("hero-anim-pending");
+    };
+  }, []);
+
+  useGSAP(() => {
+    if (isReducedMotion()) return;
+
+    const isDesktop = window.innerWidth >= 768;
+    const isHeroDesktop = window.innerWidth >= 1024;
+
+    // ============================================================================
+    // 1.8 TRANSIÇÃO PARALLAX DO HERO NO DESKTOP (GSAP ScrollTrigger independente)
+    // ============================================================================
+    const mm = gsap.matchMedia();
+    mm.add("(min-width: 1024px)", () => {
+      if (document.querySelector("#hero-parallax-layer") && document.querySelector("#inicio")) {
+        gsap.to("#hero-parallax-layer", {
+          scrollTrigger: {
+            trigger: "#inicio",
+            start: "top top",
+            end: "bottom top",
+            scrub: 0.6,
+            invalidateOnRefresh: true,
+          },
+          yPercent: 12,
+          ease: "none",
+        });
+      }
+    });
+
+    // Cada bloco acompanha a rolagem nos dois sentidos. No mobile, o trilho de Diferenciais
+    // se desloca como um conjunto para manter o gesto de deslizar entre os cards.
+    const enterOnScroll = (selector: string, movement: gsap.TweenVars, group?: string) => {
+      const blocks = gsap.utils.toArray<HTMLElement>(selector);
+      if (blocks.length === 0) return;
+
+      const enter = (targets: HTMLElement | HTMLElement[], trigger: Element) => {
+        const timeline = gsap.timeline({
+          scrollTrigger: {
+            trigger,
+            start: "top 98%",
+            end: "clamp(top 65%)",
+            scrub: 0.55,
+          },
+        });
+        timeline.from(targets, {
+          duration: 1.16,
+          ease: "power2.out",
+          ...movement,
+        }, 0);
+
+        const elements = Array.isArray(targets) ? targets : [targets];
+        const titles = elements.flatMap((target) => Array.from(target.querySelectorAll("[data-reveal-title]")));
+        const parts = elements.flatMap((target) => Array.from(target.querySelectorAll("[data-reveal-part]")));
+        if (titles.length) {
+          timeline.fromTo(titles, { clipPath: "inset(-12% 100% -12% 0)" }, {
+            clipPath: "inset(-12% 0% -12% 0)",
+            duration: 1.02,
+            ease: "power2.inOut",
+          }, 0);
+        }
+        if (parts.length) {
+          timeline.from(parts, {
+            y: 10,
+            duration: 0.96,
+            stagger: { amount: 0.2 },
+            ease: "power2.out",
+          }, 0);
+        }
+      };
+
+      const groupTrigger = group ? document.querySelector(group) : null;
+      if (groupTrigger) {
+        enter(blocks, groupTrigger);
+      } else {
+        blocks.forEach((block) => enter(block, block));
+      }
+    };
+
+    enterOnScroll("#atendimentos-header", { y: 30 });
+    enterOnScroll("#services-list > a", { y: 48, scale: 0.97 });
+    enterOnScroll("#atendimentos-cta", { y: 26 });
+
+    enterOnScroll("#sobre-media", { x: isDesktop ? -58 : -18, y: 28 });
+    enterOnScroll("#sobre-content", { x: isDesktop ? 44 : 0, y: isDesktop ? 8 : 30 });
+
+    enterOnScroll("#diferenciais-header", { y: 30 });
+    if (isHeroDesktop) {
+      enterOnScroll(
+        "#diferenciais-grid > div:not([data-rail-copy])",
+        { y: (index: number) => index % 2 === 0 ? 48 : 30, stagger: 0.07 },
+        "#diferenciais-grid"
+      );
+    } else {
+      enterOnScroll("#diferenciais-grid", { y: 46 });
+    }
+
+    enterOnScroll("#como-funciona-header", { y: 28 });
+    enterOnScroll(
+      "#como-funciona-steps > div",
+      {
+        "--step-scroll-x": isDesktop ? "-24px" : "0px",
+        "--step-scroll-y": isDesktop ? "28px" : "40px",
+        stagger: 0.07,
+      },
+      isDesktop ? "#como-funciona-steps" : undefined
+    );
+    enterOnScroll("#como-funciona-cta", { y: 26 });
+
+    const stepHoverCleanups: Array<() => void> = [];
+    if (window.matchMedia("(hover: hover)").matches) {
+      document.querySelectorAll("#como-funciona-steps > div").forEach((stepEl) => {
+        const iconWrap = stepEl.querySelector(".como-funciona-icon-wrap");
+        if (!iconWrap) return;
+
+        const handleMouseEnter = () => {
+          gsap.to(iconWrap, { y: -5, duration: 0.25, ease: "power2.out", overwrite: "auto" });
+        };
+        const handleMouseLeave = () => {
+          gsap.to(iconWrap, { y: 0, duration: 0.28, ease: "power2.out", overwrite: "auto", clearProps: "transform" });
+        };
+        stepEl.addEventListener("mouseenter", handleMouseEnter);
+        stepEl.addEventListener("mouseleave", handleMouseLeave);
+        stepHoverCleanups.push(() => {
+          stepEl.removeEventListener("mouseenter", handleMouseEnter);
+          stepEl.removeEventListener("mouseleave", handleMouseLeave);
+          gsap.killTweensOf(iconWrap);
+          gsap.set(iconWrap, { clearProps: "transform" });
+        });
+      });
+    }
+
+    enterOnScroll("#depoimentos-header", { y: 28 });
+    enterOnScroll("#depoimentos-carrossel", { x: isDesktop ? 36 : 0, y: 32 });
+    enterOnScroll("#localizacao-header", { y: 28 });
+    enterOnScroll("#localizacao-info", { x: isDesktop ? -44 : 0, y: 34 });
+    enterOnScroll("#localizacao-map", { x: isDesktop ? 44 : 0, y: 44 });
+    enterOnScroll("#cta-final-box", { scale: 0.96, y: 46 });
+    enterOnScroll("#contato > div > div", { y: 24 });
+
+    ScrollTrigger.refresh();
+
+    return () => {
+      stepHoverCleanups.forEach((cleanup) => cleanup());
+      mm.revert();
     };
   }, []);
 

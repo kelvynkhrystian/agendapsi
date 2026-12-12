@@ -161,7 +161,9 @@ export default async function RootLayout({
             __html: `
               (function() {
                 try {
-                  if (window.location.pathname === '/' && (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+                  if (window.location.pathname !== '/' && window.location.pathname !== '/site') return;
+                  document.documentElement.setAttribute('data-home-preload', '');
+                  if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                     document.documentElement.classList.add('hero-anim-pending');
                     window.__psiHeroPendingTimer = setTimeout(function() {
                       document.documentElement.classList.remove('hero-anim-pending');

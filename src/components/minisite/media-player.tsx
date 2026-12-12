@@ -92,7 +92,7 @@ export function MiniSiteMediaPlayer({
     if (typeof window === "undefined" || typeof document === "undefined") return;
 
     const preloaderEl = document.getElementById("psi-site-preloader");
-    if (!preloaderEl || preloaderEl.getAttribute("data-preloader-state") === "done") {
+    if (!document.documentElement.hasAttribute("data-home-preload") || !preloaderEl || preloaderEl.getAttribute("data-preloader-state") === "done") {
       setPreloaderReleased(true);
       return;
     }
