@@ -59,6 +59,8 @@ erDiagram
 ## 3. Descrição Detalhada dos Modelos
 
 ### 3.1 Autenticação e Administrador
+
+O token e o cookie de acesso do profissional e do paciente têm validade de sete dias.
 - `AdminAccount`: Dados do profissional titular (`id`, `name`, `email`, `passwordHash`, `phone`, `crpCrm`, `mustChangePassword`, `twoFactorEnabled`, `twoFactorSecret`, `twoFactorRecoveryCodes`, `twoFactorEnabledAt`, `failedLogins`, `lockedUntil`, `createdAt`, `updatedAt`).
 - `Session`: Sessões ativas autenticadas (`id`, `token`, `userId`, `userRole`, `expiresAt`, `ipAddress`, `userAgent`).
 
@@ -97,6 +99,8 @@ erDiagram
 - `StoredFileShare`: Permissões de visualização/download pelo paciente com expiração e revogação (`id`, `fileId`, `patientId`, `canDownload`, `expiresAt`, `revokedAt`, `sharedAt`).
 
 ### 3.8 Comunicação, Configuração e Auditoria
+
+As referências de mídia pública guardam o caminho da versão publicada. Salvar uma imagem nova troca a referência para o arquivo correspondente àquela posição.
 - `VideoMeeting`: Dados da sala de vídeo (`id`, `appointmentId`, `provider`, `roomName`, `psiEntryToken`, `conferenceUrl`, `calendarEventId`, `createdAt`).
 - `NotificationTemplate`: Modelos de mensagens legados (`id`, `type`, `channel` [EMAIL/WHATSAPP/SMS], `subject`, `bodyTemplate`).
 - `NotificationDelivery`: Registro de disparos, tentativas e auditoria de entrega de mensagens externas via SMTP, SMS (TextBee) ou WhatsApp (Meta Cloud API / OpenWA) (`id`, `recipient`, `maskedRecipient`, `channel`, `templateType`, `messageType`, `subjectOrCategory`, `provider`, `providerMessageId`, `attemptCount`, `attemptedAt`, `acceptedAt`, `deliveredAt`, `failedAt`, `status`, `simulated`, `errorCode`, `sanitizedErrorMessage`, `relatedAppointmentId`, `metadataJson`, `createdAt`, `updatedAt`).
@@ -113,6 +117,8 @@ erDiagram
 - `SupportMonitoringConfig`: Tabela dedicada de suporte técnico (`id`, `contactName`, `contactPhone`, `contactEmail` em texto puro e `apiPasswordHash` criptografado/hasheado via `bcrypt` como único campo protegido) utilizada para autenticar e alimentar o contato de suporte no endpoint `GET /api/technical/status`.
 - `AuditLog`: Log de segurança de operações sensíveis (`id`, `userId`, `userRole`, `action`, `resource`, `resourceId`, `details`, `ipAddress`, `createdAt`).
 - `TechnicalAccessLog`: Log de acessos ao endpoint `/api/technical/status`.
+- As preferências e os registros legados de mensageria permanecem no banco. O fluxo atual de lembretes usa aplicativo e e-mail, e a recuperação de senha usa e-mail ou atendimento assistido.
+- Logos, favicons e ícones enviados usam `PUBLIC_UPLOADS_DIR` quando configurado. O mesmo diretório participa do backup e da restauração.
 - `BackupJob`: Registro de backups gerados e integridade (`id`, `filename`, `sizeBytes`, `checksumSha256`, `status`, `details`, `createdAt`).
 
 ---

@@ -93,6 +93,7 @@ export async function GET(req: NextRequest) {
       where: {
         sentAt: { gte: sevenDaysAgo },
         simulated: false,
+        ...(where.channel ? { channel: where.channel } : {}),
       },
       select: {
         status: true,

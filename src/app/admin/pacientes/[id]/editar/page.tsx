@@ -40,7 +40,6 @@ interface PatientData {
   emergencyContact?: string | null;
   isActive: boolean;
   isMinor: boolean;
-  smsOptIn?: boolean;
   guardians?: Array<{
     id: string;
     fullName: string;
@@ -71,7 +70,6 @@ export default function AdminEditarPacientePage({
   const [address, setAddress] = useState("");
   const [emergencyContact, setEmergencyContact] = useState("");
   const [isActive, setIsActive] = useState(true);
-  const [smsOptIn, setSmsOptIn] = useState(false);
 
   // Acesso & Senha (Admin pode criar nova senha sem ver a antiga, ou enviar e-mail de redefinição)
   const [newPassword, setNewPassword] = useState("");
@@ -113,7 +111,6 @@ export default function AdminEditarPacientePage({
         setAddress(data.address || "");
         setEmergencyContact(data.emergencyContact || "");
         setIsActive(data.isActive ?? true);
-        setSmsOptIn(Boolean(data.smsOptIn));
 
         setInitialData(
           JSON.stringify({
@@ -126,7 +123,6 @@ export default function AdminEditarPacientePage({
             address: data.address || "",
             emergencyContact: data.emergencyContact || "",
             isActive: data.isActive ?? true,
-            smsOptIn: Boolean(data.smsOptIn),
           })
         );
         setIsLoading(false);
@@ -149,7 +145,6 @@ export default function AdminEditarPacientePage({
       address,
       emergencyContact,
       isActive,
-      smsOptIn,
     });
     return initialData !== "" && current !== initialData;
   };
@@ -259,7 +254,6 @@ export default function AdminEditarPacientePage({
           address: address.trim() || null,
           emergencyContact: emergencyContact.trim() || null,
           isActive,
-          smsOptIn,
         }),
       });
 
@@ -476,19 +470,6 @@ export default function AdminEditarPacientePage({
                 />
               </div>
 
-              <div className="sm:col-span-2 pt-2 border-t border-[#E5E5E5] dark:border-[#333333]">
-                <label className="flex items-start gap-2.5 cursor-pointer text-xs text-[#404040] dark:text-[#D0D0D0]">
-                  <input
-                    type="checkbox"
-                    checked={smsOptIn}
-                    onChange={(e) => setSmsOptIn(e.target.checked)}
-                    className="mt-0.5 rounded border-[#E5E5E5] dark:border-[#525252] accent-[var(--primary)] h-4 w-4 shrink-0 cursor-pointer"
-                  />
-                  <span>
-                    <strong>Recebimento de lembretes por SMS (opt-in):</strong> Permite o envio de confirmações e lembretes por SMS quando o canal estiver ativo.
-                  </span>
-                </label>
-              </div>
             </div>
           </CardContent>
         </Card>

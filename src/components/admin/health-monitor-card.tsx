@@ -165,7 +165,7 @@ export function HealthMonitorCard({ onRefreshParent, className, mode = "all" }: 
         return (
           <Badge variant="destructive" className="gap-1.5 px-2.5 py-1 text-xs font-semibold">
             <AlertCircle className="w-3.5 h-3.5" />
-            <span>Contingência WhatsApp Ativa</span>
+            <span>Contato direto ativo</span>
           </Badge>
         );
       }
@@ -211,7 +211,7 @@ export function HealthMonitorCard({ onRefreshParent, className, mode = "all" }: 
         return (
           <Badge variant="destructive" className="gap-1.5 px-2.5 py-1 text-xs font-semibold">
             <AlertCircle className="w-3.5 h-3.5" />
-            <span>Contingência WhatsApp Ativa</span>
+            <span>Contato direto ativo</span>
           </Badge>
         );
       default:
@@ -342,7 +342,7 @@ export function HealthMonitorCard({ onRefreshParent, className, mode = "all" }: 
               <span>Desativação de Gateways & Contingência</span>
             </div>
             <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] leading-relaxed">
-              Se qualquer gateway de pagamento falhar, ele é desativado para evitar cobranças travadas. Se todos ficarem offline (inclusive o presencial), a página de agendamento aciona o aviso de instabilidade e direciona o paciente diretamente ao <strong>WhatsApp do consultório</strong>.
+              Se qualquer gateway de pagamento falhar, ele é desativado para evitar cobranças travadas. Se todos ficarem offline (inclusive o presencial), a página de agendamento exibe um aviso de instabilidade e oferece o contato direto com o consultório.
             </p>
             <div className="pt-1 flex items-center justify-between text-[11px] text-[#525252] dark:text-[#CCCCCC]">
               <div className="flex items-center gap-2">
@@ -351,7 +351,7 @@ export function HealthMonitorCard({ onRefreshParent, className, mode = "all" }: 
                   variant={data?.lastStatus === "ALL_PAYMENTS_OFFLINE" ? "destructive" : "outline"}
                   className="text-[10px] font-semibold"
                 >
-                  {data?.lastStatus === "ALL_PAYMENTS_OFFLINE" ? "WhatsApp Ativo" : "Em Espera (Standby)"}
+                  {data?.lastStatus === "ALL_PAYMENTS_OFFLINE" ? "Contato direto ativo" : "Em espera"}
                 </Badge>
               </div>
               <div className="flex items-center gap-1.5 text-[10px] text-[#737373]">

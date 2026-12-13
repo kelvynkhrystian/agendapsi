@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { sanitizeSvgMarkup } from "@/lib/minisite-icons";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
+import { getPublicUploadsRoot } from "@/lib/site-media-cleanup";
 import fs from "fs/promises";
 import path from "path";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
 
 const MAX_ICON_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
+const iconSlotSchema = z.string().regex(/^(?:benefit|diferencial)-\d{1,3}$/);
 
 export async function POST(req: NextRequest) {
   let destinationPath: string | null = null;
@@ -16,9 +20,10 @@ export async function POST(req: NextRequest) {
     }
 
     const formData = await req.formData();
-    const file = formData.get("file") as File | null;
+    const file = formData.get("file");
+    const slot = iconSlotSchema.safeParse(formData.get("slot") ?? "benefit-0");
 
-    if (!file) {
+    if (!(file instanceof File) || !slot.success) {
       return NextResponse.json({ error: "Nenhum arquivo enviado." }, { status: 400 });
     }
 
@@ -64,17 +69,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const uploadDir = path.join(process.cwd(), "public", "uploads", "icons");
+    const version = randomUUID();
+    const uploadDir = path.join(getPublicUploadsRoot(), "icons", version);
     await fs.mkdir(uploadDir, { recursive: true });
 
-    const safeName = `icon_${Date.now()}_${Math.random().toString(36).substring(2, 9)}${rawExt}`;
+    const safeName = `icone-${slot.data}${rawExt}`;
     destinationPath = path.join(uploadDir, safeName);
 
-    await fs.writeFile(destinationPath, finalBuffer);
+    await fs.writeFile(destinationPath, finalBuffer, { flag: "wx" });
 
     return NextResponse.json({
       success: true,
-      url: `/uploads/icons/${safeName}`,
+      url: `/uploads/icons/${version}/${safeName}`,
       message: "Ícone personalizado enviado com sucesso!",
     });
   } catch (error: any) {

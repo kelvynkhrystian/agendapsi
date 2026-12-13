@@ -4,8 +4,6 @@ import { getSession } from "@/lib/auth";
 import { formatDate, formatTime, resolveAbsoluteMeetingUrl } from "@/lib/utils";
 import { getOrCreateTemplate, sendNotification } from "@/lib/notifications";
 import { getEmailCapability } from "@/lib/integrations-email";
-import { getSmsCapability } from "@/lib/integrations-sms";
-import { getWhatsAppCapability } from "@/lib/integrations-whatsapp";
 
 export async function POST(req: NextRequest) {
   try {
@@ -48,24 +46,10 @@ export async function POST(req: NextRequest) {
     ]);
 
     const timezone = sys?.timezone || "America/Sao_Paulo";
-    const deliveryMode = reminderTemplate.deliveryMode || "ALL_CHANNELS";
+    const deliveryMode = reminderTemplate.deliveryMode || "APP_EMAIL";
     const emailCap = getEmailCapability(sys);
-    const smsCap = getSmsCapability(sys);
-    const waCap = getWhatsAppCapability(sys);
-
-    const whatsappBrokenOrWaiting =
-      !waCap.canSendRealMessages ||
-      sys?.whatsappHealthStatus === "INVALID_AUTH" ||
-      sys?.whatsappHealthStatus === "AWAITING_QR" ||
-      sys?.whatsappHealthStatus === "RECONNECT_REQUIRED";
-
     const emailBroken =
       !emailCap.canSendRealEmails || sys?.emailHealthStatus === "INVALID_AUTH";
-
-    const smsBroken =
-      !smsCap.canSendRealSms ||
-      sys?.smsHealthStatus === "INVALID_AUTH" ||
-      sys?.smsHealthStatus === "DEVICE_OFFLINE";
 
     let remindersSent = 0;
     let remindersSkipped = 0;
@@ -83,8 +67,6 @@ export async function POST(req: NextRequest) {
           id: string;
           fullName: string;
           email: string;
-          phone: string;
-          smsOptIn: boolean;
         };
       }>
     ) => {
@@ -109,24 +91,6 @@ export async function POST(req: NextRequest) {
           entryUrl,
         };
 
-        // 1. WhatsApp (quando ALL_CHANNELS e canal ativo/saudável)
-        if (deliveryMode === "ALL_CHANNELS") {
-          if (!whatsappBrokenOrWaiting && appt.patient.phone) {
-            const res = await sendNotification({
-              recipient: appt.patient.phone,
-              channel: "WHATSAPP",
-              templateType,
-              idempotencyKey: `reminder_${windowTag}_${appt.id}`,
-              relatedAppointmentId: appt.id,
-              patientId: appt.patient.id,
-              variables: baseVars,
-            });
-            if (!res.alreadySent && !res.skipped) remindersSent++;
-          } else {
-            remindersSkipped++;
-          }
-        }
-
         // 2. E-mail (quando APP_EMAIL ou ALL_CHANNELS e SMTP funcional)
         if (deliveryMode === "APP_EMAIL" || deliveryMode === "ALL_CHANNELS") {
           if (!emailBroken && appt.patient.email) {
@@ -149,24 +113,6 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        // 3. SMS (somente ALL_CHANNELS + paciente com opt-in explícito + TextBee ativo/saudável)
-        if (deliveryMode === "ALL_CHANNELS") {
-          if (!smsBroken && appt.patient.smsOptIn === true && appt.patient.phone) {
-            const res = await sendNotification({
-              recipient: appt.patient.phone,
-              channel: "SMS",
-              templateType,
-              idempotencyKey: `reminder_${windowTag}_${appt.id}_sms`,
-              relatedAppointmentId: appt.id,
-              patientId: appt.patient.id,
-              patientSmsOptIn: appt.patient.smsOptIn,
-              variables: baseVars,
-            });
-            if (!res.alreadySent && !res.skipped) remindersSent++;
-          } else if (appt.patient.smsOptIn === true) {
-            remindersSkipped++;
-          }
-        }
       }
     };
 

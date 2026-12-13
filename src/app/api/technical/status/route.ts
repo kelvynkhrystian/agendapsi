@@ -5,8 +5,6 @@ import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getSession, verifyPassword } from "@/lib/auth";
 import { getEmailCapability } from "@/lib/integrations-email";
-import { getSmsCapability } from "@/lib/integrations-sms";
-import { getWhatsAppCapability } from "@/lib/integrations-whatsapp";
 import { getGatewayConfigs } from "@/lib/payments/registry";
 import { sanitizeErrorMessage } from "@/lib/secrets";
 
@@ -235,22 +233,12 @@ export async function GET(req: NextRequest) {
 
     // 3. Coleta exclusivamente dados operacionais e de saúde das integrações
     // (ZERO dados de pacientes, agendamentos, transações financeiras ou prontuários)
-    const [settings, gateways, lastEmailDelivery, lastSmsDelivery, lastWaDelivery] =
+    const [settings, gateways, lastEmailDelivery] =
       await Promise.all([
         prisma.systemSettings.findFirst(),
         getGatewayConfigs(req.nextUrl.origin),
         prisma.notificationDelivery.findFirst({
           where: { channel: "EMAIL" },
-          orderBy: { sentAt: "desc" },
-          select: { status: true, simulated: true, sentAt: true },
-        }),
-        prisma.notificationDelivery.findFirst({
-          where: { channel: "SMS" },
-          orderBy: { sentAt: "desc" },
-          select: { status: true, simulated: true, sentAt: true },
-        }),
-        prisma.notificationDelivery.findFirst({
-          where: { channel: "WHATSAPP" },
           orderBy: { sentAt: "desc" },
           select: { status: true, simulated: true, sentAt: true },
         }),
@@ -321,28 +309,14 @@ export async function GET(req: NextRequest) {
     const defaultActiveGateway =
       activeGateways.find((g) => g.isDefault) || activeGateways[0] || null;
 
-    // 6. Saúde real das integrações de comunicação e teleconsulta (E-mail, SMS, WhatsApp, Vídeo)
+    // 6. Saúde do e-mail e da teleconsulta
     const emailCap = getEmailCapability(settings);
-    const smsCap = getSmsCapability(settings);
-    const waCap = getWhatsAppCapability(settings);
 
     const emailEval = mapHealthToTechnicalStatus(
       emailCap.enabled,
       emailCap.configured,
       settings?.emailHealthStatus,
       lastEmailDelivery
-    );
-    const smsEval = mapHealthToTechnicalStatus(
-      smsCap.enabled,
-      smsCap.configured,
-      settings?.smsHealthStatus,
-      lastSmsDelivery
-    );
-    const waEval = mapHealthToTechnicalStatus(
-      waCap.enabled,
-      waCap.configured,
-      settings?.whatsappHealthStatus,
-      lastWaDelivery
     );
 
     const activeVideoProvider = settings?.activeVideoProvider || "PEERJS";
@@ -363,8 +337,6 @@ export async function GET(req: NextRequest) {
       paymentsOverallStatus === "ERROR" ||
       paymentsOverallStatus === "DEGRADED" ||
       !emailEval.ok ||
-      !smsEval.ok ||
-      !waEval.ok ||
       !videoOk ||
       storageStatus !== "OPERATIONAL";
 
@@ -423,41 +395,6 @@ export async function GET(req: NextRequest) {
             : null,
           lastTestedAt: settings?.emailLastTestedAt
             ? settings.emailLastTestedAt.toISOString()
-            : null,
-        },
-        sms: {
-          enabled: smsCap.enabled,
-          configured: smsCap.configured,
-          ok: smsEval.ok,
-          status: smsEval.status,
-          provider: settings?.smsProvider || "TEXTBEE",
-          hostingMode: settings?.textbeeHostingMode || "CLOUD",
-          healthStatus: settings?.smsHealthStatus || "NOT_CONFIGURED",
-          message: settings?.smsHealthMessage
-            ? sanitizeErrorMessage(settings.smsHealthMessage)
-            : null,
-          lastCheckedAt: settings?.smsLastCheckedAt
-            ? settings.smsLastCheckedAt.toISOString()
-            : null,
-          lastTestedAt: settings?.smsLastTestedAt
-            ? settings.smsLastTestedAt.toISOString()
-            : null,
-        },
-        whatsapp: {
-          enabled: waCap.enabled,
-          configured: waCap.configured,
-          ok: waEval.ok,
-          status: waEval.status,
-          provider: settings?.whatsappProvider || "GENERIC",
-          healthStatus: settings?.whatsappHealthStatus || "NOT_CONFIGURED",
-          message: settings?.whatsappHealthMessage
-            ? sanitizeErrorMessage(settings.whatsappHealthMessage)
-            : null,
-          lastCheckedAt: settings?.whatsappLastCheckedAt
-            ? settings.whatsappLastCheckedAt.toISOString()
-            : null,
-          lastTestedAt: settings?.whatsappLastTestedAt
-            ? settings.whatsappLastTestedAt.toISOString()
             : null,
         },
         video: {

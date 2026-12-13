@@ -1500,7 +1500,7 @@ export default function AdminStoragePage() {
               Segurança, Integridade e Backup Completo de Integrações
             </p>
             <p className="leading-relaxed">
-              Os pacotes <code className="font-mono">.zip</code> ficam isolados fora do acesso público da web, validados por assinatura SHA-256 sem execução de scripts externos. O backup inclui pacientes, prontuários, documentos, formulários, mídias/vídeos/logos do site e todas as configurações e credenciais de integrações (e-mail SMTP, gateways de pagamento, Google Meet e WhatsApp) para restauração integral sem reconfiguração. Apenas as variáveis de ambiente do servidor (<code className="font-mono">.env</code>) permanecem fora do arquivo — guarde os backups baixados em local seguro.
+              Os pacotes <code className="font-mono">.zip</code> ficam isolados fora do acesso público da web, validados por assinatura SHA-256 sem execução de scripts externos. O backup inclui pacientes, prontuários, documentos, formulários, mídias, logos e favicon do site, além das configurações e credenciais de integrações para restauração. As credenciais administrativas e as variáveis de ambiente do servidor (<code className="font-mono">.env</code>) permanecem fora do arquivo — guarde os backups baixados em local seguro.
             </p>
           </div>
         </CardContent>

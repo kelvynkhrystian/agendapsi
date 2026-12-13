@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -131,7 +132,6 @@ interface PatientDetail {
   gender?: string;
   address?: string;
   emergencyContact?: string;
-  smsOptIn?: boolean;
   isActive: boolean;
   createdAt: string;
   guardians: Array<{
@@ -1031,7 +1031,7 @@ export default function AdminPatientDetailPage({
       )}
 
       {/* Navegação por Abas Internas */}
-      <div className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 rounded-2xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] p-1.5 w-full sm:w-fit max-w-full text-[11px] sm:text-xs font-medium">
+      <HorizontalSubnav aria-label="Seções do paciente" activeValue={activeTab} className="text-[11px] sm:text-xs font-medium">
         {[
           { key: "overview", label: "Visão Geral", icon: User },
           { key: "records", label: "Prontuário Clínico", icon: FileText, count: patient.clinicalRecords.length },
@@ -1048,6 +1048,7 @@ export default function AdminPatientDetailPage({
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key as typeof activeTab)}
+              aria-pressed={isActive}
               className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer min-w-0 ${
                 isActive
                   ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
@@ -1070,7 +1071,7 @@ export default function AdminPatientDetailPage({
             </button>
           );
         })}
-      </div>
+      </HorizontalSubnav>
 
       {/* 1. VISÃO GERAL */}
       {activeTab === "overview" && (
@@ -1111,12 +1112,6 @@ export default function AdminPatientDetailPage({
               <div className="flex flex-col sm:grid sm:grid-cols-2 gap-0.5 sm:gap-2 pb-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
                 <span className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">Gênero:</span>
                 <span className="font-semibold">{patient.gender || "Não informado"}</span>
-              </div>
-              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-0.5 sm:gap-2">
-                <span className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">Lembretes por SMS:</span>
-                <span className="font-semibold">
-                  {patient.smsOptIn ? "Autorizado (Opt-in)" : "Não autorizado"}
-                </span>
               </div>
             </CardContent>
           </Card>

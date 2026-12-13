@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -162,8 +163,6 @@ export default function AdminMiniSitePage() {
 
   // Navegação por Abas Independentes do Site & Proteção de Alterações Não Salvas
   const [activeSectionTab, setActiveSectionTab] = useState<string>("sec-1");
-  const sectionDrag = useRef<{ pointerId: number; x: number; scrollLeft: number } | null>(null);
-  const suppressSectionClick = useRef(false);
   const [pendingTabTarget, setPendingTabTarget] = useState<string | null>(null);
   const [isSavingSection, setIsSavingSection] = useState<string | null>(null);
   const [sectionSaveFeedback, setSectionSaveFeedback] = useState<{
@@ -333,6 +332,7 @@ export default function AdminMiniSitePage() {
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.set("slot", key);
 
       const res = await fetch("/api/admin/minisite/icons/upload", {
         method: "POST",
@@ -418,6 +418,8 @@ export default function AdminMiniSitePage() {
     try {
       const form = new FormData();
       form.set("file", file);
+      form.set("section", target.section);
+      form.set("id", target.id);
       const response = await fetch("/api/admin/minisite/diferenciais/upload", { method: "POST", body: form });
       const data = await response.json();
       const url = diferencialPortraitUrlSchema.safeParse(data.url);
@@ -1143,82 +1145,44 @@ export default function AdminMiniSitePage() {
       </div>
 
       {/* Mapa rápido da ordem das 9 seções do Site */}
-      <nav
-        aria-label="Seções do site"
-        className="w-full min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden select-none cursor-grab data-[dragging]:cursor-grabbing data-[dragging]:[&_button]:cursor-grabbing p-1.5 rounded-2xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs font-medium"
-        onPointerDown={(event) => {
-          suppressSectionClick.current = false;
-          const rail = event.currentTarget;
-          if (event.pointerType !== "mouse" || event.button !== 0 || rail.scrollWidth <= rail.clientWidth) return;
-          sectionDrag.current = { pointerId: event.pointerId, x: event.clientX, scrollLeft: rail.scrollLeft };
-        }}
-        onPointerMove={(event) => {
-          const drag = sectionDrag.current;
-          if (!drag || drag.pointerId !== event.pointerId) return;
-          const rail = event.currentTarget;
-          const delta = event.clientX - drag.x;
-          if (!suppressSectionClick.current) {
-            if (Math.abs(delta) < 5) return;
-            rail.setPointerCapture(event.pointerId);
-            rail.dataset.dragging = "";
-            suppressSectionClick.current = true;
-          }
-          rail.scrollLeft = drag.scrollLeft - delta;
-        }}
-        onPointerLeave={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) sectionDrag.current = null;
-        }}
-        onPointerUp={() => { sectionDrag.current = null; }}
-        onPointerCancel={() => { sectionDrag.current = null; }}
-        onLostPointerCapture={(event) => {
-          sectionDrag.current = null;
-          delete event.currentTarget.dataset.dragging;
-        }}
-        onClickCapture={(event) => {
-          if (event.detail === 0 || !suppressSectionClick.current) return;
-          suppressSectionClick.current = false;
-          event.stopPropagation();
-        }}
-      >
-        <div className="flex items-center gap-1.5 min-w-max">
-          {SECTION_NAV_ITEMS.map((item) => {
-            const isActive = activeSectionTab === item.id;
-            const isDirty = isSectionDirty(item.id);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={isActive ? "true" : undefined}
-                onClick={() => handleTabClick(item.id)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
+      <HorizontalSubnav role="navigation" aria-label="Seções do site" activeValue={activeSectionTab} className="sm:w-full font-medium">
+        {SECTION_NAV_ITEMS.map((item) => {
+          const isActive = activeSectionTab === item.id;
+          const isDirty = isSectionDirty(item.id);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={isActive ? "true" : undefined}
+              onClick={() => handleTabClick(item.id)}
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
+                isActive
+                  ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
+                  : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
+              }`}
+            >
+              <span
+                className={`w-4 h-4 rounded-full font-bold text-[10px] inline-flex items-center justify-center tabular-nums ${
                   isActive
-                    ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-                    : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
+                    ? "bg-white/25 text-white"
+                    : "bg-[var(--primary)]/15 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#292929] dark:text-[#F5F5F5]"
                 }`}
               >
+                {item.number}
+              </span>
+              <span>{item.label}</span>
+              {isDirty && (
                 <span
-                  className={`w-4 h-4 rounded-full font-bold text-[10px] inline-flex items-center justify-center tabular-nums ${
-                    isActive
-                      ? "bg-white/25 text-white"
-                      : "bg-[var(--primary)]/15 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#292929] dark:text-[#F5F5F5]"
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isActive ? "bg-white" : "bg-[var(--primary)] animate-pulse"
                   }`}
-                >
-                  {item.number}
-                </span>
-                <span>{item.label}</span>
-                {isDirty && (
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isActive ? "bg-white" : "bg-[var(--primary)] animate-pulse"
-                    }`}
-                    title="Alterações não salvas"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+                  title="Alterações não salvas"
+                />
+              )}
+            </button>
+          );
+        })}
+      </HorizontalSubnav>
 
       {sectionSaveFeedback && (
         <Alert variant={sectionSaveFeedback.type === "success" ? "success" : "destructive"}>

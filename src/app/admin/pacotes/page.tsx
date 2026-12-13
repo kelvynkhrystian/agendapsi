@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -447,7 +448,7 @@ export default function AdminPackagesPage() {
             />
           </div>
 
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#EFEFEF] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626]">
+          <HorizontalSubnav aria-label="Status dos pacotes" activeValue={statusFilter}>
             {filterOptions.map((opt) => {
               const active = statusFilter === opt.key;
               return (
@@ -455,6 +456,7 @@ export default function AdminPackagesPage() {
                   key={opt.key}
                   type="button"
                   onClick={() => setStatusFilter(opt.key)}
+                  aria-pressed={active}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     active
                       ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
@@ -474,7 +476,7 @@ export default function AdminPackagesPage() {
                 </button>
               );
             })}
-          </div>
+          </HorizontalSubnav>
         </div>
       )}
 

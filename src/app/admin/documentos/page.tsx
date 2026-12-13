@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState } from "react";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -218,7 +219,7 @@ export default function AdminDocumentsPage() {
           />
         </div>
 
-        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#EFEFEF] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626] w-full md:w-auto">
+        <HorizontalSubnav aria-label="Categorias de documentos" activeValue={selectedCategory}>
           {CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.id;
             return (
@@ -226,6 +227,7 @@ export default function AdminDocumentsPage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
+                aria-pressed={active}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap text-center ${
                   active
                     ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
@@ -236,7 +238,7 @@ export default function AdminDocumentsPage() {
               </button>
             );
           })}
-        </div>
+        </HorizontalSubnav>
       </div>
 
       {/* Lista de Documentos */}

@@ -10,7 +10,7 @@ test("1. Recuperar Senha: Identidade visual consistente com /agendar, Light Mode
 
   // Modo claro estrito e fundo configurável, com o mesmo padrão de /agendar
   assert.ok(content.includes('data-theme="light"'), "Deve forçar data-theme light");
-  assert.ok(content.includes("bg-[var(--public-page-bg,#FAF7F2)]"), "Deve usar a mesma cor de fundo da capa");
+  assert.ok(content.includes("bg-[var(--public-page-bg)]"), "Deve usar a mesma cor de fundo da capa");
   assert.equal(
     content.includes("ThemeToggle"),
     false,
@@ -76,7 +76,7 @@ test("4. Recuperar Senha: Preservação integral da segurança, validações e f
 
   // Tratamento dos fluxos de recuperação
   assert.ok(content.includes("isAdminAssistedOnly"), "Deve suportar fluxo de atendimento assistido");
-  assert.ok(content.includes("isSmsFallback"), "Deve suportar fallback via SMS");
+  assert.doesNotMatch(content, /isSmsFallback|SMS_FALLBACK/);
   assert.ok(content.includes("devLink"), "Deve exibir devLink em ambiente de desenvolvimento");
   assert.ok(content.includes("Enviar Instruções"), "Botão principal padrão deve ser 'Enviar Instruções'");
   assert.ok(content.includes("Voltar ao Login"), "Ação secundária deve ser 'Voltar ao Login'");

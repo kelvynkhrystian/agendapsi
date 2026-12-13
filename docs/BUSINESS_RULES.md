@@ -56,6 +56,8 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 
 ## 4. Cadastro de Pacientes e Proteção a Menores
 
+O acesso do profissional e do paciente expira sete dias após a emissão da sessão. O token e o cookie usam a mesma duração.
+
 ### 4.1 Menores de 18 Anos
 - Pacientes com idade inferior a 18 anos exigem obrigatoriamente os dados do **Responsável Legal**:
   - Nome completo do responsável;
@@ -149,12 +151,12 @@ A ação de reenvio de mensagens (`POST /api/admin/message-logs/[id]/resend`) po
 - **Tokens de Senha Expirados:** Notificações de recuperação de senha com tokens já utilizados ou expirados não podem ser reenviadas; o usuário deve iniciar uma nova solicitação.
 - **Auditoria Obrigatória:** Todo reenvio manual incrementa `attemptCount`, atualiza `attemptedAt` e gera um registro detalhado em `AuditLog`.
 
-### 7.5 Controles Independentes de Integrações de Comunicação (E-mail, SMS e WhatsApp)
-- **Ativação vs. Conexão Real vs. Capacidade Funcional:** O sistema distingue explicitamente se um canal está **Ativado**, se a **Conexão** com a API/servidor foi verificada em tempo real e se está **Funcional** para envios (ex.: TextBee conectado à API porém com dispositivo Android offline = `DEVICE_OFFLINE`; OpenWA acessível porém aguardando leitura do QR Code = `AWAITING_QR`). Nenhum estado `"Conectado"` simulado é exibido sem verificação real prévia.
-- **Consentimento Explícito de SMS (`Patient.smsOptIn`):** Pacientes existentes iniciam com `smsOptIn = false` por padrão e **nunca** recebem SMS transacionais ou lembretes automáticos sem consentimento explícito registrado (`smsOptIn = true`, `smsOptInAt`).
-- **Política ao Desativar E-mail (`emailDisabledRecoveryStrategy`):** Caso o canal de E-mail seja desativado, o administrador é advertido sobre impactos em verificação de alteração de e-mail e recuperação de acesso de pacientes, escolhendo entre atendimento manual pelo profissional (`ADMIN_ASSISTED`) ou fallback controlado por `SMS` (bloqueado se SMS estiver inativo ou sem dispositivo pronto).
+### 7.5 Integração de e-mail e compatibilidade histórica
+- **Estado do e-mail:** O sistema distingue ativação, verificação real de conexão e disponibilidade para envio.
+- **Consentimentos históricos:** `Patient.smsOptIn` e `Patient.smsOptInAt` são preservados para compatibilidade com registros e backups anteriores.
+- **Política ao Desativar E-mail (`emailDisabledRecoveryStrategy`):** Quando o e-mail é desativado, a recuperação de acesso orienta o atendimento assistido pelo consultório. O envio automático de lembretes usa aplicativo e e-mail. Templates antigos com `ALL_CHANNELS` passam a usar esses dois canais.
 - **Lembretes de Consultas Futuras:** A rotina `/api/notifications/run-reminders` processa exclusivamente consultas com `startAt > now`, ignorando janelas já expiradas sem disparar mensagens atrasadas para sessões passadas.
-- **Privacidade e Criptografia de Credenciais:** Senhas SMTP, chaves TextBee, tokens da Meta Cloud API (`whatsappMetaAccessToken`, `whatsappMetaAppSecret`) e chave OpenWA (`openWaApiKey`) são criptografados com **AES-256-GCM** antes da gravação em banco (`enc:v1:...`), mascarados nas respostas `GET` administrativas e omitidos dos pacotes de backup.
+- **Privacidade e Criptografia de Credenciais:** Senhas SMTP, chaves TextBee, tokens da Meta Cloud API (`whatsappMetaAccessToken`, `whatsappMetaAppSecret`) e chave OpenWA (`openWaApiKey`) são criptografados com **AES-256-GCM** antes da gravação em banco (`enc:v1:...`), mascarados nas respostas administrativas. O backup completo preserva credenciais de integração legadas para compatibilidade e deve ser guardado em armazenamento privado.
 
 ---
 
@@ -173,8 +175,8 @@ A ação de reenvio de mensagens (`POST /api/admin/message-logs/[id]/resend`) po
 - **Veracidade e Integridade dos Dados:**
   - Todos os números correspondem a agregações reais do banco de dados MySQL e do sistema de arquivos.
   - Métricas não mensuráveis pelo ambiente retornam explicitamente `null` (ex.: espaço livre em disco quando não suportado pelo sistema operacional).
-  - A configuração de variáveis de integração (como host de e-mail ou API de WhatsApp) não é considerada sinônimo de disponibilidade operacional; o status reflete o histórico real de disparos registrado em `NotificationDelivery`.
-- Caso os serviços reais de SMTP ou WhatsApp não estejam configurados no ambiente, o sistema utiliza o modo **Simulador**, registrando o conteúdo na tabela com status `SIMULATED` para validação em desenvolvimento sem falhas de execução.
+  - A disponibilidade operacional do e-mail considera o histórico real de disparos registrado em `NotificationDelivery`. O monitoramento inclui e-mail, teleconsulta e pagamentos.
+- Em desenvolvimento, o simulador de e-mail pode registrar disparos de teste na tabela com status `SIMULATED`.
 
 ---
 

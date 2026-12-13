@@ -31,7 +31,7 @@ export async function GET(
       return NextResponse.json({ error: "Slot de mídia não permitido." }, { status: 403 });
     }
     if (slot === DIFERENCIAL_PORTRAIT_DIRECTORY &&
-        (segments.length !== 2 || !diferencialPortraitFilename.test(segments[1]))) {
+        !diferencialPortraitFilename.test(segments.slice(1).join("/"))) {
       return NextResponse.json({ error: "Foto de diferencial inválida." }, { status: 404 });
     }
 

@@ -116,7 +116,7 @@ export function PaymentsTab() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center p-12 text-[#888888] text-xs">
+      <div className="flex items-center justify-center p-12 text-[#656565] dark:text-[#A0A0A0] text-xs">
         <Loader2 className="h-5 w-5 animate-spin mr-2 text-[var(--primary)]" />
         Carregando integrações de pagamento...
       </div>
@@ -136,13 +136,13 @@ export function PaymentsTab() {
   return (
     <div className="space-y-6">
       {/* Cabeçalho da Aba */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#262626]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E5E5] dark:border-[#262626]">
         <div>
-          <h2 className="text-base font-bold text-[#F5F5F5] flex items-center gap-2">
+          <h2 className="text-base font-bold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-2">
             <CreditCard className="h-4 w-4 text-[var(--primary)]" />
             <span>Gateways e Métodos de Pagamento</span>
           </h2>
-          <p className="text-xs text-[#888888] mt-0.5">
+          <p className="text-xs text-[#656565] dark:text-[#A0A0A0] mt-0.5">
             Gerencie os provedores disponíveis para os seus pacientes. Múltiplos gateways podem permanecer ativos simultaneamente.
           </p>
         </div>
@@ -153,7 +153,7 @@ export function PaymentsTab() {
             variant="outline"
             size="sm"
             onClick={() => setIsComparisonOpen(true)}
-            className="h-9 text-xs gap-1.5 rounded-xl bg-[var(--primary)]/10 border-[var(--primary)]/30 text-[var(--primary)] hover:bg-[var(--primary)]/20 hover:text-white"
+            className="h-9 text-xs gap-1.5 rounded-xl bg-[var(--primary)]/10 border-[var(--primary)]/30 text-[var(--primary)] hover:bg-[var(--primary)]/20 hover:text-[var(--primary-text,var(--primary))] dark:hover:text-white"
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>Comparar Taxas</span>
@@ -165,7 +165,7 @@ export function PaymentsTab() {
             size="sm"
             onClick={fetchGateways}
             disabled={isLoading || isUpdating !== null}
-            className="h-9 text-xs gap-1.5 rounded-xl bg-[#1C1C1C] border-[#2E2E2E] text-[#D4D4D4] hover:text-white hover:bg-[#262626]"
+            className="h-9 text-xs gap-1.5 rounded-xl bg-white border-[#E5E5E5] text-[#404040] dark:bg-[#1C1C1C] dark:border-[#2E2E2E] dark:text-[#D4D4D4] hover:text-[var(--primary-text,var(--primary))] dark:hover:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#262626]"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", isLoading && "animate-spin")} />
             <span>Atualizar Status</span>
@@ -210,7 +210,7 @@ export function PaymentsTab() {
               }}
               className={cn(
                 "group relative p-5 rounded-2xl border transition-all duration-200 cursor-pointer select-none flex flex-col justify-between",
-                "bg-[#141414] border-[#262626] hover:border-[var(--primary)]/60 hover:bg-[#181818] shadow-sm",
+                "bg-white border-[#E5E5E5] dark:bg-[#141414] dark:border-[#262626] hover:border-[var(--primary)]/60 hover:bg-[#FAFAFA] dark:hover:bg-[#181818] shadow-sm",
                 !isEnabled && "opacity-80 hover:opacity-100"
               )}
             >
@@ -232,7 +232,7 @@ export function PaymentsTab() {
 
                 {/* Nome do Gateway e Badges Lado a Lado */}
                 <div className="space-y-1.5">
-                  <h3 className="text-sm font-bold text-[#F5F5F5] group-hover:text-[var(--primary)] transition-colors truncate">
+                  <h3 className="text-sm font-bold text-[#171717] dark:text-[#F5F5F5] group-hover:text-[var(--primary)] transition-colors truncate">
                     {meta.name}
                   </h3>
 
@@ -242,8 +242,8 @@ export function PaymentsTab() {
                       className={cn(
                         "text-[10px] font-semibold px-2 py-0.5 rounded-md border shrink-0",
                         isEnabled
-                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25"
-                          : "bg-[#222222] text-[#888888] border-[#333333]"
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
+                          : "bg-[#F4F4F5] text-[#656565] border-[#E5E5E5] dark:bg-[#222222] dark:text-[#A0A0A0] dark:border-[#333333]"
                       )}
                     >
                       {isEnabled ? "Ativo" : "Inativo"}
@@ -254,8 +254,8 @@ export function PaymentsTab() {
                         className={cn(
                           "text-[10px] font-semibold px-2 py-0.5 rounded-md border shrink-0",
                           isSandbox
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/25"
-                            : "bg-sky-500/10 text-sky-400 border-sky-500/25"
+                            ? "bg-amber-500/10 text-amber-800 dark:text-amber-400 border-amber-500/25"
+                            : "bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25"
                         )}
                       >
                         {isSandbox ? "Teste" : "Oficial"}
@@ -265,18 +265,18 @@ export function PaymentsTab() {
                 </div>
 
                 {/* Descrição Curta */}
-                <p className="text-xs text-[#8E8E8E] line-clamp-3 leading-relaxed">
+                <p className="text-xs text-[#525252] dark:text-[#A6A6A6] line-clamp-3 leading-relaxed">
                   {meta.shortDesc}
                 </p>
 
                 {/* Destaque de Taxas Atualizadas 2025/2026 */}
                 {GATEWAYS_FEES_DATA[key] && (
-                  <div className="pt-2 border-t border-[#222222] flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[10px] font-semibold text-[#A0A0A0] bg-[#1E1E1E] px-2 py-0.5 rounded-md border border-[#2D2D2D]">
+                  <div className="pt-2 border-t border-[#E5E5E5] dark:border-[#222222] flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[10px] font-semibold text-[#525252] bg-[#F4F4F5] px-2 py-0.5 rounded-md border border-[#E5E5E5] dark:text-[#A0A0A0] dark:bg-[#1E1E1E] dark:border-[#2D2D2D]">
                       {GATEWAYS_FEES_DATA[key].summaryBadge}
                     </span>
                     {key === "INFINITEPAY" && (
-                      <span className="text-[9px] font-extrabold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                      <span className="text-[9px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
                         PIX GRÁTIS
                       </span>
                     )}
@@ -285,14 +285,14 @@ export function PaymentsTab() {
               </div>
 
               {/* Rodapé: Link Direto para o Portal e Ação Configurar */}
-              <div className="pt-3 mt-4 border-t border-[#222222] flex items-center justify-between text-xs font-medium">
+              <div className="pt-3 mt-4 border-t border-[#E5E5E5] dark:border-[#222222] flex items-center justify-between text-xs font-medium">
                 {GATEWAY_OFFICIAL_LINKS[key] ? (
                   <a
                     href={GATEWAY_OFFICIAL_LINKS[key]?.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 text-[11px] text-[#888888] hover:text-[var(--primary)] transition-colors py-0.5"
+                    className="inline-flex items-center gap-1 text-[11px] text-[#656565] dark:text-[#A0A0A0] hover:text-[var(--primary)] transition-colors py-0.5"
                     title={`Abrir ${GATEWAY_OFFICIAL_LINKS[key]?.label} em nova aba`}
                   >
                     <Globe className="w-3.5 h-3.5 text-[#666]" />
@@ -303,9 +303,9 @@ export function PaymentsTab() {
                   <span className="text-[11px] text-[#555]">Recebimento Direto</span>
                 )}
 
-                <div className="flex items-center gap-1 text-[#A3A3A3] group-hover:text-white transition-colors">
+                <div className="flex items-center gap-1 text-[#525252] dark:text-[#A3A3A3] group-hover:text-[var(--primary-text,var(--primary))] dark:hover:text-white transition-colors">
                   <span>Configurar</span>
-                  <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 text-[#777777] group-hover:text-white" />
+                  <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 text-[#777777] group-hover:text-[var(--primary-text,var(--primary))] dark:hover:text-white" />
                 </div>
               </div>
             </div>
@@ -314,17 +314,17 @@ export function PaymentsTab() {
       </div>
 
       {/* Provedor em Breve */}
-      <div className="p-4 rounded-2xl border border-dashed border-[#2A2A2A] bg-[#121212]/70 flex items-center justify-between gap-4 opacity-75">
+      <div className="p-4 rounded-2xl border border-dashed border-[#D4D4D4] bg-[#F4F4F5] dark:border-[#2A2A2A] dark:bg-[#121212]/70 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
           <PaymentProviderLogo provider="PAGBANK" variant="icon" className="grayscale opacity-70" />
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-bold text-[#D4D4D4]">PagBank / PagSeguro</span>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/25">
+              <span className="text-sm font-bold text-[#404040] dark:text-[#D4D4D4]">PagBank / PagSeguro</span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-400 border border-amber-500/25">
                 Em breve
               </span>
             </div>
-            <p className="text-xs text-[#7A7A7A] mt-0.5">
+            <p className="text-xs text-[#626262] dark:text-[#A0A0A0] mt-0.5">
               Disponível em uma próxima atualização. Utilize InfinitePay, Mercado Pago ou Pagamento Presencial.
             </p>
           </div>

@@ -142,8 +142,6 @@ test("Monitoramento Técnico GET: Estrutura operacional de contato de suporte, p
     },
     integrations: {
       email: { enabled: true, configured: true, ok: true, status: "OPERATIONAL" },
-      sms: { enabled: false, configured: false, ok: true, status: "DISABLED" },
-      whatsapp: { enabled: true, configured: true, ok: true, status: "OPERATIONAL" },
       video: { activeProvider: "PEERJS", ok: true, status: "OPERATIONAL" },
     },
   };
@@ -155,7 +153,5 @@ test("Monitoramento Técnico GET: Estrutura operacional de contato de suporte, p
   assert.strictEqual(payload.payments.ok, true);
   assert.ok(Array.isArray(payload.payments.gateways) && payload.payments.gateways.length === 2);
   assert.strictEqual(payload.integrations.email.ok, true);
-  assert.strictEqual(payload.integrations.sms.status, "DISABLED");
-  assert.strictEqual(payload.integrations.whatsapp.ok, true);
   assert.strictEqual(payload.integrations.video.activeProvider, "PEERJS");
 });

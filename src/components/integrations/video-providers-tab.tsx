@@ -467,7 +467,7 @@ export function VideoProvidersTab() {
                   <CardTitle className="text-base font-bold">PSI Teleconsulta</CardTitle>
                   <Badge
                     variant="outline"
-                    className="border-orange-500/30 text-orange-600 dark:text-orange-400 bg-orange-500/10 text-[10px] font-semibold"
+                    className="border-[var(--primary)]/30 text-[var(--primary-text,var(--primary))] dark:text-[var(--primary)] bg-[var(--primary)]/10 text-[10px] font-semibold"
                   >
                     Padrão PSI
                   </Badge>

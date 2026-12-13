@@ -1,3 +1,5 @@
+export const DEFAULT_HERO_BACKGROUND = "#F6F5EE";
+
 export function resolveHeroBackgroundColor(settings?: {
   heroBgMode?: string | null;
   heroBgCustomColor?: string | null;
@@ -10,5 +12,5 @@ export function resolveHeroBackgroundColor(settings?: {
     settings?.heroMobileBgDetectedColor,
   ];
 
-  return colors.find((color) => color && /^#[0-9a-f]{6}$/i.test(color))?.toUpperCase() ?? "#FAF7F2";
+  return colors.find((color) => color && /^#[0-9a-f]{6}$/i.test(color))?.toUpperCase() ?? DEFAULT_HERO_BACKGROUND;
 }

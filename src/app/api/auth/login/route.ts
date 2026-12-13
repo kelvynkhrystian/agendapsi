@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { AUTH_COOKIE_NAME, signToken, verifyPassword } from "@/lib/auth";
+import { AUTH_COOKIE_NAME, AUTH_SESSION_MAX_AGE, signToken, verifyPassword } from "@/lib/auth";
 import {
   findAdminByEmailResilient,
   findPatientByEmailResilient,
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
         path: "/",
-        maxAge: 7 * 24 * 60 * 60, // 7 dias
+        maxAge: AUTH_SESSION_MAX_AGE,
       });
 
       return response;
@@ -283,7 +283,7 @@ export async function POST(req: NextRequest) {
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
         path: "/",
-        maxAge: 7 * 24 * 60 * 60,
+        maxAge: AUTH_SESSION_MAX_AGE,
       });
 
       return response;

@@ -45,7 +45,8 @@ test("2. Páginas dedicadas completas (Full Page, sem modais pesados)", () => {
   assert.ok(listContent.includes("Simulados / Fila"), "Deve exibir métrica de simulados/fila");
 
   // Filtros funcionais
-  assert.ok(listContent.includes("setChannel"), "Deve possuir controle de filtro por canal");
+  assert.match(listContent, /channel: "EMAIL"/);
+  assert.doesNotMatch(listContent, /setChannel/);
   assert.ok(listContent.includes("setStatus"), "Deve possuir controle de filtro por status");
   assert.ok(listContent.includes("setSearch"), "Deve possuir controle de busca textual");
 

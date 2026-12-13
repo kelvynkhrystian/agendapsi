@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
 import { animateTabContent } from "@/lib/animation/gsap";
@@ -794,13 +795,14 @@ export default function AdminAgendaPage() {
           </div>
 
           {/* Seletor de visualização (Semana / Dia / Lista) */}
-          <div className="grid grid-cols-3 sm:inline-flex items-center rounded-xl bg-[#F3F4F6] dark:bg-[#141414] p-1 border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs font-heading font-medium gap-1 w-full sm:w-auto">
+          <HorizontalSubnav aria-label="Visualização da agenda" activeValue={viewMode} className="font-heading font-medium">
             <button
               type="button"
               onClick={() => {
                 hasUserSelectedViewRef.current = true;
                 setViewMode("week");
               }}
+              aria-pressed={viewMode === "week"}
               className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap text-center ${
                 viewMode === "week"
                   ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
@@ -815,6 +817,7 @@ export default function AdminAgendaPage() {
                 hasUserSelectedViewRef.current = true;
                 setViewMode("day");
               }}
+              aria-pressed={viewMode === "day"}
               className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap text-center ${
                 viewMode === "day"
                   ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
@@ -829,6 +832,7 @@ export default function AdminAgendaPage() {
                 hasUserSelectedViewRef.current = true;
                 setViewMode("list");
               }}
+              aria-pressed={viewMode === "list"}
               className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap text-center ${
                 viewMode === "list"
                   ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
@@ -837,7 +841,7 @@ export default function AdminAgendaPage() {
             >
               Lista
             </button>
-          </div>
+          </HorizontalSubnav>
         </div>
 
         {/* Controles de Navegação e Ação Primária */}

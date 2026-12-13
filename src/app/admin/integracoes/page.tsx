@@ -8,7 +8,6 @@ import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { IntegrationStatusBadge } from "@/components/integrations/integration-status-badge";
 import { VideoProvidersTab } from "@/components/integrations/video-providers-tab";
 import { PaymentsTab } from "@/components/integrations/payments-tab";
@@ -17,27 +16,16 @@ import { animateTabContent } from "@/lib/animation/gsap";
 import type { HealthStatusMeta, IntegrationHealthStatus } from "@/lib/integrations-health";
 import {
   AlertTriangle,
-  Check,
-  Copy,
   CreditCard,
   Eye,
   EyeOff,
-  Loader2,
   Lock,
   Mail,
-  MessageCircle,
-  QrCode,
   RefreshCw,
-  RotateCcw,
   Save,
-  Send,
   ShieldCheck,
-  Smartphone,
-  Unlink,
   Unlock,
   Video,
-  Wifi,
-  WifiOff,
 } from "pulsoicon-react";
 import { cn } from "@/lib/utils";
 
@@ -64,85 +52,10 @@ interface EmailIntegrationSnapshot {
   healthMessage: string;
   lastCheckedAt: string | null;
   lastTestedAt: string | null;
-  recoveryStrategy: "ADMIN_ASSISTED" | "SMS";
-  rawRecoveryStrategy: "ADMIN_ASSISTED" | "SMS";
-  smsRecoveryReady: boolean;
-}
-
-interface TextBeeDeviceItem {
-  id: string;
-  name: string;
-  model?: string | null;
-  isOnline: boolean;
-  statusText: string;
-  lastSeenAt?: string | null;
-}
-
-interface SmsIntegrationSnapshot {
-  enabled: boolean;
-  provider: "TEXTBEE";
-  configured: boolean;
-  canSend: boolean;
-  hostingMode: "CLOUD" | "SELF_HOSTED";
-  cloudBaseUrl: string;
-  apiUrl: string;
-  hasApiKey: boolean;
-  maskedApiKey: string;
-  deviceId: string;
-  hasSavedCredentials: boolean;
-  missingFields: string[];
-  urlError?: string | null;
-  status: IntegrationHealthStatus;
-  healthMeta: HealthStatusMeta;
-  healthMessage: string;
-  lastCheckedAt: string | null;
-  lastTestedAt: string | null;
-  patientOptInStats: {
-    totalActivePatients: number;
-    optedInCount: number;
-  };
-}
-
-interface WhatsAppIntegrationSnapshot {
-  enabled: boolean;
-  provider: "META_OFFICIAL" | "OPENWA";
-  configured: boolean;
-  canSend: boolean;
-  missingFields: string[];
-  urlError?: string | null;
-  status: IntegrationHealthStatus;
-  healthMeta: HealthStatusMeta;
-  healthMessage: string;
-  lastCheckedAt: string | null;
-  lastTestedAt: string | null;
-  meta: {
-    phoneNumberId: string;
-    wabaId: string;
-    hasAccessToken: boolean;
-    maskedAccessToken: string;
-    verifyToken: string;
-    hasAppSecret: boolean;
-    maskedAppSecret: string;
-    templateName: string;
-    templateLanguage: string;
-    hasSavedCredentials: boolean;
-    webhookUrl: string;
-  };
-  openwa: {
-    apiUrl: string;
-    hasApiKey: boolean;
-    maskedApiKey: string;
-    sessionId: string;
-    connectedNumber: string | null;
-    hasSavedCredentials: boolean;
-  };
-  rawPersistedStatus: IntegrationHealthStatus;
 }
 
 interface IntegrationsSnapshot {
   email: EmailIntegrationSnapshot;
-  sms: SmsIntegrationSnapshot;
-  whatsapp: WhatsAppIntegrationSnapshot;
 }
 
 interface FeedbackState {
@@ -191,7 +104,11 @@ function IntegrationToggle({
   );
 }
 
-type IntegrationTab = "email" | "sms" | "whatsapp" | "consultas" | "pagamentos";
+type IntegrationTab = "email" | "consultas" | "pagamentos";
+
+function isIntegrationTab(value: string | null): value is IntegrationTab {
+  return value === "email" || value === "consultas" || value === "pagamentos";
+}
 
 export default function AdminIntegrationsPage() {
   const [activeTab, setActiveTab] = useState<IntegrationTab>("email");
@@ -216,7 +133,6 @@ export default function AdminIntegrationsPage() {
   const [senderName, setSenderName] = useState("");
   const [senderEmail, setSenderEmail] = useState("");
   const [replyTo, setReplyTo] = useState("");
-  const [recoveryStrategy, setRecoveryStrategy] = useState<"ADMIN_ASSISTED" | "SMS">("ADMIN_ASSISTED");
   const [emailTestAddress, setEmailTestAddress] = useState("");
   const [emailDirty, setEmailDirty] = useState(false);
   const [isSavingEmail, setIsSavingEmail] = useState(false);
@@ -227,73 +143,8 @@ export default function AdminIntegrationsPage() {
   const [emailPreviewUrl, setEmailPreviewUrl] = useState<string | null>(null);
   const [selectedSmtpPreset, setSelectedSmtpPreset] = useState<"GMAIL" | "HOSTINGER" | "BREVO" | null>(null);
 
-  // ==================== ESTADO: SMS — TEXTBEE ====================
-  const [smsEnabled, setSmsEnabled] = useState(false);
-  const [smsHostingMode, setSmsHostingMode] = useState<"CLOUD" | "SELF_HOSTED">("CLOUD");
-  const [smsApiUrl, setSmsApiUrl] = useState("");
-  const [smsApiKey, setSmsApiKey] = useState("");
-  const [showSmsApiKey, setShowSmsApiKey] = useState(false);
-  const [clearSmsApiKey, setClearSmsApiKey] = useState(false);
-  const [smsDeviceId, setSmsDeviceId] = useState("");
-  const [smsDevices, setSmsDevices] = useState<TextBeeDeviceItem[]>([]);
-  const [smsDevicesLoaded, setSmsDevicesLoaded] = useState(false);
-  const [smsTestPhone, setSmsTestPhone] = useState("");
-  const [smsDirty, setSmsDirty] = useState(false);
-  const [isSavingSms, setIsSavingSms] = useState(false);
-  const [isFetchingSmsDevices, setIsFetchingSmsDevices] = useState(false);
-  const [isVerifyingSms, setIsVerifyingSms] = useState(false);
-  const [isTestingSms, setIsTestingSms] = useState(false);
-  const [smsFeedback, setSmsFeedback] = useState<FeedbackState | null>(null);
-
-  // ==================== ESTADO: WHATSAPP ====================
-  const [waEnabled, setWaEnabled] = useState(false);
-  const [waProvider, setWaProvider] = useState<"META_OFFICIAL" | "OPENWA">("META_OFFICIAL");
-  // Meta
-  const [metaPhoneNumberId, setMetaPhoneNumberId] = useState("");
-  const [metaWabaId, setMetaWabaId] = useState("");
-  const [metaAccessToken, setMetaAccessToken] = useState("");
-  const [showMetaToken, setShowMetaToken] = useState(false);
-  const [clearMetaToken, setClearMetaToken] = useState(false);
-  const [metaVerifyToken, setMetaVerifyToken] = useState("");
-  const [metaAppSecret, setMetaAppSecret] = useState("");
-  const [showMetaAppSecret, setShowMetaAppSecret] = useState(false);
-  const [clearMetaAppSecret, setClearMetaAppSecret] = useState(false);
-  const [metaTemplateName, setMetaTemplateName] = useState("");
-  const [metaTemplateLanguage, setMetaTemplateLanguage] = useState("pt_BR");
-  const [copiedWebhook, setCopiedWebhook] = useState(false);
-  // OpenWA
-  const [openwaApiUrl, setOpenwaApiUrl] = useState("");
-  const [openwaApiKey, setOpenwaApiKey] = useState("");
-  const [showOpenwaKey, setShowOpenwaKey] = useState(false);
-  const [clearOpenwaKey, setClearOpenwaKey] = useState(false);
-  const [openwaSessionId, setOpenwaSessionId] = useState("default");
-  const [openwaQrDataUri, setOpenwaQrDataUri] = useState<string | null>(null);
-  const [confirmOpenwaDisconnect, setConfirmOpenwaDisconnect] = useState(false);
-  // Ações
-  const [waTestPhone, setWaTestPhone] = useState("");
-  const [waDirty, setWaDirty] = useState(false);
-  const [isSavingWa, setIsSavingWa] = useState(false);
-  const [isVerifyingWa, setIsVerifyingWa] = useState(false);
-  const [isTestingWa, setIsTestingWa] = useState(false);
-  const [isLoadingQr, setIsLoadingQr] = useState(false);
-  const [isReconnectingWa, setIsReconnectingWa] = useState(false);
-  const [isDisconnectingWa, setIsDisconnectingWa] = useState(false);
-  const [waFeedback, setWaFeedback] = useState<FeedbackState | null>(null);
-
   const isBusyRef = useRef(false);
-  isBusyRef.current =
-    isSavingEmail ||
-    isVerifyingEmail ||
-    isTestingEmail ||
-    isSavingSms ||
-    isVerifyingSms ||
-    isTestingSms ||
-    isSavingWa ||
-    isVerifyingWa ||
-    isTestingWa ||
-    isLoadingQr ||
-    isReconnectingWa ||
-    isDisconnectingWa;
+  isBusyRef.current = isSavingEmail || isVerifyingEmail || isTestingEmail;
 
   const syncEmailForm = useCallback((email: EmailIntegrationSnapshot) => {
     setEmailEnabled(email.enabled);
@@ -307,40 +158,7 @@ export default function AdminIntegrationsPage() {
     setSenderName(email.senderName || "");
     setSenderEmail(email.senderEmail || "");
     setReplyTo(email.replyTo || "");
-    setRecoveryStrategy(email.recoveryStrategy || "ADMIN_ASSISTED");
     setEmailDirty(false);
-  }, []);
-
-  const syncSmsForm = useCallback((sms: SmsIntegrationSnapshot) => {
-    setSmsEnabled(sms.enabled);
-    setSmsHostingMode(sms.hostingMode === "SELF_HOSTED" ? "SELF_HOSTED" : "CLOUD");
-    setSmsApiUrl(sms.apiUrl || "");
-    setSmsApiKey("");
-    setClearSmsApiKey(false);
-    setSmsDeviceId(sms.deviceId || "");
-    setSmsDirty(false);
-  }, []);
-
-  const syncWhatsAppForm = useCallback((wa: WhatsAppIntegrationSnapshot) => {
-    setWaEnabled(wa.enabled);
-    setWaProvider(wa.provider === "OPENWA" ? "OPENWA" : "META_OFFICIAL");
-    setMetaPhoneNumberId(wa.meta.phoneNumberId || "");
-    setMetaWabaId(wa.meta.wabaId || "");
-    setMetaAccessToken("");
-    setClearMetaToken(false);
-    setMetaVerifyToken(wa.meta.verifyToken || "");
-    setMetaAppSecret("");
-    setClearMetaAppSecret(false);
-    setMetaTemplateName(wa.meta.templateName || "");
-    setMetaTemplateLanguage(wa.meta.templateLanguage || "pt_BR");
-    setOpenwaApiUrl(wa.openwa.apiUrl || "");
-    setOpenwaApiKey("");
-    setClearOpenwaKey(false);
-    setOpenwaSessionId(wa.openwa.sessionId || "default");
-    if (wa.status !== "AWAITING_QR") {
-      setOpenwaQrDataUri(null);
-    }
-    setWaDirty(false);
   }, []);
 
   const fetchSnapshot = useCallback(
@@ -361,16 +179,6 @@ export default function AdminIntegrationsPage() {
 
         if (options?.hydrateForms) {
           syncEmailForm(snap.email);
-          syncSmsForm(snap.sms);
-          syncWhatsAppForm(snap.whatsapp);
-        } else {
-          // Mantém sincronizada a disponibilidade de fallback SMS -> Email mesmo em refresh passivo
-          setRecoveryStrategy((prev) =>
-            prev === "SMS" && !snap.email.smsRecoveryReady ? "ADMIN_ASSISTED" : prev
-          );
-          if (snap.whatsapp?.status === "CONNECTED") {
-            setOpenwaQrDataUri(null);
-          }
         }
       } catch {
         setGlobalError("Falha de comunicação ao consultar o status das integrações.");
@@ -379,7 +187,7 @@ export default function AdminIntegrationsPage() {
         setIsRefreshingAll(false);
       }
     },
-    [syncEmailForm, syncSmsForm, syncWhatsAppForm]
+    [syncEmailForm]
   );
 
   // Carregamento inicial
@@ -387,19 +195,16 @@ export default function AdminIntegrationsPage() {
     void fetchSnapshot({ refreshProbes: false, hydrateForms: true });
   }, [fetchSnapshot]);
 
-  // Sincroniza aba inicial pela query string (?tab=email|sms|whatsapp|consultas|video|pagamentos)
+  // Mantém os links antigos de teleconsulta e volta ao e-mail para abas ocultas.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const param = new URLSearchParams(window.location.search).get("tab");
-    if (
-      param === "email" ||
-      param === "sms" ||
-      param === "whatsapp" ||
-      param === "consultas" ||
-      param === "video" ||
-      param === "pagamentos"
-    ) {
-      setActiveTab(param === "video" ? "consultas" : (param as IntegrationTab));
+    if (isIntegrationTab(param)) setActiveTab(param);
+    else if (param === "video") setActiveTab("consultas");
+    else if (param === "sms" || param === "whatsapp") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", "email");
+      window.history.replaceState(null, "", url.toString());
     }
   }, []);
 
@@ -413,15 +218,8 @@ export default function AdminIntegrationsPage() {
   }, [activeTab]);
 
   const handleTabChange = (nextTab: string) => {
-    if (
-      nextTab !== "email" &&
-      nextTab !== "sms" &&
-      nextTab !== "whatsapp" &&
-      nextTab !== "consultas" &&
-      nextTab !== "pagamentos"
-    )
-      return;
-    setActiveTab(nextTab as IntegrationTab);
+    if (!isIntegrationTab(nextTab)) return;
+    setActiveTab(nextTab);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.set("tab", nextTab);
@@ -441,22 +239,6 @@ export default function AdminIntegrationsPage() {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [fetchSnapshot]);
-
-  // Polling exclusivo de 6s somente enquanto OpenWA aguarda leitura de QR Code
-  const isWaitingOpenWaQr =
-    Boolean(snapshot?.whatsapp.enabled) &&
-    snapshot?.whatsapp.provider === "OPENWA" &&
-    snapshot?.whatsapp.status === "AWAITING_QR";
-
-  useEffect(() => {
-    if (!isWaitingOpenWaQr) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible" && !isBusyRef.current) {
-        void fetchSnapshot({ refreshProbes: true, hydrateForms: false });
-      }
-    }, 6000);
-    return () => window.clearInterval(timer);
-  }, [isWaitingOpenWaQr, fetchSnapshot]);
 
   const handleManualRefreshAll = async () => {
     setIsRefreshingAll(true);
@@ -483,7 +265,7 @@ export default function AdminIntegrationsPage() {
           senderName,
           senderEmail,
           replyTo,
-          recoveryStrategy,
+          recoveryStrategy: "ADMIN_ASSISTED",
         }),
       });
       const data = await res.json();
@@ -538,7 +320,7 @@ export default function AdminIntegrationsPage() {
           senderName,
           senderEmail,
           replyTo,
-          recoveryStrategy,
+          recoveryStrategy: "ADMIN_ASSISTED",
         }),
       });
       const data = await res.json();
@@ -668,527 +450,6 @@ export default function AdminIntegrationsPage() {
     }
   };
 
-  // ==================== AÇÕES: SMS — TEXTBEE ====================
-  const handleSaveSms = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSavingSms(true);
-    setSmsFeedback(null);
-    try {
-      const res = await fetch("/api/admin/integrations/sms", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          enabled: smsEnabled,
-          hostingMode: smsHostingMode,
-          apiUrl: smsHostingMode === "SELF_HOSTED" ? smsApiUrl : smsApiUrl || undefined,
-          apiKey: smsApiKey || undefined,
-          clearApiKey: clearSmsApiKey,
-          deviceId: smsDeviceId,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setSmsFeedback({
-          type: "error",
-          text: data.error || "Não foi possível salvar as configurações de SMS.",
-        });
-        return;
-      }
-
-      if (data.integration) {
-        const nextSms = data.integration as SmsIntegrationSnapshot;
-        syncSmsForm(nextSms);
-      }
-      // Recarrega snapshot silenciosamente para manter smsRecoveryReady & estatísticas em sincronia com Card 1
-      await fetchSnapshot({ refreshProbes: false, hydrateForms: false });
-
-      setSmsFeedback({
-        type: data.recoveryFallbackReset ? "info" : "success",
-        text: data.message || "Configurações de SMS salvas com sucesso!",
-      });
-    } catch {
-      setSmsFeedback({
-        type: "error",
-        text: "Erro de comunicação ao salvar as configurações de SMS.",
-      });
-    } finally {
-      setIsSavingSms(false);
-    }
-  };
-
-  const handleFetchSmsDevices = async () => {
-    setIsFetchingSmsDevices(true);
-    setSmsFeedback(null);
-    try {
-      const res = await fetch("/api/admin/integrations/sms/devices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          hostingMode: smsHostingMode,
-          apiUrl: smsHostingMode === "SELF_HOSTED" ? smsApiUrl : undefined,
-          apiKey: smsApiKey || undefined,
-        }),
-      });
-      const data = await res.json();
-      setSmsDevices(Array.isArray(data.devices) ? data.devices : []);
-      setSmsDevicesLoaded(true);
-
-      if (!res.ok) {
-        setSmsFeedback({
-          type: "error",
-          text: data.message || data.error || "Não foi possível listar dispositivos no TextBee.",
-        });
-      } else {
-        setSmsFeedback({
-          type: "success",
-          text: data.message || `${data.devices?.length || 0} dispositivo(s) encontrado(s).`,
-        });
-      }
-    } catch {
-      setSmsFeedback({
-        type: "error",
-        text: "Erro de comunicação ao consultar dispositivos Android no TextBee.",
-      });
-    } finally {
-      setIsFetchingSmsDevices(false);
-    }
-  };
-
-  const handleVerifySms = async () => {
-    setIsVerifyingSms(true);
-    setSmsFeedback(null);
-    try {
-      const res = await fetch("/api/admin/integrations/sms/verify", {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (Array.isArray(data.devices)) {
-        setSmsDevices(data.devices);
-        setSmsDevicesLoaded(true);
-      }
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              sms: {
-                ...prev.sms,
-                status: data.healthStatus || prev.sms.status,
-                healthMeta: data.healthMeta || prev.sms.healthMeta,
-                healthMessage: data.message || prev.sms.healthMessage,
-                lastCheckedAt: data.checkedAt || new Date().toISOString(),
-                canSend: Boolean(data.ok),
-              },
-            }
-          : prev
-      );
-      if (!res.ok) {
-        setSmsFeedback({
-          type: "error",
-          text: data.message || data.error || "Falha ao verificar a conexão com o TextBee.",
-        });
-      } else {
-        setSmsFeedback({
-          type: "success",
-          text: data.message || "Aparelho Android online e pronto para envios SMS.",
-        });
-      }
-    } catch {
-      setSmsFeedback({
-        type: "error",
-        text: "Erro ao comunicar com o servidor na verificação do TextBee.",
-      });
-    } finally {
-      setIsVerifyingSms(false);
-    }
-  };
-
-  const handleSendTestSms = async () => {
-    setIsTestingSms(true);
-    setSmsFeedback(null);
-    try {
-      const res = await fetch("/api/admin/integrations/sms/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: smsTestPhone }),
-      });
-      const data = await res.json();
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              sms: {
-                ...prev.sms,
-                status: data.healthStatus || prev.sms.status,
-                healthMeta: data.healthMeta || prev.sms.healthMeta,
-                healthMessage: res.ok
-                  ? data.message
-                  : data.error || prev.sms.healthMessage,
-                lastCheckedAt: data.checkedAt || prev.sms.lastCheckedAt,
-                lastTestedAt: res.ok
-                  ? data.testedAt || new Date().toISOString()
-                  : prev.sms.lastTestedAt,
-                canSend: res.ok ? true : prev.sms.canSend,
-              },
-            }
-          : prev
-      );
-      if (!res.ok) {
-        setSmsFeedback({
-          type: "error",
-          text: data.error || "Falha ao enviar SMS de teste.",
-        });
-      } else {
-        setSmsFeedback({
-          type: "success",
-          text: data.message || "SMS de teste enviado com sucesso!",
-        });
-      }
-    } catch {
-      setSmsFeedback({
-        type: "error",
-        text: "Erro ao comunicar com o servidor no envio de teste SMS.",
-      });
-    } finally {
-      setIsTestingSms(false);
-    }
-  };
-
-  // ==================== AÇÕES: WHATSAPP ====================
-  const handleSaveWhatsApp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSavingWa(true);
-    setWaFeedback(null);
-    setConfirmOpenwaDisconnect(false);
-    try {
-      const res = await fetch("/api/admin/integrations/whatsapp", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          enabled: waEnabled,
-          provider: waProvider,
-          // Meta Official
-          metaPhoneNumberId,
-          metaWabaId,
-          metaAccessToken: metaAccessToken || undefined,
-          clearMetaAccessToken: clearMetaToken,
-          metaVerifyToken,
-          metaAppSecret: metaAppSecret || undefined,
-          clearMetaAppSecret: clearMetaAppSecret,
-          metaTemplateName,
-          metaTemplateLanguage,
-          // OpenWA
-          openWaApiUrl: openwaApiUrl,
-          openWaApiKey: openwaApiKey || undefined,
-          clearOpenWaApiKey: clearOpenwaKey,
-          openWaSessionId: openwaSessionId || "default",
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setWaFeedback({
-          type: "error",
-          text: data.error || "Não foi possível salvar as configurações do WhatsApp.",
-        });
-        return;
-      }
-
-      if (data.integration) {
-        const nextWa = data.integration as WhatsAppIntegrationSnapshot;
-        setSnapshot((prev) => (prev ? { ...prev, whatsapp: nextWa } : prev));
-        syncWhatsAppForm(nextWa);
-      }
-      setWaFeedback({
-        type: "success",
-        text: data.message || "Configurações do WhatsApp salvas com sucesso!",
-      });
-    } catch {
-      setWaFeedback({
-        type: "error",
-        text: "Erro de comunicação ao salvar as configurações do WhatsApp.",
-      });
-    } finally {
-      setIsSavingWa(false);
-    }
-  };
-
-  const handleVerifyWhatsApp = async () => {
-    setIsVerifyingWa(true);
-    setWaFeedback(null);
-    try {
-      const res = await fetch("/api/admin/integrations/whatsapp/verify", {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (data.qrCodeDataUri) {
-        setOpenwaQrDataUri(data.qrCodeDataUri);
-      } else if (data.healthStatus === "CONNECTED") {
-        setOpenwaQrDataUri(null);
-      }
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              whatsapp: {
-                ...prev.whatsapp,
-                status: data.healthStatus || prev.whatsapp.status,
-                healthMeta: data.healthMeta || prev.whatsapp.healthMeta,
-                healthMessage: data.message || prev.whatsapp.healthMessage,
-                lastCheckedAt: data.checkedAt || new Date().toISOString(),
-                canSend: Boolean(data.ok),
-                openwa: {
-                  ...prev.whatsapp.openwa,
-                  connectedNumber:
-                    data.provider === "OPENWA"
-                      ? data.displayPhone ||
-                        (data.healthStatus === "CONNECTED"
-                          ? prev.whatsapp.openwa.connectedNumber
-                          : null)
-                      : prev.whatsapp.openwa.connectedNumber,
-                },
-              },
-            }
-          : prev
-      );
-      if (!res.ok) {
-        setWaFeedback({
-          type: data.healthStatus === "AWAITING_QR" ? "info" : "error",
-          text: data.message || data.error || "Falha ao verificar a conexão do WhatsApp.",
-        });
-      } else {
-        setWaFeedback({
-          type: "success",
-          text: data.message || "Conexão WhatsApp verificada com sucesso!",
-        });
-      }
-    } catch {
-      setWaFeedback({
-        type: "error",
-        text: "Erro de comunicação ao verificar o provedor WhatsApp.",
-      });
-    } finally {
-      setIsVerifyingWa(false);
-    }
-  };
-
-  const handleSendTestWhatsApp = async () => {
-    setIsTestingWa(true);
-    setWaFeedback(null);
-    try {
-      const res = await fetch("/api/admin/integrations/whatsapp/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: waTestPhone }),
-      });
-      const data = await res.json();
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              whatsapp: {
-                ...prev.whatsapp,
-                status: data.healthStatus || prev.whatsapp.status,
-                healthMeta: data.healthMeta || prev.whatsapp.healthMeta,
-                healthMessage: res.ok
-                  ? data.message
-                  : data.error || prev.whatsapp.healthMessage,
-                lastCheckedAt: data.checkedAt || prev.whatsapp.lastCheckedAt,
-                lastTestedAt: res.ok
-                  ? data.testedAt || new Date().toISOString()
-                  : prev.whatsapp.lastTestedAt,
-                canSend: res.ok ? true : prev.whatsapp.canSend,
-              },
-            }
-          : prev
-      );
-      if (!res.ok) {
-        setWaFeedback({
-          type: "error",
-          text: data.error || "Falha ao enviar mensagem de teste via WhatsApp.",
-        });
-      } else {
-        setWaFeedback({
-          type: "success",
-          text: data.message || "Mensagem de teste enviada pelo WhatsApp!",
-        });
-      }
-    } catch {
-      setWaFeedback({
-        type: "error",
-        text: "Erro ao comunicar com o servidor durante o teste de WhatsApp.",
-      });
-    } finally {
-      setIsTestingWa(false);
-    }
-  };
-
-  const handleFetchOpenWaQr = async () => {
-    setIsLoadingQr(true);
-    setWaFeedback(null);
-    try {
-      const res = await fetch("/api/admin/integrations/whatsapp/openwa/qr", {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (data.qrCodeDataUri) {
-        setOpenwaQrDataUri(data.qrCodeDataUri);
-      } else if (data.connected) {
-        setOpenwaQrDataUri(null);
-      }
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              whatsapp: {
-                ...prev.whatsapp,
-                status: data.healthStatus || prev.whatsapp.status,
-                healthMeta: data.healthMeta || prev.whatsapp.healthMeta,
-                healthMessage: data.message || prev.whatsapp.healthMessage,
-                lastCheckedAt: data.checkedAt || new Date().toISOString(),
-                openwa: {
-                  ...prev.whatsapp.openwa,
-                  connectedNumber: data.connectedNumber || prev.whatsapp.openwa.connectedNumber,
-                },
-              },
-            }
-          : prev
-      );
-      setWaFeedback({
-        type: res.ok ? "info" : "error",
-        text:
-          data.message ||
-          data.error ||
-          "Não foi possível obter o QR Code da sessão OpenWA.",
-      });
-    } catch {
-      setWaFeedback({
-        type: "error",
-        text: "Erro de comunicação ao solicitar QR Code do OpenWA.",
-      });
-    } finally {
-      setIsLoadingQr(false);
-    }
-  };
-
-  const handleReconnectOpenWa = async () => {
-    setIsReconnectingWa(true);
-    setWaFeedback(null);
-    try {
-      const res = await fetch("/api/admin/integrations/whatsapp/openwa/reconnect", {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (data.qrCodeDataUri) {
-        setOpenwaQrDataUri(data.qrCodeDataUri);
-      }
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              whatsapp: {
-                ...prev.whatsapp,
-                status: data.healthStatus || prev.whatsapp.status,
-                healthMeta: data.healthMeta || prev.whatsapp.healthMeta,
-                healthMessage: data.message || prev.whatsapp.healthMessage,
-                lastCheckedAt: data.checkedAt || new Date().toISOString(),
-                openwa: {
-                  ...prev.whatsapp.openwa,
-                  connectedNumber:
-                    data.healthStatus === "CONNECTED"
-                      ? prev.whatsapp.openwa.connectedNumber
-                      : null,
-                },
-              },
-            }
-          : prev
-      );
-      setWaFeedback({
-        type: res.ok ? "info" : "error",
-        text: data.message || data.error || "Solicitação de reconexão processada.",
-      });
-    } catch {
-      setWaFeedback({
-        type: "error",
-        text: "Erro de comunicação ao tentar reconectar a sessão OpenWA.",
-      });
-    } finally {
-      setIsReconnectingWa(false);
-    }
-  };
-
-  const handleDisconnectOpenWa = async () => {
-    setIsDisconnectingWa(true);
-    setWaFeedback(null);
-    setConfirmOpenwaDisconnect(false);
-    try {
-      const res = await fetch("/api/admin/integrations/whatsapp/openwa/disconnect", {
-        method: "POST",
-      });
-      const data = await res.json();
-      setOpenwaQrDataUri(null);
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              whatsapp: {
-                ...prev.whatsapp,
-                status: data.healthStatus || prev.whatsapp.status,
-                healthMeta: data.healthMeta || prev.whatsapp.healthMeta,
-                healthMessage: data.message || prev.whatsapp.healthMessage,
-                lastCheckedAt: data.checkedAt || new Date().toISOString(),
-                canSend: false,
-                openwa: {
-                  ...prev.whatsapp.openwa,
-                  connectedNumber: null,
-                },
-              },
-            }
-          : prev
-      );
-      setWaFeedback({
-        type: res.ok ? "success" : "error",
-        text: data.message || data.error || "Sessão desconectada.",
-      });
-    } catch {
-      setWaFeedback({
-        type: "error",
-        text: "Erro de comunicação ao desconectar a sessão OpenWA.",
-      });
-    } finally {
-      setIsDisconnectingWa(false);
-    }
-  };
-
-  const handleCopyWebhook = async () => {
-    const url = snapshot?.whatsapp.meta.webhookUrl;
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedWebhook(true);
-      setTimeout(() => setCopiedWebhook(false), 2000);
-    } catch {
-      // Clipboard indisponível em contexto sem foco
-    }
-  };
-
-  if (isInitialLoading || !snapshot) {
-    return (
-      <div className="space-y-6 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="h-7 w-64 rounded-xl bg-[#E5E5E5] dark:bg-[#242424] animate-pulse" />
-            <div className="h-4 w-96 max-w-full rounded-xl bg-[#E5E5E5] dark:bg-[#242424] animate-pulse" />
-          </div>
-          <div className="h-9 w-36 rounded-xl bg-[#E5E5E5] dark:bg-[#242424] animate-pulse" />
-        </div>
-        <div className="h-12 w-72 rounded-2xl bg-[#E5E5E5] dark:bg-[#242424] animate-pulse" />
-        <div className="h-96 rounded-2xl bg-[#E5E5E5] dark:bg-[#202020] animate-pulse" />
-      </div>
-    );
-  }
-
-  const smsRecoveryAllowed = snapshot.email.smsRecoveryReady;
-  const selectedSmsDevice = smsDevices.find((d) => d.id === smsDeviceId);
-
   return (
     <div className="space-y-6 w-full pb-12">
       {/* Cabeçalho */}
@@ -1198,7 +459,7 @@ export default function AdminIntegrationsPage() {
             Integrações de Comunicação
           </h1>
           <p className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6] mt-1">
-            Configure E-mail, SMS (TextBee) e WhatsApp com validação real de conexão e envios de teste.
+            Configure e-mail, consultas virtuais e pagamentos.
           </p>
         </div>
 
@@ -1207,30 +468,21 @@ export default function AdminIntegrationsPage() {
           variant="outline"
           size="sm"
           onClick={handleManualRefreshAll}
-          disabled={isRefreshingAll}
+          disabled={isInitialLoading || isRefreshingAll}
           className="gap-2 w-full sm:w-auto shrink-0"
         >
           <RefreshCw className={cn("h-4 w-4", isRefreshingAll && "animate-spin")} />
-          <span>{isRefreshingAll ? "Verificando..." : "Atualizar Status"}</span>
+          <span>{isInitialLoading || isRefreshingAll ? "Verificando..." : "Atualizar Status"}</span>
         </Button>
       </div>
 
       {globalError && <Alert variant="destructive">{globalError}</Alert>}
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-5 sm:space-y-6">
-        {/* Navegação em Abas no padrão exato de Admin -> Lembretes */}
-        <TabsList aria-label="Canais de comunicação, teleconsulta e pagamentos" className="grid grid-cols-2 sm:grid-cols-5 sm:inline-flex w-full sm:w-fit">
+        <TabsList aria-label="Seções de integrações">
           <TabsTrigger value="email">
             <Mail className="h-4 w-4 shrink-0" />
             <span>E-mail</span>
-          </TabsTrigger>
-          <TabsTrigger value="sms">
-            <Smartphone className="h-4 w-4 shrink-0" />
-            <span>SMS</span>
-          </TabsTrigger>
-          <TabsTrigger value="whatsapp">
-            <MessageCircle className="h-4 w-4 shrink-0" />
-            <span>WhatsApp</span>
           </TabsTrigger>
           <TabsTrigger value="consultas">
             <Video className="h-4 w-4 shrink-0" />
@@ -1249,7 +501,10 @@ export default function AdminIntegrationsPage() {
           </p>
         </div>
 
-        <div ref={tabContentRef}>
+        {isInitialLoading && (
+          <div className="h-96 animate-pulse rounded-2xl bg-[#E5E5E5] dark:bg-[#202020]" aria-label="Carregando integrações" aria-busy="true" />
+        )}
+        {snapshot && <div ref={tabContentRef}>
           {/* ==================== ABA 1 — E-MAIL ==================== */}
           <TabsContent value="email">
             <div className="space-y-5">
@@ -1334,75 +589,11 @@ export default function AdminIntegrationsPage() {
                             Atenção: o canal de e-mail está desativado
                           </p>
                           <p className="leading-relaxed opacity-90">
-                            Com o envio de e-mail desabilitado, mensagens automáticas de recuperação de senha por e-mail não serão enviadas. Escolha como o sistema deve orientar a recuperação de acesso:
+                            Com o e-mail desativado, a recuperação de acesso será assistida pelo consultório. A tela de recuperação exibirá os canais de contato cadastrados.
                           </p>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                        <label
-                          className={cn(
-                            "rounded-xl border p-3.5 cursor-pointer flex items-start gap-2.5 transition-colors",
-                            recoveryStrategy === "ADMIN_ASSISTED"
-                              ? "border-[var(--primary)] bg-white dark:bg-[#292929] dark:border-[#525252]"
-                              : "border-[#E5E5E5] dark:border-[#333333] bg-white/80 dark:bg-[#141414]"
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name="recoveryStrategy"
-                            value="ADMIN_ASSISTED"
-                            checked={recoveryStrategy === "ADMIN_ASSISTED"}
-                            onChange={() => {
-                              setRecoveryStrategy("ADMIN_ASSISTED");
-                              setEmailDirty(true);
-                            }}
-                            className="mt-0.5 accent-[var(--primary)]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="font-semibold block text-[#171717] dark:text-[#F5F5F5]">
-                              Atendimento assistido pelo consultório
-                            </span>
-                            <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6] block leading-relaxed">
-                              Exibe os canais de contato do consultório na tela de recuperação de senha.
-                            </span>
-                          </div>
-                        </label>
-
-                        <label
-                          className={cn(
-                            "rounded-xl border p-3.5 flex items-start gap-2.5 transition-colors",
-                            !smsRecoveryAllowed
-                              ? "opacity-60 cursor-not-allowed border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#F8F8F8] dark:bg-[#141414]"
-                              : recoveryStrategy === "SMS"
-                              ? "cursor-pointer border-[var(--primary)] bg-white dark:bg-[#292929] dark:border-[#525252]"
-                              : "cursor-pointer border-[#E5E5E5] dark:border-[#333333] bg-white/80 dark:bg-[#141414]"
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name="recoveryStrategy"
-                            value="SMS"
-                            disabled={!smsRecoveryAllowed}
-                            checked={recoveryStrategy === "SMS"}
-                            onChange={() => {
-                              setRecoveryStrategy("SMS");
-                              setEmailDirty(true);
-                            }}
-                            className="mt-0.5 accent-[var(--primary)]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="font-semibold block text-[#171717] dark:text-[#F5F5F5]">
-                              Recuperação alternativa por SMS (TextBee)
-                            </span>
-                            <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6] block leading-relaxed">
-                              {smsRecoveryAllowed
-                                ? "Envia o link de recuperação por SMS para usuários com celular e opt-in habilitado."
-                                : "Disponível após ativar e salvar o canal SMS — TextBee com API Key e Device ID."}
-                            </span>
-                          </div>
-                        </label>
-                      </div>
                     </div>
                   )}
 
@@ -1855,986 +1046,6 @@ export default function AdminIntegrationsPage() {
             </div>
           </TabsContent>
 
-          {/* ==================== ABA 2 — SMS (TEXTBEE) ==================== */}
-          <TabsContent value="sms">
-            <Card>
-        <CardHeader className="border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
-                <Smartphone className="h-5 w-5" />
-              </div>
-              <div>
-                <CardTitle>SMS — TextBee</CardTitle>
-                <CardDescription>
-                  Envio via dispositivo Android pareado no gateway TextBee para pacientes opt-in
-                </CardDescription>
-              </div>
-            </div>
-
-            <IntegrationToggle
-              label="Ativar SMS"
-              checked={smsEnabled}
-              onChange={(next) => {
-                setSmsEnabled(next);
-                setSmsDirty(true);
-              }}
-            />
-          </div>
-        </CardHeader>
-
-        <CardContent className="pt-5 space-y-5">
-          <IntegrationStatusBadge
-            enabled={smsEnabled}
-            status={snapshot.sms.status}
-            healthMeta={snapshot.sms.healthMeta}
-            healthMessage={snapshot.sms.healthMessage}
-            lastCheckedAt={snapshot.sms.lastCheckedAt}
-            lastTestedAt={snapshot.sms.lastTestedAt}
-          />
-
-          {/* Telemetria de opt-in de pacientes e status do aparelho selecionado */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-              <div className="min-w-0">
-                <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                  Consentimento LGPD para SMS
-                </p>
-                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-0.5">
-                  Pacientes iniciam desmarcados (opt-in obrigatório).
-                </p>
-              </div>
-              <Badge variant="outline" className="tabular-nums shrink-0 font-semibold self-start sm:self-center">
-                {snapshot.sms.patientOptInStats.optedInCount} de{" "}
-                {snapshot.sms.patientOptInStats.totalActivePatients} ativos
-              </Badge>
-            </div>
-
-            <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-              <div className="min-w-0">
-                <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                  Dispositivo Android TextBee
-                </p>
-                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-0.5 font-mono break-all sm:truncate sm:max-w-[220px]">
-                  {smsDeviceId ? smsDeviceId : "Nenhum Device ID definido"}
-                </p>
-              </div>
-              <Badge
-                variant={
-                  !smsEnabled
-                    ? "secondary"
-                    : snapshot.sms.status === "CONNECTED" || selectedSmsDevice?.isOnline
-                    ? "success"
-                    : snapshot.sms.status === "DEVICE_OFFLINE" ||
-                      (selectedSmsDevice && !selectedSmsDevice.isOnline)
-                    ? "warning"
-                    : "outline"
-                }
-                className="gap-1 shrink-0 self-start sm:self-center"
-              >
-                {snapshot.sms.status === "CONNECTED" || selectedSmsDevice?.isOnline ? (
-                  <>
-                    <Wifi className="h-3 w-3" />
-                    <span>Android Online</span>
-                  </>
-                ) : snapshot.sms.status === "DEVICE_OFFLINE" ||
-                  (selectedSmsDevice && !selectedSmsDevice.isOnline) ? (
-                  <>
-                    <WifiOff className="h-3 w-3" />
-                    <span>Android Offline</span>
-                  </>
-                ) : (
-                  <span>Aguardando leitura</span>
-                )}
-              </Badge>
-            </div>
-          </div>
-
-          <form onSubmit={handleSaveSms} className="space-y-5">
-            {/* Modo de hospedagem TextBee */}
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#404040] dark:text-[#E5E5E5]">
-                Servidor TextBee
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSmsHostingMode("CLOUD");
-                    setSmsDirty(true);
-                  }}
-                  className={cn(
-                    "text-left rounded-xl border p-3.5 transition-colors cursor-pointer",
-                    smsHostingMode === "CLOUD"
-                      ? "border-[var(--primary)] bg-[var(--primary)]/10 dark:border-[#525252] dark:bg-[#292929]"
-                      : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] hover:bg-[#F8F8F8] dark:hover:bg-[#242424]"
-                  )}
-                >
-                  <span className="text-sm font-semibold block text-[#171717] dark:text-[#F5F5F5]">
-                    TextBee Cloud
-                  </span>
-                  <span className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-0.5 block">
-                    Endpoint oficial ({snapshot.sms.cloudBaseUrl})
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSmsHostingMode("SELF_HOSTED");
-                    setSmsDirty(true);
-                  }}
-                  className={cn(
-                    "text-left rounded-xl border p-3.5 transition-colors cursor-pointer",
-                    smsHostingMode === "SELF_HOSTED"
-                      ? "border-[var(--primary)] bg-[var(--primary)]/10 dark:border-[#525252] dark:bg-[#292929]"
-                      : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] hover:bg-[#F8F8F8] dark:hover:bg-[#242424]"
-                  )}
-                >
-                  <span className="text-sm font-semibold block text-[#171717] dark:text-[#F5F5F5]">
-                    Self-Hosted
-                  </span>
-                  <span className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-0.5 block">
-                    Instância própria da API TextBee do consultório
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {smsHostingMode === "CLOUD" ? (
-                <Input
-                  label="URL da API TextBee (Cloud)"
-                  value={snapshot.sms.cloudBaseUrl}
-                  disabled
-                  readOnly
-                />
-              ) : (
-                <Input
-                  label="URL Base Self-Hosted *"
-                  placeholder="https://textbee.seuconsultorio.com.br/api/v1"
-                  value={smsApiUrl}
-                  onChange={(e) => {
-                    setSmsApiUrl(e.target.value);
-                    setSmsDirty(true);
-                  }}
-                />
-              )}
-
-              <div className="space-y-1.5">
-                <Input
-                  label={
-                    snapshot.sms.hasApiKey && !clearSmsApiKey
-                      ? "API Key TextBee (Salva — preencha apenas para substituir)"
-                      : "API Key TextBee *"
-                  }
-                  type={showSmsApiKey ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder={
-                    snapshot.sms.hasApiKey && !clearSmsApiKey
-                      ? snapshot.sms.maskedApiKey || "••••••••"
-                      : "Cole a API Key gerada no TextBee"
-                  }
-                  value={smsApiKey}
-                  onChange={(e) => {
-                    setSmsApiKey(e.target.value);
-                    setClearSmsApiKey(false);
-                    setSmsDirty(true);
-                  }}
-                  rightIcon={
-                    <button
-                      type="button"
-                      onClick={() => setShowSmsApiKey((v) => !v)}
-                      className="pointer-events-auto cursor-pointer text-[#737373] hover:text-[#171717] dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5]"
-                      aria-label={showSmsApiKey ? "Ocultar API Key" : "Exibir API Key"}
-                    >
-                      {showSmsApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  }
-                />
-                {snapshot.sms.hasApiKey && !smsApiKey && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setClearSmsApiKey((prev) => !prev);
-                      setSmsDirty(true);
-                    }}
-                    className="text-[11px] font-medium text-[#737373] dark:text-[#A6A6A6] hover:text-red-600 dark:hover:text-red-400 underline cursor-pointer"
-                  >
-                    {clearSmsApiKey
-                      ? "Remoção pendente ao salvar (clique para cancelar)"
-                      : "Limpar API Key salva"}
-                  </button>
-                )}
-              </div>
-
-              <div className="md:col-span-2 flex flex-col sm:flex-row sm:items-end gap-3">
-                <div className="flex-1 min-w-0">
-                  <Input
-                    label="Device ID (Dispositivo Android) *"
-                    placeholder="Ex: 65f8d9c12ab34c0012345678"
-                    value={smsDeviceId}
-                    onChange={(e) => {
-                      setSmsDeviceId(e.target.value);
-                      setSmsDirty(true);
-                    }}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleFetchSmsDevices}
-                  disabled={
-                    isFetchingSmsDevices || (!smsApiKey.trim() && !snapshot.sms.hasApiKey)
-                  }
-                  className="gap-2 w-full sm:w-auto shrink-0"
-                >
-                  {isFetchingSmsDevices ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Smartphone className="h-4 w-4" />
-                  )}
-                  <span>
-                    {isFetchingSmsDevices ? "Buscando..." : "Buscar Dispositivos"}
-                  </span>
-                </Button>
-              </div>
-            </div>
-
-            {smsDevicesLoaded && (
-              <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] p-4 space-y-3">
-                <p className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                  Dispositivos Retornados pelo TextBee
-                </p>
-                {smsDevices.length === 0 ? (
-                  <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-                    Nenhum dispositivo Android pareado encontrado nesta conta TextBee.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {smsDevices.map((dev) => {
-                      const isSelected = dev.id === smsDeviceId;
-                      return (
-                        <button
-                          key={dev.id}
-                          type="button"
-                          onClick={() => {
-                            setSmsDeviceId(dev.id);
-                            setSmsDirty(true);
-                          }}
-                          className={cn(
-                            "text-left rounded-xl border p-3 transition-colors cursor-pointer flex items-center justify-between gap-2",
-                            isSelected
-                              ? "border-[var(--primary)] bg-white dark:bg-[#292929] dark:border-[#525252]"
-                              : "border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1B1B1B] hover:border-[#CCCCCC] dark:hover:border-[#525252]"
-                          )}
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] truncate">
-                              {dev.name}
-                            </p>
-                            <p className="text-[11px] font-mono text-[#737373] dark:text-[#A6A6A6] truncate">
-                              {dev.id}
-                            </p>
-                          </div>
-                          <Badge
-                            variant={dev.isOnline ? "success" : "warning"}
-                            size="sm"
-                            className="shrink-0"
-                          >
-                            {dev.isOnline ? "Online" : "Offline"}
-                          </Badge>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {smsFeedback && (
-              <Alert
-                variant={
-                  smsFeedback.type === "error"
-                    ? "destructive"
-                    : smsFeedback.type === "info"
-                    ? "info"
-                    : "success"
-                }
-              >
-                {smsFeedback.text}
-              </Alert>
-            )}
-
-            {smsDirty && (
-              <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-                Há alterações não salvas na seção de SMS. Salve antes de verificar a conexão ou enviar teste.
-              </p>
-            )}
-
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={isSavingSms}
-                  className="gap-2 w-full sm:w-auto"
-                >
-                  <Save className="h-4 w-4 shrink-0" />
-                  <span>Salvar Alterações</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleVerifySms}
-                  disabled={isVerifyingSms || isSavingSms || !smsEnabled || smsDirty}
-                  className="gap-2 w-full sm:w-auto"
-                >
-                  {isVerifyingSms ? (
-                    <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                  ) : (
-                    <Wifi className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{isVerifyingSms ? "Verificando..." : "Verificar Conexão"}</span>
-                </Button>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-end gap-2.5 w-full lg:w-auto lg:min-w-[380px]">
-                <div className="flex-1 min-w-0">
-                  <Input
-                    label="Celular para SMS de Teste"
-                    placeholder="(11) 99999-9999 ou +5511999999999"
-                    value={smsTestPhone}
-                    onChange={(e) => setSmsTestPhone(e.target.value)}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSendTestSms}
-                  disabled={isTestingSms || isSavingSms || !smsEnabled || smsDirty}
-                  className="gap-2 w-full sm:w-auto shrink-0"
-                >
-                  {isTestingSms ? (
-                    <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                  ) : (
-                    <Send className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{isTestingSms ? "Enviando..." : "Enviar SMS de Teste"}</span>
-                </Button>
-              </div>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-          </TabsContent>
-
-          {/* ==================== ABA 3 — WHATSAPP ==================== */}
-          <TabsContent value="whatsapp">
-            <Card>
-        <CardHeader className="border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
-                <WhatsAppIcon className="h-5 w-5" />
-              </div>
-              <div>
-                <CardTitle>WhatsApp</CardTitle>
-                <CardDescription>
-                  Selecione um único provedor ativo: API Oficial da Meta ou sessão via gateway OpenWA
-                </CardDescription>
-              </div>
-            </div>
-
-            <IntegrationToggle
-              label="Ativar WhatsApp"
-              checked={waEnabled}
-              onChange={(next) => {
-                setWaEnabled(next);
-                setWaDirty(true);
-              }}
-            />
-          </div>
-        </CardHeader>
-
-        <CardContent className="pt-5 space-y-5">
-          <IntegrationStatusBadge
-            enabled={waEnabled}
-            status={snapshot.whatsapp.status}
-            healthMeta={snapshot.whatsapp.healthMeta}
-            healthMessage={snapshot.whatsapp.healthMessage}
-            lastCheckedAt={snapshot.whatsapp.lastCheckedAt}
-            lastTestedAt={snapshot.whatsapp.lastTestedAt}
-          />
-
-          <form onSubmit={handleSaveWhatsApp} className="space-y-5">
-            {/* Seletor exclusivo de provedor: Meta Official API vs OpenWA */}
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-xs font-semibold text-[#404040] dark:text-[#E5E5E5]">
-                  Provedor de WhatsApp
-                </label>
-                <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  Apenas um provedor pode estar ativo por vez
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWaProvider("META_OFFICIAL");
-                    setConfirmOpenwaDisconnect(false);
-                    setWaDirty(true);
-                  }}
-                  className={cn(
-                    "text-left rounded-xl border p-3.5 transition-colors cursor-pointer",
-                    waProvider === "META_OFFICIAL"
-                      ? "border-[var(--primary)] bg-[var(--primary)]/10 dark:border-[#525252] dark:bg-[#292929]"
-                      : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] hover:bg-[#F8F8F8] dark:hover:bg-[#242424]"
-                  )}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                      Meta Official API
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {waProvider === "META_OFFICIAL" && (
-                        <Badge variant="default" size="sm">
-                          Ativo
-                        </Badge>
-                      )}
-                      <Badge variant="outline" size="sm">
-                        Oficial Cloud API
-                      </Badge>
-                    </div>
-                  </div>
-                  <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1">
-                    Conexão oficial via Meta Graph API com assinatura HMAC no webhook.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWaProvider("OPENWA");
-                    setWaDirty(true);
-                  }}
-                  className={cn(
-                    "text-left rounded-xl border p-3.5 transition-colors cursor-pointer",
-                    waProvider === "OPENWA"
-                      ? "border-[var(--primary)] bg-[var(--primary)]/10 dark:border-[#525252] dark:bg-[#292929]"
-                      : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] hover:bg-[#F8F8F8] dark:hover:bg-[#242424]"
-                  )}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                      OpenWA
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {waProvider === "OPENWA" && (
-                        <Badge variant="default" size="sm">
-                          Ativo
-                        </Badge>
-                      )}
-                      <Badge variant="secondary" size="sm">
-                        Sessão QR Code
-                      </Badge>
-                    </div>
-                  </div>
-                  <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1">
-                    Servidor próprio conectado por leitura de QR Code do aplicativo.
-                  </p>
-                </button>
-              </div>
-            </div>
-
-            {waProvider === "META_OFFICIAL" ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input
-                    label="Phone Number ID *"
-                    placeholder="Ex: 104958291038475"
-                    className="tabular-nums"
-                    value={metaPhoneNumberId}
-                    onChange={(e) => {
-                      setMetaPhoneNumberId(e.target.value);
-                      setWaDirty(true);
-                    }}
-                  />
-
-                  <Input
-                    label="WABA ID (WhatsApp Business Account)"
-                    placeholder="Opcional: 109283746501928"
-                    className="tabular-nums"
-                    value={metaWabaId}
-                    onChange={(e) => {
-                      setMetaWabaId(e.target.value);
-                      setWaDirty(true);
-                    }}
-                  />
-
-                  <div className="space-y-1.5">
-                    <Input
-                      label={
-                        snapshot.whatsapp.meta.hasAccessToken && !clearMetaToken
-                          ? "Access Token Meta (Salvo — preencha para alterar)"
-                          : "Access Token Permanente *"
-                      }
-                      type={showMetaToken ? "text" : "password"}
-                      autoComplete="new-password"
-                      placeholder={
-                        snapshot.whatsapp.meta.hasAccessToken && !clearMetaToken
-                          ? snapshot.whatsapp.meta.maskedAccessToken || "••••••••"
-                          : "Token de acesso de usuário do sistema Meta"
-                      }
-                      value={metaAccessToken}
-                      onChange={(e) => {
-                        setMetaAccessToken(e.target.value);
-                        setClearMetaToken(false);
-                        setWaDirty(true);
-                      }}
-                      rightIcon={
-                        <button
-                          type="button"
-                          onClick={() => setShowMetaToken((v) => !v)}
-                          className="pointer-events-auto cursor-pointer text-[#737373] hover:text-[#171717] dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5]"
-                          aria-label={
-                            showMetaToken ? "Ocultar Access Token" : "Exibir Access Token"
-                          }
-                        >
-                          {showMetaToken ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      }
-                    />
-                    {snapshot.whatsapp.meta.hasAccessToken && !metaAccessToken && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setClearMetaToken((prev) => !prev);
-                          setWaDirty(true);
-                        }}
-                        className="text-[11px] font-medium text-[#737373] dark:text-[#A6A6A6] hover:text-red-600 dark:hover:text-red-400 underline cursor-pointer"
-                      >
-                        {clearMetaToken
-                          ? "Remoção pendente ao salvar (clique para cancelar)"
-                          : "Limpar token salvo"}
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Input
-                      label={
-                        snapshot.whatsapp.meta.hasAppSecret && !clearMetaAppSecret
-                          ? "App Secret Meta (Salvo — validação HMAC)"
-                          : "App Secret Meta (HMAC Webhook)"
-                      }
-                      type={showMetaAppSecret ? "text" : "password"}
-                      autoComplete="new-password"
-                      placeholder={
-                        snapshot.whatsapp.meta.hasAppSecret && !clearMetaAppSecret
-                          ? snapshot.whatsapp.meta.maskedAppSecret || "••••••••"
-                          : "Recomendado para verificar assinatura X-Hub-Signature-256"
-                      }
-                      value={metaAppSecret}
-                      onChange={(e) => {
-                        setMetaAppSecret(e.target.value);
-                        setClearMetaAppSecret(false);
-                        setWaDirty(true);
-                      }}
-                      rightIcon={
-                        <button
-                          type="button"
-                          onClick={() => setShowMetaAppSecret((v) => !v)}
-                          className="pointer-events-auto cursor-pointer text-[#737373] hover:text-[#171717] dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5]"
-                          aria-label={
-                            showMetaAppSecret ? "Ocultar App Secret" : "Exibir App Secret"
-                          }
-                        >
-                          {showMetaAppSecret ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      }
-                    />
-                    {snapshot.whatsapp.meta.hasAppSecret && !metaAppSecret && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setClearMetaAppSecret((prev) => !prev);
-                          setWaDirty(true);
-                        }}
-                        className="text-[11px] font-medium text-[#737373] dark:text-[#A6A6A6] hover:text-red-600 dark:hover:text-red-400 underline cursor-pointer"
-                      >
-                        {clearMetaAppSecret
-                          ? "Remoção pendente ao salvar (clique para cancelar)"
-                          : "Limpar App Secret salvo"}
-                      </button>
-                    )}
-                  </div>
-
-                  <Input
-                    label="Verify Token (Desafio GET Webhook)"
-                    placeholder="Defina um token secreto compartilhado no Meta Developers"
-                    value={metaVerifyToken}
-                    onChange={(e) => {
-                      setMetaVerifyToken(e.target.value);
-                      setWaDirty(true);
-                    }}
-                  />
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-2">
-                      <Input
-                        label="Nome do Template (Opcional)"
-                        placeholder="Ex: lembrete_consulta_psi"
-                        value={metaTemplateName}
-                        onChange={(e) => {
-                          setMetaTemplateName(e.target.value);
-                          setWaDirty(true);
-                        }}
-                      />
-                    </div>
-                    <Input
-                      label="Idioma"
-                      placeholder="pt_BR"
-                      value={metaTemplateLanguage}
-                      onChange={(e) => {
-                        setMetaTemplateLanguage(e.target.value);
-                        setWaDirty(true);
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Box do Webhook URL */}
-                <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <span className="text-xs font-semibold block text-[#171717] dark:text-[#F5F5F5]">
-                      URL de Callback do Webhook (Meta Developers)
-                    </span>
-                    <code className="block text-[11px] font-mono text-[#525252] dark:text-[#CCCCCC] break-all">
-                      {snapshot.whatsapp.meta.webhookUrl}
-                    </code>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCopyWebhook}
-                    className="gap-1.5 shrink-0 w-full sm:w-auto"
-                  >
-                    {copiedWebhook ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>Copiado</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Copiar URL</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <Alert variant="warning">
-                  O OpenWA utiliza uma sessão não oficial conectada ao WhatsApp Web e pode sofrer desconexões ou bloqueios. Recomenda-se utilizar um número exclusivo do consultório e acompanhar o status da sessão.
-                </Alert>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="md:col-span-2">
-                    <Input
-                      label="URL Base da API OpenWA *"
-                      placeholder="https://openwa.seuconsultorio.com.br"
-                      value={openwaApiUrl}
-                      onChange={(e) => {
-                        setOpenwaApiUrl(e.target.value);
-                        setWaDirty(true);
-                      }}
-                    />
-                  </div>
-
-                  <Input
-                    label="ID da Sessão"
-                    placeholder="default"
-                    value={openwaSessionId}
-                    onChange={(e) => {
-                      setOpenwaSessionId(e.target.value);
-                      setWaDirty(true);
-                    }}
-                  />
-
-                  <div className="md:col-span-3 space-y-1.5">
-                    <Input
-                      label={
-                        snapshot.whatsapp.openwa.hasApiKey && !clearOpenwaKey
-                          ? "API Key OpenWA (Salva — preencha apenas para substituir)"
-                          : "API Key OpenWA (se configurada no gateway)"
-                      }
-                      type={showOpenwaKey ? "text" : "password"}
-                      autoComplete="new-password"
-                      placeholder={
-                        snapshot.whatsapp.openwa.hasApiKey && !clearOpenwaKey
-                          ? snapshot.whatsapp.openwa.maskedApiKey || "••••••••"
-                          : "Chave X-Api-Key / Bearer do servidor OpenWA"
-                      }
-                      value={openwaApiKey}
-                      onChange={(e) => {
-                        setOpenwaApiKey(e.target.value);
-                        setClearOpenwaKey(false);
-                        setWaDirty(true);
-                      }}
-                      rightIcon={
-                        <button
-                          type="button"
-                          onClick={() => setShowOpenwaKey((v) => !v)}
-                          className="pointer-events-auto cursor-pointer text-[#737373] hover:text-[#171717] dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5]"
-                          aria-label={
-                            showOpenwaKey ? "Ocultar API Key OpenWA" : "Exibir API Key OpenWA"
-                          }
-                        >
-                          {showOpenwaKey ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      }
-                    />
-                    {snapshot.whatsapp.openwa.hasApiKey && !openwaApiKey && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setClearOpenwaKey((prev) => !prev);
-                          setWaDirty(true);
-                        }}
-                        className="text-[11px] font-medium text-[#737373] dark:text-[#A6A6A6] hover:text-red-600 dark:hover:text-red-400 underline cursor-pointer"
-                      >
-                        {clearOpenwaKey
-                          ? "Remoção pendente ao salvar (clique para cancelar)"
-                          : "Limpar API Key salva"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Painel de controle da sessão OpenWA & QR Code */}
-                <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] p-4 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <p className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                        Pareamento e Ciclo de Vida da Sessão ({snapshot.whatsapp.openwa.sessionId})
-                      </p>
-                      <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] tabular-nums">
-                        {snapshot.whatsapp.openwa.connectedNumber
-                          ? `Número conectado: ${snapshot.whatsapp.openwa.connectedNumber}`
-                          : "Nenhum número pareado identificado no momento."}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleFetchOpenWaQr}
-                        disabled={
-                          isLoadingQr ||
-                          waDirty ||
-                          !snapshot.whatsapp.openwa.hasSavedCredentials
-                        }
-                        className="gap-1.5 w-full sm:w-auto"
-                      >
-                        {isLoadingQr ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                        ) : (
-                          <QrCode className="h-3.5 w-3.5 shrink-0" />
-                        )}
-                        <span>Exibir QR Code</span>
-                      </Button>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleReconnectOpenWa}
-                        disabled={
-                          isReconnectingWa ||
-                          waDirty ||
-                          !snapshot.whatsapp.openwa.hasSavedCredentials
-                        }
-                        className="gap-1.5 w-full sm:w-auto"
-                      >
-                        {isReconnectingWa ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                        ) : (
-                          <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-                        )}
-                        <span>Reconectar Sessão</span>
-                      </Button>
-
-                      {!confirmOpenwaDisconnect ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setConfirmOpenwaDisconnect(true)}
-                          disabled={
-                            isDisconnectingWa ||
-                            waDirty ||
-                            !snapshot.whatsapp.openwa.hasSavedCredentials
-                          }
-                          className="gap-1.5 min-[420px]:col-span-2 sm:col-span-1 w-full sm:w-auto"
-                        >
-                          <Unlink className="h-3.5 w-3.5 shrink-0" />
-                          <span>Desconectar</span>
-                        </Button>
-                      ) : (
-                        <div className="grid grid-cols-2 sm:flex items-center gap-1.5 min-[420px]:col-span-2 w-full sm:w-auto">
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            onClick={handleDisconnectOpenWa}
-                            isLoading={isDisconnectingWa}
-                            className="w-full sm:w-auto"
-                          >
-                            Confirmar Desconexão
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setConfirmOpenwaDisconnect(false)}
-                            className="w-full sm:w-auto"
-                          >
-                            Cancelar
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {isWaitingOpenWaQr && (
-                    <div className="flex items-center gap-2 text-[11px] text-amber-800 dark:text-amber-300">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                      <span>
-                        Aguardando leitura do QR Code no aparelho — atualização automática a cada 6 segundos.
-                      </span>
-                    </div>
-                  )}
-
-                  {openwaQrDataUri && (
-                    <div className="flex flex-col sm:flex-row items-center gap-4 pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-                      <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-[#E5E5E5] shrink-0">
-                        <img
-                          src={openwaQrDataUri}
-                          alt="QR Code para parear sessão WhatsApp OpenWA"
-                          className="h-36 w-36 sm:h-44 sm:w-44 object-contain"
-                        />
-                      </div>
-                      <div className="text-xs text-[#525252] dark:text-[#D0D0D0] space-y-1.5">
-                        <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                          Leia o QR Code no seu WhatsApp
-                        </p>
-                        <p>1. Abra o WhatsApp no celular exclusivo do consultório.</p>
-                        <p>2. Acesse Dispositivos conectados e toque em Conectar dispositivo.</p>
-                        <p>3. Aponte a câmera para o código ao lado e aguarde a confirmação automática.</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {waFeedback && (
-              <Alert
-                variant={
-                  waFeedback.type === "error"
-                    ? "destructive"
-                    : waFeedback.type === "info"
-                    ? "info"
-                    : "success"
-                }
-              >
-                {waFeedback.text}
-              </Alert>
-            )}
-
-            {waDirty && (
-              <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-                Há alterações não salvas na seção de WhatsApp. Salve antes de verificar a conexão, gerenciar sessão ou enviar teste.
-              </p>
-            )}
-
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={isSavingWa}
-                  className="gap-2 w-full sm:w-auto"
-                >
-                  <Save className="h-4 w-4 shrink-0" />
-                  <span>Salvar Alterações</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleVerifyWhatsApp}
-                  disabled={isVerifyingWa || isSavingWa || !waEnabled || waDirty}
-                  className="gap-2 w-full sm:w-auto"
-                >
-                  {isVerifyingWa ? (
-                    <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                  ) : (
-                    <Wifi className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{isVerifyingWa ? "Verificando..." : "Verificar Conexão"}</span>
-                </Button>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-end gap-2.5 w-full lg:w-auto lg:min-w-[380px]">
-                <div className="flex-1 min-w-0">
-                  <Input
-                    label="WhatsApp para Mensagem de Teste"
-                    placeholder="(11) 99999-9999 ou +5511999999999"
-                    value={waTestPhone}
-                    onChange={(e) => setWaTestPhone(e.target.value)}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSendTestWhatsApp}
-                  disabled={isTestingWa || isSavingWa || !waEnabled || waDirty}
-                  className="gap-2 w-full sm:w-auto shrink-0"
-                >
-                  {isTestingWa ? (
-                    <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                  ) : (
-                    <Send className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{isTestingWa ? "Enviando..." : "Enviar Mensagem de Teste"}</span>
-                </Button>
-              </div>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-          </TabsContent>
-
           {/* ==================== ABA 4 — CONSULTAS VIRTUAIS ==================== */}
           <TabsContent value="consultas">
             <VideoProvidersTab />
@@ -2844,7 +1055,7 @@ export default function AdminIntegrationsPage() {
           <TabsContent value="pagamentos">
             <PaymentsTab />
           </TabsContent>
-        </div>
+        </div>}
       </Tabs>
     </div>
   );

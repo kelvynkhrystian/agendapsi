@@ -1,8 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
-
-const PUBLIC_UPLOADS_ROOT = path.resolve(process.cwd(), "public", "uploads");
+import { getLegacyBrandingFilename, getPublicUploadsRoot } from "@/lib/site-media-cleanup";
 
 const MIME_BY_EXT: Record<string, string> = {
   ".webp": "image/webp",
@@ -20,6 +19,7 @@ export async function GET(
   context: { params: Promise<{ path: string[] }> }
 ) {
   try {
+    const uploadsRoot = getPublicUploadsRoot();
     const { path: segments } = await context.params;
     if (!Array.isArray(segments) || segments.length === 0) {
       return new NextResponse("Not Found", { status: 404 });
@@ -31,8 +31,8 @@ export async function GET(
       return new NextResponse("Forbidden", { status: 403 });
     }
 
-    let resolved = path.resolve(PUBLIC_UPLOADS_ROOT, ...safeSegments);
-    if (!resolved.startsWith(PUBLIC_UPLOADS_ROOT + path.sep)) {
+    let resolved = path.resolve(uploadsRoot, ...safeSegments);
+    if (!resolved.startsWith(uploadsRoot + path.sep)) {
       return new NextResponse("Forbidden", { status: 403 });
     }
 
@@ -40,19 +40,13 @@ export async function GET(
     // Compatibilidade reversa: se o banco ainda apontar para um nome legado com timestamp (ex: logo-1796...png),
     // tenta servir o arquivo de nome fixo equivalente (ex: logo.png) caso exista.
     if ((!stat || !stat.isFile()) && safeSegments[0] === "branding" && safeSegments.length === 2) {
-      const legacyMatch = safeSegments[1].match(/^(logo|logoHorizontal|favicon)-.+(\.[a-zA-Z0-9]+)$/);
-      if (legacyMatch) {
-        const fixedCandidate = path.resolve(
-          PUBLIC_UPLOADS_ROOT,
-          "branding",
-          `${legacyMatch[1]}${legacyMatch[2].toLowerCase()}`
-        );
-        if (fixedCandidate.startsWith(PUBLIC_UPLOADS_ROOT + path.sep)) {
-          const fixedStat = await fs.stat(fixedCandidate).catch(() => null);
-          if (fixedStat && fixedStat.isFile()) {
-            resolved = fixedCandidate;
-            stat = fixedStat;
-          }
+      const filename = getLegacyBrandingFilename(safeSegments[1]);
+      if (filename) {
+        const fixedCandidate = path.join(uploadsRoot, "branding", filename);
+        const fixedStat = await fs.stat(fixedCandidate).catch(() => null);
+        if (fixedStat?.isFile()) {
+          resolved = fixedCandidate;
+          stat = fixedStat;
         }
       }
     }

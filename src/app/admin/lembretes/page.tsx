@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ export default function AdminRemindersPage() {
   const [selectedEventType, setSelectedEventType] = useState<string>("");
   const [editedTitle, setEditedTitle] = useState("");
   const [editedBody, setEditedBody] = useState("");
-  const [editedMode, setEditedMode] = useState<"APP_ONLY" | "APP_EMAIL" | "ALL_CHANNELS">("APP_ONLY");
+  const [editedMode, setEditedMode] = useState<"APP_ONLY" | "APP_EMAIL">("APP_ONLY");
   const [isLoading, setIsLoading] = useState(true);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
   const [templateFeedback, setTemplateFeedback] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export default function AdminRemindersPage() {
           setSelectedEventType(data[0].eventType);
           setEditedTitle(data[0].title);
           setEditedBody(data[0].body);
-          setEditedMode(data[0].deliveryMode);
+          setEditedMode(data[0].deliveryMode === "APP_ONLY" ? "APP_ONLY" : "APP_EMAIL");
         }
       }
     } catch (e) {
@@ -57,7 +58,7 @@ export default function AdminRemindersPage() {
     if (found) {
       setEditedTitle(found.title);
       setEditedBody(found.body);
-      setEditedMode(found.deliveryMode);
+      setEditedMode(found.deliveryMode === "APP_ONLY" ? "APP_ONLY" : "APP_EMAIL");
     }
     setTemplateFeedback(null);
   };
@@ -165,14 +166,15 @@ export default function AdminRemindersPage() {
           <h1 className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">Lembretes & Mensagens</h1>
         </div>
         <p className="text-sm text-[#737373] dark:text-[#A6A6A6] mt-1">
-          Configure os templates de mensagens, lembretes de consultas e regras de disparo (Aplicativo, E-mail, WhatsApp e SMS opt-in).
+          Configure as mensagens e os lembretes enviados pelo aplicativo e por e-mail.
         </p>
       </div>
 
       {/* Subnavegação de Lembretes & Registros */}
-      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] w-full sm:w-fit text-xs font-heading font-semibold">
+      <HorizontalSubnav aria-label="Seções de lembretes" className="font-heading font-semibold">
         <Link
           href="/admin/lembretes"
+          aria-current="page"
           className="flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
         >
           <BellRing className="h-4 w-4 shrink-0" />
@@ -185,7 +187,7 @@ export default function AdminRemindersPage() {
           <History className="h-4 w-4 shrink-0" />
           <span>Registros</span>
         </Link>
-      </div>
+      </HorizontalSubnav>
 
       <div className="p-4 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/20 text-xs text-[var(--primary)] dark:bg-[#202020] dark:border-[#393939] dark:text-[#D0D0D0] space-y-1">
         <p className="font-semibold flex items-center gap-1.5">
@@ -193,8 +195,8 @@ export default function AdminRemindersPage() {
           <span>Regra de Mensagem Compartilhada Unificada (Task 6)</span>
         </p>
         <p>
-          Cada evento possui <strong>uma única mensagem central</strong> (título + corpo) e <strong>um dos três modos de entrega</strong>:
-          Somente no aplicativo, Aplicativo + Email, ou Aplicativo + Email + WhatsApp.
+          Cada evento possui <strong>uma única mensagem central</strong> (título + corpo) e <strong>um dos dois modos de entrega</strong>:
+          Somente no aplicativo ou aplicativo e e-mail.
         </p>
       </div>
 
@@ -219,7 +221,6 @@ export default function AdminRemindersPage() {
                 <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] font-normal truncate">
                   {tpl.deliveryMode === "APP_ONLY" && "Somente Aplicativo"}
                   {tpl.deliveryMode === "APP_EMAIL" && "Aplicativo + Email"}
-                  {tpl.deliveryMode === "ALL_CHANNELS" && "App + Email + WhatsApp"}
                 </span>
               </button>
             ))}
@@ -289,28 +290,6 @@ export default function AdminRemindersPage() {
                     </span>
                   </label>
 
-                  <label
-                    className={`p-3.5 sm:p-4 rounded-xl border cursor-pointer flex flex-col gap-2 transition-colors ${
-                      editedMode === "ALL_CHANNELS"
-                        ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold dark:border-[#525252] dark:bg-[#292929] dark:text-[#FFFFFF]"
-                        : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020] hover:border-[#CCCCCC] dark:hover:border-[#525252] text-[#171717] dark:text-[#F5F5F5]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name="deliveryMode"
-                        value="ALL_CHANNELS"
-                        checked={editedMode === "ALL_CHANNELS"}
-                        onChange={() => setEditedMode("ALL_CHANNELS")}
-                        className="accent-[var(--primary)] dark:accent-[#737373]"
-                      />
-                      <span>App + Email + WhatsApp</span>
-                    </div>
-                    <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] font-normal leading-relaxed">
-                      Envia pelos canais externos ativos (inclui SMS para pacientes com opt-in).
-                    </span>
-                  </label>
                 </div>
               </div>
 

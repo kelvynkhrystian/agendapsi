@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -294,6 +295,7 @@ export default function AdminSettingsPage() {
     const accent = normalizeHexColor(snapshot.accentColor, "#86EFAC");
     const rawButton = normalizeHexColor(snapshot.buttonColor || primary, primary);
     const accessibleBtn = resolveAccessibleButtonBg(rawButton, 4.6);
+    const primaryText = resolveAccessibleButtonBg(primary, 5.2);
     const bg = normalizeHexColor(snapshot.backgroundColor, "#F0FDF4");
     const txt = normalizeHexColor(snapshot.textColor, "#14532D");
     const primaryFg = calculateContrastRatio("#ffffff", primary) >= 4.5 ? "#ffffff" : "#111111";
@@ -304,13 +306,14 @@ export default function AdminSettingsPage() {
       styleEl.id = "psi-live-theme-vars";
       document.head.appendChild(styleEl);
     }
-    const darkAccentVivid = primary.toUpperCase() === "#525252" ? "#EA580C" : primary;
+    const darkAccentVivid = primary;
     const darkAccentSafe = resolveAccessibleButtonBg(darkAccentVivid, 4.6);
 
     // Propaga acentos ativos no Modo Claro e no Modo Escuro preservando superfícies matte do Dark Mode
     styleEl.textContent = `
       :root:not(.dark):not([data-theme="dark"]) {
         --primary: ${primary};
+        --primary-text: ${primaryText};
         --primary-foreground: ${primaryFg};
         --secondary: ${secondary};
         --accent: ${accent};
@@ -1401,10 +1404,11 @@ export default function AdminSettingsPage() {
       </div>
 
       {/* Tabs Principais — Brancas com letra tema quando inativas; preenchidas com letra branca quando ativas */}
-      <div className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 rounded-2xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] p-1.5 text-xs font-medium w-full sm:w-fit">
+      <HorizontalSubnav aria-label="Seções de configurações" activeValue={activeTab} className="font-medium">
         <button
           type="button"
           onClick={() => setActiveTab("profile")}
+          aria-pressed={activeTab === "profile"}
           className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
             activeTab === "profile"
               ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
@@ -1418,6 +1422,7 @@ export default function AdminSettingsPage() {
         <button
           type="button"
           onClick={() => setActiveTab("appearance")}
+          aria-pressed={activeTab === "appearance"}
           className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
             activeTab === "appearance"
               ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
@@ -1431,6 +1436,7 @@ export default function AdminSettingsPage() {
         <button
           type="button"
           onClick={() => setActiveTab("security")}
+          aria-pressed={activeTab === "security"}
           className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
             activeTab === "security"
               ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
@@ -1444,6 +1450,7 @@ export default function AdminSettingsPage() {
         <button
           type="button"
           onClick={() => setActiveTab("info")}
+          aria-pressed={activeTab === "info"}
           className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
             activeTab === "info"
               ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
@@ -1453,7 +1460,7 @@ export default function AdminSettingsPage() {
           <Info className="h-4 w-4 text-current shrink-0" />
           <span className="truncate">Info</span>
         </button>
-      </div>
+      </HorizontalSubnav>
 
       {/* ================= ABA 0: PERFIL DO PROFISSIONAL & CONTA (ISOLADO DO SITE PÚBLICO) ================= */}
       {activeTab === "profile" && (
@@ -2586,7 +2593,7 @@ export default function AdminSettingsPage() {
                 <div>
                   <CardTitle className="text-base">Monitoramento Técnico (GET)</CardTitle>
                   <CardDescription className="text-xs mt-1">
-                    Endpoint operacional para consultar contato de suporte e saúde das integrações (pagamentos, e-mail, SMS, WhatsApp e vídeo) sem expor dados de pacientes ou agendamentos.
+                    Endpoint operacional para consultar contato de suporte e saúde das integrações (pagamentos, e-mail e vídeo) sem expor dados de pacientes ou agendamentos.
                   </CardDescription>
                 </div>
                 <Badge variant="success">Pull Only (GET)</Badge>
@@ -2632,7 +2639,7 @@ export default function AdminSettingsPage() {
                   <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">Authorization: Bearer &lt;SENHA&gt;</code>{" "}
                   ou{" "}
                   <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">X-Technical-Password: &lt;SENHA&gt;</code>.
-                  A resposta retorna apenas contato de suporte e status de funcionamento dos gateways de pagamento, e-mail, SMS, WhatsApp e vídeo.
+                  A resposta retorna apenas contato de suporte e status de funcionamento dos gateways de pagamento, e-mail e vídeo.
                 </p>
               </div>
             </CardContent>

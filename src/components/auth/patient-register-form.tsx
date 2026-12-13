@@ -61,7 +61,6 @@ export function PatientRegisterForm({
   const [guardianPhone, setGuardianPhone] = useState("");
   const [guardianRelationship, setGuardianRelationship] = useState("Mãe");
 
-  const [smsOptIn, setSmsOptIn] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +104,6 @@ export function PatientRegisterForm({
         password,
         phone: phone.trim(),
         isMinor,
-        smsOptIn,
         acceptTerms: true,
       };
 
@@ -349,19 +347,6 @@ export function PatientRegisterForm({
           )}
         </div>
       </div>
-
-      {/* Lembretes via SMS (LGPD) */}
-      <label className="flex items-start gap-2 pt-1 cursor-pointer select-none text-[11px] text-slate-500">
-        <input
-          type="checkbox"
-          checked={smsOptIn}
-          onChange={(e) => setSmsOptIn(e.target.checked)}
-          className="mt-0.5 rounded accent-[var(--primary)] shrink-0"
-        />
-        <span>
-          Autorizo o recebimento de lembretes de consultas e comunicados importantes via SMS.
-        </span>
-      </label>
 
       {/* Termos e Privacidade */}
       <label className="flex items-start gap-2 pt-1 cursor-pointer select-none text-[11px] text-slate-500">

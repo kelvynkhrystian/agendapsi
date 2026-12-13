@@ -53,7 +53,7 @@ test("3. Isolamento Arquitetural em storage/minisite/{top|top-mobile|sobre}/{upl
     "Deve mapear slot hero->top, hero_mobile->top-mobile e about->sobre"
   );
   assert.strictEqual(
-    libContent.includes("const uploadId = `up_${Date.now()}_"),
+    libContent.includes("const uploadId = `up_${randomUUID()}`"),
     true,
     "Deve gerar identificador único uploadId para isolamento de uploads"
   );

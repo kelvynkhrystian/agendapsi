@@ -8,7 +8,7 @@ import {
   Save,
 } from "pulsoicon-react";
 import { Button } from "@/components/ui/button";
-import { resolveHeroBackgroundColor } from "@/lib/hero-background";
+import { DEFAULT_HERO_BACKGROUND, resolveHeroBackgroundColor } from "@/lib/hero-background";
 
 export interface HeroBackgroundColorPanelProps {
   heroBgMode: "AUTO" | "MANUAL";
@@ -31,7 +31,7 @@ export interface HeroBackgroundColorPanelProps {
 }
 
 const STUDIO_BG_PRESETS: ReadonlyArray<{ label: string; hex: string }> = [
-  { label: "Creme Padrão", hex: "#FAF7F2" },
+  { label: "Creme Padrão", hex: DEFAULT_HERO_BACKGROUND },
   { label: "Linho Claro", hex: "#F5F1EA" },
   { label: "Estúdio Quente", hex: "#EBE9DF" },
   { label: "Areia Suave", hex: "#E6E4DA" },

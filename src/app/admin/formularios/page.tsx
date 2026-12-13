@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -245,7 +246,7 @@ export default function AdminFormsPage() {
             />
           </div>
 
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#EFEFEF] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626] w-full md:w-auto">
+          <HorizontalSubnav aria-label="Status dos formulários" activeValue={statusFilter}>
             {filterTabs.map((tab) => {
               const active = statusFilter === tab.key;
               return (
@@ -253,7 +254,8 @@ export default function AdminFormsPage() {
                   key={tab.key}
                   type="button"
                   onClick={() => setStatusFilter(tab.key)}
-                  className={`flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  aria-pressed={active}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     active
                       ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
                       : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
@@ -272,7 +274,7 @@ export default function AdminFormsPage() {
                 </button>
               );
             })}
-          </div>
+          </HorizontalSubnav>
         </div>
       )}
 

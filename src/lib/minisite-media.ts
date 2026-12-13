@@ -1,8 +1,14 @@
 import path from "path";
+import { randomUUID } from "node:crypto";
 import { promises as fs } from "fs";
 import AdmZip from "adm-zip";
 
 export type MediaSlot = "hero" | "hero_mobile" | "about";
+const mediaSlotName: Record<MediaSlot, string> = {
+  hero: "hero1",
+  hero_mobile: "hero2",
+  about: "sobre",
+};
 export type MediaType = "IMAGE" | "FRAME_ANIMATION" | "VIDEO";
 export type PlaybackMode = "AUTOMATIC" | "SCROLL";
 export type PlaybackDirection = "FORWARD" | "ALTERNATE";
@@ -232,7 +238,7 @@ export async function processZipBuffer(
   }
 
   const slotFolder = getSlotDirectory(slot);
-  const uploadId = `up_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const uploadId = `up_${randomUUID()}`;
   const targetDir = path.join(process.cwd(), "storage", "minisite", slotFolder, uploadId);
 
   await fs.mkdir(targetDir, { recursive: true });
@@ -296,7 +302,7 @@ export async function processMultipleImageFiles(
   });
 
   const slotFolder = getSlotDirectory(slot);
-  const uploadId = `up_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const uploadId = `up_${randomUUID()}`;
   const targetDir = path.join(process.cwd(), "storage", "minisite", slotFolder, uploadId);
 
   await fs.mkdir(targetDir, { recursive: true });
@@ -344,12 +350,12 @@ export async function saveStaticMediaFile(
   }
 
   const slotFolder = getSlotDirectory(slot);
-  const uploadId = `up_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const uploadId = `up_${randomUUID()}`;
   const targetDir = path.join(process.cwd(), "storage", "minisite", slotFolder, uploadId);
 
   await fs.mkdir(targetDir, { recursive: true });
 
-  const safeFilename = `${type}${ext}`;
+  const safeFilename = `${mediaSlotName[slot]}${ext}`;
   const destinationPath = path.join(targetDir, safeFilename);
 
   try {

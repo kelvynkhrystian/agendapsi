@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { AUTH_COOKIE_NAME, requireAdmin, signToken, verifyPassword } from "@/lib/auth";
+import { AUTH_COOKIE_NAME, AUTH_SESSION_MAX_AGE, requireAdmin, signToken, verifyPassword } from "@/lib/auth";
 import { verifyAdminSetupCode } from "@/lib/admin-setup-code";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 
@@ -149,7 +149,7 @@ export async function PUT(req: NextRequest) {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7,
+      maxAge: AUTH_SESSION_MAX_AGE,
     });
 
     return response;

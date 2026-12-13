@@ -9,6 +9,7 @@ import { prisma as defaultPrisma } from "./prisma";
 import {
   canonicalPathKey,
   collectReferencedSiteMedia,
+  getPublicUploadsRoot,
   isMediaCleanupInProgress,
 } from "./site-media-cleanup";
 
@@ -231,7 +232,7 @@ export function getDefaultStorageRoots(): BackupStorageRoots {
   return {
     privateUploadsDir: path.resolve(process.cwd(), process.env.STORAGE_DIR || "./storage/uploads"),
     minisiteDir: path.resolve(process.cwd(), "./storage/minisite"),
-    publicUploadsDir: path.resolve(process.cwd(), "./public/uploads"),
+    publicUploadsDir: getPublicUploadsRoot(),
     backupDir,
     lockFilePath: path.join(path.dirname(backupDir), ".restore.lock"),
   };
@@ -1085,8 +1086,17 @@ export async function createFullBackupArchive({
       ? rawMinisiteFiles.files.filter((f) => activeSiteRefs.referencedPaths.has(canonicalPathKey(f.absPath)))
       : rawMinisiteFiles.files;
 
+    const availablePublicPaths = new Set(rawPublicUploadFiles.files.map((file) => canonicalPathKey(file.absPath)));
+    const publicFallbacks = new Set(
+      [...(activeSiteRefs?.brandingFallbacks ?? [])]
+        .filter(([configured]) => !availablePublicPaths.has(configured))
+        .map(([, fallback]) => fallback)
+    );
     const selectedPublicUploadFiles = activeSiteRefs
-      ? rawPublicUploadFiles.files.filter((f) => activeSiteRefs.referencedPaths.has(canonicalPathKey(f.absPath)))
+      ? rawPublicUploadFiles.files.filter((f) => {
+          const key = canonicalPathKey(f.absPath);
+          return activeSiteRefs.referencedPaths.has(key) || publicFallbacks.has(key);
+        })
       : rawPublicUploadFiles.files;
 
     const uploadRootsToPackage: Array<{
@@ -2352,8 +2362,6 @@ export interface StagedRestoreResult {
 
 export const SECRETS_RECONFIGURATION_CHECKLIST: string[] = [
   "Senha SMTP e ativação de envio de e-mail em Admin -> Integrações (se aplicável).",
-  "API Key do TextBee e ativação de envio de SMS em Admin -> Integrações (se aplicável).",
-  "Token da Meta Official API ou API Key do OpenWA e ativação do WhatsApp em Admin -> Integrações (se aplicável).",
   "Credenciais OAuth (Client Secret / Tokens) do Google Meet em Admin -> Configurações -> Consultas Virtuais.",
   "Segredo TURN do PeerJS (se utilizar servidor TURN dedicado).",
   "Credenciais criptografadas de gateway de pagamento (quando configuradas em produção).",
@@ -2797,12 +2805,20 @@ export async function validateAndInspectBackupArchive(
         return canonicalPathKey(resolveContainedPath(root, relativePosixPath));
       })
   );
-  const { referencedPaths } = collectReferencedSiteMedia(parsedTables, virtualMediaRoots);
-  const missingMediaCount = [...referencedPaths].filter((file) => !archivedMedia.has(file)).length;
-  if (missingMediaCount > 0) {
+  const { referencedPaths, brandingFallbacks } = collectReferencedSiteMedia(parsedTables, virtualMediaRoots);
+  const missingMedia = [...referencedPaths].filter((file) => {
+    const fallback = brandingFallbacks.get(file);
+    return !archivedMedia.has(file) && !(fallback && archivedMedia.has(fallback));
+  });
+  if (missingMedia.length > 0) {
     compatibilityNotes.push(
-      `O backup faz referência a ${missingMediaCount} arquivo(s) do site ausente(s) do pacote. As imagens, os logos ou os ícones correspondentes poderão precisar ser enviados novamente após a restauração.`
+      `O backup faz referência a ${missingMedia.length} arquivo(s) do site ausente(s) do pacote. As imagens, os logos ou os ícones correspondentes poderão precisar ser enviados novamente após a restauração.`
     );
+  }
+  const brandingRoot = canonicalPathKey(path.join(virtualMediaRoots.publicUploadsDir, "branding"));
+  const missingBranding = missingMedia.filter((file) => file.startsWith(brandingRoot + path.sep)).map((file) => path.basename(file));
+  if (missingBranding.length > 0) {
+    compatibilityNotes.push(`Identidade visual ausente no pacote: ${missingBranding.join(", ")}.`);
   }
 
   return {
@@ -3570,6 +3586,14 @@ export async function executeStagedBackupRestoration({
 
       if (restoredDiskFileCount !== prepared.validated.uploads.length) {
         throw new Error("Nem todos os arquivos de mídia/documentos foram restaurados para o disco.");
+      }
+
+      for (const file of prepared.validated.uploads) {
+        if (file.area !== "public-uploads" || !file.relativePosixPath.startsWith("branding/")) continue;
+        const restoredPath = resolveContainedPath(roots.publicUploadsDir, file.relativePosixPath);
+        if (await sha256File(restoredPath) !== file.sha256) {
+          throw new Error(`A imagem de identidade visual '${file.relativePosixPath}' não foi restaurada corretamente.`);
+        }
       }
 
       await db.backupJob.update({

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getSession, signToken, AUTH_COOKIE_NAME } from "@/lib/auth";
+import { getSession, signToken, AUTH_COOKIE_NAME, AUTH_SESSION_MAX_AGE } from "@/lib/auth";
 
 const verifyEmailChangeSchema = z.object({
   token: z.string().trim().min(16, "Token de verificação inválido ou ausente."),
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
           secure: process.env.NODE_ENV === "production",
           sameSite: "lax",
           path: "/",
-          maxAge: 7 * 24 * 60 * 60, // 7 dias
+          maxAge: AUTH_SESSION_MAX_AGE,
         });
       }
     } catch (sessionError) {

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 
 interface TabsContextValue {
   value: string;
@@ -48,13 +49,12 @@ export function TabsList({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
+  const activeValue = React.useContext(TabsContext)?.value;
   return (
-    <div
+    <HorizontalSubnav
       role="tablist"
-      className={cn(
-        "flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] w-fit max-w-full text-xs font-heading font-semibold",
-        className
-      )}
+      activeValue={activeValue}
+      className={cn("font-heading font-semibold", className)}
       {...props}
     />
   );

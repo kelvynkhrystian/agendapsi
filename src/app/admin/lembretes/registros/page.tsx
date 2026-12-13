@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,6 @@ import {
   BellRing,
   History,
   Mail,
-  MessageCircle,
-  Smartphone,
   Search,
   Filter,
   RotateCcw,
@@ -24,7 +23,6 @@ import {
   Clock,
   Eye,
   Send,
-  ExternalLink,
   ChevronLeft,
   ChevronRight,
   Info,
@@ -72,13 +70,6 @@ export default function AdminMessageLogsPage() {
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Filtros
-  const [channel, setChannel] = useState(() => {
-    if (typeof window !== "undefined") {
-      const param = new URLSearchParams(window.location.search).get("channel")?.toUpperCase();
-      if (param === "EMAIL" || param === "SMS" || param === "WHATSAPP") return param;
-    }
-    return "ALL";
-  });
   const [status, setStatus] = useState("ALL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -101,7 +92,7 @@ export default function AdminMessageLogsPage() {
       const params = new URLSearchParams({
         page: page.toString(),
         pageSize: pageSize.toString(),
-        channel,
+        channel: "EMAIL",
         status,
         ...(startDate ? { startDate } : {}),
         ...(endDate ? { endDate } : {}),
@@ -125,7 +116,7 @@ export default function AdminMessageLogsPage() {
 
   useEffect(() => {
     fetchLogs();
-  }, [page, channel, status]);
+  }, [page, status]);
 
   const handleApplyFilters = (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,7 +125,6 @@ export default function AdminMessageLogsPage() {
   };
 
   const handleClearFilters = () => {
-    setChannel("ALL");
     setStatus("ALL");
     setStartDate("");
     setEndDate("");
@@ -236,13 +226,6 @@ export default function AdminMessageLogsPage() {
             <span>Na fila</span>
           </Badge>
         );
-      case "WHATSAPP_OPENED":
-        return (
-          <Badge variant="outline" className="bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-200 dark:border-green-800 text-[11px] gap-1 py-0.5">
-            <ExternalLink className="h-3 w-3" />
-            <span>Aberto no WhatsApp</span>
-          </Badge>
-        );
       case "SIMULATED":
         return (
           <Badge variant="outline" className="bg-[#F2F2F2] text-[#404040] dark:bg-[#242424] dark:text-[#CCCCCC] border-[#E5E5E5] dark:border-[#333333] text-[11px] gap-1 py-0.5">
@@ -268,12 +251,12 @@ export default function AdminMessageLogsPage() {
           <h1 className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">Registros de Mensagens & Entregas</h1>
         </div>
         <p className="text-sm text-[#737373] dark:text-[#A6A6A6] mt-1">
-          Monitoramento em tempo real de disparos externos (E-mail, SMS e WhatsApp), aceitação pelo provedor e confirmações de entrega.
+          Consulte os registros de e-mails enviados, aceitos pelo provedor ou confirmados como entregues.
         </p>
       </div>
 
       {/* Subnavegação de Lembretes & Registros */}
-      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] w-full sm:w-fit text-xs font-heading font-semibold">
+      <HorizontalSubnav aria-label="Seções de lembretes" className="font-heading font-semibold">
         <Link
           href="/admin/lembretes"
           className="flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/45 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#333333] dark:text-[#D0D0D0] dark:hover:text-[#F5F5F5] dark:hover:bg-[#262626] transition-colors"
@@ -283,12 +266,13 @@ export default function AdminMessageLogsPage() {
         </Link>
         <Link
           href="/admin/lembretes/registros"
+          aria-current="page"
           className="flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
         >
           <History className="h-4 w-4 shrink-0" />
           <span>Registros</span>
         </Link>
-      </div>
+      </HorizontalSubnav>
 
       {feedback && (
         <Alert variant={feedback.type === "success" ? "success" : "destructive"}>
@@ -329,26 +313,6 @@ export default function AdminMessageLogsPage() {
         <CardContent className="p-5 sm:p-6">
           <form onSubmit={handleApplyFilters} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
-              {/* Filtro Canal */}
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-[#404040] dark:text-[#E5E5E5]">
-                  Canal
-                </label>
-                <select
-                  value={channel}
-                  onChange={(e) => {
-                    setChannel(e.target.value);
-                    setPage(1);
-                  }}
-                  className="w-full text-xs rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] px-3 py-2 text-[#171717] dark:text-[#F5F5F5] h-10 outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] dark:focus:ring-[#525252]/40 dark:focus:border-[#525252] transition-all shadow-2xs cursor-pointer"
-                >
-                  <option value="ALL">Todos os Canais</option>
-                  <option value="EMAIL">E-mail</option>
-                  <option value="SMS">SMS (TextBee)</option>
-                  <option value="WHATSAPP">WhatsApp</option>
-                </select>
-              </div>
-
               {/* Filtro Status */}
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-[#404040] dark:text-[#E5E5E5]">
@@ -368,7 +332,6 @@ export default function AdminMessageLogsPage() {
                   <option value="FAILED">Falhou</option>
                   <option value="PENDING">Na fila / Processando</option>
                   <option value="SIMULATED">Simulado no sistema</option>
-                  <option value="WHATSAPP_OPENED">Aberto no WhatsApp</option>
                 </select>
               </div>
 
@@ -479,28 +442,12 @@ export default function AdminMessageLogsPage() {
               {/* Visualização Mobile em Cards */}
               <div className="md:hidden divide-y divide-[#E5E5E5] dark:divide-[#393939]">
                 {logs.map((log) => {
-                  const isEmail = log.channel === "EMAIL";
-                  const isSms = log.channel === "SMS";
                   return (
                     <div key={log.id} className="p-4 space-y-2.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                          {isEmail ? (
-                            <>
-                              <Mail className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                              <span>E-mail</span>
-                            </>
-                          ) : isSms ? (
-                            <>
-                              <Smartphone className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                              <span>SMS</span>
-                            </>
-                          ) : (
-                            <>
-                              <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                              <span>WhatsApp</span>
-                            </>
-                          )}
+                          <Mail className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                          <span>E-mail</span>
                         </span>
                         {renderStatusBadge(log)}
                       </div>
@@ -531,7 +478,7 @@ export default function AdminMessageLogsPage() {
                           className="w-full h-9 text-xs gap-1"
                         >
                           <Mail className="h-3.5 w-3.5" />
-                          <span>{isEmail ? "Ver e-mail" : "Ver msg"}</span>
+                          <span>Ver e-mail</span>
                         </Button>
                         <Link href={`/admin/lembretes/registros/${log.id}`} className="w-full">
                           <Button variant="outline" size="sm" className="w-full h-9 text-xs gap-1">
@@ -573,8 +520,6 @@ export default function AdminMessageLogsPage() {
                   </thead>
                   <tbody className="divide-y divide-[#E5E5E5] dark:divide-[#393939]">
                     {logs.map((log) => {
-                      const isEmail = log.channel === "EMAIL";
-                      const isSms = log.channel === "SMS";
                       return (
                         <tr
                           key={log.id}
@@ -588,22 +533,8 @@ export default function AdminMessageLogsPage() {
                           {/* Canal */}
                           <td className="py-3.5 px-3 sm:px-4 whitespace-nowrap">
                             <span className="inline-flex items-center gap-1.5 font-medium">
-                              {isEmail ? (
-                                <>
-                                  <Mail className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                                  <span>E-mail</span>
-                                </>
-                              ) : isSms ? (
-                                <>
-                                  <Smartphone className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                                  <span>SMS</span>
-                                </>
-                              ) : (
-                                <>
-                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                  <span>WhatsApp</span>
-                                </>
-                              )}
+                              <Mail className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                              <span>E-mail</span>
                             </span>
                           </td>
 
@@ -642,7 +573,7 @@ export default function AdminMessageLogsPage() {
                               title="Visualizar o conteúdo enviado"
                             >
                               <Mail className="h-3.5 w-3.5 text-[var(--primary)]" />
-                              <span>{isEmail ? "Ver e-mail" : "Ver mensagem"}</span>
+                              <span>Ver e-mail</span>
                             </Button>
 
                             <Link href={`/admin/lembretes/registros/${log.id}`}>

@@ -240,8 +240,9 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
         phone: "11999990001",
       },
     });
-    const servicePhoto = "e844dedc-2cbc-430c-8d8b-f2a2913ec741.webp";
+    const servicePhoto = "e844dedc-2cbc-430c-8d8b-f2a2913ec741/servico-online.webp";
     const differentialPhoto = "3e32babc-dcf9-4bc5-8487-689efa4eb4ab.webp";
+    const horizontalLogo = "branding/3e32babc-dcf9-4bc5-8487-689efa4eb4ab/logo-horizontal.png";
     const sectionsConfigJson = JSON.stringify({
       atendimentos: {
         cardMedia: {
@@ -298,8 +299,8 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
         sectionsConfigJson,
         aboutText: "Cuidado psicológico e psiquiátrico integrado.",
         logoUrl: "/uploads/branding/logo-clinica.png",
-        logoHorizontalUrl: "/uploads/branding/logo-horizontal.png?v=42",
-        faviconUrl: "/uploads/branding/favicon.ico?v=42",
+        logoHorizontalUrl: `/uploads/${horizontalLogo}?v=42`,
+        faviconUrl: "/uploads/branding/favicon-1796236137665_legacy.ico?v=42",
         heroMobileMediaUrl: "/api/minisite/media/top-mobile/up_mobile/capa.png",
         heroMediaUrl: "/api/minisite/media/top/up_hero/frame-001.png",
         aboutMediaType: "VIDEO",
@@ -495,13 +496,16 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
 
     fs.mkdirSync(path.join(roots.minisiteDir, "diferenciais"), { recursive: true });
     const extraSiteAssets = [
-      [path.join(roots.publicUploadsDir, "branding", "logo-horizontal.png"), "PNG_LOGO_HORIZONTAL_ORIGINAL"],
+      [path.join(roots.publicUploadsDir, horizontalLogo), "PNG_LOGO_HORIZONTAL_ORIGINAL"],
       [path.join(roots.publicUploadsDir, "branding", "favicon.ico"), "ICO_FAVICON_ORIGINAL"],
       [path.join(roots.minisiteDir, "top-mobile", "up_mobile", "capa.png"), "PNG_CAPA_MOBILE_ORIGINAL"],
       [path.join(roots.minisiteDir, "diferenciais", servicePhoto), "RETRATO_SERVICO"],
       [path.join(roots.minisiteDir, "diferenciais", differentialPhoto), "RETRATO_DIFERENCIAL"],
     ];
-    for (const [file, original] of extraSiteAssets) fs.writeFileSync(file, original);
+    for (const [file, original] of extraSiteAssets) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, original);
+    }
 
     const iconContent = Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><circle r='4'/></svg>", "utf8");
     fs.writeFileSync(path.join(roots.publicUploadsDir, "icons", "acolhimento.svg"), iconContent);
@@ -543,6 +547,8 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
     const packaged = await validateAndInspectBackupArchive(originBackup.archivePath, prisma);
     assert.deepEqual(Object.keys(packaged.tables.adminAccounts[0]).sort(), ["crpCrm", "id", "name", "phone"]);
     assert.ok(packaged.uploads.some((entry) => entry.relativePosixPath === "branding/logo-clinica.png"));
+    assert.ok(packaged.uploads.some((entry) => entry.relativePosixPath === "branding/favicon.ico"));
+    assert.ok(packaged.uploads.some((entry) => entry.relativePosixPath === horizontalLogo));
     assert.ok(!packaged.uploads.some((entry) => entry.relativePosixPath === "branding/logo-novo.png"));
     assert.ok(!packaged.compatibility.notes.some((note) => note.includes("arquivo(s) do site ausente(s)")));
 
@@ -913,8 +919,8 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
     assert.equal(restoredSite.heroSubtitle, "Acolhimento personalizado em cada atendimento.");
     assert.deepEqual(JSON.parse(restoredSite.sectionsConfigJson), JSON.parse(sectionsConfigJson));
     assert.equal(restoredSite.logoUrl, "/uploads/branding/logo-clinica.png");
-    assert.equal(restoredSite.logoHorizontalUrl, "/uploads/branding/logo-horizontal.png?v=42");
-    assert.equal(restoredSite.faviconUrl, "/uploads/branding/favicon.ico?v=42");
+    assert.equal(restoredSite.logoHorizontalUrl, `/uploads/${horizontalLogo}?v=42`);
+    assert.equal(restoredSite.faviconUrl, "/uploads/branding/favicon-1796236137665_legacy.ico?v=42");
     assert.equal(restoredSite.heroMobileMediaUrl, "/api/minisite/media/top-mobile/up_mobile/capa.png");
     assert.equal(fs.existsSync(path.join(roots.publicUploadsDir, "branding", "logo-novo.png")), false);
     assert.equal(fs.existsSync(path.join(roots.publicUploadsDir, "icons", "acolhimento.svg")), true);
@@ -943,6 +949,7 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
     const missingAssetBackup = await createFullBackupArchive({ db: prisma, roots, backupType: "MANUAL" });
     const missingAssetPreview = await prepareRestorePreview({ db: prisma, roots, backupId: missingAssetBackup.backupJob.id });
     assert.ok(missingAssetPreview.preview.compatibility.notes.some((note) => note.includes("1 arquivo(s) do site ausente(s)")));
+    assert.ok(missingAssetPreview.preview.compatibility.notes.some((note) => note.includes("Identidade visual ausente no pacote: favicon-1796236137665_legacy.ico")));
 
     await prisma.$disconnect();
   } finally {

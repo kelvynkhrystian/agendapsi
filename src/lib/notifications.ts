@@ -56,7 +56,7 @@ export const DEFAULT_NOTIFICATION_TEMPLATES: DefaultTemplateDefinition[] = [
     eventType: "APPOINTMENT_REMINDER",
     title: "Lembrete de consulta",
     body: "Olá, {nome_paciente}! Passando para lembrar que sua consulta de {servico} será em {data}, às {hora}.",
-    deliveryMode: "ALL_CHANNELS",
+    deliveryMode: "APP_EMAIL",
   },
   {
     eventType: "PAYMENT_PENDING",
@@ -389,27 +389,18 @@ export async function dispatchNotification(params: DispatchNotificationParams) {
 
     // Resolve dados de contato reais do destinatário
     let recipientEmail = params.recipientId.includes("@") ? params.recipientId : "";
-    let recipientPhone =
-      !params.recipientId.includes("@") && /^\+?[\d\s()-]{8,}$/.test(params.recipientId)
-        ? params.recipientId
-        : "";
-    let patientSmsOptIn = false;
-
     if (params.recipientRole === "ADMIN") {
       const admin = await prisma.adminAccount.findUnique({
         where: { id: params.recipientId },
-        select: { email: true, phone: true },
+        select: { email: true },
       });
       if (admin?.email) recipientEmail = admin.email;
-      if (admin?.phone) recipientPhone = admin.phone;
     } else {
       const patient = await prisma.patient.findUnique({
         where: { id: params.recipientId },
-        select: { email: true, phone: true, smsOptIn: true },
+        select: { email: true },
       });
       if (patient?.email) recipientEmail = patient.email;
-      if (patient?.phone) recipientPhone = patient.phone;
-      patientSmsOptIn = Boolean(patient?.smsOptIn);
     }
 
     // 3. E-mail se APP_EMAIL ou ALL_CHANNELS
@@ -521,145 +512,6 @@ export async function dispatchNotification(params: DispatchNotificationParams) {
         }
       } catch (e) {
         console.error("Falha ao processar entrega de email:", e);
-      }
-    }
-
-    // 4. WhatsApp se ALL_CHANNELS
-    if (deliveryMode === "ALL_CHANNELS") {
-      try {
-        const waCap = getWhatsAppCapability(sys);
-        const now = new Date();
-        const targetPhone = recipientPhone || params.recipientId;
-        const masked = maskRecipient(targetPhone, "WHATSAPP");
-
-        if (!waCap.canSendRealMessages) {
-          await prisma.notificationDelivery.create({
-            data: {
-              recipient: targetPhone,
-              maskedRecipient: masked,
-              channel: "WHATSAPP",
-              templateType: resolvedTemplateType,
-              messageType: params.eventType,
-              subjectOrCategory: title,
-              recipientReference: params.recipientId,
-              relatedAppointmentId:
-                params.relatedEntityType === "Appointment" ? params.relatedEntityId : undefined,
-              status: "SIMULATED",
-              simulated: true,
-              provider: "SIMULATED",
-              attemptedAt: now,
-              attemptCount: 1,
-              errorDetails: waCap.reason || "API de WhatsApp desativada ou não configurada; entrega simulada.",
-              idempotencyKey: params.idempotencyKey ? `wa-${params.idempotencyKey}` : undefined,
-              metadataJson: JSON.stringify({
-                title,
-                message,
-                eventType: params.eventType,
-                vars: params.vars,
-              }),
-            },
-          });
-        } else {
-          const waRes = await sendWhatsAppMessage(sys, {
-            to: targetPhone,
-            message: `*${title}*\n\n${message}`,
-          });
-          const doneAt = new Date();
-
-          await prisma.notificationDelivery.create({
-            data: {
-              recipient: targetPhone,
-              maskedRecipient: masked,
-              channel: "WHATSAPP",
-              templateType: resolvedTemplateType,
-              messageType: params.eventType,
-              subjectOrCategory: title,
-              recipientReference: params.recipientId,
-              relatedAppointmentId:
-                params.relatedEntityType === "Appointment" ? params.relatedEntityId : undefined,
-              status: waRes.ok ? "ACCEPTED" : "FAILED",
-              simulated: false,
-              provider: waRes.provider,
-              providerMessageId: waRes.providerMessageId || undefined,
-              attemptedAt: doneAt,
-              acceptedAt: waRes.ok ? doneAt : undefined,
-              failedAt: waRes.ok ? undefined : doneAt,
-              attemptCount: 1,
-              errorCode: waRes.ok ? null : waRes.errorCode || "WHATSAPP_SEND_FAILED",
-              sanitizedErrorMessage: waRes.ok ? null : waRes.sanitizedErrorMessage || "Falha ao enviar WhatsApp.",
-              errorDetails: waRes.ok ? null : waRes.sanitizedErrorMessage || "Falha ao enviar WhatsApp.",
-              idempotencyKey: params.idempotencyKey ? `wa-${params.idempotencyKey}` : undefined,
-              metadataJson: JSON.stringify({
-                title,
-                message,
-                eventType: params.eventType,
-                vars: params.vars,
-              }),
-            },
-          });
-
-          await persistHealthTelemetry(sys?.id, {
-            whatsappHealthStatus: waRes.healthStatus,
-            whatsappHealthMessage: waRes.ok ? null : waRes.sanitizedErrorMessage || null,
-            whatsappLastCheckedAt: doneAt,
-          });
-        }
-      } catch (e) {
-        console.error("Falha ao processar entrega de whatsapp:", e);
-      }
-
-      // 5. SMS (TextBee) se ativo, paciente com smsOptIn === true e modo ALL_CHANNELS
-      try {
-        const smsCap = getSmsCapability(sys);
-        const allowSmsForRecipient = params.recipientRole === "PATIENT" ? patientSmsOptIn : true;
-
-        if (smsCap.enabled && allowSmsForRecipient && recipientPhone && !recipientPhone.includes("@")) {
-          const maskedSms = maskRecipient(recipientPhone, "SMS");
-          const smsRes = await sendSmsMessage(sys, {
-            to: recipientPhone,
-            message: `${title}: ${message}`,
-          });
-          const doneAt = new Date();
-
-          await prisma.notificationDelivery.create({
-            data: {
-              recipient: recipientPhone,
-              maskedRecipient: maskedSms,
-              channel: "SMS",
-              templateType: resolvedTemplateType,
-              messageType: params.eventType,
-              subjectOrCategory: title,
-              recipientReference: params.recipientId,
-              relatedAppointmentId:
-                params.relatedEntityType === "Appointment" ? params.relatedEntityId : undefined,
-              status: smsRes.ok ? "ACCEPTED" : "FAILED",
-              simulated: false,
-              provider: smsRes.provider,
-              providerMessageId: smsRes.providerMessageId || undefined,
-              attemptedAt: doneAt,
-              acceptedAt: smsRes.ok ? doneAt : undefined,
-              failedAt: smsRes.ok ? undefined : doneAt,
-              attemptCount: 1,
-              errorCode: smsRes.ok ? null : smsRes.errorCode || "SMS_SEND_FAILED",
-              sanitizedErrorMessage: smsRes.ok ? null : smsRes.sanitizedErrorMessage || "Falha ao enviar SMS.",
-              errorDetails: smsRes.ok ? null : smsRes.sanitizedErrorMessage || "Falha ao enviar SMS.",
-              idempotencyKey: params.idempotencyKey ? `sms-${params.idempotencyKey}` : undefined,
-              metadataJson: JSON.stringify({
-                title,
-                message,
-                eventType: params.eventType,
-              }),
-            },
-          });
-
-          await persistHealthTelemetry(sys?.id, {
-            smsHealthStatus: smsRes.healthStatus,
-            smsHealthMessage: smsRes.ok ? null : smsRes.sanitizedErrorMessage || null,
-            smsLastCheckedAt: doneAt,
-          });
-        }
-      } catch (e) {
-        console.error("Falha ao processar entrega de SMS:", e);
       }
     }
 

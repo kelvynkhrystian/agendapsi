@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -388,10 +389,11 @@ export default function AdminEditarPaginaInformativaPage({
 
       {/* ================= SELETOR DE MODOS DE VISUALIZAÇÃO ================= */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-3">
-        <div className="grid grid-cols-2 md:flex items-center gap-1.5 bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] p-1 rounded-xl w-full sm:w-auto">
+        <HorizontalSubnav aria-label="Visualização do editor" activeValue={viewMode}>
           <button
             type="button"
             onClick={() => setViewMode("edit")}
+            aria-pressed={viewMode === "edit"}
             className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               viewMode === "edit"
                 ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
@@ -405,6 +407,7 @@ export default function AdminEditarPaginaInformativaPage({
           <button
             type="button"
             onClick={() => setViewMode("preview")}
+            aria-pressed={viewMode === "preview"}
             className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               viewMode === "preview"
                 ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
@@ -418,6 +421,7 @@ export default function AdminEditarPaginaInformativaPage({
           <button
             type="button"
             onClick={() => setViewMode("split")}
+            aria-pressed={viewMode === "split"}
             className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               viewMode === "split"
                 ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
@@ -427,7 +431,7 @@ export default function AdminEditarPaginaInformativaPage({
             <Columns className="h-3.5 w-3.5" />
             <span>Lado a Lado</span>
           </button>
-        </div>
+        </HorizontalSubnav>
 
         {viewMode !== "preview" && (
           <div className="flex items-center gap-1.5 flex-wrap">

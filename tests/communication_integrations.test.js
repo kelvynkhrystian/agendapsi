@@ -219,7 +219,7 @@ test("Integrações 1 — Contratos de Segurança (RBAC, Zod, Criptografia, LGPD
     assert.ok(content.includes("isRestoreInProgress"), `${writeRoute} deve respeitar bloqueio de restauração`);
   }
 
-  // UI Admin -> Integrações (3 Abas: E-mail, SMS, WhatsApp)
+  // Integrações exibe E-mail, Consultas Virtuais e Pagamentos.
   const pageContent = fs.readFileSync(
     path.join(process.cwd(), "src/app/admin/integracoes/page.tsx"),
     "utf8"
@@ -228,41 +228,24 @@ test("Integrações 1 — Contratos de Segurança (RBAC, Zod, Criptografia, LGPD
     "@/components/ui/tabs",
     "<TabsList",
     '<TabsTrigger value="email">',
-    '<TabsTrigger value="sms">',
-    '<TabsTrigger value="whatsapp">',
+    '<TabsTrigger value="consultas">',
+    '<TabsTrigger value="pagamentos">',
     '<TabsContent value="email">',
-    '<TabsContent value="sms">',
-    '<TabsContent value="whatsapp">',
     "E-mail",
-    "SMS",
-    "SMS — TextBee",
-    "WhatsApp",
     "Ativar E-mail",
-    "Ativar SMS",
-    "Ativar WhatsApp",
     "E-mail Padrão",
     "E-mail Personalizado",
     "Desbloquear SMTP Personalizado",
     "Voltar para E-mail Padrão",
-    "Apenas um provedor pode estar ativo por vez",
-    "Meta Official API",
-    "OpenWA",
     "Verificar Conexão",
     "Enviar E-mail de Teste",
-    "Enviar SMS de Teste",
-    "Enviar Mensagem de Teste",
     "Salvar Alterações",
-    "Buscar Dispositivos",
-    "Exibir QR Code",
-    "Reconectar Sessão",
-    "Desconectar",
     'role="switch"',
-    "sessão não oficial conectada ao WhatsApp Web",
-    "Pacientes iniciam desmarcados (opt-in obrigatório)",
     "Nenhum provedor de e-mail padrão foi configurado no ambiente do servidor (.env)",
   ]) {
     assert.ok(pageContent.includes(required), `UI /admin/integracoes deve conter '${required}'`);
   }
+  assert.doesNotMatch(pageContent, /<Tabs(?:Trigger|Content) value="(?:sms|whatsapp)">/);
 
   // Tabs UI reutilizado deve espelhar estilo pill de Admin -> Lembretes e exibir 1 painel por vez
   const tabsUiContent = fs.readFileSync(
@@ -270,7 +253,7 @@ test("Integrações 1 — Contratos de Segurança (RBAC, Zod, Criptografia, LGPD
     "utf8"
   );
   for (const requiredTabStyle of [
-    "rounded-2xl",
+    "HorizontalSubnav",
     "rounded-xl",
     "bg-[var(--button-bg,var(--primary))]",
     "text-[var(--button-fg,#ffffff)]",
@@ -282,21 +265,15 @@ test("Integrações 1 — Contratos de Segurança (RBAC, Zod, Criptografia, LGPD
     );
   }
 
-  // Consentimento opcional de SMS desmarcado por padrão
+  // O consentimento legado não é solicitado em telas de cadastro ou edição.
   for (const formPath of [
-    "src/app/cadastro/page.tsx",
+    "src/components/auth/patient-register-form.tsx",
     "src/app/admin/pacientes/novo/page.tsx",
     "src/app/admin/pacientes/[id]/editar/page.tsx",
   ]) {
     const content = fs.readFileSync(path.join(process.cwd(), formPath), "utf8");
-    assert.ok(content.includes("smsOptIn"), `${formPath} deve expor campo smsOptIn`);
+    assert.doesNotMatch(content, /smsOptIn/);
   }
-
-  const cadastroContent = fs.readFileSync(path.join(process.cwd(), "src/app/cadastro/page.tsx"), "utf8");
-  assert.ok(
-    cadastroContent.includes("useState(false)") && cadastroContent.includes("smsOptIn"),
-    "Auto-cadastro deve iniciar smsOptIn explicitamente desmarcado (false)"
-  );
 
   const registerApi = fs.readFileSync(
     path.join(process.cwd(), "src/app/api/auth/register-patient/route.ts"),

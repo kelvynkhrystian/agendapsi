@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import {
@@ -597,7 +598,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {/* Seletor de Período */}
-                <div className="grid grid-cols-3 sm:inline-flex items-center rounded-xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] p-1 gap-1 w-full sm:w-auto self-start shrink-0">
+                <HorizontalSubnav aria-label="Período do gráfico de receitas" activeValue={chartWindow} className="self-start">
                   {[
                     { id: "14d" as const, label: "14 dias" },
                     { id: "30d" as const, label: "30 dias" },
@@ -609,6 +610,7 @@ export default function AdminDashboardPage() {
                         key={opt.id}
                         type="button"
                         onClick={() => setChartWindow(opt.id)}
+                        aria-pressed={active}
                         className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs font-heading font-semibold transition-all cursor-pointer whitespace-nowrap text-center ${
                           active
                             ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-2xs"
@@ -619,7 +621,7 @@ export default function AdminDashboardPage() {
                       </button>
                     );
                   })}
-                </div>
+                </HorizontalSubnav>
               </div>
 
               {/* Resumo Numérico do Recorte */}

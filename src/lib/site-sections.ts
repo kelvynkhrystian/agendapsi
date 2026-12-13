@@ -19,7 +19,7 @@ export interface DiferencialItemConfig {
 
 export const DIFERENCIAL_PORTRAIT_DIRECTORY = "diferenciais";
 const diferencialPortraitPrefix = `/api/minisite/media/${DIFERENCIAL_PORTRAIT_DIRECTORY}/`;
-export const diferencialPortraitFilename = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:jpg|png|webp)$/;
+export const diferencialPortraitFilename = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?:\/(?:diferencial|servico)[a-z0-9-]{1,81})?\.(?:jpg|png|webp)$/;
 
 export const diferencialPortraitUrlSchema = z.string().refine(
   (url) => url.startsWith(diferencialPortraitPrefix) &&

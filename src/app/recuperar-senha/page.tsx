@@ -27,8 +27,7 @@ export const dynamic = "force-dynamic";
 interface RecoveryAvailability {
   emailEnabled: boolean;
   emailCanSend: boolean;
-  recoveryStrategy: "ADMIN_ASSISTED" | "SMS" | null;
-  smsRecoveryReady: boolean;
+  recoveryStrategy: "ADMIN_ASSISTED" | null;
   adminSetupCodeConfigured?: boolean;
   clinicContact: {
     clinicName: string;
@@ -232,7 +231,6 @@ function RecoverPasswordContent() {
             emailEnabled: false,
             emailCanSend: false,
             recoveryStrategy: data.strategy || "ADMIN_ASSISTED",
-            smsRecoveryReady: false,
             clinicContact: data.clinicContact,
           });
         }
@@ -252,22 +250,14 @@ function RecoverPasswordContent() {
     }
   };
 
-  const isAdminAssistedOnly =
-    Boolean(availability) &&
-    !availability!.emailEnabled &&
-    availability!.recoveryStrategy !== "SMS";
-
-  const isSmsFallback =
-    Boolean(availability) &&
-    !availability!.emailEnabled &&
-    availability!.recoveryStrategy === "SMS";
+  const isAdminAssistedOnly = availability?.emailEnabled === false;
 
   const contact = availability?.clinicContact;
 
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg,#FAF7F2)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       <PublicFlowMotion />
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
@@ -303,8 +293,6 @@ function RecoverPasswordContent() {
             <p className="text-xs sm:text-sm text-slate-500 max-w-xs mx-auto leading-relaxed">
               {isAdminAssistedOnly
                 ? "A redefinição automática por e-mail está desativada no momento."
-                : isSmsFallback
-                ? "Envio de instruções alternativas via SMS para cadastros habilitados."
                 : "Informe seu e-mail cadastrado para receber as instruções de redefinição."}
             </p>
           </div>
@@ -370,11 +358,6 @@ function RecoverPasswordContent() {
           ) : (
             /* ================= FORMULÁRIO DE RECUPERAÇÃO ================= */
             <div className="space-y-4">
-              {isSmsFallback && (
-                <Alert variant="info" className="rounded-2xl text-xs">
-                  O canal de e-mail está desativado. Ao informar seu e-mail, enviaremos o link de recuperação via SMS caso seu cadastro possua celular e recebimento por SMS autorizados.
-                </Alert>
-              )}
 
               {error && (
                 <Alert variant="destructive" className="rounded-2xl shadow-xs text-xs animate-fade-in">
@@ -434,7 +417,7 @@ function RecoverPasswordContent() {
                   isLoading={isLoading}
                   className="w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-heading font-semibold shadow-xs hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer"
                 >
-                  {isSmsFallback ? "Enviar Recuperação via SMS" : "Enviar Instruções"}
+                  Enviar Instruções
                 </Button>
               </form>
             </div>
@@ -561,7 +544,7 @@ export default function RecoverPasswordPage() {
       fallback={
         <div
           data-theme="light"
-          className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg,#FAF7F2)]"
+          className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg)]"
         >
           <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
         </div>

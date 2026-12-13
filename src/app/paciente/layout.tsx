@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { resolvePatientContainerClass } from "@/lib/layout-containers";
+import { usePortalMobileMenu } from "@/components/ui/use-portal-mobile-menu";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -43,7 +44,7 @@ export default function PatientLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { sidebarOpen, setSidebarOpen, menuTriggerRef, menuCloseRef } = usePortalMobileMenu();
   const [patientName, setPatientName] = useState("Paciente");
   const [supportUrl, setSupportUrl] = useState<string | null>(null);
 
@@ -78,21 +79,10 @@ export default function PatientLayout({
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5] selection:bg-[var(--primary)] selection:text-white">
-      {/* Mobile Drawer Overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-xs lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Left Sidebar (Desktop + Mobile Drawer) */}
+    <div data-portal-menu-open={sidebarOpen} className="min-h-screen flex bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5] selection:bg-[var(--primary)] selection:text-white">
       <aside
-        className={cn(
-          "fixed top-0 bottom-0 left-0 z-50 w-64 border-r border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#141414] flex flex-col transition-transform duration-200 lg:translate-x-0 shadow-xs",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        )}
+        id="patient-portal-menu"
+        className="portal-mobile-menu fixed top-0 bottom-0 left-0 z-50 w-64 border-r border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#141414] flex flex-col shadow-xs"
       >
         {/* Sidebar Brand Header */}
         <div className="h-16 px-6 border-b border-[#E5E5E5] dark:border-[#2C2C2C] flex items-center justify-between">
@@ -109,6 +99,7 @@ export default function PatientLayout({
           </Link>
           <button
             type="button"
+            ref={menuCloseRef}
             onClick={() => setSidebarOpen(false)}
             className="lg:hidden p-2 rounded-xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/25 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#2C2C2C] dark:text-[#C0C0C0] dark:hover:bg-[#292929] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
             aria-label="Fechar menu"
@@ -135,6 +126,7 @@ export default function PatientLayout({
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 onClick={() => setSidebarOpen(false)}
                 className={cn(
                   "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-heading font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
@@ -145,6 +137,7 @@ export default function PatientLayout({
               >
                 <Icon className={cn("h-4 w-4 shrink-0", isActive ? "text-white" : "text-[#737373] dark:text-[#A6A6A6]")} />
                 <span className="truncate">{item.label}</span>
+                <ChevronRight aria-hidden="true" className="portal-mobile-chevron ml-auto size-4 shrink-0" />
               </Link>
             );
           })}
@@ -182,12 +175,15 @@ export default function PatientLayout({
       </aside>
 
       {/* Main Content Area positioned on the right */}
-      <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
+      <div inert={sidebarOpen} className="portal-mobile-content flex-1 flex flex-col lg:pl-64 min-w-0">
         {/* Header */}
         <header className="h-16 border-b border-[#E5E5E5] dark:border-[#2C2C2C] bg-white/90 dark:bg-[#141414]/95 backdrop-blur-md sticky top-0 z-30 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
+              ref={menuTriggerRef}
+              aria-controls="patient-portal-menu"
+              aria-expanded={sidebarOpen}
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden p-2 rounded-xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/25 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#2C2C2C] dark:text-[#D0D0D0] dark:hover:bg-[#292929] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
               aria-label="Abrir menu"

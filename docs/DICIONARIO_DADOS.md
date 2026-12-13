@@ -1137,7 +1137,7 @@ erDiagram
 - **Modelo Prisma:** `SharedNotificationTemplate`
 - **Tabela MySQL:** `SharedNotificationTemplate`
 - **Descrição sucinta:** Modelos unificados de mensagens por evento configuráveis no painel administrativo.
-- **Finalidade de negócio:** Permitir que o profissional personalize o texto padrão disparado para cada evento do sistema, utilizando variáveis dinâmicas e escolhendo o modo de entrega (`APP_ONLY`, `APP_EMAIL`, `ALL_CHANNELS`).
+- **Finalidade de negócio:** Permitir que o profissional personalize o texto padrão disparado para cada evento do sistema, utilizando variáveis dinâmicas e escolhendo o modo de entrega (`APP_ONLY` ou `APP_EMAIL`).
 - **Módulo do PSI:** Configurações de Mensagens (`/admin/configuracoes?tab=mensagens`).
 
 #### B. Dicionário Completo de Campos
@@ -1148,7 +1148,7 @@ erDiagram
 | `eventType` | `String` | Sim | Nenhum | Identificador único do evento (`@unique`) | `"APPOINTMENT_CONFIRMED"` |
 | `title` | `String` | Sim | Nenhum | Título padrão da notificação | `"Consulta Confirmada: {servico}"` |
 | `body` | `String` (Text) | Sim | Nenhum | Texto do modelo contendo tags `{nome_paciente}`, `{data}`, etc. | `"Olá {nome_paciente}, sua consulta está confirmada..."` |
-| `deliveryMode` | `String` | Sim | `"APP_ONLY"` | Canais acionados: `"APP_ONLY"`, `"APP_EMAIL"`, `"ALL_CHANNELS"` | `"ALL_CHANNELS"` |
+| `deliveryMode` | `String` | Sim | `"APP_ONLY"` | `"APP_ONLY"` e `"APP_EMAIL"`. O valor legado `"ALL_CHANNELS"` equivale a `"APP_EMAIL"`. | `"APP_EMAIL"` |
 | `updatedAt` | `DateTime` | Sim | Auto | Data da última edição do modelo | `2026-11-04T12:00:00.000Z` |
 
 ---
@@ -1203,7 +1203,7 @@ erDiagram
 | `heroFramesJson` | `String?` (MediumText) | Não | `null` | Sequência ordenada de caminhos relativos dos frames do Hero Desktop em JSON | `'["/api/minisite/media/top/.../frame-001.png", ...]'` |
 | `heroBgMode` | `String` | Sim | `"AUTO"` | Modo da cor de fundo do Hero Desktop: `AUTO` (detecção automática) ou `MANUAL` (legado) | `"AUTO"` |
 | `heroBgDetectedColor` | `String?` | Não | `null` | Cor automática compartilhada pela capa e pelos fluxos públicos. A detecção pelo painel usa a mídia principal ou a móvel, quando só ela está disponível. | `"#FAF7F2"`, `"#3D2817"` |
-| `heroBgCustomColor` | `String?` | Não | `null` | Cor de fundo personalizada de fallback legado em HEX | `"#FAF7F2"` |
+| `heroBgCustomColor` | `String?` | Não | `null` | Cor de fundo compartilhada no modo manual. Sem cor configurada ou detectada, o site usa `#F6F5EE`. | `"#F6F5EE"` |
 | `heroBgStatus` | `String` | Sim | `"IDLE"` | Status interno da detecção de cor do Hero Desktop: `IDLE`, `SUCCESS`, `FAILED` ou `FALLBACK` | `"SUCCESS"` |
 | `heroBgMediaRef` | `String?` (Text) | Não | `null` | Referência da mídia analisada do Hero Desktop (URL ou identificador) | `"/api/minisite/media/top/up_123/video.mp4"` |
 | `heroMobileMediaType` | `String` | Sim | `"IMAGE"` | Tipo de mídia independente do Hero Mobile reconhecido automaticamente (`IMAGE`, `FRAME_ANIMATION`, `VIDEO`); se vazio, utiliza o Hero Desktop como fallback | `"IMAGE"` |
@@ -1341,7 +1341,7 @@ erDiagram
 | `emailHealthMessage` | `String?` (Text) | Não | `null` | Diagnóstico higienizado (sem segredos) do último teste ou falha SMTP | `"Conexão SMTP verificada com sucesso"` |
 | `emailLastCheckedAt` | `DateTime?` | Não | `null` | Timestamp UTC da última verificação de conexão SMTP | `2026-11-11T10:00:00.000Z` |
 | `emailLastTestedAt` | `DateTime?` | Não | `null` | Timestamp UTC do último envio real de e-mail de teste bem-sucedido | `2026-11-11T10:05:00.000Z` |
-| `emailDisabledRecoveryStrategy` | `String` | Sim | `"ADMIN_ASSISTED"` | Estratégia de recuperação de conta quando E-mail está desativado: `"ADMIN_ASSISTED"` ou `"SMS"` | `"ADMIN_ASSISTED"` |
+| `emailDisabledRecoveryStrategy` | `String` | Sim | `"ADMIN_ASSISTED"` | Preferência legada. A recuperação de conta com e-mail desativado usa atendimento assistido, inclusive quando o registro contém `"SMS"` | `"ADMIN_ASSISTED"` |
 | `smsEnabled` | `Boolean` | Sim | `false` | Se o envio real de SMS via TextBee está habilitado | `false` |
 | `smsProvider` | `String` | Sim | `"TEXTBEE"` | Provedor de gateway SMS ativo (`"TEXTBEE"`) | `"TEXTBEE"` |
 | `textbeeHostingMode` | `String` | Sim | `"CLOUD"` | Modo de hospedagem do TextBee: `"CLOUD"` ou `"SELF_HOSTED"` | `"CLOUD"` |

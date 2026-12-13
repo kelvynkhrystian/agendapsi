@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DEFAULT_HERO_BACKGROUND } from "@/lib/hero-background";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/feedback-provider";
 
@@ -102,7 +103,7 @@ export function useSiteMedia() {
   const [heroFrames, setHeroFrames] = useState<string[]>([]);
   const [heroBgMode, setHeroBgMode] = useState<"AUTO" | "MANUAL">("AUTO");
   const [heroBgDetectedColor, setHeroBgDetectedColor] = useState<string | null>(null);
-  const [heroBgCustomColor, setHeroBgCustomColor] = useState<string>("#FAF7F2");
+  const [heroBgCustomColor, setHeroBgCustomColor] = useState<string>(DEFAULT_HERO_BACKGROUND);
   const [heroBgStatus, setHeroBgStatus] = useState<string>("IDLE");
   const [heroBgMediaRef, setHeroBgMediaRef] = useState<string | null>(null);
 
@@ -168,7 +169,7 @@ export function useSiteMedia() {
         const nextHeroSpeed = mediaData.hero?.playbackSpeed ?? 1;
         const nextHeroBgMode = mediaData.hero?.bgMode === "MANUAL" ? "MANUAL" : "AUTO";
         const nextHeroBgDetected = mediaData.hero?.bgDetectedColor || null;
-        const nextHeroBgCustom = mediaData.hero?.bgCustomColor || "#FAF7F2";
+        const nextHeroBgCustom = mediaData.hero?.bgCustomColor || DEFAULT_HERO_BACKGROUND;
         const nextHeroBgRef = mediaData.hero?.bgMediaRef || null;
 
         if (mediaData.hero) {
@@ -282,7 +283,7 @@ export function useSiteMedia() {
       targetSlot === "hero" ? heroBgDetectedColor : heroMobileBgDetectedColor;
 
     const run = async (): Promise<string | null> => {
-      if (typeof window === "undefined") return previousValidColor || "#FAF7F2";
+      if (typeof window === "undefined") return previousValidColor || DEFAULT_HERO_BACKGROUND;
 
       const video = document.createElement("video");
       video.crossOrigin = "anonymous";
@@ -314,7 +315,7 @@ export function useSiteMedia() {
         canvas.height = 120;
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          return previousValidColor || "#FAF7F2";
+          return previousValidColor || DEFAULT_HERO_BACKGROUND;
         }
 
         const framesBase64: string[] = [];
@@ -356,7 +357,7 @@ export function useSiteMedia() {
         }
 
         if (framesBase64.length === 0) {
-          const fallback = previousValidColor || "#FAF7F2";
+          const fallback = previousValidColor || DEFAULT_HERO_BACKGROUND;
           if (targetSlot === "hero") {
             setHeroBgDetectedColor(fallback);
             setHeroBgStatus("FALLBACK");
@@ -396,7 +397,7 @@ export function useSiteMedia() {
           return detected;
         }
 
-        const fallback = previousValidColor || "#FAF7F2";
+        const fallback = previousValidColor || DEFAULT_HERO_BACKGROUND;
         if (targetSlot === "hero") {
           setHeroBgDetectedColor(fallback);
           setHeroBgStatus("FALLBACK");
@@ -409,7 +410,7 @@ export function useSiteMedia() {
         return fallback;
       } catch (err) {
         console.warn("Não foi possível analisar quadros do vídeo:", err);
-        const fallback = previousValidColor || "#FAF7F2";
+        const fallback = previousValidColor || DEFAULT_HERO_BACKGROUND;
         if (targetSlot === "hero") {
           setHeroBgDetectedColor(fallback);
           setHeroBgStatus("FALLBACK");
@@ -547,7 +548,7 @@ export function useSiteMedia() {
           setHeroFrames(data.frames || []);
           setHeroPosterUrl(data.posterUrl || null);
           setHeroMediaUrl(data.frames?.[0] || null);
-          const color = data.detectedBgColor || heroBgDetectedColor || "#FAF7F2";
+          const color = data.detectedBgColor || heroBgDetectedColor || DEFAULT_HERO_BACKGROUND;
           setHeroBgDetectedColor(color);
           setHeroBgStatus(data.detectedBgColor ? data.detectionStatus || "SUCCESS" : "FALLBACK");
           setHeroBgMediaRef(data.frames?.[0] || null);
@@ -564,7 +565,7 @@ export function useSiteMedia() {
           setHeroFrameCount(0);
           setHeroMediaUrl(data.url);
           setHeroPosterUrl(data.url);
-          const color = data.detectedBgColor || heroBgDetectedColor || "#FAF7F2";
+          const color = data.detectedBgColor || heroBgDetectedColor || DEFAULT_HERO_BACKGROUND;
           setHeroBgDetectedColor(color);
           setHeroBgStatus(data.detectedBgColor ? data.detectionStatus || "SUCCESS" : "FALLBACK");
           setHeroBgMediaRef(data.url || null);
@@ -586,7 +587,7 @@ export function useSiteMedia() {
           setHeroMobileFrames(data.frames || []);
           setHeroMobilePosterUrl(data.posterUrl || null);
           setHeroMobileMediaUrl(data.frames?.[0] || null);
-          const color = data.detectedBgColor || heroMobileBgDetectedColor || "#FAF7F2";
+          const color = data.detectedBgColor || heroMobileBgDetectedColor || DEFAULT_HERO_BACKGROUND;
           setHeroMobileBgDetectedColor(color);
           setHeroMobileBgStatus(
             data.detectedBgColor ? data.detectionStatus || "SUCCESS" : "FALLBACK"
@@ -605,7 +606,7 @@ export function useSiteMedia() {
           setHeroMobileFrameCount(0);
           setHeroMobileMediaUrl(data.url);
           setHeroMobilePosterUrl(data.url);
-          const color = data.detectedBgColor || heroMobileBgDetectedColor || "#FAF7F2";
+          const color = data.detectedBgColor || heroMobileBgDetectedColor || DEFAULT_HERO_BACKGROUND;
           setHeroMobileBgDetectedColor(color);
           setHeroMobileBgStatus(
             data.detectedBgColor ? data.detectionStatus || "SUCCESS" : "FALLBACK"

@@ -82,7 +82,7 @@ export default async function RootLayout({
   // Cálculo automático de contraste acessível (WCAG AA >= 4.5:1)
   const primaryForeground = calculateContrastRatio("#ffffff", primary) >= 4.5 ? "#ffffff" : "#111111";
   const buttonForeground = "#ffffff";
-  const darkAccentVivid = primary.toUpperCase() === "#525252" ? "#EA580C" : primary;
+  const darkAccentVivid = primary;
   const darkAccentSafe = resolveAccessibleButtonBg(darkAccentVivid, 4.6);
 
   const dynamicCss = `

@@ -56,6 +56,10 @@ O backup normal seleciona as mídias ativas pelas referências da mesma cópia d
 
 O subtítulo da capa e as escolhas de mídia de Atendimentos e Diferenciais são recuperados pelas configurações do site. Fotos enviadas e ícones personalizados incluem seus arquivos no ZIP.
 
+Logos e favicons com nomes antigos podem apontar para um arquivo de nome fixo. O backup inclui esse arquivo quando a referência antiga depende dele. A prévia informa quais imagens de identidade visual estão ausentes no ZIP. Em produção, `PUBLIC_UPLOADS_DIR` pode apontar para um subdiretório em um volume que permanece entre deploys. Upload, leitura, backup e restauração usam o mesmo diretório. Ao configurar esse caminho em uma instalação existente, copie para ele os arquivos de `public/uploads/` antes de reiniciar.
+
+Os novos uploads guardam o nome da posição, como `hero1.webp`, `fav1.ico` ou `diferencial1.webp`, dentro de uma pasta exclusiva da versão. A referência publicada é trocada ao salvar. O ZIP guarda as mídias publicadas com os respectivos caminhos e os arquivos de uma versão antiga continuam compatíveis com a restauração.
+
 ### Backups Legados (`.json`)
 
 Registros históricos criados por versões antigas apenas como manifesto JSON parcial são classificados explicitamente como **Legado (Somente Manifesto JSON)**:

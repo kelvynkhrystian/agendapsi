@@ -1,5 +1,6 @@
 "use client";
 
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, useRef } from "react";
 import { animateTabContent } from "@/lib/animation/gsap";
 import { cn, formatBRL, formatModality, formatConfirmationPolicy, parseBrlToCents } from "@/lib/utils";
@@ -436,10 +437,11 @@ export default function AdminServicesPage() {
 
       {/* ================= NAVEGAÇÃO INTERNA EM ABAS (SEGMENTADA) ================= */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#EFEFEF] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#262626] w-full sm:w-auto">
+        <HorizontalSubnav aria-label="Seções de serviços" activeValue={activeTab}>
           <button
             type="button"
             onClick={() => handleTabChange("services")}
+            aria-pressed={activeTab === "services"}
             className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
               activeTab === "services"
                 ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
@@ -462,6 +464,7 @@ export default function AdminServicesPage() {
           <button
             type="button"
             onClick={() => handleTabChange("packages")}
+            aria-pressed={activeTab === "packages"}
             className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
               activeTab === "packages"
                 ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
@@ -475,6 +478,7 @@ export default function AdminServicesPage() {
           <button
             type="button"
             onClick={() => handleTabChange("horarios")}
+            aria-pressed={activeTab === "horarios"}
             className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
               activeTab === "horarios"
                 ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
@@ -488,6 +492,7 @@ export default function AdminServicesPage() {
           <button
             type="button"
             onClick={() => handleTabChange("general")}
+            aria-pressed={activeTab === "general"}
             className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
               activeTab === "general"
                 ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
@@ -497,7 +502,7 @@ export default function AdminServicesPage() {
             <Settings className="h-4 w-4 shrink-0" />
             <span className="truncate">Configurações Gerais</span>
           </button>
-        </div>
+        </HorizontalSubnav>
 
         {activeTab === "services" && !isLoadingServices && services.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#737373] dark:text-[#A6A6A6] tabular-nums">

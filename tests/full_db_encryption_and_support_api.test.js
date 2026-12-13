@@ -81,8 +81,7 @@ test("3. Endpoint /api/technical/status: autenticação pela senha cadastrada e 
   // Deve consultar saúde real de pagamentos e integrações
   assert.ok(statusApi.includes("getGatewayConfigs"), "Deve reportar status real dos gateways de pagamento");
   assert.ok(statusApi.includes("getEmailCapability"), "Deve reportar status de E-mail");
-  assert.ok(statusApi.includes("getSmsCapability"), "Deve reportar status de SMS");
-  assert.ok(statusApi.includes("getWhatsAppCapability"), "Deve reportar status de WhatsApp");
+  assert.doesNotMatch(statusApi, /getSmsCapability|getWhatsAppCapability|\b(?:sms|whatsapp):\s*\{/);
   assert.ok(statusApi.includes("supportContact:"), "Deve expor supportContact (nome, telefone, e-mail)");
 
   // NUNCA deve consultar nem retornar métricas/dados de pacientes, agendamentos ou transações financeiras

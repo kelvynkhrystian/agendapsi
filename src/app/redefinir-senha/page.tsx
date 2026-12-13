@@ -72,7 +72,7 @@ function ResetPasswordForm() {
   };
 
   return (
-    <main data-theme="light" className="public-flow-root grid min-h-screen place-items-center bg-[var(--public-page-bg,#FAF7F2)] py-12">
+    <main data-theme="light" className="public-flow-root grid min-h-screen place-items-center bg-[var(--public-page-bg)] py-12">
       <PublicFlowMotion />
       <div data-flow-reveal className="w-[90%] max-w-md">
         <Card className="rounded-3xl border border-[var(--public-accent-border)]/55 bg-white shadow-sm">
@@ -179,7 +179,7 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div data-theme="light" className="grid min-h-screen place-items-center bg-[var(--public-page-bg,#FAF7F2)]">
+        <div data-theme="light" className="grid min-h-screen place-items-center bg-[var(--public-page-bg)]">
           <div className="text-sm text-slate-600">Carregando...</div>
         </div>
       }

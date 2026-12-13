@@ -125,9 +125,11 @@ Na tabela **`SiteSettings`** (modelo Prisma `SiteSettings`, linha fixa `id = "de
   - `secondaryColor` (cor secundária)
   - `accentColor` (cor de destaque)
   - `buttonColor` (cor dos botões)
-  - `heroBgMode`, `heroBgDetectedColor`, `heroBgCustomColor`, `heroBgStatus`, `heroBgMediaRef` (cor de fundo compartilhada pela capa e pelos fluxos públicos)
+  - `heroBgMode`, `heroBgDetectedColor`, `heroBgCustomColor`, `heroBgStatus`, `heroBgMediaRef` (cor de fundo compartilhada pela capa e pelos fluxos públicos, com `#F6F5EE` como padrão)
   - `heroMobileMediaType`, `heroMobileMediaUrl`, `heroMobilePlaybackSpeed`, `heroMobileBgDetectedColor`, `heroMobileBgStatus`, `heroMobileBgMediaRef` (mídia móvel independente e metadados de detecção. A cor detectada na mídia móvel serve de fallback para a cor automática compartilhada.)
   - `heroPlaybackSpeed`, `aboutPlaybackSpeed` (multiplicadores de velocidade `0.5x`, `1x`, `2x` para vídeos e ZIPs)
+- O painel oferece lembretes no aplicativo e por e-mail. Registros históricos dos outros canais são preservados no banco para auditoria e compatibilidade.
+- O caminho `PUBLIC_UPLOADS_DIR` é compartilhado por uploads públicos, backup e restauração. Use um subdiretório persistente em produção.
 - A ordem dos cards fica em `sectionsConfigJson.diferenciais.items`. As opções de mídia dos serviços ficam em `sectionsConfigJson.atendimentos.cardMedia`, por ID do serviço. Nas duas seções, `mediaMode` seleciona foto ou ícone e `portraitUrl` referencia fotos enviadas em `storage/minisite/diferenciais/`. Configurações antigas mantêm os padrões existentes.
 - A ordem dos serviços na seção **Atendimentos** fica em `sectionsConfigJson.siteServiceOrder`, um array de IDs de `Service`. A configuração é salva em **Serviços → Ordenar no site**.
 - O texto do botão inferior fica em `sectionsConfigJson.atendimentos.ctaLabel` e pode ser editado em **Site → Atendimentos**. O padrão é “Agende aqui!”.

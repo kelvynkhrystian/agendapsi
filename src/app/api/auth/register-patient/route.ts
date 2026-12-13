@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { AUTH_COOKIE_NAME, hashPassword, signToken } from "@/lib/auth";
+import { AUTH_COOKIE_NAME, AUTH_SESSION_MAX_AGE, hashPassword, signToken } from "@/lib/auth";
 import { dispatchNotification } from "@/lib/notifications";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { findPatientByNormalizedCpf } from "@/lib/auth-lookup";
@@ -219,7 +219,7 @@ export async function POST(req: NextRequest) {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 7 * 24 * 60 * 60,
+      maxAge: AUTH_SESSION_MAX_AGE,
     });
 
     return response;

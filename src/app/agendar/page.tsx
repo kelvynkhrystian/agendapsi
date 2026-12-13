@@ -660,7 +660,7 @@ function BookingPageContent() {
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg,#FAF7F2)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       <PublicFlowMotion />
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
@@ -1895,7 +1895,7 @@ export default function BookingPage() {
     <BookingPageTransition>
       <Suspense
         fallback={
-          <div className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg,#FAF7F2)] text-slate-500 text-xs">
+          <div className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg)] text-slate-500 text-xs">
             Carregando agendamento...
           </div>
         }

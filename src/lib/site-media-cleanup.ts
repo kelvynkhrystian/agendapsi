@@ -25,6 +25,7 @@ export interface ActiveSiteMediaReferences {
   referencedUrls: Set<string>;
   referencedPaths: Set<string>;
   referencedDirs: Set<string>;
+  brandingFallbacks: Map<string, string>;
 }
 
 export interface OrphanedSiteMediaFile {
@@ -72,10 +73,19 @@ const IGNORED_MEDIA_BASENAMES = new Set([".gitkeep", ".DS_Store", "Thumbs.db"]);
 const PROTECTED_TOP_SUBDIRS_MINISITE = new Set(["top", "top-mobile", "sobre"]);
 const PROTECTED_TOP_SUBDIRS_PUBLIC = new Set(["branding", "icons"]);
 
+export function getPublicUploadsRoot(): string {
+  return path.resolve(process.cwd(), process.env.PUBLIC_UPLOADS_DIR || "./public/uploads");
+}
+
+export function getLegacyBrandingFilename(filename: string): string | null {
+  const match = /^(logo|logoHorizontal|favicon)-\d+(?:_[a-z0-9]+)?(\.[a-z0-9]+)$/i.exec(filename);
+  return match ? `${match[1]}${match[2].toLowerCase()}` : null;
+}
+
 export function getDefaultSiteMediaRoots(): SiteMediaRoots {
   return {
     minisiteDir: path.resolve(process.cwd(), "./storage/minisite"),
-    publicUploadsDir: path.resolve(process.cwd(), "./public/uploads"),
+    publicUploadsDir: getPublicUploadsRoot(),
   };
 }
 
@@ -518,7 +528,9 @@ export async function collectActiveReferencedSiteMedia(
     }),
   ]);
 
-  return collectReferencedSiteMedia({ siteSettings: siteRows, professionalProfiles: profileRows, legalPages: legalRows, storedFiles }, mediaRoots);
+  const refs = collectReferencedSiteMedia({ siteSettings: siteRows, professionalProfiles: profileRows, legalPages: legalRows, storedFiles }, mediaRoots);
+  for (const fallback of refs.brandingFallbacks.values()) refs.referencedPaths.add(fallback);
+  return refs;
 }
 
 export function collectReferencedSiteMedia(
@@ -555,12 +567,18 @@ export function collectReferencedSiteMedia(
   const referencedUrls = new Set<string>();
   const referencedPaths = new Set<string>();
   const referencedDirs = new Set<string>();
+  const brandingFallbacks = new Map<string, string>();
 
   for (const url of rawUrls) {
     referencedUrls.add(url);
     const resolved = resolveManagedSiteMediaUrl(url, mediaRoots);
     if (resolved) {
-      referencedPaths.add(canonicalPathKey(resolved.absPath));
+      const key = canonicalPathKey(resolved.absPath);
+      referencedPaths.add(key);
+      if (resolved.area === "public-uploads" && path.dirname(resolved.absPath) === path.join(mediaRoots.publicUploadsDir, "branding")) {
+        const legacy = getLegacyBrandingFilename(path.basename(resolved.absPath));
+        if (legacy) brandingFallbacks.set(key, canonicalPathKey(path.join(path.dirname(resolved.absPath), legacy)));
+      }
       if (resolved.upDirPath) {
         referencedDirs.add(canonicalPathKey(resolved.upDirPath));
       }
@@ -571,6 +589,7 @@ export function collectReferencedSiteMedia(
     referencedUrls,
     referencedPaths,
     referencedDirs,
+    brandingFallbacks,
   };
 }
 

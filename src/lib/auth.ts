@@ -22,6 +22,7 @@ function getJwtSecret(): Uint8Array {
 const JWT_SECRET = getJwtSecret();
 
 export const AUTH_COOKIE_NAME = "psi_auth_token";
+export const AUTH_SESSION_MAX_AGE = 7 * 24 * 60 * 60;
 
 export interface SessionPayload {
   userId: string;
@@ -48,11 +49,12 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 /**
  * Assina um JWT com validade configurada (padrão: 7 dias)
  */
-export async function signToken(payload: SessionPayload, expiresIn = "7d"): Promise<string> {
+export async function signToken(payload: SessionPayload): Promise<string> {
+  const issuedAt = Math.floor(Date.now() / 1000);
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(expiresIn)
+    .setIssuedAt(issuedAt)
+    .setExpirationTime(issuedAt + AUTH_SESSION_MAX_AGE)
     .sign(JWT_SECRET);
 }
 

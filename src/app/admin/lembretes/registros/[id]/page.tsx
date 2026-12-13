@@ -11,14 +11,11 @@ import { formatDate, formatTime } from "@/lib/utils";
 import {
   ArrowLeft,
   Mail,
-  MessageCircle,
-  Smartphone,
   CheckCircle2,
   AlertTriangle,
   Clock,
   Send,
   Calendar,
-  ExternalLink,
   Info,
 } from "pulsoicon-react";
 
@@ -164,13 +161,6 @@ export default function AdminMessageDetailPage({
             <span>Na fila de envio</span>
           </Badge>
         );
-      case "WHATSAPP_OPENED":
-        return (
-          <Badge variant="outline" className="bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-200 dark:border-green-800 text-xs gap-1.5 py-1 px-3">
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span>Ação iniciada no WhatsApp</span>
-          </Badge>
-        );
       case "SIMULATED":
         return (
           <Badge variant="outline" className="bg-[#F8F8F8] text-[#404040] dark:bg-[#242424] dark:text-[#D0D0D0] border-[#E5E5E5] dark:border-[#393939] text-xs gap-1.5 py-1 px-3">
@@ -196,7 +186,7 @@ export default function AdminMessageDetailPage({
     );
   }
 
-  if (error || !log) {
+  if (error || !log || log.channel !== "EMAIL") {
     return (
       <div className="space-y-6 w-full">
         <Link href="/admin/lembretes/registros">
@@ -210,8 +200,6 @@ export default function AdminMessageDetailPage({
     );
   }
 
-  const isEmail = log.channel === "EMAIL";
-  const isSms = log.channel === "SMS";
 
   return (
     <div className="space-y-6 w-full">
@@ -250,13 +238,7 @@ export default function AdminMessageDetailPage({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                {isEmail ? (
-                  <Mail className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                ) : isSms ? (
-                  <Smartphone className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                ) : (
-                  <MessageCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                )}
+                <Mail className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                 <CardTitle className="text-lg">
                   {log.subjectOrCategory || "Disparo de Mensagem"}
                 </CardTitle>
@@ -276,7 +258,7 @@ export default function AdminMessageDetailPage({
             <div>
               <span className="text-[#737373] dark:text-[#A6A6A6] font-medium block">Canal</span>
               <span className="font-semibold text-[#171717] dark:text-[#F5F5F5] text-sm mt-0.5 block">
-                {isEmail ? "E-mail (SMTP)" : isSms ? "SMS (TextBee)" : "WhatsApp"}
+                E-mail
               </span>
             </div>
 
@@ -330,7 +312,7 @@ export default function AdminMessageDetailPage({
           <div className="space-y-2.5 pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
             <h3 className="font-semibold text-sm text-[#171717] dark:text-[#F5F5F5] flex items-center gap-2">
               <Mail className="h-4 w-4 text-[var(--primary)]" />
-              <span>{isEmail ? "E-mail Enviado" : "Conteúdo da Mensagem Enviada"}</span>
+              <span>E-mail enviado</span>
             </h3>
             <div className="rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#141414] overflow-hidden">
               <div className="px-4 py-2.5 border-b border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#1A1A1A] flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">

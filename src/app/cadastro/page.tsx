@@ -39,8 +39,6 @@ function RegisterContent() {
   const [sectionsConfig, setSectionsConfig] = useState<any>(null);
   const [publishedLegalPageIds, setPublishedLegalPageIds] = useState<string[] | null>(null);
 
-  // LGPD: Opt-in explícito para lembretes de agendamentos e notificações por SMS (inicia false)
-  const [smsOptIn, setSmsOptIn] = useState(false);
 
   // Carrega configurações de branding e dados do profissional
   useEffect(() => {
@@ -95,7 +93,7 @@ function RegisterContent() {
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg,#FAF7F2)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       <PublicFlowMotion />
       {/* 1. Header Oficial Dedicado e Minimalista */}
@@ -162,7 +160,7 @@ export default function RegisterPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg,#FAF7F2)]">
+        <div className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg)]">
           <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
         </div>
       }
