@@ -1,10 +1,15 @@
 "use client";
 
-import { Children, cloneElement, isValidElement, type ReactNode, useLayoutEffect, useRef } from "react";
+import { Children, cloneElement, isValidElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import styles from "./diferenciais.module.css";
+
+function centerOffset(rail: HTMLElement, card: HTMLElement) {
+  return card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2;
+}
 
 export function DiferenciaisRail({ children }: { children: ReactNode }) {
   const railRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
   const cards = Children.toArray(children).filter(
     isValidElement<{ "data-rail-copy"?: boolean; "aria-hidden"?: true; inert?: boolean }>
   );
@@ -19,12 +24,11 @@ export function DiferenciaisRail({ children }: { children: ReactNode }) {
 
     const mobile = window.matchMedia("(width < 64rem)");
     let settleTimer: number | undefined;
-    const centerOffset = (card: HTMLElement) =>
-      card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2;
     const centerFirstCard = () => {
       const firstCard = rail.children.item(copies);
       if (mobile.matches && firstCard instanceof HTMLElement) {
-        rail.scrollLeft = centerOffset(firstCard);
+        rail.scrollLeft = centerOffset(rail, firstCard);
+        setActive(0);
       }
     };
     const wrapCopiedCard = () => {
@@ -32,8 +36,8 @@ export function DiferenciaisRail({ children }: { children: ReactNode }) {
       const nextLoop = rail.children.item(copies + cardCount);
       if (!mobile.matches || !(firstCard instanceof HTMLElement) || !(nextLoop instanceof HTMLElement)) return;
 
-      const start = centerOffset(firstCard);
-      const end = centerOffset(nextLoop);
+      const start = centerOffset(rail, firstCard);
+      const end = centerOffset(rail, nextLoop);
       const period = end - start;
       const position = rail.scrollLeft;
       if (period <= 0) return;
@@ -58,18 +62,67 @@ export function DiferenciaisRail({ children }: { children: ReactNode }) {
     };
   }, [cardCount, copies]);
 
+  const updateActive = (rail: HTMLDivElement) => {
+    if (copies === 0 || rail.scrollWidth <= rail.clientWidth) return;
+
+    let closestIndex = 0;
+    let closestDistance = Infinity;
+    Array.from(rail.children).forEach((card, index) => {
+      if (!(card instanceof HTMLElement)) return;
+      const distance = Math.abs(centerOffset(rail, card) - rail.scrollLeft);
+      if (distance < closestDistance) {
+        closestIndex = index;
+        closestDistance = distance;
+      }
+    });
+    setActive((closestIndex - copies + cardCount) % cardCount);
+  };
+
+  const selectCard = (index: number) => {
+    const rail = railRef.current;
+    const card = rail?.children.item(copies + index);
+    if (!rail || !(card instanceof HTMLElement)) return;
+    rail.scrollTo({
+      left: centerOffset(rail, card),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  };
+
   return (
-    <div
-      ref={railRef}
-      id="diferenciais-grid"
-      className={styles.rail}
-      role="region"
-      aria-labelledby="diferenciais-title"
-      tabIndex={0}
-    >
-      {copies > 0 && cards.slice(-copies).map((card) => copyCard(card, "before"))}
-      {cards}
-      {copies > 0 && cards.slice(0, copies).map((card) => copyCard(card, "after"))}
+    <div>
+      <div
+        ref={railRef}
+        id="diferenciais-grid"
+        className={styles.rail}
+        role="region"
+        aria-labelledby="diferenciais-title"
+        tabIndex={0}
+        onScroll={(event) => updateActive(event.currentTarget)}
+      >
+        {copies > 0 && cards.slice(-copies).map((card) => copyCard(card, "before"))}
+        {cards}
+        {copies > 0 && cards.slice(0, copies).map((card) => copyCard(card, "after"))}
+      </div>
+      {cardCount > 1 && (
+        <div className="-mt-3 flex justify-center lg:hidden" role="group" aria-label="Navegação dos diferenciais">
+          {cards.map((card, index) => (
+            <button
+              key={card.key}
+              type="button"
+              aria-controls="diferenciais-grid"
+              aria-current={index === active ? "true" : undefined}
+              aria-label={`Diferencial ${index + 1} de ${cardCount}`}
+              onClick={() => selectCard(index)}
+              className="grid size-8 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--primary-text,var(--primary))]"
+            >
+              <span
+                aria-hidden="true"
+                className={`size-2.5 rounded-full ${index === active ? "bg-[var(--button-bg,var(--primary))]" : "border border-[var(--primary-text,var(--primary))]"}`}
+              />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
