@@ -58,7 +58,7 @@ test("3. MiniSite: ScrollTriggers em seções sem sequestro de rolagem (Normal B
   for (const block of ["services-list", "sobre-media", "diferenciais-grid", "como-funciona-steps", "depoimentos", "localizacao-map", "cta-final-box"]) {
     assert.ok(entrances.includes(`"#${block}`), `Deve animar a entrada de ${block}`);
   }
-  assert.match(entrances, /scrollTrigger: \{\s*trigger,\s*start: "top 98%",\s*end: "clamp\(top 65%\)",\s*scrub: 0\.55/);
+  assert.match(entrances, /scrollTrigger: \{\s*trigger,\s*start: "top 90%",\s*end: "clamp\(top 57%\)",\s*scrub: 0\.55/);
   assert.doesNotMatch(entrances.split('enterOnScroll("#atendimentos-header"')[0], /once: true|clearProps/);
   assert.doesNotMatch(entrances, /opacity\s*:/);
 

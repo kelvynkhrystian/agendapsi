@@ -341,7 +341,7 @@ export default async function HomePage() {
       data-theme="light"
       className="minisite-root light min-h-screen flex flex-col bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white font-sans overflow-x-hidden"
     >
-      {/* ================= TELA DE CARREGAMENTO DO SITE (2s + ABERTURA 50/50) ================= */}
+      {/* ================= TELA DE CARREGAMENTO DO SITE ================= */}
       <MiniSitePreloader brandLabel={professionalName} durationMs={2000} />
 
       {/* ================= TOP NAVIGATION (DESKTOP & MOBILE STICKY HEADER) ================= */}

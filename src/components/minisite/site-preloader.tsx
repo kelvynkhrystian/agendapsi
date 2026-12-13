@@ -3,9 +3,9 @@
 import React, { useEffect, useState } from "react";
 
 export interface MiniSitePreloaderProps {
-  /** Nome do profissional exibido acima da linha de corte 50/50 */
+  /** Nome do profissional exibido no centro da tela */
   brandLabel?: string;
-  /** Duração total da fase de carregamento antes da abertura 50/50 (padrão: 2000ms) */
+  /** Duração total da fase de carregamento antes da transição (padrão: 2000ms) */
   durationMs?: number;
   /** Teto máximo de espera por mídia/fontes para nunca travar o acesso (padrão: 3200ms) */
   maxWaitMs?: number;
@@ -14,7 +14,11 @@ export interface MiniSitePreloaderProps {
 type PreloaderPhase = "loading" | "fading" | "opening" | "done";
 
 const CONTENT_FADE_MS = 180;
-const SPLIT_TRANSITION_MS = 860;
+const NAME_START_MS = 120;
+const NAME_LINE_PAUSE_MS = 180;
+const NAME_SETTLE_MS = 280;
+const NAME_STROKE_MS = 420;
+const GRADIENT_TRANSITION_MS = 860;
 const HERO_REVEAL_OFFSET_MS = 220;
 const REDUCED_MOTION_HOLD_MS = 320;
 const REDUCED_MOTION_FADE_MS = 220;
@@ -94,10 +98,16 @@ export function MiniSitePreloader({
   maxWaitMs = 3200,
 }: MiniSitePreloaderProps) {
   const [phase, setPhase] = useState<PreloaderPhase>("loading");
-  const [reducedMotion, setReducedMotion] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  const progressDurationMs = Math.max(400, durationMs - CONTENT_FADE_MS);
+  const [firstName, ...remainingNames] = brandLabel?.trim().normalize().split(/\s+/) ?? [];
+  const firstLine = Array.from(firstName ?? "");
+  const secondLine = Array.from(remainingNames.join(" "));
+  const letterCount = firstLine.length + secondLine.length;
+  const letterIntervalMs = Math.min(145, 2400 / Math.max(1, letterCount));
+  const linePauseMs = secondLine.length ? NAME_LINE_PAUSE_MS : 0;
+  const nameReadyMs = NAME_START_MS + (letterCount - 1) * letterIntervalMs + linePauseMs + NAME_STROKE_MS + NAME_SETTLE_MS;
+
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -119,7 +129,6 @@ export function MiniSitePreloader({
     const prefersReduced = Boolean(
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
-    setReducedMotion(prefersReduced);
 
     const bodyEl = document.body;
     const prevHtmlOverflow = htmlEl.style.overflow;
@@ -166,10 +175,10 @@ export function MiniSitePreloader({
       };
     }
 
-    const holdBeforeFadeMs = Math.max(400, durationMs - CONTENT_FADE_MS);
+    const holdBeforeFadeMs = Math.max(400, durationMs - CONTENT_FADE_MS, nameReadyMs);
     const startTime = performance.now();
 
-    // Contagem progressiva suave sincronizada com a linha horizontal de corte 50/50
+    // Atualiza a contagem até que o carregamento possa ser concluído.
     const tickProgress = (now: number) => {
       if (cancelled) return;
       const elapsed = now - startTime;
@@ -194,11 +203,11 @@ export function MiniSitePreloader({
       if (cancelled) return;
       if (rafId) window.cancelAnimationFrame(rafId);
 
-      // Fecha em 100% no exato instante em que a linha toca as bordas laterais da tela
+      // Mostra 100% antes de iniciar a transição.
       setProgress(100);
       setPhase("fading");
 
-      // Exatamente ao concluir os ~2s, abre 50% para cima e 50% para baixo via transform GPU
+      // Inicia a revelação após a saída do nome e do contador.
       openTimer = window.setTimeout(() => {
         if (cancelled) return;
 
@@ -206,24 +215,24 @@ export function MiniSitePreloader({
           if (cancelled) return;
           setPhase("opening");
 
-          // Dispara a sequência textual do Hero enquanto as cortinas já revelam o centro da tela
+          // Sincroniza os textos da primeira seção com a revelação.
           revealTimer = window.setTimeout(() => {
             if (cancelled) return;
             unlockScroll();
             dispatchReveal();
           }, HERO_REVEAL_OFFSET_MS);
 
-          // Libera reprodução de vídeos/animações somente após o término da abertura do carregamento
+          // Libera a reprodução quando a transição estiver encerrada.
           completeTimer = window.setTimeout(() => {
             if (cancelled) return;
             dispatchComplete();
-          }, SPLIT_TRANSITION_MS);
+          }, GRADIENT_TRANSITION_MS);
 
           doneTimer = window.setTimeout(() => {
             if (!cancelled) {
               setPhase("done");
             }
-          }, SPLIT_TRANSITION_MS + 80);
+          }, GRADIENT_TRANSITION_MS + 80);
         });
       }, CONTENT_FADE_MS);
     });
@@ -238,7 +247,7 @@ export function MiniSitePreloader({
       if (doneTimer) window.clearTimeout(doneTimer);
       unlockScroll();
     };
-  }, [durationMs, maxWaitMs]);
+  }, [durationMs, maxWaitMs, nameReadyMs]);
 
   useEffect(() => {
     if (phase === "done") document.documentElement.removeAttribute("data-home-preload");
@@ -248,24 +257,10 @@ export function MiniSitePreloader({
     return null;
   }
 
-  const isFading = phase === "fading";
   const isOpening = phase === "opening";
-  const hideCutLine = isFading || isOpening;
-  const fgColor = "var(--button-fg, #ffffff)";
-  const formattedProgress = `${String(progress).padStart(2, "0")}%`;
-
-  const topPanelTransform =
-    isOpening && !reducedMotion ? "translate3d(0, -102%, 0)" : "translate3d(0, 0%, 0)";
-  const bottomPanelTransform =
-    isOpening && !reducedMotion ? "translate3d(0, 102%, 0)" : "translate3d(0, 0%, 0)";
-
-  const panelTransition = reducedMotion
-    ? `opacity ${REDUCED_MOTION_FADE_MS}ms ease-out`
-    : `transform ${SPLIT_TRANSITION_MS}ms cubic-bezier(0.76, 0, 0.24, 1), box-shadow ${SPLIT_TRANSITION_MS}ms cubic-bezier(0.76, 0, 0.24, 1)`;
 
   return (
     <>
-      {/* Garante que o site permaneça totalmente acessível caso o JavaScript esteja desabilitado */}
       <noscript>
         <style>{`#psi-site-preloader { display: none !important; }`}</style>
       </noscript>
@@ -273,124 +268,52 @@ export function MiniSitePreloader({
       <div
         id="psi-site-preloader"
         data-preloader-state={phase}
-        data-preloader-variant="horizon-editorial"
         role="status"
-        aria-live="polite"
         aria-busy={!isOpening}
         aria-hidden={isOpening}
         aria-label="Carregando site"
-        className={`fixed inset-0 z-[9999] overflow-hidden select-none ${
-          isOpening ? "pointer-events-none" : "pointer-events-auto"
-        }`}
-        style={
-          {
-            "--preloader-duration": `${progressDurationMs}ms`,
-            color: fgColor,
-          } as React.CSSProperties
-        }
+        className={`psi-preloader fixed inset-0 z-[9999] grid place-items-center overflow-hidden select-none ${isOpening ? "pointer-events-none" : "pointer-events-auto"}`}
+        style={{ "--preloader-transition-time": `${GRADIENT_TRANSITION_MS}ms` } as React.CSSProperties}
       >
-        {/* ================= METADE SUPERIOR (ABRE 50% PARA CIMA) ================= */}
-        <div
-          data-preloader-panel="top"
-          className="psi-preloader-panel absolute top-0 left-0 right-0 h-[calc(50%+1px)] bg-[var(--button-bg,var(--primary))] flex flex-col items-center justify-end pb-7 sm:pb-8 px-6"
-          style={{
-            transform: topPanelTransform,
-            opacity: isOpening && reducedMotion ? 0 : 1,
-            boxShadow:
-              isOpening && !reducedMotion ? "0 16px 40px rgba(0, 0, 0, 0.18)" : "none",
-            willChange: isOpening || isFading ? "transform, opacity" : "auto",
-            transition: panelTransition,
-          }}
-        >
-          {brandLabel && (
-            <div className="psi-preloader-content max-w-2xl text-center">
-              <p className="psi-preloader-brand italic text-3xl sm:text-[42px] font-medium tracking-tight leading-tight text-white">
-                {brandLabel}
-              </p>
-            </div>
-          )}
-
-          {/* Filete luminoso sutil na borda inferior para demarcar o corte 50/50 */}
+        {firstName && (
           <div
+            className="psi-preloader-brand psi-preloader-content"
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-px bg-white transition-opacity duration-300 ${
-              isOpening && !reducedMotion ? "opacity-30" : "opacity-0"
-            }`}
-          />
-        </div>
-
-        {/* ================= METADE INFERIOR (ABRE 50% PARA BAIXO) ================= */}
-        <div
-          data-preloader-panel="bottom"
-          className="psi-preloader-panel absolute bottom-0 left-0 right-0 h-[calc(50%+1px)] bg-[var(--button-bg,var(--primary))] flex flex-col items-center justify-start pt-7 sm:pt-8 px-6"
-          style={{
-            transform: bottomPanelTransform,
-            opacity: isOpening && reducedMotion ? 0 : 1,
-            boxShadow:
-              isOpening && !reducedMotion ? "0 -16px 40px rgba(0, 0, 0, 0.18)" : "none",
-            willChange: isOpening || isFading ? "transform, opacity" : "auto",
-            transition: panelTransition,
-          }}
-        >
-          {/* Filete luminoso sutil na borda superior da metade inferior */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-white transition-opacity duration-300 ${
-              isOpening && !reducedMotion ? "opacity-30" : "opacity-0"
-            }`}
-          />
-
-          {/* Novo modelo: Pulso respiratório sereno + Carregando + Contagem editorial 00%→100% */}
-          <div className="psi-preloader-content inline-flex items-center gap-3.5 text-white">
-            <div className="inline-flex items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className="inline-flex items-center gap-[3px] h-3.5"
-              >
-                <span
-                  className="psi-preloader-pulse-bar w-[2px] h-3.5 rounded-full bg-white origin-center"
-                  style={{ animationDelay: "0ms" }}
-                />
-                <span
-                  className="psi-preloader-pulse-bar w-[2px] h-3.5 rounded-full bg-white origin-center"
-                  style={{ animationDelay: "160ms" }}
-                />
-                <span
-                  className="psi-preloader-pulse-bar w-[2px] h-3.5 rounded-full bg-white origin-center"
-                  style={{ animationDelay: "320ms" }}
-                />
-              </span>
-              <span className="font-heading text-[11px] sm:text-xs font-semibold uppercase tracking-[0.28em] text-white/90">
-                Carregando
-              </span>
-            </div>
-
-            <span aria-hidden="true" className="h-3 w-px bg-white/30" />
-
-            <span
-              data-preloader-percent
-              className="font-heading tabular-nums text-xs sm:text-[13px] font-bold tracking-[0.12em] text-white min-w-[3.6ch] text-right"
-            >
-              {formattedProgress}
-            </span>
-          </div>
-        </div>
-
-        {/* ================= LINHA HORIZONTE DE CORTE 50/50 (EXPANDE DO CENTRO ATÉ AS BORDAS) ================= */}
-        {!isOpening && (
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-10 h-[2px] overflow-hidden transition-opacity ease-out ${
-              hideCutLine ? "opacity-0" : "opacity-100"
-            }`}
             style={{
-              transitionDuration: `${CONTENT_FADE_MS}ms`,
-              backgroundColor: "rgba(255, 255, 255, 0.16)",
-            }}
+              "--preloader-name-fit": `${155 / Math.max(firstLine.length, secondLine.length, 1)}vw`,
+              "--preloader-stroke-duration": `${NAME_STROKE_MS}ms`,
+            } as React.CSSProperties}
           >
-            <div className="psi-preloader-progress-bar h-full w-full origin-center bg-white" />
+            {[firstLine, secondLine].filter((line) => line.length > 0).map((line, lineIndex) => (
+              <svg className="psi-preloader-name-line" key={lineIndex}>
+                <text x="50%" y=".82em" textAnchor="middle">
+                  {line.map((letter, index) => (
+                    <tspan
+                      key={index}
+                      data-preloader-letter
+                      style={{
+                        animationDelay: `${NAME_START_MS + (index + lineIndex * firstLine.length) * letterIntervalMs + lineIndex * linePauseMs}ms`,
+                      }}
+                    >
+                      {letter}
+                    </tspan>
+                  ))}
+                </text>
+              </svg>
+            ))}
           </div>
         )}
+
+        <div className="psi-preloader-counter psi-preloader-content" aria-hidden="true">
+          <span className="psi-preloader-label">Carregando</span>
+          <span data-preloader-percent className="psi-preloader-percent tabular-nums">
+            {String(progress).padStart(2, "0")}<span>%</span>
+          </span>
+        </div>
+
+        <div className="psi-preloader-track" aria-hidden="true">
+          <div data-preloader-line style={{ transform: `scaleX(${progress / 100})` }} />
+        </div>
       </div>
     </>
   );

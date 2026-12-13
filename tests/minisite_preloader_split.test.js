@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const root = process.cwd();
 
-test("1. Componente MiniSitePreloader exibe nome editorial, linha horizonte 100%, pulso sereno + contagem e abertura 50/50", () => {
+test("1. Componente MiniSitePreloader exibe nome em duas linhas e contador no canto com transição em degradê", () => {
   const preloaderPath = path.join(root, "src", "components", "minisite", "site-preloader.tsx");
   assert.ok(fs.existsSync(preloaderPath), "Arquivo src/components/minisite/site-preloader.tsx deve existir");
 
@@ -13,40 +13,12 @@ test("1. Componente MiniSitePreloader exibe nome editorial, linha horizonte 100%
 
   assert.ok(src.includes('id="psi-site-preloader"'), "Deve expor container #psi-site-preloader");
   assert.ok(src.includes("durationMs = 2000"), "Duração padrão do carregamento deve ser de 2 segundos (2000ms)");
-  assert.ok(
-    src.includes("bg-[var(--button-bg,var(--primary))]"),
-    "As duas metades da cortina devem usar a cor do tema com contraste acessível"
-  );
-  assert.ok(
-    src.includes("var(--button-fg, #ffffff)"),
-    "Texto e indicador devem usar branco acessível da paleta do tema"
-  );
-  assert.ok(src.includes("brandLabel") && src.includes("psi-preloader-brand"), "Deve exibir o nome do profissional em tipografia editorial");
-  assert.ok(src.includes("Carregando"), "Deve exibir o rótulo Carregando em pt-BR");
-
-  // Novo modelo: Pulso respiratório 3 barras + contador tabular 00% -> 100% + linha horizonte edge-to-edge
-  assert.ok(
-    src.includes("psi-preloader-pulse-bar") && src.includes("data-preloader-percent") && src.includes("tabular-nums"),
-    "Novo modelo deve usar barras de pulso respiratório e contador tabular-nums 00%-100%"
-  );
-  assert.ok(
-    src.includes("inset-x-0 top-1/2") && src.includes("psi-preloader-progress-bar"),
-    "Linha de corte 50/50 deve expandir do centro até as bordas horizontais"
-  );
-
-  // Cortina dividida 50% superior (sobe) e 50% inferior (desce) via transform explícito (GPU)
-  assert.ok(
-    src.includes('data-preloader-panel="top"') && src.includes("translate3d(0, -102%, 0)"),
-    "Metade superior (50%) deve deslizar para cima via transform GPU na abertura"
-  );
-  assert.ok(
-    src.includes('data-preloader-panel="bottom"') && src.includes("translate3d(0, 102%, 0)"),
-    "Metade inferior (50%) deve deslizar para baixo via transform GPU na abertura"
-  );
-  assert.ok(
-    src.includes("h-[calc(50%+1px)]"),
-    "Cada metade deve ocupar 50% da altura com +1px de proteção contra fresta subpixel"
-  );
+  assert.match(src, /\[firstName, \.\.\.remainingNames\]/);
+  assert.ok(src.includes("[firstLine, secondLine]") && src.includes("data-preloader-letter"));
+  assert.ok(src.includes("remainingNames.join"));
+  assert.ok(src.includes("Carregando") && src.includes("data-preloader-percent"));
+  assert.ok(src.includes("psi-preloader-counter") && src.includes("tabular-nums"));
+  assert.ok(src.includes('className="psi-preloader-track"') && src.includes('scaleX(${progress / 100})'));
 
   // Evento de conclusão para liberar reprodução de vídeos somente após o carregamento
   assert.ok(
@@ -114,11 +86,10 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
     "MiniSiteMotionController deve possuir failsafe caso o evento do preloader não dispare"
   );
 
-  assert.ok(
-    cssSrc.includes("@keyframes psiPreloaderProgress") &&
-      cssSrc.includes("@keyframes psiPreloaderPulseBar") &&
-      cssSrc.includes(".psi-preloader-pulse-bar") &&
-      cssSrc.includes(".psi-preloader-progress-bar"),
-    "globals.css deve definir as animações GPU-composited do novo preloader"
-  );
+  assert.match(cssSrc, /--preloader-base: var\(--button-bg, var\(--primary/);
+  assert.match(cssSrc, /\.psi-preloader-counter \{[^}]*right:[^}]*bottom:/s);
+  assert.ok(cssSrc.includes("@keyframes psiPreloaderReveal") && cssSrc.includes("--preloader-ripple-radius: 78vmax"));
+  assert.ok(cssSrc.includes("@keyframes psiPreloaderFade"));
+  assert.ok(cssSrc.includes('@keyframes psiPreloaderWriteLetter'));
+  assert.match(cssSrc, /\.psi-preloader\[data-preloader-state="opening"\]::before \{[^}]*background-image: radial-gradient/s);
 });

@@ -381,7 +381,7 @@ export function MiniSiteMotionController() {
     // Todos os estados iniciais do Hero já foram preparados — remove bloqueio anti-flash do HTML
     rootEl?.classList.remove("hero-anim-pending");
 
-    // Coordena o início da sequência do Hero com a abertura 50/50 do preloader (com failsafe garantido)
+    // Coordena o início da sequência do Hero com a revelação do preloader (com failsafe garantido)
     let preloaderReleaseCleanup: (() => void) | null = null;
     if (shouldWaitForPreloader && typeof window !== "undefined") {
       let heroStarted = false;
@@ -479,8 +479,8 @@ export function MiniSiteMotionController() {
         const timeline = gsap.timeline({
           scrollTrigger: {
             trigger,
-            start: "top 98%",
-            end: "clamp(top 65%)",
+            start: "top 90%",
+            end: "clamp(top 57%)",
             scrub: 0.55,
           },
         });
