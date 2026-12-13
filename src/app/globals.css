@@ -765,6 +765,14 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   --public-accent-shadow: color-mix(in srgb, var(--primary-text, var(--primary)) 22%, transparent);
 }
 
+/* A divisória dos cards privados mantém o espaçamento escolhido para o conteúdo. */
+[data-card-content]:not(:first-child):not(:where(
+  [data-portal-menu-open] [data-card-header].border-b + [data-card-content],
+  [data-portal-menu-open] [data-card-content].border-t
+)) {
+  padding-top: 0;
+}
+
 .portal-mobile-chevron {
   display: none;
 }

@@ -132,6 +132,7 @@ Na tabela **`SiteSettings`** (modelo Prisma `SiteSettings`, linha fixa `id = "de
 - O caminho `PUBLIC_UPLOADS_DIR` é compartilhado por uploads públicos, backup e restauração. Use um subdiretório persistente em produção.
 - A ordem dos cards fica em `sectionsConfigJson.diferenciais.items`. As opções de mídia dos serviços ficam em `sectionsConfigJson.atendimentos.cardMedia`, por ID do serviço. Nas duas seções, `mediaMode` seleciona foto ou ícone e `portraitUrl` referencia fotos enviadas em `storage/minisite/diferenciais/`. Configurações antigas mantêm os padrões existentes.
 - A ordem dos serviços na seção **Atendimentos** fica em `sectionsConfigJson.siteServiceOrder`, um array de IDs de `Service`. A configuração é salva em **Serviços → Ordenar no site**.
+- **Serviços → Foto ou ícone** atualiza a entrada do serviço em `sectionsConfigJson.atendimentos.cardMedia`. A gravação das Configurações Gerais atualiza os serviços ativos junto com `SystemSettings`.
 - O texto do botão inferior fica em `sectionsConfigJson.atendimentos.ctaLabel` e pode ser editado em **Site → Atendimentos**. O padrão é “Agende aqui!”.
 - **Arquivo de referência:** `src/app/admin/configuracoes/page.tsx` (aba "Aparência").
 

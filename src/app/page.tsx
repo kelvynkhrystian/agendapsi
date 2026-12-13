@@ -943,7 +943,7 @@ export default async function HomePage() {
                 <Link
                   href="/agendar"
                   transitionTypes={["booking-forward"]}
-                  className="public-action inline-flex items-center justify-center gap-2 px-5 sm:px-8 py-3 min-h-[46px] rounded-2xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] hover:brightness-110 active:brightness-95 active:scale-[0.98] font-heading font-semibold shadow-xs transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-white select-none"
+                  className="public-action max-sm:[--public-action-font-size:14px] inline-flex items-center justify-center gap-2 px-5 sm:px-8 py-3 min-h-[46px] rounded-2xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] hover:brightness-110 active:brightness-95 active:scale-[0.98] font-heading font-semibold shadow-xs transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-white select-none"
                 >
                   <span>{sections.comoFunciona.ctaLabel || "Iniciar Agendamento Online"}</span>
                   <ArrowRight className="h-4 w-4 shrink-0" />
@@ -1078,7 +1078,7 @@ export default async function HomePage() {
                     href={mapsDestinationUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="public-action inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white hover:bg-[var(--primary)]/[0.04] text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/30 hover:border-[var(--primary)]/60 text-xs font-heading font-semibold shadow-2xs transition-colors"
+                    className="public-action max-sm:[--public-action-font-size:14px] inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white hover:bg-[var(--primary)]/[0.04] text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/30 hover:border-[var(--primary)]/60 font-heading font-semibold shadow-2xs transition-colors"
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-current" />
                     <span>Como Chegar via Google Maps</span>

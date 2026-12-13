@@ -2,16 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { stat } from "node:fs/promises";
-import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { normalizeWhatsAppNumber } from "@/lib/phone-utils";
 import { BUILTIN_ICONS } from "@/lib/minisite-icons";
-import { DIFERENCIAL_PORTRAIT_DIRECTORY, siteSectionsConfigSchema, parseSiteSectionsConfig, siteServiceOrderSchema } from "@/lib/site-sections";
+import { siteSectionsConfigSchema, parseSiteSectionsConfig, serviceCardMediaSchema, siteServiceOrderSchema } from "@/lib/site-sections";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import {
   cleanupReplacedSiteMediaAfterSave,
   extractSiteSettingsSlotUrls,
+  resolveManagedSiteMediaUrl,
 } from "@/lib/site-media-cleanup";
 
 const siteSettingsSchema = z.object({
@@ -88,6 +88,94 @@ function formatInstagramHandle(instagram?: string | null): string | null {
   return clean ? `@${clean}` : null;
 }
 
+async function portraitExists(url: string) {
+  const media = resolveManagedSiteMediaUrl(url);
+  const file = media && await stat(media.absPath).catch(() => null);
+  return Boolean(file?.isFile());
+}
+
+const serviceCardUpdateSchema = z.object({
+  serviceId: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+  media: serviceCardMediaSchema,
+}).refine(({ media }) => !media.icon || BUILTIN_ICONS.some((icon) => icon.key === media.icon), {
+  message: "Escolha um ícone da biblioteca.",
+});
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const admin = await requireAdmin();
+    if (await isRestoreInProgress()) {
+      return NextResponse.json({ error: RESTORE_MAINTENANCE_MESSAGE }, { status: 503 });
+    }
+    const parsed = serviceCardUpdateSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || "Mídia do serviço inválida." }, { status: 400 });
+    }
+
+    const { serviceId, media } = parsed.data;
+    if (media.mediaMode === "photo" && media.portraitUrl && !await portraitExists(media.portraitUrl)) {
+      return NextResponse.json({ error: "A foto selecionada não está mais disponível. Envie a foto novamente." }, { status: 400 });
+    }
+
+    const result = await prisma.$transaction(async (db) => {
+      const service = await db.service.findUnique({ where: { id: serviceId }, select: { id: true } });
+      if (!service) return null;
+      const site = await db.siteSettings.findUnique({ where: { id: "default" }, select: { sectionsConfigJson: true } });
+      const config = parseSiteSectionsConfig(site?.sectionsConfigJson);
+      const oldPortrait = config.atendimentos.cardMedia[serviceId]?.portraitUrl;
+      const sectionsConfigJson = JSON.stringify({
+        ...config,
+        atendimentos: {
+          ...config.atendimentos,
+          cardMedia: { ...config.atendimentos.cardMedia, [serviceId]: media },
+        },
+      });
+      await db.siteSettings.upsert({
+        where: { id: "default" },
+        update: { sectionsConfigJson },
+        create: { id: "default", aboutText: "", sectionsConfigJson },
+      });
+      await db.auditLog.create({
+        data: {
+          userId: admin.userId,
+          userRole: admin.role,
+          action: "UPDATE_SERVICE_CARD_MEDIA",
+          resource: "Service",
+          resourceId: serviceId,
+        },
+      });
+      return { oldPortrait };
+    }, { isolationLevel: "Serializable" });
+
+    if (!result) return NextResponse.json({ error: "Serviço não encontrado." }, { status: 404 });
+
+    if (result.oldPortrait && result.oldPortrait !== media.portraitUrl) {
+      await cleanupReplacedSiteMediaAfterSave({
+        db: prisma,
+        previousUrls: [result.oldPortrait],
+        adminUserId: admin.userId,
+        ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
+        reason: "SUBSTITUICAO_FOTO_SERVICO",
+      }).catch((error) => console.warn("Erro ao limpar foto anterior do serviço:", error));
+    }
+
+    revalidatePath("/");
+    revalidatePath("/site");
+    revalidatePath("/agendar");
+    revalidatePath("/admin/minisite");
+    return NextResponse.json({ media });
+  } catch (error: unknown) {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
+      return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
+    }
+    if (error && typeof error === "object" && "code" in error && error.code === "P2034") {
+      return NextResponse.json({ error: "Houve outra atualização no site. Tente salvar novamente." }, { status: 409 });
+    }
+    console.error("Erro ao publicar mídia do serviço:", error);
+    return NextResponse.json({ error: "Não foi possível publicar a mídia do serviço." }, { status: 500 });
+  }
+}
+
 export async function PUT(req: NextRequest) {
   try {
     const adminSession = await requireAdmin();
@@ -157,9 +245,7 @@ export async function PUT(req: NextRequest) {
     ];
     for (const { portraitUrl } of nextPortraits) {
       if (portraitUrl && !currentPortraits.has(portraitUrl)) {
-        const filePath = path.join(process.cwd(), "storage", "minisite", DIFERENCIAL_PORTRAIT_DIRECTORY, path.basename(portraitUrl));
-        const file = await stat(filePath).catch(() => null);
-        if (!file?.isFile()) {
+        if (!await portraitExists(portraitUrl)) {
           return NextResponse.json({ error: "Uma foto selecionada não está mais disponível. Envie a foto novamente." }, { status: 400 });
         }
       }

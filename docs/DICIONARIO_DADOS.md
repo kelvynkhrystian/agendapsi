@@ -1245,7 +1245,7 @@ erDiagram
 | `showLocation` | `Boolean` | Sim | `true` | Habilita ou oculta a seção de localização no MiniSite (suporta profissionais 100% online) | `true` |
 | `whatsappDefaultMessage` | `String?` (Text) | Não | `null` | Mensagem inicial personalizada ao iniciar conversa no WhatsApp | `"Olá! Conheci seu trabalho pelo site..."` |
 | `showFloatingWhatsApp` | `Boolean` | Sim | `true` | Exibe ou oculta o botão flutuante de WhatsApp no canto inferior da página | `true` |
-| `sectionsConfigJson` | `String?` (MediumText) | Não | Configurações estruturadas do site em JSON. `siteServiceOrder` e `diferenciais.items` definem a ordem dos cards. `atendimentos.ctaLabel` guarda o texto do botão inferior. `atendimentos.cardMedia` guarda por ID de serviço o modo de mídia, a URL da foto enviada e a chave do ícone da biblioteca. `diferenciais.items` também aceita `mediaMode` e `portraitUrl`. | '{"siteServiceOrder":[],"atendimentos":{"isVisible":true,"cardMedia":{}}}' |
+| `sectionsConfigJson` | `String?` (MediumText) | Não | Configurações estruturadas do site em JSON. `siteServiceOrder` e `diferenciais.items` definem a ordem dos cards. `atendimentos.ctaLabel` guarda o texto do botão inferior. `atendimentos.cardMedia` guarda por ID de serviço o modo de mídia, a URL da foto enviada e a chave do ícone da biblioteca. Serviços e Site editam essa mesma referência. `diferenciais.items` também aceita `mediaMode` e `portraitUrl`. | '{"siteServiceOrder":[],"atendimentos":{"isVisible":true,"cardMedia":{}}}' |
 | `updatedAt` | `DateTime` | Sim | Auto | Timestamp UTC da última alteração | `2026-11-04T12:00:00.000Z` |
 
 ---

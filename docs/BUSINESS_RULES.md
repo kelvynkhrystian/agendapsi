@@ -14,6 +14,9 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 - **Buffer de Atendimento:** O intervalo operacional entre atendimentos (`defaultBufferMinutes`) é centralizado nas Configurações Gerais do módulo de Serviços (`SystemSettings`). O motor de agenda garante que o término da consulta mais o buffer não invada o início da próxima sessão.
 
 ### 1.2 Separação de Parâmetros de Serviços vs. Configurações Globais
+
+- Ao salvar as Configurações Gerais de Serviços, intervalo, modalidade, política de confirmação e prazo de cancelamento são aplicados aos serviços ativos na mesma transação.
+- A aparência configurada em **Serviços → Foto ou ícone** é a mesma usada na seção Atendimentos e na escolha do serviço em Agendar. As fotos publicadas continuam vinculadas ao ID do serviço.
 - **Parâmetros Específicos do Serviço:** O formulário de criação/edição de cada serviço em `/admin/servicos` mantém estritamente os campos essenciais do atendimento: Nome, Descrição detalhada, Preço em Reais (com opção de gratuidade), Duração em minutos e visibilidade pública (`isActive`).
 - **Políticas Globais de Agendamento:** Fuso horário padrão do consultório (`timezone`), antecedência mínima para reserva (`minBookingNoticeHours`), horizonte máximo de abertura da agenda (`maxBookingHorizonDays`), prazo de cancelamento sem penalidade (`defaultCancellationNoticeDays`), buffer padrão entre sessões (`defaultBufferMinutes`), modalidade padrão (`defaultModality`) e política de confirmação (`defaultConfirmationPolicy`) são centralizados na aba **Configurações Gerais** (`/admin/servicos` -> aba Configurações Gerais) e persistidos na tabela `SystemSettings`. Novos serviços herdam automaticamente esses padrões.
 

@@ -17,7 +17,6 @@ const settingsSchema = z.object({
     "PAYMENT_AND_ADMIN",
   ]),
   allowPatientReschedule: z.boolean().default(true),
-  syncExistingServices: z.boolean().default(false),
 });
 
 export async function GET() {
@@ -78,56 +77,12 @@ export async function PUT(req: NextRequest) {
       defaultModality,
       defaultConfirmationPolicy,
       allowPatientReschedule,
-      syncExistingServices,
     } = parsed.data;
 
-    const updated = await prisma.systemSettings.upsert({
-      where: { id: "default" },
-      update: {
-        timezone,
-        minBookingNoticeHours,
-        maxBookingHorizonDays,
-        defaultCancellationNoticeDays,
-        defaultBufferMinutes,
-        defaultModality,
-        defaultConfirmationPolicy,
-        allowPatientReschedule,
-      },
-      create: {
-        id: "default",
-        timezone,
-        minBookingNoticeHours,
-        maxBookingHorizonDays,
-        defaultCancellationNoticeDays,
-        defaultBufferMinutes,
-        defaultModality,
-        defaultConfirmationPolicy,
-        allowPatientReschedule,
-      },
-    });
-
-    // Se solicitado sincronizar com serviços ativos existentes
-    if (syncExistingServices) {
-      await prisma.service.updateMany({
-        where: { isActive: true },
-        data: {
-          bufferMinutes: defaultBufferMinutes,
-          modality: defaultModality,
-          confirmationPolicy: defaultConfirmationPolicy,
-          cancellationNoticeDays: defaultCancellationNoticeDays,
-        },
-      });
-    }
-
-    // Registro na trilha de auditoria
-    await prisma.auditLog.create({
-      data: {
-        userId: user.userId,
-        userRole: user.role,
-        action: "UPDATE_GENERAL_SERVICE_SETTINGS",
-        resource: "SystemSettings",
-        resourceId: "default",
-        details: JSON.stringify({
+    const [updated] = await prisma.$transaction([
+      prisma.systemSettings.upsert({
+        where: { id: "default" },
+        update: {
           timezone,
           minBookingNoticeHours,
           maxBookingHorizonDays,
@@ -136,10 +91,49 @@ export async function PUT(req: NextRequest) {
           defaultModality,
           defaultConfirmationPolicy,
           allowPatientReschedule,
-          syncExistingServices,
-        }),
-      },
-    });
+        },
+        create: {
+          id: "default",
+          timezone,
+          minBookingNoticeHours,
+          maxBookingHorizonDays,
+          defaultCancellationNoticeDays,
+          defaultBufferMinutes,
+          defaultModality,
+          defaultConfirmationPolicy,
+          allowPatientReschedule,
+        },
+      }),
+      prisma.service.updateMany({
+        where: { isActive: true },
+        data: {
+          bufferMinutes: defaultBufferMinutes,
+          modality: defaultModality,
+          confirmationPolicy: defaultConfirmationPolicy,
+          cancellationNoticeDays: defaultCancellationNoticeDays,
+        },
+      }),
+      prisma.auditLog.create({
+        data: {
+          userId: user.userId,
+          userRole: user.role,
+          action: "UPDATE_GENERAL_SERVICE_SETTINGS",
+          resource: "SystemSettings",
+          resourceId: "default",
+          details: JSON.stringify({
+            timezone,
+            minBookingNoticeHours,
+            maxBookingHorizonDays,
+            defaultCancellationNoticeDays,
+            defaultBufferMinutes,
+            defaultModality,
+            defaultConfirmationPolicy,
+            allowPatientReschedule,
+            syncExistingServices: true,
+          }),
+        },
+      }),
+    ]);
 
     return NextResponse.json({
       success: true,

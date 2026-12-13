@@ -858,8 +858,8 @@ export function VideoProvidersTab() {
         </button>
 
         {isGoogleGuideOpen && (
-          <CardContent className="p-4 pt-0 text-xs text-[#525252] dark:text-[#A6A6A6] space-y-3 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-            <ol className="list-decimal list-inside space-y-2 pt-3">
+          <CardContent className="p-4 text-xs text-[#525252] dark:text-[#A6A6A6] space-y-3 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
+            <ol className="list-decimal list-inside space-y-2">
               <li>
                 Acesse o{" "}
                 <a

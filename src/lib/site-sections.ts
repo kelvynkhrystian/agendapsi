@@ -27,7 +27,7 @@ export const diferencialPortraitUrlSchema = z.string().refine(
   "Selecione uma foto válida para o diferencial."
 );
 const optionalDiferencialPortraitUrlSchema = diferencialPortraitUrlSchema.nullable().optional();
-const serviceCardMediaSchema = z.object({
+export const serviceCardMediaSchema = z.object({
   mediaMode: z.enum(["photo", "icon"]),
   portraitUrl: optionalDiferencialPortraitUrlSchema,
   icon: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,63}$/).optional(),

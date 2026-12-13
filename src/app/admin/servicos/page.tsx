@@ -1,6 +1,7 @@
 "use client";
 
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
+import Image from "next/image";
 import React, { useEffect, useState, useRef } from "react";
 import { animateTabContent } from "@/lib/animation/gsap";
 import { cn, formatBRL, formatModality, formatConfirmationPolicy, parseBrlToCents } from "@/lib/utils";
@@ -31,9 +32,13 @@ import {
   Boxes,
   Eye,
   EyeOff,
+  Image as ImageIcon,
 } from "pulsoicon-react";
 import { HorariosSettingsSection } from "@/components/admin/settings/HorariosSettingsSection";
 import { ServiceSiteOrder } from "@/components/admin/settings/service-site-order";
+import { ServiceCardMediaEditor } from "@/components/admin/settings/service-card-media-editor";
+import { ThemeIcon } from "@/components/minisite/theme-icon";
+import { getServicePortraits, orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
 import AdminPackagesPage from "../pacotes/page";
 
 interface Service {
@@ -108,6 +113,10 @@ export default function AdminServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [isLoadingServices, setIsLoadingServices] = useState(true);
   const [isSiteOrderOpen, setIsSiteOrderOpen] = useState(false);
+  const [siteSections, setSiteSections] = useState<SiteSectionsConfig | null>(null);
+  const [professionalName, setProfessionalName] = useState("");
+  const [editingMedia, setEditingMedia] = useState<Service | null>(null);
+  const [loadingMediaId, setLoadingMediaId] = useState<string | null>(null);
 
   // Modal State (2 etapas conectadas — Lei da Conectividade Uniforme)
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -141,7 +150,6 @@ export default function AdminServicesPage() {
     "AUTOMATIC" | "UPON_PAYMENT" | "MANUAL_ADMIN" | "PAYMENT_AND_ADMIN"
   >("AUTOMATIC");
   const [allowPatientReschedule, setAllowPatientReschedule] = useState(true);
-  const [syncExistingServices, setSyncExistingServices] = useState(false);
 
   const [isLoadingGeneral, setIsLoadingGeneral] = useState(false);
   const [isSavingGeneral, setIsSavingGeneral] = useState(false);
@@ -149,6 +157,26 @@ export default function AdminServicesPage() {
   const [generalError, setGeneralError] = useState<string | null>(null);
 
   // ================= FETCHING =================
+  async function loadSiteMedia() {
+    const response = await fetch("/api/site/settings", { cache: "no-store" });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    setSiteSections(data.sectionsConfig);
+    setProfessionalName(data.profile?.displayName || data.profile?.fullName || "");
+  }
+
+  async function openMediaEditor(service: Service) {
+    setLoadingMediaId(service.id);
+    try {
+      await loadSiteMedia();
+      setEditingMedia(service);
+    } catch {
+      toast.error("Não foi possível carregar a aparência do serviço.");
+    } finally {
+      setLoadingMediaId(null);
+    }
+  }
+
   const fetchServices = () => {
     setIsLoadingServices(true);
     fetch("/api/services")
@@ -189,6 +217,7 @@ export default function AdminServicesPage() {
   useEffect(() => {
     fetchServices();
     fetchGeneralSettings();
+    void loadSiteMedia().catch(() => {});
   }, []);
 
   // ================= SERVIÇOS HANDLERS =================
@@ -385,7 +414,6 @@ export default function AdminServicesPage() {
           defaultModality,
           defaultConfirmationPolicy,
           allowPatientReschedule,
-          syncExistingServices,
         }),
       });
 
@@ -398,9 +426,7 @@ export default function AdminServicesPage() {
         const msg = "Configurações gerais de agendamento e serviços salvas com sucesso!";
         setGeneralFeedback(msg);
         toast.success(msg);
-        if (syncExistingServices) {
-          fetchServices();
-        }
+        fetchServices();
       }
     } catch {
       const msg = "Erro de conexão ao salvar configurações gerais.";
@@ -413,6 +439,21 @@ export default function AdminServicesPage() {
 
   const activeServicesCount = services.filter((s) => s.isActive).length;
   const inactiveServicesCount = services.length - activeServicesCount;
+
+  const sitePositions = new Map(
+    orderSiteServices(services.filter(({ isActive }) => isActive), siteSections?.siteServiceOrder ?? [])
+      .map((service, index) => [service.id, index])
+  );
+  const fallbackPortraits = getServicePortraits(siteSections?.diferenciais.items ?? [], professionalName);
+  const fallbackIcons = ["Brain", "Heart", "Compass", "Sparkles", "User"];
+  function getCardAppearance(serviceId: string) {
+    const index = sitePositions.get(serviceId);
+    return {
+      current: siteSections?.atendimentos.cardMedia[serviceId],
+      defaultPortrait: index === undefined ? null : fallbackPortraits[index % fallbackPortraits.length],
+      defaultIcon: fallbackIcons[(index ?? 0) % fallbackIcons.length],
+    };
+  }
 
   return (
     <div className="space-y-6 w-full pb-12">
@@ -528,6 +569,24 @@ export default function AdminServicesPage() {
       </div>
 
       {isSiteOrderOpen && <ServiceSiteOrder services={services} onClose={() => setIsSiteOrderOpen(false)} />}
+      {editingMedia && (
+        <ServiceCardMediaEditor
+          key={editingMedia.id}
+          service={editingMedia}
+          {...getCardAppearance(editingMedia.id)}
+          onClose={() => setEditingMedia(null)}
+          onSave={(media) => {
+            setSiteSections((previous) => previous && ({
+              ...previous,
+              atendimentos: {
+                ...previous.atendimentos,
+                cardMedia: { ...previous.atendimentos.cardMedia, [editingMedia.id]: media },
+              },
+            }));
+            setEditingMedia(null);
+          }}
+        />
+      )}
 
       {/* ================= CONTEÚDO DAS ABAS COM TRANSIÇÃO ================= */}
       <div ref={tabContentRef}>
@@ -545,7 +604,10 @@ export default function AdminServicesPage() {
               </div>
             ) : services.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {services.map((service) => (
+                {services.map((service) => {
+                  const { current, defaultPortrait, defaultIcon } = getCardAppearance(service.id);
+                  const portrait = current?.mediaMode === "icon" ? null : current?.portraitUrl ?? defaultPortrait;
+                  return (
                   <Card
                     key={service.id}
                     className={`group rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] transition-all duration-200 flex flex-col justify-between overflow-hidden ${
@@ -559,8 +621,12 @@ export default function AdminServicesPage() {
                       <div className="space-y-3.5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/12 border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center shrink-0">
-                              {renderModalityIcon(service.modality, "h-5 w-5")}
+                            <div className="relative size-10 overflow-hidden rounded-xl bg-[var(--primary)]/12 border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center shrink-0">
+                              {portrait ? (
+                                <Image src={portrait} alt="" fill sizes="40px" className="object-contain" />
+                              ) : (
+                                <ThemeIcon iconName={current?.icon || defaultIcon} className="size-5" alt="" />
+                              )}
                             </div>
                             {!service.isActive ? (
                               <Badge variant="destructive" className="text-[11px] px-2.5 py-0.5">
@@ -685,9 +751,22 @@ export default function AdminServicesPage() {
                           </Button>
                         </div>
                       </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={loadingMediaId !== null}
+                        isLoading={loadingMediaId === service.id}
+                        onClick={() => void openMediaEditor(service)}
+                        className="self-start gap-2"
+                      >
+                        <ImageIcon className="size-4" aria-hidden="true" />
+                        Foto ou ícone
+                      </Button>
                     </CardContent>
                   </Card>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center py-16 px-6 text-center rounded-2xl border border-dashed border-[#D0D0D0] dark:border-[#2C2C2C] bg-white/70 dark:bg-[#191919]">
@@ -1107,22 +1186,9 @@ export default function AdminServicesPage() {
                     </span>
                   </label>
 
-                  <label className="flex items-start gap-3 cursor-pointer bg-amber-500/10 border border-amber-500/20 p-3.5 rounded-xl">
-                    <input
-                      type="checkbox"
-                      checked={syncExistingServices}
-                      onChange={(e) => setSyncExistingServices(e.target.checked)}
-                      className="rounded border-[#CCCCCC] dark:border-[#525252] text-[var(--primary)] focus:ring-[var(--primary)] h-4 w-4 shrink-0 mt-0.5"
-                    />
-                    <div className="text-xs space-y-0.5">
-                      <span className="font-semibold text-amber-900 dark:text-amber-200 block">
-                        Propagar estas configurações para todos os serviços ativos já cadastrados
-                      </span>
-                      <span className="text-amber-800/85 dark:text-amber-300/80 block leading-relaxed">
-                        Atualiza o buffer, a modalidade e a confirmação dos serviços existentes para manter total consistência.
-                      </span>
-                    </div>
-                  </label>
+                  <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
+                    Ao salvar, intervalo, modalidade, confirmação e prazo de cancelamento são aplicados a todos os serviços ativos.
+                  </p>
                 </div>
               </CardContent>
             </Card>
