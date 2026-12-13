@@ -22,16 +22,11 @@ const nextConfig = {
     return config;
   },
   async rewrites() {
-    return [
-      {
-        source: '/site',
-        destination: '/',
-      },
-      {
-        source: '/uploads/:path*',
-        destination: '/api/uploads/:path*',
-      },
-    ];
+    return {
+      beforeFiles: [{ source: "/uploads/:path*", destination: "/api/uploads/:path*" }],
+      afterFiles: [{ source: '/site', destination: '/' }],
+      fallback: [],
+    };
   },
   async headers() {
     return [

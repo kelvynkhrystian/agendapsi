@@ -1,17 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
 import {
   Palette,
   Sparkles,
   Loader2,
-  Monitor,
-  Smartphone,
-  RotateCcw,
   Check,
   Save,
 } from "pulsoicon-react";
 import { Button } from "@/components/ui/button";
+import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 
 export interface HeroBackgroundColorPanelProps {
   heroBgMode: "AUTO" | "MANUAL";
@@ -19,7 +16,6 @@ export interface HeroBackgroundColorPanelProps {
   heroBgDetectedColor: string | null;
   onChangeHeroDetectedColor: (hex: string) => void;
   heroMobileBgDetectedColor: string | null;
-  onChangeHeroMobileDetectedColor: (hex: string) => void;
   heroBgCustomColor: string;
   onChangeHeroCustomColor: (hex: string) => void;
   hasDesktopMedia: boolean;
@@ -51,20 +47,12 @@ function sanitizeHexInput(value: string): string {
   return clean.startsWith("#") ? clean.slice(0, 7) : `#${clean.slice(0, 6)}`;
 }
 
-function resolveValidHex(value: string | null | undefined, fallback = "#FAF7F2"): string {
-  if (value && /^#[0-9A-Fa-f]{6}$/.test(value.trim())) {
-    return value.trim().toUpperCase();
-  }
-  return fallback;
-}
-
 export function HeroBackgroundColorPanel({
   heroBgMode,
   onChangeMode,
   heroBgDetectedColor,
   onChangeHeroDetectedColor,
   heroMobileBgDetectedColor,
-  onChangeHeroMobileDetectedColor,
   heroBgCustomColor,
   onChangeHeroCustomColor,
   hasDesktopMedia,
@@ -78,28 +66,13 @@ export function HeroBackgroundColorPanel({
   previewTitle = "PSICÓLOGA CLÍNICA",
   previewCrp = "CRP 06/184920",
 }: HeroBackgroundColorPanelProps) {
-  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("mobile");
-
-  const safeDesktopHex = resolveValidHex(heroBgDetectedColor, "#FAF7F2");
-  const safeMobileHex = resolveValidHex(
-    hasMobileMedia ? heroMobileBgDetectedColor : heroBgDetectedColor,
-    safeDesktopHex
-  );
-  const safeCustomHex = resolveValidHex(heroBgCustomColor, safeDesktopHex);
-
-  const activeDesktopColor = heroBgMode === "MANUAL" ? safeCustomHex : safeDesktopHex;
-  const activeMobileColor = heroBgMode === "MANUAL" ? safeCustomHex : safeMobileHex;
-  const previewBgColor = previewDevice === "mobile" ? activeMobileColor : activeDesktopColor;
-
-  const handlePresetClick = (hex: string) => {
-    if (heroBgMode === "MANUAL") {
-      onChangeHeroCustomColor(hex);
-    } else if (previewDevice === "mobile" && hasMobileMedia) {
-      onChangeHeroMobileDetectedColor(hex);
-    } else {
-      onChangeHeroDetectedColor(hex);
-    }
-  };
+  const sharedColors = { heroBgDetectedColor, heroMobileBgDetectedColor };
+  const autoColor = resolveHeroBackgroundColor(sharedColors);
+  const previewBgColor = resolveHeroBackgroundColor({ ...sharedColors, heroBgMode, heroBgCustomColor });
+  const isAutomatic = heroBgMode === "AUTO";
+  const detectionSlot = hasDesktopMedia ? "hero" : hasMobileMedia ? "hero_mobile" : null;
+  const inputValue = isAutomatic ? heroBgDetectedColor || autoColor : heroBgCustomColor;
+  const setColor = isAutomatic ? onChangeHeroDetectedColor : onChangeHeroCustomColor;
 
   return (
     <div className="p-4 sm:p-5 rounded-2xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#141414] space-y-5">
@@ -111,10 +84,10 @@ export function HeroBackgroundColorPanel({
           </div>
           <div className="space-y-0.5">
             <h4 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
-              Cor de Fundo do Hero (Integração com a Mídia)
+              Cor de fundo da capa
             </h4>
             <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-              Detecte automaticamente a cor do vídeo/imagem ou ajuste manualmente o tom exato exibido no topo do Site.
+              A mesma cor aparece na capa e nas telas públicas. Detecte pela mídia ou escolha um tom.
             </p>
           </div>
         </div>
@@ -131,13 +104,13 @@ export function HeroBackgroundColorPanel({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>Por Mídia (Auto)</span>
+            <span>Pela mídia</span>
           </button>
           <button
             type="button"
             onClick={() => {
               if (heroBgMode !== "MANUAL" && !heroBgCustomColor) {
-                onChangeHeroCustomColor(safeMobileHex);
+                onChangeHeroCustomColor(autoColor);
               }
               onChangeMode("MANUAL");
             }}
@@ -148,7 +121,7 @@ export function HeroBackgroundColorPanel({
             }`}
           >
             <Palette className="w-3.5 h-3.5 shrink-0" />
-            <span>Cor Única Manual</span>
+            <span>Escolher cor</span>
           </button>
         </div>
       </div>
@@ -156,210 +129,47 @@ export function HeroBackgroundColorPanel({
       {/* Corpo: Controles à esquerda + Prévia Visual ao vivo à direita */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         <div className="xl:col-span-7 flex flex-col justify-between gap-4">
-          {heroBgMode === "AUTO" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {/* Card Cor Hero Desktop */}
-              <div
-                onClick={() => setPreviewDevice("desktop")}
-                className={`p-3.5 rounded-xl border bg-white dark:bg-[#191919] space-y-3 transition-colors cursor-pointer ${
-                  previewDevice === "desktop"
-                    ? "border-[var(--primary)]/60 ring-1 ring-[var(--primary)]/20"
-                    : "border-[#E5E5E5] dark:border-[#2C2C2C]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                    <Monitor className="w-3.5 h-3.5 text-[var(--primary)]" />
-                    <span>Hero Desktop</span>
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F4F4F5] dark:bg-[#242424] text-[#525252] dark:text-[#CCCCCC]">
-                    {safeDesktopHex}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <label
-                    className="relative w-11 h-10 rounded-xl border border-[#D4D4D4] dark:border-[#3A3A3A] shadow-2xs shrink-0 overflow-hidden cursor-pointer"
-                    style={{ backgroundColor: safeDesktopHex }}
-                    title="Clique para trocar manualmente a cor do Hero Desktop"
-                  >
-                    <input
-                      type="color"
-                      value={safeDesktopHex}
-                      onChange={(e) => onChangeHeroDetectedColor(e.target.value.toUpperCase())}
-                      aria-label="Selecionar cor do Hero Desktop"
-                      className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                    />
-                  </label>
-                  <input
-                    type="text"
-                    value={heroBgDetectedColor || safeDesktopHex}
-                    onChange={(e) => onChangeHeroDetectedColor(sanitizeHexInput(e.target.value))}
-                    maxLength={7}
-                    placeholder="#FAF7F2"
-                    aria-label="Código HEX da cor do Hero Desktop"
-                    className="w-full h-10 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#121212] px-3 font-mono text-xs text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/30"
-                  />
-                </div>
-
+          <div className="space-y-2">
+            <label htmlFor="hero-background-hex" className="block text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
+              Cor de fundo
+            </label>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <input
+                type="color"
+                value={previewBgColor}
+                onChange={(e) => setColor(e.target.value.toUpperCase())}
+                aria-label="Selecionar cor de fundo da capa"
+                className="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-[#D4D4D4] bg-transparent p-1 dark:border-[#3A3A3A]"
+              />
+              <input
+                id="hero-background-hex"
+                type="text"
+                value={inputValue}
+                onChange={(e) => setColor(sanitizeHexInput(e.target.value))}
+                maxLength={7}
+                placeholder={previewBgColor}
+                className="h-10 w-32 rounded-xl border border-[#E5E5E5] bg-white px-3 font-mono text-sm text-[#171717] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/30 dark:border-[#2C2C2C] dark:bg-[#121212] dark:text-[#F5F5F5]"
+              />
+              {isAutomatic && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPreviewDevice("desktop");
-                    onDetectColor("hero");
-                  }}
-                  disabled={!hasDesktopMedia || detectingColorSlot !== null}
-                  className="w-full h-8 text-xs gap-1.5 rounded-lg"
+                  onClick={() => detectionSlot && onDetectColor(detectionSlot)}
+                  disabled={!detectionSlot || detectingColorSlot !== null}
+                  className="h-10 gap-1.5"
                 >
-                  {detectingColorSlot === "hero" ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
-                  )}
-                  <span>
-                    {detectingColorSlot === "hero" ? "Detectando..." : "Detectar da mídia"}
-                  </span>
+                  {detectingColorSlot ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5 text-[var(--primary)]" />}
+                  {detectingColorSlot ? "Detectando…" : "Detectar pela mídia"}
                 </Button>
-              </div>
-
-              {/* Card Cor Hero Mobile */}
-              <div
-                onClick={() => setPreviewDevice("mobile")}
-                className={`p-3.5 rounded-xl border bg-white dark:bg-[#191919] space-y-3 transition-colors cursor-pointer ${
-                  previewDevice === "mobile"
-                    ? "border-[var(--primary)]/60 ring-1 ring-[var(--primary)]/20"
-                    : "border-[#E5E5E5] dark:border-[#2C2C2C]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                    <Smartphone className="w-3.5 h-3.5 text-[var(--primary)]" />
-                    <span>Hero Mobile</span>
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F4F4F5] dark:bg-[#242424] text-[#525252] dark:text-[#CCCCCC]">
-                    {safeMobileHex}
-                  </span>
-                </div>
-
-                {hasMobileMedia ? (
-                  <>
-                    <div className="flex items-center gap-2.5">
-                      <label
-                        className="relative w-11 h-10 rounded-xl border border-[#D4D4D4] dark:border-[#3A3A3A] shadow-2xs shrink-0 overflow-hidden cursor-pointer"
-                        style={{ backgroundColor: safeMobileHex }}
-                        title="Clique para trocar manualmente a cor do Hero Mobile"
-                      >
-                        <input
-                          type="color"
-                          value={safeMobileHex}
-                          onChange={(e) =>
-                            onChangeHeroMobileDetectedColor(e.target.value.toUpperCase())
-                          }
-                          aria-label="Selecionar cor do Hero Mobile"
-                          className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                        />
-                      </label>
-                      <input
-                        type="text"
-                        value={heroMobileBgDetectedColor || safeMobileHex}
-                        onChange={(e) =>
-                          onChangeHeroMobileDetectedColor(sanitizeHexInput(e.target.value))
-                        }
-                        maxLength={7}
-                        placeholder="#FAF7F2"
-                        aria-label="Código HEX da cor do Hero Mobile"
-                        className="w-full h-10 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#121212] px-3 font-mono text-xs text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/30"
-                      />
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPreviewDevice("mobile");
-                        onDetectColor("hero_mobile");
-                      }}
-                      disabled={detectingColorSlot !== null}
-                      className="w-full h-8 text-xs gap-1.5 rounded-lg"
-                    >
-                      {detectingColorSlot === "hero_mobile" ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
-                      )}
-                      <span>
-                        {detectingColorSlot === "hero_mobile"
-                          ? "Detectando..."
-                          : "Detectar da mídia"}
-                      </span>
-                    </Button>
-                  </>
-                ) : (
-                  <div className="p-3 rounded-lg bg-[#F8F8F8] dark:bg-[#141414] border border-dashed border-[#E5E5E5] dark:border-[#2C2C2C] text-[11px] text-[#737373] dark:text-[#A6A6A6] leading-relaxed">
-                    Sem mídia exclusiva mobile — herda automaticamente a cor do <strong>Hero Desktop</strong> ({safeDesktopHex}).
-                  </div>
-                )}
-              </div>
+              )}
             </div>
-          ) : (
-            /* MODO COR ÚNICA MANUAL */
-            <div className="p-4 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#191919] space-y-3.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                  Cor Personalizada (Desktop e Mobile)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onChangeHeroCustomColor(safeMobileHex)}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--primary)] hover:underline cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Puxar cor detectada ({safeMobileHex})</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <label
-                  className="relative w-14 h-11 rounded-xl border border-[#D4D4D4] dark:border-[#3A3A3A] shadow-2xs shrink-0 overflow-hidden cursor-pointer"
-                  style={{ backgroundColor: safeCustomHex }}
-                  title="Escolher cor personalizada"
-                >
-                  <input
-                    type="color"
-                    value={safeCustomHex}
-                    onChange={(e) => onChangeHeroCustomColor(e.target.value.toUpperCase())}
-                    aria-label="Escolher cor personalizada do Hero"
-                    className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                  />
-                </label>
-                <input
-                  type="text"
-                  value={heroBgCustomColor}
-                  onChange={(e) => onChangeHeroCustomColor(sanitizeHexInput(e.target.value))}
-                  maxLength={7}
-                  placeholder="#FAF7F2"
-                  aria-label="Código HEX da cor personalizada do Hero"
-                  className="w-full max-w-[180px] h-11 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#121212] px-3.5 font-mono text-sm text-[#171717] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/30"
-                />
-              </div>
-            </div>
-          )}
+          </div>
 
           {/* Paleta Rápida de Tons de Estúdio */}
           <div className="space-y-2">
             <span className="text-[11px] font-semibold text-[#525252] dark:text-[#A6A6A6] block">
-              Tons claros recomendados (clique para aplicar em{" "}
-              {heroBgMode === "MANUAL"
-                ? "Cor Personalizada"
-                : previewDevice === "mobile" && hasMobileMedia
-                ? "Hero Mobile"
-                : "Hero Desktop"}
-              ):
+              Tons claros
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {STUDIO_BG_PRESETS.map((preset) => {
@@ -368,7 +178,7 @@ export function HeroBackgroundColorPanel({
                   <button
                     key={preset.hex}
                     type="button"
-                    onClick={() => handlePresetClick(preset.hex)}
+                    onClick={() => setColor(preset.hex)}
                     title={`${preset.label} (${preset.hex})`}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium transition-all cursor-pointer ${
                       isSelected
@@ -396,30 +206,6 @@ export function HeroBackgroundColorPanel({
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">
               Prévia do Fundo
             </span>
-            <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setPreviewDevice("desktop")}
-                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                  previewDevice === "desktop"
-                    ? "bg-[var(--button-bg,var(--primary))] text-white"
-                    : "text-[#737373] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-white"
-                }`}
-              >
-                Desktop
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewDevice("mobile")}
-                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                  previewDevice === "mobile"
-                    ? "bg-[var(--button-bg,var(--primary))] text-white"
-                    : "text-[#737373] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-white"
-                }`}
-              >
-                Mobile
-              </button>
-            </div>
           </div>
 
           <div

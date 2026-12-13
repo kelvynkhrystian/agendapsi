@@ -219,7 +219,7 @@ function classifyCategoryByRelativeKey(area: "minisite" | "public-uploads", relP
     if (normalized === "top" || normalized.startsWith("top/")) return "Hero Desktop";
     if (normalized === "top-mobile" || normalized.startsWith("top-mobile/")) return "Hero Mobile";
     if (normalized === "sobre" || normalized.startsWith("sobre/")) return "Sobre Mim";
-    if (normalized.startsWith("diferenciais/")) return "Fotos dos Diferenciais";
+    if (normalized.startsWith("diferenciais/")) return "Fotos dos Cards do Site";
     return "Outras Mídias do Site";
   }
   if (normalized === "branding" || normalized.startsWith("branding/")) return "Logotipos / Identidade Visual";
@@ -518,23 +518,35 @@ export async function collectActiveReferencedSiteMedia(
     }),
   ]);
 
+  return collectReferencedSiteMedia({ siteSettings: siteRows, professionalProfiles: profileRows, legalPages: legalRows, storedFiles }, mediaRoots);
+}
+
+export function collectReferencedSiteMedia(
+  snapshot: {
+    siteSettings: Array<Parameters<typeof extractSiteSettingsSlotUrls>[0]>;
+    professionalProfiles: Array<{ avatarUrl?: string | null }>;
+    legalPages: Array<{ contentHtml?: string | null }>;
+    storedFiles: Array<{ storedFileName?: string | null }>;
+  },
+  mediaRoots: SiteMediaRoots
+): ActiveSiteMediaReferences {
   const rawUrls: string[] = [];
 
-  for (const site of siteRows) {
+  for (const site of snapshot.siteSettings) {
     rawUrls.push(...extractSiteSettingsSlotUrls(site));
   }
 
-  for (const prof of profileRows) {
+  for (const prof of snapshot.professionalProfiles) {
     const norm = normalizeMediaUrlString(prof.avatarUrl);
     if (norm) rawUrls.push(norm);
   }
 
-  for (const page of legalRows) {
+  for (const page of snapshot.legalPages) {
     rawUrls.push(...parseMediaUrlsFromText(page.contentHtml));
   }
 
-  for (const sf of storedFiles) {
-    if (sf.storedFileName.startsWith("/")) {
+  for (const sf of snapshot.storedFiles) {
+    if (typeof sf.storedFileName === "string" && sf.storedFileName.startsWith("/")) {
       const norm = normalizeMediaUrlString(sf.storedFileName);
       if (norm) rawUrls.push(norm);
     }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { promises as fs } from "fs";
+import { randomUUID } from "node:crypto";
 import path from "path";
 import { requireAdmin } from "@/lib/auth";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
@@ -23,12 +24,6 @@ function resolveAssetExtension(fileName: string, mimeType: string): string {
     return rawExt === ".jpeg" ? ".jpg" : rawExt;
   }
   return EXT_BY_MIME[mimeType] || ".png";
-}
-
-function isMatchingSlotFile(entryName: string, assetType: string): boolean {
-  // Corresponde ao nome fixo atual (ex: logo.png) ou arquivos legados com timestamp (ex: logo-1796...png),
-  // sem confundir "logo" com "logoHorizontal".
-  return entryName.startsWith(`${assetType}.`) || entryName.startsWith(`${assetType}-`);
 }
 
 export async function POST(req: NextRequest) {
@@ -69,30 +64,15 @@ export async function POST(req: NextRequest) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    // Salva com nome fixo (logo.png, logoHorizontal.png, favicon.ico, etc.) substituindo qualquer versão anterior
     const uploadDir = path.join(process.cwd(), "public", "uploads", "branding");
     await fs.mkdir(uploadDir, { recursive: true });
-
     const ext = resolveAssetExtension(file.name, file.type);
-    const filename = `${assetType}${ext}`;
+    const filename = `${assetType}-${randomUUID()}${ext}`;
     const filePath = path.join(uploadDir, filename);
 
-    // Escreve primeiro o novo arquivo (substitui se tiver mesma extensão) e remove variantes antigas do mesmo slot
-    await fs.writeFile(filePath, buffer);
-
-    try {
-      const existingEntries = await fs.readdir(uploadDir);
-      await Promise.all(
-        existingEntries
-          .filter((entry) => entry !== filename && isMatchingSlotFile(entry, assetType))
-          .map((oldEntry) => fs.unlink(path.join(uploadDir, oldEntry)).catch(() => {}))
-      );
-    } catch {
-      // Limpeza secundária de variantes antigas não deve bloquear o upload
-    }
-
-    // Query string de versão garante atualização imediata no navegador mesmo mantendo nome fixo no disco
-    const publicUrl = `/uploads/branding/${filename}?v=${Date.now()}`;
+    // Mantém a versão publicada até a confirmação em Aparência.
+    await fs.writeFile(filePath, buffer, { flag: "wx" });
+    const publicUrl = `/uploads/branding/${filename}`;
 
     return NextResponse.json({
       success: true,

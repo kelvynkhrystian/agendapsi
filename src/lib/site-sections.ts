@@ -11,6 +11,7 @@ export interface DiferencialItemConfig {
   icon: string;
   customIconUrl?: string | null;
   portraitUrl?: string | null;
+  mediaMode?: "photo" | "icon";
   title: string;
   description: string;
   isVisible: boolean;
@@ -26,6 +27,13 @@ export const diferencialPortraitUrlSchema = z.string().refine(
   "Selecione uma foto válida para o diferencial."
 );
 const optionalDiferencialPortraitUrlSchema = diferencialPortraitUrlSchema.nullable().optional();
+const serviceCardMediaSchema = z.object({
+  mediaMode: z.enum(["photo", "icon"]),
+  portraitUrl: optionalDiferencialPortraitUrlSchema,
+  icon: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,63}$/).optional(),
+});
+const serviceCardMediaByIdSchema = z.record(z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), serviceCardMediaSchema);
+export type ServiceCardMedia = z.infer<typeof serviceCardMediaSchema>;
 
 const helenaPortraits = new Map([
   ["dif-1", "escuta.webp"],
@@ -75,6 +83,7 @@ export interface DepoimentoItemConfig {
 export interface SiteSectionsConfig {
   siteServiceOrder: string[];
   atendimentos: {
+    cardMedia: Record<string, ServiceCardMedia>;
     isVisible: boolean;
     eyebrow: string;
     title: string;
@@ -135,6 +144,7 @@ export interface SiteSectionsConfig {
 export const DEFAULT_SITE_SECTIONS_CONFIG: SiteSectionsConfig = {
   siteServiceOrder: [],
   atendimentos: {
+    cardMedia: {},
     isVisible: true,
     eyebrow: "Atendimentos",
     title: "Principais Demandas",
@@ -272,6 +282,7 @@ export const diferencialItemSchema = z.object({
   icon: z.string().min(1).max(64).default("Sparkles"),
   customIconUrl: z.string().nullable().optional(),
   portraitUrl: optionalDiferencialPortraitUrlSchema,
+  mediaMode: z.enum(["photo", "icon"]).optional(),
   title: z.string().trim().min(1, "Título do diferencial é obrigatório").max(120),
   description: z.string().trim().max(400).default(""),
   isVisible: z.boolean().default(true),
@@ -316,6 +327,7 @@ export function orderSiteServices<T extends { id: string; priceCents: number; na
 export const siteSectionsConfigSchema = z.object({
   siteServiceOrder: siteServiceOrderSchema.default([]),
   atendimentos: z.object({
+    cardMedia: serviceCardMediaByIdSchema.default({}),
     isVisible: z.boolean().default(true),
     eyebrow: z.string().trim().max(60).default(DEFAULT_SITE_SECTIONS_CONFIG.atendimentos.eyebrow),
     title: z.string().trim().min(1).max(120).default(DEFAULT_SITE_SECTIONS_CONFIG.atendimentos.title),
@@ -396,6 +408,7 @@ export function parseSiteSectionsConfig(rawJson: string | null | undefined): Sit
     return {
       siteServiceOrder: siteServiceOrderSchema.safeParse(parsed.siteServiceOrder).data ?? [],
       atendimentos: {
+        cardMedia: serviceCardMediaByIdSchema.safeParse(parsed.atendimentos?.cardMedia).data ?? {},
         isVisible: parsed.atendimentos?.isVisible ?? defaults.atendimentos.isVisible,
         eyebrow:
           typeof parsed.atendimentos?.eyebrow === "string" && parsed.atendimentos.eyebrow.trim()
@@ -444,6 +457,7 @@ export function parseSiteSectionsConfig(rawJson: string | null | undefined): Sit
                 icon: item.icon || defaults.diferenciais.items[idx]?.icon || "Sparkles",
                 customIconUrl: item.customIconUrl || null,
                 portraitUrl: optionalDiferencialPortraitUrlSchema.safeParse(item.portraitUrl).data,
+                mediaMode: item.mediaMode === "photo" || item.mediaMode === "icon" ? item.mediaMode : undefined,
                 title: item.title || defaults.diferenciais.items[idx]?.title || "Diferencial",
                 description:
                   typeof item.description === "string"

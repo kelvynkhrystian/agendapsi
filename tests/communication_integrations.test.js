@@ -732,7 +732,7 @@ test("Integrações 5 — WhatsApp Meta Cloud API e OpenWA (Mock HTTP + QR Code 
   }
 });
 
-test("Integrações 6 — Fluxo Completo em BD Isolado: Snapshot Sem Segredos, SMS Opt-in LGPD e Redação em Backup", async (t) => {
+test("Integrações 6 — Fluxo isolado: resposta sem segredos, SMS com opt-in e credenciais preservadas no backup privado", async (t) => {
   const envPath = path.join(process.cwd(), ".env");
   if (!fs.existsSync(envPath)) {
     t.skip(".env ausente para criar banco temporário isolado");
@@ -952,7 +952,7 @@ test("Integrações 6 — Fluxo Completo em BD Isolado: Snapshot Sem Segredos, S
     assert.equal(simulatedEmail.simulated, true);
     assert.equal(simulatedEmail.status, "SIMULATED");
 
-    // 4. Backup omite integralmente todos os novos segredos de integração
+    // 4. O backup privado preserva as credenciais para restaurar as integrações.
     const backup = await backupLib.createFullBackupArchive({
       db: prisma,
       roots: backupRoots,
@@ -962,18 +962,14 @@ test("Integrações 6 — Fluxo Completo em BD Isolado: Snapshot Sem Segredos, S
     const sysJsonText = zip.readAsText("psi-backup/database/systemSettings.json");
     const sysRows = JSON.parse(sysJsonText);
     assert.equal(sysRows.length, 1);
-    assert.equal(sysRows[0].smtpPass, null);
-    assert.equal(sysRows[0].textbeeApiKey, null);
-    assert.equal(sysRows[0].whatsappMetaAccessToken, null);
-    assert.equal(sysRows[0].whatsappMetaAppSecret, null);
-    assert.equal(sysRows[0].openWaApiKey, null);
-    for (const secretField of [
-      "SystemSettings.textbeeApiKey",
-      "SystemSettings.whatsappMetaAccessToken",
-      "SystemSettings.whatsappMetaAppSecret",
-      "SystemSettings.openWaApiKey",
-    ]) {
-      assert.ok(backupLib.REDACTED_SECRET_FIELDS.includes(secretField));
+    for (const [field, expectedSecret] of Object.entries({
+      smtpPass: smtpRawSecret,
+      textbeeApiKey: textbeeRawKey,
+      whatsappMetaAccessToken: metaRawToken,
+      whatsappMetaAppSecret: metaRawSecret,
+      openWaApiKey: openWaRawKey,
+    })) {
+      assert.ok(secrets.decryptSecret(sysRows[0][field]) === expectedSecret, `Campo preservado no backup: ${field}`);
     }
   } finally {
     await mockSmsServer.close();

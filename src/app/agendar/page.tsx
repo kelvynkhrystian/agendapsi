@@ -8,6 +8,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { cn, formatBRL, formatDate } from "@/lib/utils";
 import { getServicePortraits, orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
+import { ThemeIcon } from "@/components/minisite/theme-icon";
 import serviceCardStyles from "../atendimentos.module.css";
 import {
   formatCountdown,
@@ -659,7 +660,7 @@ function BookingPageContent() {
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg,#FAF7F2)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       <PublicFlowMotion />
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
@@ -1032,6 +1033,7 @@ function BookingPageContent() {
                   sectionsConfig?.diferenciais?.items ?? [],
                   profile?.displayName || profile?.fullName || ""
                 );
+                const servicePositions = new Map(orderedServices.map((service, index) => [service.id, index]));
                 const filteredServices =
                   modalityFilter === "ALL"
                     ? orderedServices
@@ -1092,7 +1094,11 @@ function BookingPageContent() {
                           const isSelected = selectedService?.id === service.id;
                           const isFeatured = featuredServiceId === service.id;
                           const ServiceIcon = getServiceIcon(service);
-                          const portrait = servicePortraits[index % servicePortraits.length];
+                          const media = sectionsConfig?.atendimentos?.cardMedia?.[service.id];
+                          const position = servicePositions.get(service.id) ?? index;
+                          const portrait = media?.mediaMode === "icon"
+                            ? null
+                            : media?.portraitUrl ?? servicePortraits[position % servicePortraits.length];
                           const modality = service.modality === "ONLINE"
                             ? "Online"
                             : service.modality === "PRESENTIAL" ? "Presencial" : "Online ou presencial";
@@ -1113,7 +1119,7 @@ function BookingPageContent() {
                                   </span>
                                 ) : (
                                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--service-icon-bg)] text-[var(--service-icon)]">
-                                    <ServiceIcon className="size-6" aria-hidden="true" />
+                                    {media?.icon ? <ThemeIcon iconName={media.icon} className="size-6" alt="" /> : <ServiceIcon className="size-6" aria-hidden="true" />}
                                   </span>
                                 )}
                                 <span className="min-w-0 space-y-1.5 border-s border-[var(--service-line)] ps-3">
@@ -1889,7 +1895,7 @@ export default function BookingPage() {
     <BookingPageTransition>
       <Suspense
         fallback={
-          <div className="min-h-screen flex items-center justify-center bg-[var(--theme-bg,#FDFCFB)] text-slate-500 text-xs">
+          <div className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg,#FAF7F2)] text-slate-500 text-xs">
             Carregando agendamento...
           </div>
         }

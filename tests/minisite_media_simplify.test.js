@@ -241,6 +241,19 @@ test("5. Schema Prisma, UI Admin e Card Reutilizável implementam os 3 blocos si
   // Home Page (Mobile Hero independente + fallback para Desktop Hero)
   assert.ok(pageSrc.includes("hasMobileHeroMedia"), "MiniSite público deve checar mídia mobile independente");
   assert.ok(pageSrc.includes('slot="hero_mobile"'), "MiniSite público deve renderizar slot hero_mobile quando houver mídia mobile");
-  assert.ok(pageSrc.includes("effectiveMobileHeroBgColor"), "Hero mobile deve aplicar cor detectada independente ou fallback desktop");
+  assert.ok(pageSrc.includes("resolveHeroBackgroundColor(site)"), "A capa deve aplicar a mesma cor nos dois tamanhos");
   assert.ok(pageSrc.includes("playbackSpeed={site?.aboutPlaybackSpeed ?? 1}"), "Sobre Mim deve aplicar velocidade configurada");
+});
+
+test("A cor compartilhada respeita a configuração manual e registros anteriores", () => {
+  const { resolveHeroBackgroundColor } = loadTsModule("src/lib/hero-background.ts");
+  const colors = {
+    heroBgCustomColor: "#fbf2ea",
+    heroBgDetectedColor: "#e6e4da",
+    heroMobileBgDetectedColor: "#ffffff",
+  };
+  assert.equal(resolveHeroBackgroundColor({ ...colors, heroBgMode: "MANUAL" }), "#FBF2EA");
+  assert.equal(resolveHeroBackgroundColor({ ...colors, heroBgMode: "AUTO" }), "#E6E4DA");
+  assert.equal(resolveHeroBackgroundColor({ ...colors, heroBgDetectedColor: null }), "#FFFFFF");
+  assert.equal(resolveHeroBackgroundColor({ heroBgDetectedColor: "invalid" }), "#FAF7F2");
 });

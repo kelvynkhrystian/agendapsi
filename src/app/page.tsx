@@ -8,6 +8,7 @@ import diferenciaisStyles from "./diferenciais.module.css";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { formatBRL } from "@/lib/utils";
+import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import { Card, CardContent } from "@/components/ui/card";
 import { MiniSiteMediaPlayer } from "@/components/minisite/media-player";
 import { BookingPageTransition } from "@/components/minisite/booking-page-transition";
@@ -152,9 +153,10 @@ export default async function HomePage() {
   const professionalName = profile?.displayName || profile?.fullName || "Dra. Helena Martins";
   const professionalTitle = profile?.title || "PSICÓLOGA CLÍNICA";
   const crpCrm = profile?.crpCrm || "CRP 06/184920";
-  const heroSubtitle =
-    site?.heroSubtitle ||
-    "Acolhimento, escuta e cuidado para sua saúde emocional.";
+  const savedHeroSubtitle = site?.heroSubtitle?.trim();
+  const heroSubtitle = savedHeroSubtitle && savedHeroSubtitle !== "Subtítulo do Hero Original"
+    ? savedHeroSubtitle
+    : "Acolhimento, escuta e cuidado para sua saúde emocional.";
   const aboutText =
     profile?.bio ||
     site?.aboutText ||
@@ -313,28 +315,8 @@ export default async function HomePage() {
     sections.rodape.copyrightText.trim() ||
     `© ${new Date().getFullYear()} ${clinicName}. Todos os direitos reservados.`;
 
-  // Detecção e Resolução da Cor de Fundo do Hero (Desktop e Mobile independentes com fallback)
-  const heroBgMode = site?.heroBgMode || "AUTO";
-  const heroBgDetected = site?.heroBgDetectedColor;
-  const heroBgCustom = site?.heroBgCustomColor;
-
-  const effectiveHeroBgColor =
-    heroBgMode === "MANUAL" && heroBgCustom && /^#[0-9A-Fa-f]{6}$/i.test(heroBgCustom)
-      ? heroBgCustom
-      : heroBgDetected && /^#[0-9A-Fa-f]{6}$/i.test(heroBgDetected)
-      ? heroBgDetected
-      : "#FAF7F2";
-
-  const heroMobileBgDetected = site?.heroMobileBgDetectedColor;
-  const effectiveMobileHeroBgColor =
-    heroBgMode === "MANUAL" && heroBgCustom && /^#[0-9A-Fa-f]{6}$/i.test(heroBgCustom)
-      ? heroBgCustom
-      : hasMobileHeroMedia
-      ? heroMobileBgDetected && /^#[0-9A-Fa-f]{6}$/i.test(heroMobileBgDetected)
-        ? heroMobileBgDetected
-        : "#FAF7F2"
-      : effectiveHeroBgColor;
-  const mobileHeroBgRgb = hexToRgbTriplet(effectiveMobileHeroBgColor);
+  const effectiveHeroBgColor = resolveHeroBackgroundColor(site);
+  const mobileHeroBgRgb = hexToRgbTriplet(effectiveHeroBgColor);
 
   const content = (
     <div
@@ -366,12 +348,10 @@ export default async function HomePage() {
         id="inicio"
         style={
           {
-            "--hero-bg-mobile": effectiveMobileHeroBgColor,
-            "--hero-bg-desktop": effectiveHeroBgColor,
             "--hero-background-color": effectiveHeroBgColor,
           } as React.CSSProperties
         }
-        className="relative min-h-[auto] lg:min-h-screen flex flex-col justify-center px-0 overflow-hidden bg-[var(--hero-bg-mobile)] lg:bg-[var(--hero-bg-desktop)] pt-[calc(3.25rem+4px+env(safe-area-inset-top,0px))] md:pt-24 lg:pt-28 pb-12 lg:pb-16 scroll-mt-24 transition-colors duration-300"
+        className="relative min-h-[auto] lg:min-h-screen flex flex-col justify-center px-0 overflow-hidden bg-[var(--hero-background-color)] pt-[calc(3.25rem+4px+env(safe-area-inset-top,0px))] md:pt-24 lg:pt-28 pb-12 lg:pb-16 scroll-mt-24 transition-colors duration-300"
       >
         {/* Padrão orgânico ondulado de fundo (Curvas suaves) */}
         <div className="absolute inset-0 pointer-events-none opacity-30 overflow-hidden lg:hidden" aria-hidden="true">
@@ -424,7 +404,7 @@ export default async function HomePage() {
         {/* MEDIA SLOT 1: Imagem/Vídeo/Frames Principal (Mobile: 100% largura em fluxo com degradê inferior suave; Desktop: background absoluto cobrindo a seção com fundo sólido) */}
         <div
           id="hero-media-container"
-          className="order-2 relative w-full z-10 overflow-hidden lg:absolute lg:inset-0 lg:w-full lg:h-full lg:z-0 lg:overflow-hidden bg-[var(--hero-bg-mobile)] lg:bg-[var(--hero-bg-desktop)] flex items-center justify-center p-0 m-0 border-0 shadow-none rounded-none pointer-events-none transition-colors duration-300"
+          className="order-2 relative w-full z-10 overflow-hidden lg:absolute lg:inset-0 lg:w-full lg:h-full lg:z-0 lg:overflow-hidden bg-[var(--hero-background-color)] flex items-center justify-center p-0 m-0 border-0 shadow-none rounded-none pointer-events-none transition-colors duration-300"
         >
           <div id="hero-bg-leaves" className="hidden" aria-hidden="true" />
 
@@ -480,7 +460,7 @@ export default async function HomePage() {
                 <div
                   style={
                     {
-                      "--hero-background-color": effectiveMobileHeroBgColor,
+                      "--hero-background-color": effectiveHeroBgColor,
                     } as React.CSSProperties
                   }
                   className="w-full block lg:hidden p-0 m-0 border-0 shadow-none rounded-none"
@@ -666,7 +646,7 @@ export default async function HomePage() {
       <div
         id="hero-mobile-divider"
         className="hidden w-full overflow-hidden leading-none -mt-1"
-        style={{ color: effectiveMobileHeroBgColor }}
+        style={{ color: effectiveHeroBgColor }}
         aria-hidden="true"
       >
         <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="w-full h-8 fill-current">
@@ -699,7 +679,10 @@ export default async function HomePage() {
               {orderedServices.map((service, index) => {
                 const icons = [Brain, Heart, Compass, Sparkles, User];
                 const IconComponent = icons[index % icons.length];
-                const portrait = servicePortraits[index % servicePortraits.length];
+                const media = sections.atendimentos.cardMedia[service.id];
+                const portrait = media?.mediaMode === "icon"
+                  ? null
+                  : media?.portraitUrl ?? servicePortraits[index % servicePortraits.length];
                 const modalityLabel =
                   service.modality === "ONLINE"
                     ? "Teleconsulta"
@@ -720,7 +703,7 @@ export default async function HomePage() {
                       </div>
                     ) : (
                       <div className="grid size-12 place-items-center rounded-xl bg-[var(--service-icon-bg)] text-[var(--service-icon)] lg:size-14">
-                        <IconComponent className="size-7" aria-hidden="true" />
+                        {media?.icon ? <ThemeIcon iconName={media.icon} className="size-7" alt="" /> : <IconComponent className="size-7" aria-hidden="true" />}
                       </div>
                     )}
                     <div className="min-w-0 space-y-1.5 border-s border-[var(--service-line)] ps-4">
@@ -848,7 +831,7 @@ export default async function HomePage() {
 
             <DiferenciaisRail>
               {visibleDiferenciais.map((item, index) => {
-                const portrait = getDiferencialPortrait(item, professionalName);
+                const portrait = item.mediaMode === "icon" ? null : getDiferencialPortrait(item, professionalName);
 
                 return (
                   <div

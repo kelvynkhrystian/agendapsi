@@ -18,11 +18,14 @@ import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
 import {
   SiteSectionsConfig,
   type DiferencialItemConfig,
+  type ServiceCardMedia,
   DEFAULT_SITE_SECTIONS_CONFIG,
   DEVELOPER_ATTRIBUTION,
   cloneDefaultSiteSectionsConfig,
   diferencialPortraitUrlSchema,
   getDiferencialPortrait,
+  getServicePortraits,
+  orderSiteServices,
   parseSiteSectionsConfig,
 } from "@/lib/site-sections";
 import {
@@ -72,11 +75,13 @@ interface ActiveServiceSummary {
   name: string;
   modality: string;
   durationMinutes: number;
+  priceCents: number;
 }
 
 type IconTarget =
   | { type: "benefit"; index: number }
   | { type: "diferencial"; index: number }
+  | { type: "service"; id: string }
   | { type: "comoFunciona"; index: number }
   | null;
 
@@ -157,6 +162,8 @@ export default function AdminMiniSitePage() {
 
   // Navegação por Abas Independentes do Site & Proteção de Alterações Não Salvas
   const [activeSectionTab, setActiveSectionTab] = useState<string>("sec-1");
+  const sectionDrag = useRef<{ pointerId: number; x: number; scrollLeft: number } | null>(null);
+  const suppressSectionClick = useRef(false);
   const [pendingTabTarget, setPendingTabTarget] = useState<string | null>(null);
   const [isSavingSection, setIsSavingSection] = useState<string | null>(null);
   const [sectionSaveFeedback, setSectionSaveFeedback] = useState<{
@@ -392,8 +399,21 @@ export default function AdminMiniSitePage() {
     });
   };
 
-  const handleUploadDiferencialPortrait = async (item: DiferencialItemConfig, file: File) => {
-    setUploadingPortraitId(item.id);
+  const updateServiceCardMedia = (id: string, patch: ServiceCardMedia) => {
+    setSectionsConfig((prev) => ({
+      ...prev,
+      atendimentos: {
+        ...prev.atendimentos,
+        cardMedia: { ...prev.atendimentos.cardMedia, [id]: { ...prev.atendimentos.cardMedia[id], ...patch } },
+      },
+    }));
+  };
+
+  const handleUploadCardPortrait = async (
+    target: { section: "sec-2" | "sec-4"; id: string; previousUrl?: string | null },
+    file: File
+  ) => {
+    setUploadingPortraitId(target.id);
     setSectionSaveFeedback(null);
     try {
       const form = new FormData();
@@ -403,17 +423,19 @@ export default function AdminMiniSitePage() {
       const url = diferencialPortraitUrlSchema.safeParse(data.url);
       if (!response.ok || !url.success) {
         setSectionSaveFeedback({
-          secId: "sec-4",
+          secId: target.section,
           type: "error",
           message: data.error || "Não foi possível enviar a foto.",
         });
         return;
       }
-      trackAbandonedMediaUrl(item.portraitUrl);
-      updateDiferencial(item.id, { portraitUrl: url.data });
+      trackAbandonedMediaUrl(target.previousUrl);
+      const media = { mediaMode: "photo" as const, portraitUrl: url.data };
+      if (target.section === "sec-2") updateServiceCardMedia(target.id, media);
+      else updateDiferencial(target.id, media);
     } catch {
       setSectionSaveFeedback({
-        secId: "sec-4",
+        secId: target.section,
         type: "error",
         message: "Não foi possível enviar a foto. Tente novamente.",
       });
@@ -442,6 +464,8 @@ export default function AdminMiniSitePage() {
         icon: iconKey,
         customIconUrl: null,
       });
+    } else if (iconPickerTarget.type === "service") {
+      updateServiceCardMedia(iconPickerTarget.id, { mediaMode: "icon", icon: iconKey });
     } else if (iconPickerTarget.type === "diferencial") {
       trackAbandonedMediaUrl(sectionsConfig.diferenciais.items[iconPickerTarget.index]?.customIconUrl);
       setSectionsConfig((prev) => {
@@ -449,6 +473,7 @@ export default function AdminMiniSitePage() {
         items[iconPickerTarget.index] = {
           ...items[iconPickerTarget.index],
           icon: iconKey,
+          mediaMode: "icon",
           customIconUrl: null,
         };
         return {
@@ -478,6 +503,9 @@ export default function AdminMiniSitePage() {
     }
     if (iconPickerTarget.type === "diferencial") {
       return sectionsConfig.diferenciais.items[iconPickerTarget.index]?.icon;
+    }
+    if (iconPickerTarget.type === "service") {
+      return sectionsConfig.atendimentos.cardMedia[iconPickerTarget.id]?.icon;
     }
     if (iconPickerTarget.type === "comoFunciona") {
       return sectionsConfig.comoFunciona.steps[iconPickerTarget.index]?.icon;
@@ -685,7 +713,7 @@ export default function AdminMiniSitePage() {
   };
 
   const handleSaveSection = async (secId: string) => {
-    if (secId === "sec-4" && uploadingPortraitId) return;
+    if ((secId === "sec-2" || secId === "sec-4") && uploadingPortraitId) return;
     setIsSavingSection(secId);
     setSectionSaveFeedback(null);
 
@@ -973,7 +1001,7 @@ export default function AdminMiniSitePage() {
           <Button
             type="button"
             onClick={() => handleSaveSection(secId)}
-            disabled={isSavingThis || (secId === "sec-4" && uploadingPortraitId !== null)}
+            disabled={isSavingThis || ((secId === "sec-2" || secId === "sec-4") && uploadingPortraitId !== null)}
             size="sm"
             className="w-full sm:w-auto gap-2 bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-[var(--button-fg,#ffffff)] font-medium"
           >
@@ -1115,7 +1143,43 @@ export default function AdminMiniSitePage() {
       </div>
 
       {/* Mapa rápido da ordem das 9 seções do Site */}
-      <div className="w-full overflow-x-auto no-scrollbar scroll-smooth p-1.5 rounded-2xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs font-medium">
+      <nav
+        aria-label="Seções do site"
+        className="w-full min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden select-none cursor-grab data-[dragging]:cursor-grabbing data-[dragging]:[&_button]:cursor-grabbing p-1.5 rounded-2xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs font-medium"
+        onPointerDown={(event) => {
+          suppressSectionClick.current = false;
+          const rail = event.currentTarget;
+          if (event.pointerType !== "mouse" || event.button !== 0 || rail.scrollWidth <= rail.clientWidth) return;
+          sectionDrag.current = { pointerId: event.pointerId, x: event.clientX, scrollLeft: rail.scrollLeft };
+        }}
+        onPointerMove={(event) => {
+          const drag = sectionDrag.current;
+          if (!drag || drag.pointerId !== event.pointerId) return;
+          const rail = event.currentTarget;
+          const delta = event.clientX - drag.x;
+          if (!suppressSectionClick.current) {
+            if (Math.abs(delta) < 5) return;
+            rail.setPointerCapture(event.pointerId);
+            rail.dataset.dragging = "";
+            suppressSectionClick.current = true;
+          }
+          rail.scrollLeft = drag.scrollLeft - delta;
+        }}
+        onPointerLeave={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) sectionDrag.current = null;
+        }}
+        onPointerUp={() => { sectionDrag.current = null; }}
+        onPointerCancel={() => { sectionDrag.current = null; }}
+        onLostPointerCapture={(event) => {
+          sectionDrag.current = null;
+          delete event.currentTarget.dataset.dragging;
+        }}
+        onClickCapture={(event) => {
+          if (event.detail === 0 || !suppressSectionClick.current) return;
+          suppressSectionClick.current = false;
+          event.stopPropagation();
+        }}
+      >
         <div className="flex items-center gap-1.5 min-w-max">
           {SECTION_NAV_ITEMS.map((item) => {
             const isActive = activeSectionTab === item.id;
@@ -1124,6 +1188,7 @@ export default function AdminMiniSitePage() {
               <button
                 key={item.id}
                 type="button"
+                aria-current={isActive ? "true" : undefined}
                 onClick={() => handleTabClick(item.id)}
                 className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                   isActive
@@ -1153,7 +1218,7 @@ export default function AdminMiniSitePage() {
             );
           })}
         </div>
-      </div>
+      </nav>
 
       {sectionSaveFeedback && (
         <Alert variant={sectionSaveFeedback.type === "success" ? "success" : "destructive"}>
@@ -1503,7 +1568,6 @@ export default function AdminMiniSitePage() {
                 heroBgDetectedColor={siteMedia.heroBgDetectedColor}
                 onChangeHeroDetectedColor={(hex) => siteMedia.setHeroBgDetectedColor(hex)}
                 heroMobileBgDetectedColor={siteMedia.heroMobileBgDetectedColor}
-                onChangeHeroMobileDetectedColor={(hex) => siteMedia.setHeroMobileBgDetectedColor(hex)}
                 heroBgCustomColor={siteMedia.heroBgCustomColor}
                 onChangeHeroCustomColor={siteMedia.setHeroBgCustomColor}
                 hasDesktopMedia={Boolean(siteMedia.heroMediaUrl || siteMedia.heroFrames.length > 0)}
@@ -1633,6 +1697,56 @@ export default function AdminMiniSitePage() {
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
+            {activeServices.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {orderSiteServices(activeServices, sectionsConfig.siteServiceOrder).map((service, index) => {
+                  const media = sectionsConfig.atendimentos.cardMedia[service.id];
+                  const defaults = getServicePortraits(sectionsConfig.diferenciais.items, professionalDisplayName || professionalName);
+                  const availablePhoto = media?.portraitUrl ?? defaults[index % defaults.length];
+                  const portrait = media?.mediaMode === "icon" ? null : availablePhoto;
+                  const busy = uploadingPortraitId !== null || isSavingSection === "sec-2";
+                  return (
+                    <div key={service.id} className="flex items-start gap-3 rounded-xl border border-[#E5E5E5] p-3 dark:border-[#333333]">
+                      <div className="relative flex h-16 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/10 text-[var(--primary)]">
+                        {portrait ? (
+                          <Image src={portrait} alt="" fill sizes="48px" className="object-contain" />
+                        ) : (
+                          <ThemeIcon iconName={media?.icon ?? ["Brain", "Heart", "Compass", "Sparkles", "User"][index % 5]} className="size-5" alt="" />
+                        )}
+                      </div>
+                      <div className="min-w-0 space-y-2">
+                        <h3 className="text-sm font-semibold">{service.name}</h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="cursor-pointer rounded-md border border-[#D4D4D4] px-2.5 py-2 text-xs font-semibold focus-within:outline-2 focus-within:outline-[var(--primary)] dark:border-[#494949]">
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="sr-only"
+                              disabled={busy}
+                              aria-label={`Foto de ${service.name}`}
+                              onChange={(event) => {
+                                const file = event.currentTarget.files?.[0];
+                                event.currentTarget.value = "";
+                                if (file) void handleUploadCardPortrait({ section: "sec-2", id: service.id, previousUrl: media?.portraitUrl }, file);
+                              }}
+                            />
+                            {uploadingPortraitId === service.id ? "Enviando foto…" : portrait ? "Trocar foto" : "Adicionar foto"}
+                          </label>
+                          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setIconPickerTarget({ type: "service", id: service.id })}>
+                            Escolher ícone
+                          </Button>
+                          {!portrait && availablePhoto && (
+                            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => updateServiceCardMedia(service.id, { mediaMode: "photo" })}>
+                              Usar foto
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             {renderSectionSaveFooter("sec-2", "Atendimentos")}
           </CardContent>
         </Card>
@@ -1875,7 +1989,8 @@ export default function AdminMiniSitePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {sectionsConfig.diferenciais.items.map((item, idx) => {
                 const name = professionalDisplayName || professionalName;
-                const portrait = getDiferencialPortrait(item, name);
+                const availablePhoto = getDiferencialPortrait(item, name);
+                const portrait = item.mediaMode === "icon" ? null : availablePhoto;
                 const original = getDiferencialPortrait({ id: item.id }, name);
                 const busy = uploadingPortraitId !== null || isSavingSection === "sec-4";
                 return (
@@ -1933,16 +2048,24 @@ export default function AdminMiniSitePage() {
                             onChange={(event) => {
                               const file = event.currentTarget.files?.[0];
                               event.currentTarget.value = "";
-                              if (file) void handleUploadDiferencialPortrait(item, file);
+                              if (file) void handleUploadCardPortrait({ section: "sec-4", id: item.id, previousUrl: item.portraitUrl }, file);
                             }}
                           />
                           {uploadingPortraitId === item.id ? "Enviando foto…" : portrait ? "Trocar foto" : "Adicionar foto"}
                         </label>
                         <p className="text-[11px] text-[#525252] dark:text-[#A6A6A6]">JPG, PNG ou WebP até 5 MB</p>
+                        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setIconPickerTarget({ type: "diferencial", index: idx })}>
+                          Escolher ícone
+                        </Button>
+                        {!portrait && availablePhoto && (
+                          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => updateDiferencial(item.id, { mediaMode: "photo" })}>
+                            Usar foto
+                          </Button>
+                        )}
                         {portrait && (
                           <button type="button" disabled={busy} className="text-xs font-medium text-red-700 hover:underline dark:text-rose-300" onClick={() => {
                             trackAbandonedMediaUrl(item.portraitUrl);
-                            updateDiferencial(item.id, { portraitUrl: null });
+                            updateDiferencial(item.id, { portraitUrl: null, mediaMode: "icon" });
                           }}>
                             Remover foto
                           </button>
@@ -1950,7 +2073,7 @@ export default function AdminMiniSitePage() {
                         {original && item.portraitUrl !== undefined && (
                           <button type="button" disabled={busy} className="text-xs font-medium hover:underline" onClick={() => {
                             trackAbandonedMediaUrl(item.portraitUrl);
-                            updateDiferencial(item.id, { portraitUrl: undefined });
+                            updateDiferencial(item.id, { portraitUrl: undefined, mediaMode: "photo" });
                           }}>
                             Restaurar foto original
                           </button>
@@ -1962,17 +2085,6 @@ export default function AdminMiniSitePage() {
                       <>
                         <div className="flex items-start sm:items-center gap-3">
                           <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setIconPickerTarget({ type: "diferencial", index: idx })}
-                              className="text-[11px] gap-1 h-8 px-2.5 max-w-full"
-                            >
-                              <Compass className="h-3.5 w-3.5 shrink-0" />
-                              <span className="truncate">Escolher Ícone ({item.icon})</span>
-                            </Button>
-
                             <label className="cursor-pointer">
                               <input
                                 type="file"

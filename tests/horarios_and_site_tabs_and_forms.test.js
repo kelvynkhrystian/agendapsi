@@ -1,10 +1,37 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
+const fs = require("node:fs");
 const { PrismaClient } = require("@prisma/client");
 
-const prisma = new PrismaClient();
-
 test("PSI — Horários, Abas do Site e Formulários Simplificados", async (t) => {
+  const databaseUrl = process.env.DATABASE_URL
+    || (fs.existsSync(".env") && fs.readFileSync(".env", "utf8").match(/^DATABASE_URL=["']?([^\r\n"']+)/m)?.[1]);
+  if (!databaseUrl) return t.skip("DATABASE_URL ausente");
+
+  const testUrl = new URL(databaseUrl);
+  const databaseName = `psi_site_tabs_test_${randomUUID().replaceAll("-", "")}`;
+  testUrl.pathname = `/${databaseName}`;
+  const bootstrapUrl = new URL(databaseUrl);
+  bootstrapUrl.pathname = "/information_schema";
+  const bootstrap = new PrismaClient({ datasourceUrl: bootstrapUrl.href });
+  const prisma = new PrismaClient({ datasourceUrl: testUrl.href });
+  let created = false;
+  t.after(async () => {
+    await prisma.$disconnect();
+    try {
+      if (created) await bootstrap.$executeRawUnsafe(`DROP DATABASE \`${databaseName}\``);
+    } finally {
+      await bootstrap.$disconnect();
+    }
+  });
+  await bootstrap.$executeRawUnsafe(`CREATE DATABASE \`${databaseName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  created = true;
+  execFileSync(process.execPath, [require.resolve("prisma/build/index.js"), "db", "push", "--skip-generate"], {
+    env: { ...process.env, DATABASE_URL: testUrl.href },
+    stdio: "pipe",
+  });
   // 1. HORÁRIOS: Disponibilidade semanal com múltiplos intervalos no mesmo dia
   await t.test("1. Suporte a múltiplos intervalos por dia da semana (ex: Segunda 09:00-10:00 e 15:00-21:00)", async () => {
     // Limpa disponibilidade semanal para teste isolado
@@ -169,7 +196,7 @@ test("PSI — Horários, Abas do Site e Formulários Simplificados", async (t) =
   // 4. SITE: Salvamento independente por seção sem sobrescrever dados
   await t.test("4. API de Site Settings: Atualização parcial de seção sem sobrescrever outras seções", async () => {
     // Garante SiteSettings inicial
-    const existing = await prisma.siteSettings.upsert({
+    await prisma.siteSettings.upsert({
       where: { id: "default" },
       update: {
         heroTitle: "Título do Hero Original",
@@ -207,6 +234,7 @@ test("PSI — Horários, Abas do Site e Formulários Simplificados", async (t) =
 
     assert.equal(updated.address, "Av. Paulista");
     assert.equal(updated.heroTitle, "Título do Hero Original", "heroTitle não deve ter sido apagado ou sobrescrito");
+    assert.equal(updated.heroSubtitle, "Subtítulo do Hero Original");
   });
 
   // 5. FORMULÁRIOS: Ciclo de vida simplificado (Formulário Criado pronto para envio)
@@ -249,18 +277,4 @@ test("PSI — Horários, Abas do Site e Formulários Simplificados", async (t) =
     await prisma.formTemplate.delete({ where: { id: createdForm.id } });
   });
 
-  // Restaura disponibilidade semanal padrão para não afetar outros testes
-  await prisma.weeklyAvailability.deleteMany({});
-  await prisma.weeklyAvailability.createMany({
-    data: [
-      { dayOfWeek: 1, startTime: "08:00", endTime: "18:00", isActive: true },
-      { dayOfWeek: 2, startTime: "08:00", endTime: "18:00", isActive: true },
-      { dayOfWeek: 3, startTime: "08:00", endTime: "18:00", isActive: true },
-      { dayOfWeek: 4, startTime: "08:00", endTime: "18:00", isActive: true },
-      { dayOfWeek: 5, startTime: "08:00", endTime: "23:00", isActive: true },
-      { dayOfWeek: 6, startTime: "08:00", endTime: "23:00", isActive: true },
-    ],
-  });
-
-  await prisma.$disconnect();
 });

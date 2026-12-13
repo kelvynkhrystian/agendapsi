@@ -192,6 +192,7 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
   fs.mkdirSync(roots.privateUploadsDir, { recursive: true });
   fs.mkdirSync(path.join(roots.minisiteDir, "top", "up_hero"), { recursive: true });
   fs.mkdirSync(path.join(roots.minisiteDir, "sobre"), { recursive: true });
+  fs.mkdirSync(path.join(roots.minisiteDir, "top-mobile", "up_mobile"), { recursive: true });
   fs.mkdirSync(path.join(roots.publicUploadsDir, "branding"), { recursive: true });
   fs.mkdirSync(path.join(roots.publicUploadsDir, "icons"), { recursive: true });
   fs.mkdirSync(roots.backupDir, { recursive: true });
@@ -239,6 +240,24 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
         phone: "11999990001",
       },
     });
+    const servicePhoto = "e844dedc-2cbc-430c-8d8b-f2a2913ec741.webp";
+    const differentialPhoto = "3e32babc-dcf9-4bc5-8487-689efa4eb4ab.webp";
+    const sectionsConfigJson = JSON.stringify({
+      atendimentos: {
+        cardMedia: {
+          servico_online: { mediaMode: "photo", portraitUrl: `/api/minisite/media/diferenciais/${servicePhoto}` },
+          servico_presencial: { mediaMode: "icon", icon: "Heart" },
+        },
+      },
+      diferenciais: {
+        items: [{
+          id: "dif-1",
+          mediaMode: "icon",
+          icon: "Target",
+          portraitUrl: `/api/minisite/media/diferenciais/${differentialPhoto}`,
+        }],
+      },
+    });
 
     await prisma.systemSettings.create({
       data: {
@@ -275,8 +294,13 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
       data: {
         id: "default",
         clinicName: "Clínica Original PSI",
+        heroSubtitle: "Acolhimento personalizado em cada atendimento.",
+        sectionsConfigJson,
         aboutText: "Cuidado psicológico e psiquiátrico integrado.",
         logoUrl: "/uploads/branding/logo-clinica.png",
+        logoHorizontalUrl: "/uploads/branding/logo-horizontal.png?v=42",
+        faviconUrl: "/uploads/branding/favicon.ico?v=42",
+        heroMobileMediaUrl: "/api/minisite/media/top-mobile/up_mobile/capa.png",
         heroMediaUrl: "/api/minisite/media/top/up_hero/frame-001.png",
         aboutMediaType: "VIDEO",
         aboutMediaUrl: "/api/minisite/media/sobre/video.mp4",
@@ -469,6 +493,16 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
     const logoHash = crypto.createHash("sha256").update(logoContent).digest("hex");
     fs.writeFileSync(path.join(roots.publicUploadsDir, "branding", "logo-clinica.png"), logoContent);
 
+    fs.mkdirSync(path.join(roots.minisiteDir, "diferenciais"), { recursive: true });
+    const extraSiteAssets = [
+      [path.join(roots.publicUploadsDir, "branding", "logo-horizontal.png"), "PNG_LOGO_HORIZONTAL_ORIGINAL"],
+      [path.join(roots.publicUploadsDir, "branding", "favicon.ico"), "ICO_FAVICON_ORIGINAL"],
+      [path.join(roots.minisiteDir, "top-mobile", "up_mobile", "capa.png"), "PNG_CAPA_MOBILE_ORIGINAL"],
+      [path.join(roots.minisiteDir, "diferenciais", servicePhoto), "RETRATO_SERVICO"],
+      [path.join(roots.minisiteDir, "diferenciais", differentialPhoto), "RETRATO_DIFERENCIAL"],
+    ];
+    for (const [file, original] of extraSiteAssets) fs.writeFileSync(file, original);
+
     const iconContent = Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><circle r='4'/></svg>", "utf8");
     fs.writeFileSync(path.join(roots.publicUploadsDir, "icons", "acolhimento.svg"), iconContent);
 
@@ -496,8 +530,22 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
       db: prisma,
       roots,
       backupType: "MANUAL",
+      _testStageHook: async (stage) => {
+        if (stage !== "COPYING_MEDIA") return;
+        fs.writeFileSync(path.join(roots.publicUploadsDir, "branding", "logo-novo.png"), "LOGO_NOVO");
+        await prisma.siteSettings.update({
+          where: { id: "default" },
+          data: { logoUrl: "/uploads/branding/logo-novo.png" },
+        });
+      },
     });
     const exportedZipBuf = fs.readFileSync(originBackup.archivePath);
+    const packaged = await validateAndInspectBackupArchive(originBackup.archivePath, prisma);
+    assert.deepEqual(Object.keys(packaged.tables.adminAccounts[0]).sort(), ["crpCrm", "id", "name", "phone"]);
+    assert.ok(packaged.uploads.some((entry) => entry.relativePosixPath === "branding/logo-clinica.png"));
+    assert.ok(!packaged.uploads.some((entry) => entry.relativePosixPath === "branding/logo-novo.png"));
+    assert.ok(!packaged.compatibility.notes.some((note) => note.includes("arquivo(s) do site ausente(s)")));
+
 
     // Simula perda local dos arquivos e alteração severa da instalação ("pós-desastre")
     fs.unlinkSync(originBackup.archivePath);
@@ -519,8 +567,15 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
     // Corrompe/altera dados atuais + arquivos em disco
     await prisma.siteSettings.update({
       where: { id: "default" },
-      data: { clinicName: "Clínica Corrompida" },
+      data: { clinicName: "Clínica Corrompida", heroSubtitle: "Outro texto", sectionsConfigJson: null },
     });
+    const destinationAccess = {
+      email: "admin-destino@psi.local",
+      passwordHash: "$2a$10$credencialatualdeexemplo",
+      twoFactorEnabled: true,
+      twoFactorSecret: "chave-totp-destino",
+    };
+    await prisma.adminAccount.update({ where: { id: admin.id }, data: destinationAccess });
     await prisma.clinicalRecordRevision.deleteMany();
     await prisma.storedFileShare.deleteMany();
     await prisma.storedFile.deleteMany();
@@ -535,7 +590,8 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
     });
     fs.unlinkSync(path.join(roots.privateUploadsDir, "paciente_exame.pdf"));
     fs.unlinkSync(path.join(roots.minisiteDir, "top", "up_hero", "frame-001.png"));
-    fs.unlinkSync(path.join(roots.publicUploadsDir, "branding", "logo-clinica.png"));
+    fs.writeFileSync(path.join(roots.publicUploadsDir, "branding", "logo-clinica.png"), "LOGO_NOVO_NO_MESMO_CAMINHO");
+    for (const [file] of extraSiteAssets) fs.writeFileSync(file, "ARQUIVO_ALTERADO");
     fs.writeFileSync(path.join(roots.minisiteDir, "extra_pos_backup.png"), Buffer.from("EXTRA"));
 
     // 3. Testes de Rejeição de Segurança (NENHUM pode importar ou alterar o banco)
@@ -634,11 +690,18 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
       /BACKUP_LEGADO_NAO_RESTAURAVEL/
     );
 
-    // 4. Importação legítima do arquivo exportado (NÃO pode auto-restaurar)
+    // 4. Importa um ZIP legado que ainda inclui a senha e o 2FA da origem.
+    const backupWithLegacyCredentials = buildTamperedZipFromBuffer(exportedZipBuf, (zip) => {
+      const entry = "psi-backup/database/adminAccounts.json";
+      const rows = JSON.parse(zip.readAsText(entry));
+      Object.assign(rows[0], { email: admin.email, passwordHash: admin.passwordHash, twoFactorEnabled: false });
+      zip.updateFile(entry, Buffer.from(JSON.stringify(rows)));
+      recomputeZipChecksums(zip);
+    });
     const imported = await importBackupArchive({
       db: prisma,
       roots,
-      fileBuffer: exportedZipBuf,
+      fileBuffer: backupWithLegacyCredentials,
       originalFilename: "backup-clinica-externo.zip",
       adminUserId: admin.id,
     });
@@ -716,6 +779,14 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
       await prisma.patient.findUnique({ where: { id: extraPatient.id } }),
       "Rollback deve preservar registros existentes antes da falha"
     );
+    for (const [file] of extraSiteAssets) {
+      assert.equal(fs.readFileSync(file, "utf8"), "ARQUIVO_ALTERADO");
+    }
+    const readAccess = () => prisma.adminAccount.findUnique({
+      where: { id: admin.id },
+      select: { email: true, passwordHash: true, twoFactorEnabled: true, twoFactorSecret: true },
+    });
+    assert.deepEqual(await readAccess(), destinationAccess);
     assert.equal(
       fs.existsSync(path.join(roots.minisiteDir, "extra_pos_backup.png")),
       true,
@@ -738,7 +809,7 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
     assert.equal(previewRes.preview.affectedCounts.patients, 2);
     assert.equal(previewRes.preview.affectedCounts.appointments, 1);
     assert.equal(previewRes.preview.affectedCounts.clinicalRecords, 1);
-    assert.equal(previewRes.preview.affectedCounts.uploadedFilesOnDisk, 6);
+    assert.equal(previewRes.preview.affectedCounts.uploadedFilesOnDisk, 11);
 
     const restoreResult = await executeStagedBackupRestoration({
       db: prisma,
@@ -754,7 +825,8 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
     assert.equal(restoreResult.verification.appointmentCount, 1);
     assert.equal(restoreResult.verification.clinicalRecordCount, 1);
     assert.equal(restoreResult.verification.storedFileCount, 1);
-    assert.equal(restoreResult.verification.restoredDiskFileCount, 6);
+    assert.equal(restoreResult.verification.restoredDiskFileCount, 11);
+    assert.deepEqual(await readAccess(), destinationAccess);
     assert.equal(await isRestoreInProgress(roots), false, "Lock deve estar livre ao concluir");
 
     // Confere snapshot de segurança criado antes da restauração
@@ -834,6 +906,17 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
       .update(fs.readFileSync(path.join(roots.publicUploadsDir, "branding", "logo-clinica.png")))
       .digest("hex");
     assert.equal(restoredLogoHash, logoHash, "Logo do Site deve ser restaurado com hash original");
+    for (const [file, original] of extraSiteAssets) {
+      assert.deepEqual(fs.readFileSync(file), Buffer.from(original), `Deve substituir ${path.basename(file)} pelo original`);
+    }
+    const restoredSite = await prisma.siteSettings.findUnique({ where: { id: "default" } });
+    assert.equal(restoredSite.heroSubtitle, "Acolhimento personalizado em cada atendimento.");
+    assert.deepEqual(JSON.parse(restoredSite.sectionsConfigJson), JSON.parse(sectionsConfigJson));
+    assert.equal(restoredSite.logoUrl, "/uploads/branding/logo-clinica.png");
+    assert.equal(restoredSite.logoHorizontalUrl, "/uploads/branding/logo-horizontal.png?v=42");
+    assert.equal(restoredSite.faviconUrl, "/uploads/branding/favicon.ico?v=42");
+    assert.equal(restoredSite.heroMobileMediaUrl, "/api/minisite/media/top-mobile/up_mobile/capa.png");
+    assert.equal(fs.existsSync(path.join(roots.publicUploadsDir, "branding", "logo-novo.png")), false);
     assert.equal(fs.existsSync(path.join(roots.publicUploadsDir, "icons", "acolhimento.svg")), true);
     assert.equal(
       fs.existsSync(path.join(roots.minisiteDir, "extra_pos_backup.png")),
@@ -854,6 +937,12 @@ test("Backup & Restauração E — 2. Fluxo Completo Isolado: Rejeições de Seg
       false,
       "AuditLog não pode conter notas clínicas"
     );
+
+    const [faviconPath] = extraSiteAssets[1];
+    fs.unlinkSync(faviconPath);
+    const missingAssetBackup = await createFullBackupArchive({ db: prisma, roots, backupType: "MANUAL" });
+    const missingAssetPreview = await prepareRestorePreview({ db: prisma, roots, backupId: missingAssetBackup.backupJob.id });
+    assert.ok(missingAssetPreview.preview.compatibility.notes.some((note) => note.includes("1 arquivo(s) do site ausente(s)")));
 
     await prisma.$disconnect();
   } finally {

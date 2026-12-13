@@ -259,7 +259,8 @@ test("11. Renderização no MiniSite Público: Hero aplica cor dinâmica e escop
   const pageTsx = fs.readFileSync(path.join(__dirname, "../src/app/page.tsx"), "utf8");
   assert.ok(pageTsx.includes("effectiveHeroBgColor"), "page.tsx deve calcular effectiveHeroBgColor");
   assert.ok(pageTsx.includes("--hero-background-color"), "page.tsx deve injetar CSS variable --hero-background-color");
-  assert.ok(pageTsx.includes("heroBgMode"), "page.tsx deve ler heroBgMode");
+  assert.ok(pageTsx.includes("resolveHeroBackgroundColor(site)"), "A capa deve resolver uma única cor");
+  assert.doesNotMatch(pageTsx, /--hero-bg-(mobile|desktop)/);
 
   const mediaPlayer = fs.readFileSync(
     path.join(__dirname, "../src/components/minisite/media-player.tsx"),

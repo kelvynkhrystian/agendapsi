@@ -1,3 +1,4 @@
+import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Plus_Jakarta_Sans, Inter, Playfair_Display, Manrope } from "next/font/google";
@@ -101,6 +102,7 @@ export default async function RootLayout({
       --button-ghost-fg: ${accessibleButtonBg};
       --ring: ${primary};
       --theme-bg: ${bgColor};
+      --public-page-bg: ${resolveHeroBackgroundColor(site)};
       --theme-text: ${textColor};
       --color-primary: ${primary};
       --color-primary-hover: ${accessibleButtonBg};

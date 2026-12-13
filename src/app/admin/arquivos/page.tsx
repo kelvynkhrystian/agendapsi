@@ -320,7 +320,6 @@ export default function AdminStoragePage() {
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [restorePreviewError, setRestorePreviewError] = useState<string | null>(null);
   const [restoreConfirmInput, setRestoreConfirmInput] = useState("");
-  const [preserveAdminAccess, setPreserveAdminAccess] = useState(true);
   const [isExecutingRestore, setIsExecutingRestore] = useState(false);
   const [restoreExecuteError, setRestoreExecuteError] = useState<string | null>(null);
   const [restoreSuccessResult, setRestoreSuccessResult] = useState<RestoreResultData | null>(null);
@@ -794,7 +793,6 @@ export default function AdminStoragePage() {
       setRestoreTarget(backup);
       setRestoreStep(1);
       setRestoreConfirmInput("");
-      setPreserveAdminAccess(true);
       setRestoreExecuteError(null);
       setRestorePreviewError(null);
       setRestoreSuccessResult(null);
@@ -867,7 +865,6 @@ export default function AdminStoragePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           confirmation: restoreConfirmInput.trim(),
-          preserveCurrentAdminAccess: preserveAdminAccess,
         }),
       });
       const data = await res.json();
@@ -882,9 +879,7 @@ export default function AdminStoragePage() {
       }
 
       setRestoreSuccessResult(data.result);
-      const okMsg = preserveAdminAccess
-        ? "Sistema restaurado com sucesso! Seu e-mail e senha atuais foram preservados."
-        : "Sistema restaurado com sucesso a partir do backup selecionado.";
+      const okMsg = "Sistema restaurado com sucesso. Seu e-mail e senha atuais foram preservados.";
       setFeedback({
         type: "success",
         message: okMsg,
@@ -1923,22 +1918,16 @@ export default function AdminStoragePage() {
                       </Alert>
                     ) : (
                       <div className="space-y-3">
-                        <label className="flex items-start gap-3 p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/20 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={preserveAdminAccess}
-                            onChange={(e) => setPreserveAdminAccess(e.target.checked)}
-                            className="mt-0.5 rounded border-emerald-400 text-[var(--primary)] focus:ring-[var(--primary)]"
-                          />
-                          <span className="text-xs leading-relaxed">
+                        <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/20">
+                          <p className="text-xs leading-relaxed">
                             <strong className="block text-emerald-900 dark:text-emerald-300">
-                              Manter meu e-mail e senha administrativos atuais deste servidor (Recomendado)
+                              O acesso administrativo deste servidor será mantido
                             </strong>
                             <span className="text-emerald-800/90 dark:text-emerald-400/90">
-                              Evita que a restauração sobrescreva seu login atual pelas credenciais antigas do backup (ex.: admin de desenvolvimento).
+                              Seu e-mail, sua senha e sua autenticação em dois fatores serão preservados.
                             </span>
-                          </span>
-                        </label>
+                          </p>
+                        </div>
 
                         <Input
                           label='Para confirmar a substituição completa dos dados atuais, digite "RESTAURAR":'

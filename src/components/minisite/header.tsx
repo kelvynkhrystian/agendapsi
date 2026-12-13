@@ -485,9 +485,9 @@ export function MiniSiteHeader({
           {/* Painel de Navegação Móvel unificado imediatamente abaixo do header */}
           <div
             id="mobile-navigation-menu"
-            className="fixed inset-x-[var(--minisite-mobile-gutter,5%)] max-h-[calc(100vh-5.5rem)] bg-white rounded-b-2xl rounded-t-none border border-t-0 border-slate-200/90 shadow-2xl z-40 md:hidden animate-menu-drawer flex flex-col overflow-y-auto pointer-events-auto"
+            className="absolute top-full inset-x-[var(--minisite-mobile-gutter,5%)] bg-white rounded-b-2xl rounded-t-none border border-t-0 border-slate-200/90 shadow-2xl z-40 md:hidden animate-menu-drawer flex flex-col overflow-y-auto pointer-events-auto"
             style={{
-              top: "calc(70px + env(safe-area-inset-top, 0px))",
+              maxHeight: "calc(100dvh - 5.5rem - env(safe-area-inset-top, 0px))",
               paddingBottom: "max(1.5rem, env(safe-area-inset-bottom, 0px))",
             }}
           >

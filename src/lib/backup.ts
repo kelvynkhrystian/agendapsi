@@ -8,7 +8,7 @@ import { PrismaClient } from "@prisma/client";
 import { prisma as defaultPrisma } from "./prisma";
 import {
   canonicalPathKey,
-  collectActiveReferencedSiteMedia,
+  collectReferencedSiteMedia,
   isMediaCleanupInProgress,
 } from "./site-media-cleanup";
 
@@ -24,7 +24,11 @@ export const MAX_EXTRACTED_ARCHIVE_BYTES = 1024 * 1024 * 1024; // 1 GB
 export const MAX_SINGLE_ENTRY_BYTES = 200 * 1024 * 1024; // 200 MB
 export const MAX_ARCHIVE_ENTRIES = 25000;
 
-export const REDACTED_SECRET_FIELDS = [] as const;
+export const REDACTED_SECRET_FIELDS = [
+  "AdminAccount.passwordHash",
+  "AdminAccount.twoFactorSecret",
+  "AdminAccount.twoFactorRecoveryCodes",
+] as const;
 
 export const EXCLUDED_BACKUP_SYSTEM_DIRECTORIES = [
   "storage/backups",
@@ -864,7 +868,10 @@ export async function createFullBackupArchive({
         };
 
         const adminAccounts = await stepTable("contas administrativas", () =>
-          tx.adminAccount.findMany({ orderBy: { createdAt: "asc" } })
+          tx.adminAccount.findMany({
+            orderBy: { createdAt: "asc" },
+            select: { id: true, name: true, phone: true, crpCrm: true },
+          })
         );
         const patientsRaw = await stepTable("pacientes", () =>
           tx.patient.findMany({ orderBy: { createdAt: "asc" } })
@@ -1063,7 +1070,7 @@ export async function createFullBackupArchive({
 
     const activeSiteRefs = includeUnusedSiteMedia
       ? null
-      : await collectActiveReferencedSiteMedia(db, {
+      : collectReferencedSiteMedia(snapshot, {
           minisiteDir: roots.minisiteDir,
           publicUploadsDir: roots.publicUploadsDir,
         });
@@ -2778,6 +2785,26 @@ export async function validateAndInspectBackupArchive(
     });
   }
 
+  const virtualMediaRoots = {
+    minisiteDir: path.resolve("backup-media", "minisite"),
+    publicUploadsDir: path.resolve("backup-media", "public-uploads"),
+  };
+  const archivedMedia = new Set(
+    uploads
+      .filter(({ area }) => area !== "private")
+      .map(({ area, relativePosixPath }) => {
+        const root = area === "minisite" ? virtualMediaRoots.minisiteDir : virtualMediaRoots.publicUploadsDir;
+        return canonicalPathKey(resolveContainedPath(root, relativePosixPath));
+      })
+  );
+  const { referencedPaths } = collectReferencedSiteMedia(parsedTables, virtualMediaRoots);
+  const missingMediaCount = [...referencedPaths].filter((file) => !archivedMedia.has(file)).length;
+  if (missingMediaCount > 0) {
+    compatibilityNotes.push(
+      `O backup faz referência a ${missingMediaCount} arquivo(s) do site ausente(s) do pacote. As imagens, os logos ou os ícones correspondentes poderão precisar ser enviados novamente após a restauração.`
+    );
+  }
+
   return {
     manifest,
     checksums,
@@ -3064,25 +3091,10 @@ async function moveDirectorySafely(srcDir: string, destDir: string): Promise<voi
   }
 }
 
-interface PreservedAdminCredentials {
-  id: string;
-  name: string;
-  email: string;
-  passwordHash: string;
-  phone: string;
-  crpCrm: string | null;
-  mustChangePassword: boolean;
-  twoFactorEnabled: boolean;
-  twoFactorSecret: string | null;
-  twoFactorRecoveryCodes: string | null;
-  twoFactorEnabledAt: Date | null;
-  createdAt: Date;
-}
-
 async function applyValidatedDatabaseSnapshot(
   db: PrismaClient,
   tables: ValidatedBackupPackage["tables"],
-  preservedAdmin: PreservedAdminCredentials | null = null
+  adminUserId: string
 ): Promise<void> {
   await db.$transaction(
     async (tx) => {
@@ -3125,7 +3137,6 @@ async function applyValidatedDatabaseSnapshot(
       await tx.systemSettings.deleteMany();
       await tx.supportMonitoringConfig.deleteMany();
       await tx.auditLog.deleteMany();
-      await tx.adminAccount.deleteMany();
 
       // 2. Reinserção em ordem topológica estrita (pais -> filhos)
       const insertChunks = async (
@@ -3141,39 +3152,18 @@ async function applyValidatedDatabaseSnapshot(
         }
       };
 
-      if (preservedAdmin) {
-        const backupPrimaryAdmin = tables.adminAccounts?.[0] as
-          | Record<string, unknown>
-          | undefined;
-        await tx.adminAccount.create({
+      const backupPrimaryAdmin = tables.adminAccounts[0];
+      if (backupPrimaryAdmin) {
+        await tx.adminAccount.update({
+          where: { id: adminUserId },
           data: {
-            id: preservedAdmin.id,
-            name:
-              typeof backupPrimaryAdmin?.name === "string" && backupPrimaryAdmin.name.trim()
-                ? backupPrimaryAdmin.name
-                : preservedAdmin.name,
-            email: preservedAdmin.email,
-            passwordHash: preservedAdmin.passwordHash,
-            phone:
-              typeof backupPrimaryAdmin?.phone === "string"
-                ? backupPrimaryAdmin.phone
-                : preservedAdmin.phone,
-            crpCrm:
-              typeof backupPrimaryAdmin?.crpCrm === "string" || backupPrimaryAdmin?.crpCrm === null
-                ? (backupPrimaryAdmin.crpCrm as string | null)
-                : preservedAdmin.crpCrm,
-            mustChangePassword: preservedAdmin.mustChangePassword,
-            failedLogins: 0,
-            lockedUntil: null,
-            twoFactorEnabled: preservedAdmin.twoFactorEnabled,
-            twoFactorSecret: preservedAdmin.twoFactorSecret,
-            twoFactorRecoveryCodes: preservedAdmin.twoFactorRecoveryCodes,
-            twoFactorEnabledAt: preservedAdmin.twoFactorEnabledAt,
-            createdAt: preservedAdmin.createdAt,
+            name: typeof backupPrimaryAdmin.name === "string" && backupPrimaryAdmin.name.trim()
+              ? backupPrimaryAdmin.name : undefined,
+            phone: typeof backupPrimaryAdmin.phone === "string" ? backupPrimaryAdmin.phone : undefined,
+            crpCrm: typeof backupPrimaryAdmin.crpCrm === "string" || backupPrimaryAdmin.crpCrm === null
+              ? backupPrimaryAdmin.crpCrm : undefined,
           },
         });
-      } else {
-        await insertChunks("adminAccounts", (b) => tx.adminAccount.createMany({ data: b as never[] }));
       }
       await insertChunks(
         "systemSettings",
@@ -3359,6 +3349,7 @@ async function applyValidatedUploadsStageAndSwap(
   await fs.mkdir(stagePublic, { recursive: true });
   // Preserva marcador padrão de diretório privado
   await fs.writeFile(path.join(stagePrivate, ".gitkeep"), "", "utf8");
+  let keepRecoveryStage = false;
 
   let restoredDiskFileCount = 0;
   try {
@@ -3384,44 +3375,41 @@ async function applyValidatedUploadsStageAndSwap(
       restoredDiskFileCount++;
     }
 
-    if (beforeSwapHook) {
-      beforeSwapHook();
-    }
-
     const swaps: Array<{ liveDir: string; stageDir: string; prevDir: string }> = [
       { liveDir: roots.privateUploadsDir, stageDir: stagePrivate, prevDir: prevPrivate },
       { liveDir: roots.minisiteDir, stageDir: stageMinisite, prevDir: prevMinisite },
       { liveDir: roots.publicUploadsDir, stageDir: stagePublic, prevDir: prevPublic },
     ];
 
-    const completedSwaps: typeof swaps = [];
+    const startedSwaps: Array<(typeof swaps)[number] & { liveExisted: boolean }> = [];
     try {
       for (const s of swaps) {
         let liveExisted = false;
         try {
           const st = await fs.lstat(s.liveDir);
-          liveExisted = st.isDirectory();
-        } catch {
-          liveExisted = false;
+          if (!st.isDirectory()) throw new Error("O caminho de armazenamento não é um diretório válido.");
+          liveExisted = true;
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
         }
 
         if (liveExisted) {
           await moveDirectorySafely(s.liveDir, s.prevDir);
         }
+        startedSwaps.push({ ...s, liveExisted });
+        if (startedSwaps.length === 1) beforeSwapHook?.();
         await moveDirectorySafely(s.stageDir, s.liveDir);
-        completedSwaps.push({ ...s });
       }
     } catch (swapErr) {
       // Reverte imediatamente qualquer diretório já substituído antes da falha
-      for (const done of completedSwaps.reverse()) {
-        await fs.rm(done.liveDir, { recursive: true, force: true }).catch(() => {});
+      for (const done of startedSwaps.reverse()) {
         try {
-          const st = await fs.lstat(done.prevDir);
-          if (st.isDirectory()) {
+          await fs.rm(done.liveDir, { recursive: true, force: true });
+          if (done.liveExisted) {
             await moveDirectorySafely(done.prevDir, done.liveDir);
           }
         } catch {
-          // melhor esforço durante reversão local
+          keepRecoveryStage = true;
         }
       }
       throw swapErr;
@@ -3429,7 +3417,7 @@ async function applyValidatedUploadsStageAndSwap(
 
     return { restoredDiskFileCount };
   } finally {
-    await fs.rm(stageRoot, { recursive: true, force: true }).catch(() => {});
+    if (!keepRecoveryStage) await fs.rm(stageRoot, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -3440,7 +3428,6 @@ export async function executeStagedBackupRestoration({
   confirmationText,
   adminUserId,
   ipAddress = "127.0.0.1",
-  preserveCurrentAdminAccess = true,
   _testFailureHook,
 }: {
   db?: PrismaClient;
@@ -3449,7 +3436,6 @@ export async function executeStagedBackupRestoration({
   confirmationText: string;
   adminUserId: string;
   ipAddress?: string;
-  preserveCurrentAdminAccess?: boolean;
   _testFailureHook?: (
     phase: "AFTER_SNAPSHOT" | "AFTER_DB_RESTORE" | "DURING_FILE_SWAP"
   ) => void;
@@ -3493,12 +3479,6 @@ export async function executeStagedBackupRestoration({
       _testFailureHook("AFTER_SNAPSHOT");
     }
 
-    // Captura credenciais do administrador atual antes da limpeza para não sobrescrever login do servidor
-    const preservedAdmin: PreservedAdminCredentials | null = preserveCurrentAdminAccess
-      ? (await db.adminAccount.findUnique({ where: { id: adminUserId } })) ??
-        (await db.adminAccount.findFirst({ orderBy: { createdAt: "asc" } }))
-      : null;
-
     // FASE D — Restauração controlada (BD + Sistema de arquivos em stage) com rollback automático
     await db.backupJob.update({
       where: { id: backupId },
@@ -3507,7 +3487,7 @@ export async function executeStagedBackupRestoration({
     markedRestoring = true;
 
     try {
-      await applyValidatedDatabaseSnapshot(db, prepared.validated.tables, preservedAdmin);
+      await applyValidatedDatabaseSnapshot(db, prepared.validated.tables, adminUserId);
 
       if (_testFailureHook) {
         _testFailureHook("AFTER_DB_RESTORE");
@@ -3643,7 +3623,7 @@ export async function executeStagedBackupRestoration({
       let rollbackSucceeded = false;
       if (safetyValidated) {
         try {
-          await applyValidatedDatabaseSnapshot(db, safetyValidated.tables);
+          await applyValidatedDatabaseSnapshot(db, safetyValidated.tables, adminUserId);
           await applyValidatedUploadsStageAndSwap(safetyValidated, roots);
           rollbackSucceeded = true;
         } catch (rollbackErr) {

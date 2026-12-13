@@ -1202,7 +1202,7 @@ erDiagram
 | `heroFrameCount` | `Int` | Sim | `0` | Quantidade total de frames processados no Hero Desktop | `40` |
 | `heroFramesJson` | `String?` (MediumText) | Não | `null` | Sequência ordenada de caminhos relativos dos frames do Hero Desktop em JSON | `'["/api/minisite/media/top/.../frame-001.png", ...]'` |
 | `heroBgMode` | `String` | Sim | `"AUTO"` | Modo da cor de fundo do Hero Desktop: `AUTO` (detecção automática) ou `MANUAL` (legado) | `"AUTO"` |
-| `heroBgDetectedColor` | `String?` | Não | `null` | Cor de fundo representativa detectada automaticamente por amostragem de bordas/cantos e clustering/mediana da mídia do Hero Desktop | `"#FAF7F2"`, `"#3D2817"` |
+| `heroBgDetectedColor` | `String?` | Não | `null` | Cor automática compartilhada pela capa e pelos fluxos públicos. A detecção pelo painel usa a mídia principal ou a móvel, quando só ela está disponível. | `"#FAF7F2"`, `"#3D2817"` |
 | `heroBgCustomColor` | `String?` | Não | `null` | Cor de fundo personalizada de fallback legado em HEX | `"#FAF7F2"` |
 | `heroBgStatus` | `String` | Sim | `"IDLE"` | Status interno da detecção de cor do Hero Desktop: `IDLE`, `SUCCESS`, `FAILED` ou `FALLBACK` | `"SUCCESS"` |
 | `heroBgMediaRef` | `String?` (Text) | Não | `null` | Referência da mídia analisada do Hero Desktop (URL ou identificador) | `"/api/minisite/media/top/up_123/video.mp4"` |
@@ -1218,7 +1218,7 @@ erDiagram
 | `heroMobilePositioning` | `String` | Sim | `"center"` | Enquadramento da mídia do Hero Mobile (`center`, `cover`, `contain`, `top`, `bottom`) | `"center"` |
 | `heroMobileFrameCount` | `Int` | Sim | `0` | Quantidade total de frames processados no Hero Mobile | `0` |
 | `heroMobileFramesJson` | `String?` (MediumText) | Não | `null` | Sequência ordenada de caminhos relativos dos frames do Hero Mobile em JSON | `null` |
-| `heroMobileBgDetectedColor` | `String?` | Não | `null` | Cor de fundo detectada automaticamente a partir da mídia do Hero Mobile (em fallback, herda a cor do Hero Desktop) | `"#FFFFFF"` |
+| `heroMobileBgDetectedColor` | `String?` | Não | `null` | Cor detectada na mídia móvel, usada como compatibilidade quando a cor automática compartilhada estiver ausente. | `"#FFFFFF"` |
 | `heroMobileBgStatus` | `String` | Sim | `"IDLE"` | Status interno da detecção automática de cor do Hero Mobile (`IDLE`, `SUCCESS`, `FAILED`, `FALLBACK`) | `"SUCCESS"` |
 | `heroMobileBgMediaRef` | `String?` (Text) | Não | `null` | Referência da mídia analisada do Hero Mobile | `"/api/minisite/media/top-mobile/up_456/image.jpg"` |
 | `aboutMediaType` | `String` | Sim | `"IMAGE"` | Tipo de mídia único do Slot Sobre Mim (compartilhado entre desktop e mobile): `IMAGE`, `FRAME_ANIMATION`, `VIDEO` | `"IMAGE"` |
@@ -1245,7 +1245,7 @@ erDiagram
 | `showLocation` | `Boolean` | Sim | `true` | Habilita ou oculta a seção de localização no MiniSite (suporta profissionais 100% online) | `true` |
 | `whatsappDefaultMessage` | `String?` (Text) | Não | `null` | Mensagem inicial personalizada ao iniciar conversa no WhatsApp | `"Olá! Conheci seu trabalho pelo site..."` |
 | `showFloatingWhatsApp` | `Boolean` | Sim | `true` | Exibe ou oculta o botão flutuante de WhatsApp no canto inferior da página | `true` |
-| `sectionsConfigJson` | `String?` (MediumText) | Não | Configurações estruturadas das seções do Site público serializadas em JSON. `siteServiceOrder` contém os IDs dos serviços em ordem de exibição. `atendimentos.ctaLabel` guarda o texto do botão inferior, com padrão “Agende aqui!”. Em `diferenciais.items`, a ordem do array é a ordem de exibição e `portraitUrl` indica a URL interna da foto, `null` para usar o ícone ou ausência para usar o retrato padrão, quando disponível. | `'{"siteServiceOrder":[],"atendimentos":{"isVisible":true}}'` |
+| `sectionsConfigJson` | `String?` (MediumText) | Não | Configurações estruturadas do site em JSON. `siteServiceOrder` e `diferenciais.items` definem a ordem dos cards. `atendimentos.ctaLabel` guarda o texto do botão inferior. `atendimentos.cardMedia` guarda por ID de serviço o modo de mídia, a URL da foto enviada e a chave do ícone da biblioteca. `diferenciais.items` também aceita `mediaMode` e `portraitUrl`. | '{"siteServiceOrder":[],"atendimentos":{"isVisible":true,"cardMedia":{}}}' |
 | `updatedAt` | `DateTime` | Sim | Auto | Timestamp UTC da última alteração | `2026-11-04T12:00:00.000Z` |
 
 ---

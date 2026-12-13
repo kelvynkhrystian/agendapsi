@@ -83,6 +83,7 @@ export async function PUT(req: NextRequest) {
       backgroundColor,
       textColor,
     } = result.data;
+    const imageFields = { logoUrl, logoHorizontalUrl, faviconUrl };
 
     let previousBrandingUrls: string[] = [];
     if (scope === "images" || scope === "all") {
@@ -106,11 +107,7 @@ export async function PUT(req: NextRequest) {
     if (scope === "images") {
       const updated = await prisma.siteSettings.upsert({
         where: { id: "default" },
-        update: {
-          logoUrl: logoUrl ?? null,
-          logoHorizontalUrl: logoHorizontalUrl ?? null,
-          faviconUrl: faviconUrl ?? null,
-        },
+        update: imageFields,
         create: {
           id: "default",
           aboutText: "Consultório de Psicologia & Psiquiatria",
@@ -197,12 +194,7 @@ export async function PUT(req: NextRequest) {
           })
         : await prisma.siteSettings.upsert({
             where: { id: "default" },
-            update: {
-              logoUrl: logoUrl ?? null,
-              logoHorizontalUrl: logoHorizontalUrl ?? null,
-              faviconUrl: faviconUrl ?? null,
-              ...themeFields,
-            },
+            update: { ...imageFields, ...themeFields },
             create: {
               id: "default",
               aboutText: "Consultório de Psicologia & Psiquiatria",

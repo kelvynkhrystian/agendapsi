@@ -12,7 +12,10 @@ import {
   createTypewriterTween,
   type TypewriterHandle,
 } from "@/lib/animation/gsap";
-import { PRELOADER_REVEAL_EVENT } from "@/components/minisite/site-preloader";
+import {
+  PRELOADER_COMPLETE_EVENT,
+  PRELOADER_REVEAL_EVENT,
+} from "@/components/minisite/site-preloader";
 
 declare global {
   interface Window {
@@ -246,6 +249,7 @@ export function MiniSiteMotionController() {
     }
 
     let mobileHeroTextTl: gsap.core.Timeline | null = null;
+    let mobileVideoCleanup: (() => void) | undefined;
     const deferHeroTextToMobileScroll = !isHeroDesktop && heroNameEl &&
       heroNameEl.getBoundingClientRect().top >= viewportHeight * 0.85;
 
@@ -332,7 +336,70 @@ export function MiniSiteMotionController() {
         appendHeroActions(targetTl);
       };
 
-      if (deferHeroTextToMobileScroll) {
+      const mobileVideo = Array.from(
+        document.querySelectorAll<HTMLVideoElement>("#hero-media-container video[data-hero-autoplay]")
+      ).find((video) => video.getClientRects().length > 0);
+
+      if (mobileVideo) {
+        const textTimeline = gsap.timeline({ defaults: { ease: EASINGS.smooth }, paused: true });
+        mobileHeroTextTl = textTimeline;
+        populateMobileHeroSequence(textTimeline, 0.2);
+
+        let textInView = !deferHeroTextToMobileScroll;
+        let videoReady = !mobileVideo.paused && mobileVideo.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+        let revealed = !shouldWaitForPreloader;
+        const startTextWhenReady = () => {
+          if (textInView && videoReady && revealed) textTimeline.play();
+        };
+        const releaseVideoWait = () => {
+          videoReady = true;
+          startTextWhenReady();
+        };
+        const onReveal = () => {
+          revealed = true;
+          startTextWhenReady();
+        };
+        // Dá tempo ao autoplay após o preloader e libera o texto se a mídia falhar.
+        let playbackTimeout: number | undefined;
+        const allowPlaybackTime = () => {
+          playbackTimeout = window.setTimeout(releaseVideoWait, 1500);
+        };
+        const failSafe = window.setTimeout(() => {
+          revealed = true;
+          releaseVideoWait();
+        }, 6900);
+        const textTrigger = deferHeroTextToMobileScroll
+          ? ScrollTrigger.create({
+              trigger: heroNameEl,
+              start: "top 88%",
+              once: true,
+              onEnter: () => {
+                textInView = true;
+                startTextWhenReady();
+              },
+            })
+          : undefined;
+
+        mobileVideo.addEventListener("playing", releaseVideoWait, { once: true });
+        mobileVideo.addEventListener("error", releaseVideoWait, { once: true });
+        window.addEventListener(PRELOADER_REVEAL_EVENT, onReveal, { once: true });
+        if (preloaderEl && preloaderState !== "done") {
+          window.addEventListener(PRELOADER_COMPLETE_EVENT, allowPlaybackTime, { once: true });
+        } else {
+          allowPlaybackTime();
+        }
+        if (mobileVideo.error) releaseVideoWait();
+        startTextWhenReady();
+        mobileVideoCleanup = () => {
+          mobileVideo.removeEventListener("playing", releaseVideoWait);
+          mobileVideo.removeEventListener("error", releaseVideoWait);
+          window.removeEventListener(PRELOADER_REVEAL_EVENT, onReveal);
+          window.removeEventListener(PRELOADER_COMPLETE_EVENT, allowPlaybackTime);
+          window.clearTimeout(playbackTimeout);
+          window.clearTimeout(failSafe);
+          textTrigger?.kill();
+        };
+      } else if (deferHeroTextToMobileScroll) {
         mobileHeroTextTl = gsap.timeline({
           defaults: { ease: EASINGS.smooth },
           scrollTrigger: {
@@ -435,6 +502,7 @@ export function MiniSiteMotionController() {
 
     return () => {
       preloaderReleaseCleanup?.();
+      mobileVideoCleanup?.();
       clearTimeout(failSafeTimer);
       typewriterEntries.forEach(({ handle }) => handle.cleanup());
       specialtySplit?.revert();

@@ -458,9 +458,8 @@ export function useSiteMedia() {
       if (slotType === "VIDEO" && slotUrl) {
         const detected = await extractAndAnalyzeVideoFrames(slotUrl, slot);
         if (detected) {
-          if (slot === "hero") {
-            setHeroBgMode("AUTO");
-          }
+          setHeroBgMode("AUTO");
+          setHeroBgDetectedColor(detected);
           setMediaFeedback(
             `Cor de fundo detectada para ${slotLabel}: ${detected}. Clique em "Salvar Mídias do Site" para aplicar.`
           );
@@ -482,11 +481,10 @@ export function useSiteMedia() {
       const detected = data?.hex || data?.detectedColor || null;
 
       if (res.ok && detected) {
-        if (slot === "hero") {
-          setHeroBgMode("AUTO");
-          setHeroBgDetectedColor(detected);
-          setHeroBgStatus(data?.status || "SUCCESS");
-        } else {
+        setHeroBgMode("AUTO");
+        setHeroBgDetectedColor(detected);
+        setHeroBgStatus(data?.status || "SUCCESS");
+        if (slot === "hero_mobile") {
           setHeroMobileBgDetectedColor(detected);
           setHeroMobileBgStatus(data?.status || "SUCCESS");
         }

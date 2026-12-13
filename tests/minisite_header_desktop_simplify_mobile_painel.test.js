@@ -69,14 +69,14 @@ test("3. Cabeçalho móvel com espaçamento, cápsula de vidro e alinhamento seg
 
   const mobileHeader = src.split('id="hero-header-mobile"')[1].split("CABEÇALHO DESKTOP")[0];
   assert.ok(mobileHeader.includes('paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))"'), "Safe-area inset deve ser respeitado");
-  assert.ok(mobileHeader.includes("py-2"), "Barra superior mobile deve aplicar padding vertical equilibrado de 8px (py-2)");
+  assert.match(mobileHeader, /\bpy-0\.5\s/, "Barra superior mobile deve manter o padding compacto");
   assert.ok(mobileHeader.includes("flex items-center justify-between"), "Logo e botão do menu devem manter alinhamento vertical centralizado");
   assert.ok(mobileHeader.includes("rounded-full") && mobileHeader.includes("supports-[backdrop-filter]:backdrop-blur-xl"));
 
   const desktopHeader = src.split("CABEÇALHO DESKTOP")[1].split("MENU MÓVEL EXPANSÍVEL")[0];
   assert.ok(desktopHeader.includes("max-w-[min(100%,192px)]") && desktopHeader.includes("object-contain"));
 
-  // Drawer sincronizado abaixo da barra aberta com respiro vertical
+  // Drawer alinhado à altura efetiva da barra aberta.
   const drawerBlock = src.split('id="mobile-navigation-menu"')[1];
-  assert.ok(drawerBlock.includes('top: "calc(70px + env(safe-area-inset-top, 0px))"'));
+  assert.ok(drawerBlock.includes("absolute top-full"));
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { PRELOADER_COMPLETE_EVENT } from "@/components/minisite/site-preloader";
+import { PRELOADER_COMPLETE_EVENT, PRELOADER_MEDIA_PLAY_EVENT } from "@/components/minisite/site-preloader";
 
 export interface MediaPlayerProps {
   slot: "hero" | "hero_mobile" | "about";
@@ -115,14 +115,18 @@ export function MiniSiteMediaPlayer({
       setPreloaderReleased(true);
     };
 
+    if (mediaType === "VIDEO" && slot !== "about") {
+      window.addEventListener(PRELOADER_MEDIA_PLAY_EVENT, releasePlayback, { once: true });
+    }
     window.addEventListener(PRELOADER_COMPLETE_EVENT, releasePlayback, { once: true });
-    const fallbackTimer = window.setTimeout(releasePlayback, 4500);
+    const fallbackTimer = window.setTimeout(releasePlayback, 5400);
 
     return () => {
+      window.removeEventListener(PRELOADER_MEDIA_PLAY_EVENT, releasePlayback);
       window.removeEventListener(PRELOADER_COMPLETE_EVENT, releasePlayback);
       window.clearTimeout(fallbackTimer);
     };
-  }, [waitForPreloader, previewMode, mediaUrl]);
+  }, [waitForPreloader, previewMode, mediaType, mediaUrl, slot]);
 
   // Detecta preferência de movimento reduzido
   useEffect(() => {
@@ -548,6 +552,7 @@ export function MiniSiteMediaPlayer({
           width={intrinsicWidth || undefined}
           height={intrinsicHeight || undefined}
           autoPlay={effectiveAutoplay && preloaderReleased}
+          data-hero-autoplay={isPublicHero && effectiveAutoplay ? "" : undefined}
           muted
           playsInline
           loop={effectiveLoop}

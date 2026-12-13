@@ -580,48 +580,66 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   background: var(--preloader-base);
 }
 
-.psi-preloader[data-preloader-state="opening"]::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(
-      ellipse at 46% 42%,
-      color-mix(in srgb, var(--preloader-base) 68%, white),
-      transparent 74%
-    ),
-    linear-gradient(145deg, var(--preloader-base) 18%, color-mix(in srgb, var(--preloader-base) 72%, black));
-  animation: psiPreloaderColorIn 200ms ease-out both;
-}
-
-@keyframes psiPreloaderColorIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@property --preloader-ripple-radius {
+@property --preloader-wave-radius {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
 }
 
+.psi-preloader-wave {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .psi-preloader[data-preloader-state="opening"] {
+    background: transparent;
+  }
+
+  .psi-preloader[data-preloader-state="opening"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--preloader-base);
+    animation: psiPreloaderWaterDissolve var(--preloader-transition-time) ease-in-out both;
+  }
+
+  .psi-preloader-wave {
+    --wave: var(--preloader-wave-radius);
+    --band: clamp(12px, 5vmin, 40px);
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    backdrop-filter: blur(1px);
+    backdrop-filter: url(#psi-water-refraction);
+    background: rgb(255 255 255 / .12);
     mask-image: radial-gradient(
-      circle at 50% 48%,
-      transparent max(0px, calc(var(--preloader-ripple-radius, 0px) - 14px)),
-      rgb(0 0 0 / .2) var(--preloader-ripple-radius, 0px),
-      #000 calc(var(--preloader-ripple-radius, 0px) + 8px),
-      rgb(0 0 0 / .52) calc(var(--preloader-ripple-radius, 0px) + 14px),
-      #000 calc(var(--preloader-ripple-radius, 0px) + 28px)
+      circle at center,
+      transparent var(--wave),
+      rgb(0 0 0 / .45) calc(var(--wave) + var(--band) * .22),
+      #000 calc(var(--wave) + var(--band) * .44),
+      rgb(0 0 0 / .36) calc(var(--wave) + var(--band) * .72),
+      transparent calc(var(--wave) + var(--band))
     );
-    animation: psiPreloaderReveal var(--preloader-transition-time) cubic-bezier(.42, 0, .28, 1) both;
+    animation: psiPreloaderWave calc(var(--preloader-transition-time) - 340ms) cubic-bezier(.35, .05, .35, 1) both;
+  }
+
+  .psi-preloader[data-preloader-state="opening"] .psi-preloader-track {
+    opacity: 0;
+    transition: opacity 160ms ease-out;
   }
 }
 
-@keyframes psiPreloaderReveal {
-  from { --preloader-ripple-radius: 0px; opacity: 1; }
-  82% { opacity: 1; }
-  to { --preloader-ripple-radius: 78vmax; opacity: 0; }
+@keyframes psiPreloaderWave {
+  0% { --preloader-wave-radius: 0px; opacity: 0; }
+  24%, 63% { opacity: .9; }
+  100% { --preloader-wave-radius: 76vmax; opacity: 0; }
+}
+
+@keyframes psiPreloaderWaterDissolve {
+  0% { opacity: 1; }
+  31% { opacity: .28; }
+  67%, 100% { opacity: 0; }
 }
 
 .psi-preloader-brand,

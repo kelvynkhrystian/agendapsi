@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { isValidHexColor, normalizeHexColor } from "@/lib/hero-color-detector";
+import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import { normalizePlaybackSpeed } from "@/lib/minisite-media";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import {
@@ -189,6 +190,10 @@ export async function PUT(req: NextRequest) {
     const previousSite = await prisma.siteSettings.findUnique({
       where: { id: "default" },
       select: {
+        heroBgMode: true,
+        heroBgCustomColor: true,
+        heroBgDetectedColor: true,
+        heroMobileBgDetectedColor: true,
         heroMediaType: true,
         heroMediaUrl: true,
         heroPosterUrl: true,
@@ -365,7 +370,11 @@ export async function PUT(req: NextRequest) {
     });
 
     try {
-      revalidatePath("/");
+      if (resolveHeroBackgroundColor(previousSite) !== resolveHeroBackgroundColor(updated)) {
+        revalidatePath("/", "layout");
+      } else {
+        revalidatePath("/");
+      }
       revalidatePath("/site");
       revalidatePath("/admin/configuracoes");
     } catch (revalErr) {

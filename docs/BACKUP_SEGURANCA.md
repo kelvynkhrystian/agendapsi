@@ -1,6 +1,6 @@
 # PSI — Arquitetura, Segurança e Regras de Backup e Restauração
 
-Este documento detalha o funcionamento técnico, as garantias de integridade, a política de sanitização de segredos e as recomendações de proteção em repouso (*encryption at rest*) para o sistema de **Backup & Restauração** do **PSI — Sistema de Gestão de Consultórios**.
+Este documento detalha o funcionamento técnico, as garantias de integridade e a proteção em repouso para o sistema de **Backup & Restauração** do **PSI — Sistema de Gestão de Consultórios**.
 
 ---
 
@@ -15,8 +15,8 @@ psi-backup/
   manifest.json                  # Metadados do snapshot (versão, migração, digest de esquema, contagens, categorias)
   checksums.json                 # Índice SHA-256 e tamanho exato (em bytes) de todos os arquivos do pacote
   database/
-    adminAccounts.json           # Conta administrativa titular (hash bcrypt; sessões ativas omitidas)
-    patients.json                # Pacientes (tempPassword sanitizado para null)
+    adminAccounts.json           # Identificação do titular, sem dados de acesso
+    patients.json                # Pacientes, com omissão de tempPassword
     guardians.json               # Responsáveis legais de menores de 18 anos
     patientProfileChangeRequests.json
     consentAcceptances.json
@@ -29,7 +29,7 @@ psi-backup/
     payments.json
     paymentAttempts.json
     refunds.json
-    gatewayConfigurations.json   # Credenciais criptografadas sanitizadas (configDataEncrypted = null)
+    gatewayConfigurations.json   # Configurações e credenciais de pagamento
     anamnesisTemplates.json
     anamnesisSubmissions.json
     clinicalRecords.json
@@ -44,13 +44,17 @@ psi-backup/
     siteSettings.json
     professionalProfiles.json
     legalPages.json
-    systemSettings.json          # Segredos de SMTP/WhatsApp/Google Meet/TURN sanitizados
+    systemSettings.json          # Configurações e credenciais de integração
     auditLogs.json
   uploads/
     private/                     # Arquivos de STORAGE_DIR (padrão ./storage/uploads/)
     minisite/                    # Mídias, vídeos e quadros de animação do Site (./storage/minisite/)
     public-uploads/              # Logos, favicons e ícones enviados pelo admin (./public/uploads/)
 ```
+
+O backup normal seleciona as mídias ativas pelas referências da mesma cópia do banco que vai no ZIP. Isso inclui os dois formatos de logo, o favicon e as imagens publicadas. Se um arquivo local referenciado estiver ausente do pacote, a prévia da restauração informa a quantidade de mídias que precisarão ser conferidas. O snapshot de segurança feito antes da restauração também preserva mídias locais sem referência.
+
+O subtítulo da capa e as escolhas de mídia de Atendimentos e Diferenciais são recuperados pelas configurações do site. Fotos enviadas e ícones personalizados incluem seus arquivos no ZIP.
 
 ### Backups Legados (`.json`)
 
@@ -74,19 +78,16 @@ Registros históricos criados por versões antigas apenas como manifesto JSON pa
 
 ---
 
-## 3. Segredos Sanitizados e Reconfiguração Pós-Restauração
+## 3. Credenciais e Restauração de Integrações
 
-Para que o arquivo `.zip` portátil possa ser guardado pelo profissional sem expor credenciais operacionais da infraestrutura em texto simples, os seguintes campos sensíveis são zerados (`null`) durante a exportação:
+O backup completo inclui as credenciais de SMTP, SMS, WhatsApp, Google Meet, TURN e gateways para permitir a restauração das integrações. O ZIP pode conter credenciais legíveis e deve ser guardado em armazenamento privado e criptografado.
 
-| Entidade / Origem | Campo Omitido no Backup | Comportamento após Restauração |
+| Entidade / Origem | Campos | Comportamento após Restauração |
 |---|---|---|
-| `SystemSettings` | `smtpPass` | `smtpEnabled` é ajustado para `false` caso esteja sem senha (exceto modo `DEFAULT` sem host customizado); reconfigurar em *Admin → Integrações*. |
-| `SystemSettings` | `textbeeApiKey` | `smsEnabled` é ajustado para `false` e `smsHealthStatus` volta para `NOT_CONFIGURED`; reinserir a API Key em *Admin → Integrações*. |
-| `SystemSettings` | `whatsappApiToken`, `whatsappMetaAccessToken`, `whatsappMetaAppSecret`, `openWaApiKey` | `whatsappEnabled` é ajustado para `false` e `whatsappHealthStatus` volta para `NOT_CONFIGURED`; reconfigurar em *Admin → Integrações*. |
-| `SystemSettings` | `googleMeetClientSecret`, `googleMeetRefreshToken`, `googleMeetAccessToken` | `googleMeetStatus` é limpo quando sem token; reconectar OAuth em *Admin → Configurações → Consultas Virtuais*. |
-| `SystemSettings` | `peerJsTurnSecret` | Servidor TURN personalizado exige reinserção do segredo (caso utilizado). |
-| `GatewayConfiguration` | `configDataEncrypted` | `isEnabled` é ajustado para `false` até reinserção das credenciais do gateway. |
-| `Patient` | `tempPassword` | Senhas definitivas (`passwordHash` em bcrypt) são mantidas; apenas eventuais senhas temporárias em texto puro são zeradas. |
+| `AdminAccount` | E-mail, senha e autenticação em dois fatores | O acesso da instalação de destino é mantido. Backups novos exportam somente ID, nome, telefone e registro profissional do titular. Credenciais presentes em backups antigos são ignoradas na restauração. |
+| `SystemSettings` | `smtpPass`, `textbeeApiKey`, `whatsappApiToken`, `whatsappMetaAccessToken`, `whatsappMetaAppSecret`, `openWaApiKey`, `googleMeetClientSecret`, `googleMeetRefreshToken`, `googleMeetAccessToken`, `peerJsTurnSecret` | Restaurados a partir do ZIP. Cópias antigas sem uma credencial podem exigir a reconfiguração da integração. |
+| `GatewayConfiguration` | `configDataEncrypted` | Restaurado a partir do ZIP. |
+| `Patient` | `passwordHash`, `tempPassword` | O hash da senha definitiva é preservado e a senha temporária é omitida. |
 | Variáveis `.env` | `DATABASE_URL`, `JWT_SECRET`, `TECHNICAL_STATUS_BEARER_TOKEN` | Mantidas no servidor de destino (`.env`); nunca incluídas no `.zip`. |
 | Tabelas efêmeras | `Session`, `PatientEmailChangeToken` | Limpas na restauração para exigir nova emissão segura quando aplicável (tokens JWT do admin continuam válidos conforme o `JWT_SECRET` do ambiente). |
 

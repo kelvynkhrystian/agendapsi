@@ -18,12 +18,14 @@ const NAME_START_MS = 120;
 const NAME_LINE_PAUSE_MS = 180;
 const NAME_SETTLE_MS = 280;
 const NAME_STROKE_MS = 420;
-const GRADIENT_TRANSITION_MS = 860;
-const HERO_REVEAL_OFFSET_MS = 220;
+const PRELOADER_TRANSITION_MS = 1730;
+const HERO_PLAYBACK_OFFSET_MS = PRELOADER_TRANSITION_MS - 1000;
+const HERO_REVEAL_OFFSET_MS = 320;
 const REDUCED_MOTION_HOLD_MS = 320;
 const REDUCED_MOTION_FADE_MS = 220;
 
 export const PRELOADER_REVEAL_EVENT = "psi:preloader-reveal";
+export const PRELOADER_MEDIA_PLAY_EVENT = "psi:preloader-media-play";
 export const PRELOADER_COMPLETE_EVENT = "psi:preloader-complete";
 
 function waitForHeroAssets(timeoutMs: number): Promise<void> {
@@ -124,6 +126,7 @@ export function MiniSitePreloader({
     let openTimer: number | undefined;
     let revealTimer: number | undefined;
     let completeTimer: number | undefined;
+    let mediaTimer: number | undefined;
     let doneTimer: number | undefined;
 
     const prefersReduced = Boolean(
@@ -222,17 +225,21 @@ export function MiniSitePreloader({
             dispatchReveal();
           }, HERO_REVEAL_OFFSET_MS);
 
-          // Libera a reprodução quando a transição estiver encerrada.
+          mediaTimer = window.setTimeout(() => {
+            if (cancelled) return;
+            window.dispatchEvent(new Event(PRELOADER_MEDIA_PLAY_EVENT));
+          }, HERO_PLAYBACK_OFFSET_MS);
+
           completeTimer = window.setTimeout(() => {
             if (cancelled) return;
             dispatchComplete();
-          }, GRADIENT_TRANSITION_MS);
+          }, PRELOADER_TRANSITION_MS);
 
           doneTimer = window.setTimeout(() => {
             if (!cancelled) {
               setPhase("done");
             }
-          }, GRADIENT_TRANSITION_MS + 80);
+          }, PRELOADER_TRANSITION_MS + 80);
         });
       }, CONTENT_FADE_MS);
     });
@@ -243,6 +250,7 @@ export function MiniSitePreloader({
       if (fadeTimer) window.clearTimeout(fadeTimer);
       if (openTimer) window.clearTimeout(openTimer);
       if (revealTimer) window.clearTimeout(revealTimer);
+      if (mediaTimer) window.clearTimeout(mediaTimer);
       if (completeTimer) window.clearTimeout(completeTimer);
       if (doneTimer) window.clearTimeout(doneTimer);
       unlockScroll();
@@ -273,8 +281,29 @@ export function MiniSitePreloader({
         aria-hidden={isOpening}
         aria-label="Carregando site"
         className={`psi-preloader fixed inset-0 z-[9999] grid place-items-center overflow-hidden select-none ${isOpening ? "pointer-events-none" : "pointer-events-auto"}`}
-        style={{ "--preloader-transition-time": `${GRADIENT_TRANSITION_MS}ms` } as React.CSSProperties}
+        style={{ "--preloader-transition-time": `${PRELOADER_TRANSITION_MS}ms` } as React.CSSProperties}
       >
+        {isOpening && (
+          <>
+            <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
+              <defs>
+                <filter id="psi-water-refraction" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+                  <feTurbulence type="fractalNoise" baseFrequency=".013 .020" numOctaves="1" seed="7" result="water" />
+                  <feDisplacementMap in="SourceGraphic" in2="water" scale="22" xChannelSelector="R" yChannelSelector="G" />
+                </filter>
+              </defs>
+            </svg>
+            {[0, 170, 340].map((delay) => (
+              <div
+                key={delay}
+                className="psi-preloader-wave"
+                aria-hidden="true"
+                style={{ animationDelay: `${delay}ms` }}
+              />
+            ))}
+          </>
+        )}
+
         {firstName && (
           <div
             className="psi-preloader-brand psi-preloader-content"

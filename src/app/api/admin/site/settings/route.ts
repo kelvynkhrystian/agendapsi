@@ -6,6 +6,7 @@ import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { normalizeWhatsAppNumber } from "@/lib/phone-utils";
+import { BUILTIN_ICONS } from "@/lib/minisite-icons";
 import { DIFERENCIAL_PORTRAIT_DIRECTORY, siteSectionsConfigSchema, parseSiteSectionsConfig, siteServiceOrderSchema } from "@/lib/site-sections";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import {
@@ -67,6 +68,16 @@ const siteSettingsSchema = z.object({
   crpCrm: z.string().optional(),
   bio: z.string().optional(),
   abandonedUrls: z.array(z.string()).optional(),
+}).superRefine((data, context) => {
+  for (const [id, media] of Object.entries(data.sectionsConfig?.atendimentos?.cardMedia ?? {})) {
+    if (media.icon && !BUILTIN_ICONS.some((icon) => icon.key === media.icon)) {
+      context.addIssue({
+        code: "custom",
+        path: ["sectionsConfig", "atendimentos", "cardMedia", id, "icon"],
+        message: "Escolha um ícone da biblioteca.",
+      });
+    }
+  }
 });
 
 function formatInstagramHandle(instagram?: string | null): string | null {
@@ -136,10 +147,17 @@ export async function PUT(req: NextRequest) {
         : undefined;
     const computedSectionsConfigJson = updatedSectionsConfig ? JSON.stringify(updatedSectionsConfig) : undefined;
 
-    const currentPortraits = new Set(currentConfig.diferenciais.items.map((item) => item.portraitUrl));
-    for (const item of updatedSectionsConfig?.diferenciais.items ?? []) {
-      if (item.portraitUrl && !currentPortraits.has(item.portraitUrl)) {
-        const filePath = path.join(process.cwd(), "storage", "minisite", DIFERENCIAL_PORTRAIT_DIRECTORY, path.basename(item.portraitUrl));
+    const currentPortraits = new Set([
+      ...currentConfig.diferenciais.items.map((item) => item.portraitUrl),
+      ...Object.values(currentConfig.atendimentos.cardMedia).map((item) => item.portraitUrl),
+    ]);
+    const nextPortraits = [
+      ...(updatedSectionsConfig?.diferenciais.items ?? []),
+      ...Object.values(updatedSectionsConfig?.atendimentos.cardMedia ?? {}),
+    ];
+    for (const { portraitUrl } of nextPortraits) {
+      if (portraitUrl && !currentPortraits.has(portraitUrl)) {
+        const filePath = path.join(process.cwd(), "storage", "minisite", DIFERENCIAL_PORTRAIT_DIRECTORY, path.basename(portraitUrl));
         const file = await stat(filePath).catch(() => null);
         if (!file?.isFile()) {
           return NextResponse.json({ error: "Uma foto selecionada não está mais disponível. Envie a foto novamente." }, { status: 400 });

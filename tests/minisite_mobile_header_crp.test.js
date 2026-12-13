@@ -27,14 +27,13 @@ test("2. Cabeçalho móvel em cápsula de vidro com painel de fundo sólido ao a
   const mobileBlock = src.split('id="hero-header-mobile"')[1].split("CABEÇALHO DESKTOP")[0];
   assert.ok(mobileBlock.includes("isMenuOpen"));
   assert.ok(mobileBlock.includes("rounded-full border") && mobileBlock.includes("supports-[backdrop-filter]:backdrop-blur-xl"));
-  // Barra mobile transparente quando fechada, com respiro vertical balanceado (py-2 = 8px top/bottom)
-  assert.ok(mobileBlock.includes("min-h-11") && mobileBlock.includes("py-2"), "Barra mobile deve aplicar respiro vertical py-2 (8px) mantendo altura mínima 44px");
+  assert.ok(mobileBlock.includes("min-h-11") && mobileBlock.includes("py-0.5"), "Barra mobile deve manter o padding compacto e a altura mínima de 44px");
   assert.ok(mobileBlock.includes('rounded-t-2xl rounded-b-none border border-slate-200/90 border-b-slate-100 bg-white'));
   assert.equal(mobileBlock.includes("opacity-0"), false, "Não deve ocultar cabeçalho com opacity: 0");
 
-  // Drawer aberto mantém leitura nítida e top alinhado à barra mobile aberta (8px + 44px + 16px py-2 + 2px border = 70px)
+  // O painel encosta na borda inferior da barra aberta.
   const drawerBlock = src.split('id="mobile-navigation-menu"')[1];
-  assert.ok(drawerBlock.includes('top: "calc(70px + env(safe-area-inset-top, 0px))"'));
+  assert.ok(drawerBlock.includes("absolute top-full"));
 });
 
 test("3. CRP no menu móvel, na abertura desktop e no rodapé", () => {

@@ -18,6 +18,7 @@ test("1. Componente MiniSitePreloader exibe nome em duas linhas e contador no ca
   assert.ok(src.includes("remainingNames.join"));
   assert.ok(src.includes("Carregando") && src.includes("data-preloader-percent"));
   assert.ok(src.includes("psi-preloader-counter") && src.includes("tabular-nums"));
+  assert.ok(src.includes("[0, 170, 340]") && src.includes('className="psi-preloader-wave"'));
   assert.ok(src.includes('className="psi-preloader-track"') && src.includes('scaleX(${progress / 100})'));
 
   // Evento de conclusão para liberar reprodução de vídeos somente após o carregamento
@@ -71,10 +72,10 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
   );
 
   assert.ok(
-    playerSrc.includes("PRELOADER_COMPLETE_EVENT") &&
+    playerSrc.includes("PRELOADER_MEDIA_PLAY_EVENT") &&
       playerSrc.includes("autoPlay={effectiveAutoplay && preloaderReleased}") &&
       playerSrc.includes("v.currentTime = 0"),
-    "MiniSiteMediaPlayer deve manter vídeos pausados em 0.0s durante o carregamento e iniciar somente após PRELOADER_COMPLETE_EVENT"
+    "MiniSiteMediaPlayer deve manter o vídeo pausado durante o carregamento e liberar a reprodução na transição"
   );
 
   assert.ok(
@@ -88,8 +89,10 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
 
   assert.match(cssSrc, /--preloader-base: var\(--button-bg, var\(--primary/);
   assert.match(cssSrc, /\.psi-preloader-counter \{[^}]*right:[^}]*bottom:/s);
-  assert.ok(cssSrc.includes("@keyframes psiPreloaderReveal") && cssSrc.includes("--preloader-ripple-radius: 78vmax"));
+  assert.ok(cssSrc.includes("@keyframes psiPreloaderWave") && cssSrc.includes("--preloader-wave-radius: 76vmax") && cssSrc.includes("circle at center"));
+  assert.ok(cssSrc.includes("backdrop-filter: url(#psi-water-refraction)") && cssSrc.includes("@keyframes psiPreloaderWaterDissolve"));
   assert.ok(cssSrc.includes("@keyframes psiPreloaderFade"));
   assert.ok(cssSrc.includes('@keyframes psiPreloaderWriteLetter'));
-  assert.match(cssSrc, /\.psi-preloader\[data-preloader-state="opening"\]::before \{[^}]*background-image: radial-gradient/s);
+  assert.match(cssSrc, /\.psi-preloader\[data-preloader-state="opening"\]::before \{[^}]*background: var\(--preloader-base\)/s);
+  assert.ok(pageSrc.includes("MiniSitePreloader"));
 });
