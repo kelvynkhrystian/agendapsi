@@ -9,6 +9,7 @@ Este documento fornece as instruções completas para instalação, configuraç�
 - **Runtime:** Node.js v18.17.0+ ou v20+ (Recomendado Node v20 LTS ou v22 LTS).
 - **Banco de Dados:** MySQL 8.0+ ou MariaDB 10.5+ com suporte a transações ACID (`InnoDB`).
 - **Armazenamento:** Disco local persistente com permissão de escrita fora do diretório público (`./storage/uploads` e `./storage/backups`).
+- **Logo, favicon e mídias públicas:** Defina `PUBLIC_UPLOADS_DIR` para o mesmo diretório persistente em todos os deploys. Ao mudar esse caminho, copie os arquivos públicos existentes preservando as subpastas, inclusive `branding/`. As URLs `/uploads/...` são servidas pela aplicação a partir desse diretório.
 - **Servidor Web / Proxy Reverso:** Nginx, Apache ou Caddy configurado com terminação SSL/TLS (HTTPS obrigatório para cookies seguros e WebRTC da teleconsulta).
 - **Processos Persistentes:** PM2, systemd ou Application Manager do cPanel (Node.js Selector / Passenger).
 

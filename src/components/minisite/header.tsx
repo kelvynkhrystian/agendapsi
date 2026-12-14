@@ -58,15 +58,20 @@ export function MiniSiteHeader({
   const [user, setUser] = useState<HeaderUser | null>(currentUser);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("inicio");
-  const [logoError, setLogoError] = useState(false);
+  const [failedLogoUrls, setFailedLogoUrls] = useState<string[]>([]);
   const isInnerPage = Boolean(onBack || backLink);
 
   useEffect(() => {
-    setLogoError(false);
+    setFailedLogoUrls([]);
   }, [rawLogoHorizontalUrl, rawLogoUrl]);
 
-  const logoHorizontalUrl = logoError ? null : rawLogoHorizontalUrl;
-  const logoUrl = logoError ? null : rawLogoUrl;
+  const logoHorizontalUrl = rawLogoHorizontalUrl && !failedLogoUrls.includes(rawLogoHorizontalUrl) ? rawLogoHorizontalUrl : null;
+  const logoUrl = rawLogoUrl && !failedLogoUrls.includes(rawLogoUrl) ? rawLogoUrl : null;
+
+  const handleLogoError = (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const failedUrl = event.currentTarget.getAttribute("src");
+    if (failedUrl) setFailedLogoUrls((urls) => urls.includes(failedUrl) ? urls : [...urls, failedUrl]);
+  };
 
   const headerRef = useRef<HTMLElement>(null);
   const logoRef = useRef<HTMLDivElement>(null);
@@ -330,14 +335,14 @@ export function MiniSiteHeader({
               <img
                 src={logoHorizontalUrl}
                 alt={neutralFallbackName}
-                onError={() => setLogoError(true)}
+                onError={handleLogoError}
                 className="h-[21px] sm:h-6 w-auto max-w-[128px] sm:max-w-[158px] object-contain transition-transform active:scale-98"
               />
             ) : logoUrl ? (
               <img
                 src={logoUrl}
                 alt={neutralFallbackName}
-                onError={() => setLogoError(true)}
+                onError={handleLogoError}
                 className="h-[21px] sm:h-6 w-auto max-w-[98px] object-contain rounded-sm"
               />
             ) : (
@@ -392,7 +397,7 @@ export function MiniSiteHeader({
               {logoHorizontalUrl || logoUrl ? (
                 <img
                   src={logoHorizontalUrl || logoUrl || undefined}
-                  onError={() => setLogoError(true)}
+                  onError={handleLogoError}
                   alt={neutralFallbackName}
                   className="h-8 w-auto min-w-0 max-w-[min(100%,150px)] object-contain lg:max-w-[min(100%,192px)]"
                 />

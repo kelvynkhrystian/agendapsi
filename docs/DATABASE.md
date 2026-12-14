@@ -9,6 +9,7 @@ Este documento especifica o modelo relacional de dados do **PSI — Sistema de G
 1. **Separação de Ciclos de Vida:**
    - O status do agendamento (`AppointmentStatus`: `PENDING_CONFIRMATION`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `LATE_CANCELLED`, `NO_SHOW`) **não** é sobrecarregado com status financeiro ou de teleconsulta.
    - A cobrança individual de valor positivo precisa estar aprovada para a consulta passar a `CONFIRMED`. A migração de conciliação registra os agendamentos legados corrigidos em `AuditLog` com a ação `APPOINTMENT_PAYMENT_STATUS_RECONCILED`.
+   - `AppointmentHold` usa uma transação serializável para gravar a reserva pública. Novas tentativas com o mesmo token e intervalo recuperam o registro ativo com a expiração original.
    - O status do pagamento (`PaymentStatus`: `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `REFUNDED`) possui seu próprio ciclo de vida e histórico de tentativas (`PaymentAttempt`) e estornos (`Refund`).
    - A aceitação de pacotes (`PackageAcceptanceStatus`: `PROPOSED`, `ACCEPTED`, `REJECTED`, `EXPIRED`) e a presença do paciente são entidades distintas.
 

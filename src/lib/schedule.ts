@@ -343,72 +343,56 @@ export async function createAtomicHold({
   holdExpiryMinutes?: number;
   reason?: string;
 }) {
-  const expiresAt = new Date(Date.now() + holdExpiryMinutes * 60000);
-
-  // Libera horários de pagamentos online expirados (> 30 min) antes de reservar
   await expireStaleOnlinePayments().catch(() => {});
+  await prisma.appointmentHold.deleteMany({ where: { expiresAt: { lte: new Date() } } }).catch(() => {});
 
-  return prisma.$transaction(async (tx) => {
-    // 1. Limpa holds expirados para desocupar a agenda
-    await tx.appointmentHold.deleteMany({
-      where: {
-        expiresAt: { lt: new Date() },
-      },
-    });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const now = new Date();
+        if (startAt <= now || endAt <= startAt) throw new Error("HORARIO_INVALIDO");
 
-    // 2. Verifica se existe conflito com consultas confirmadas/pendentes
-    const conflictingAppointment = await tx.appointment.findFirst({
-      where: {
-        status: { notIn: ["CANCELLED", "LATE_CANCELLED"] },
-        startAt: { lt: endAt },
-        endAt: { gt: startAt },
-      },
-    });
+        const existing = await tx.appointmentHold.findUnique({ where: { holdToken } });
+        if (existing?.patientId && existing.patientId !== patientId) throw new Error("RESERVA_DE_OUTRO_PACIENTE");
+        if (existing && existing.expiresAt > now && existing.serviceId === serviceId &&
+            existing.startAt.getTime() === startAt.getTime() && existing.endAt.getTime() === endAt.getTime()) {
+          return existing;
+        }
 
-    if (conflictingAppointment) {
-      throw new Error("HORARIO_JA_OCUPADO");
+        const service = await tx.service.findFirst({ where: { id: serviceId, isActive: true }, select: { id: true } });
+        if (!service) throw new Error("SERVICO_INATIVO_OU_INEXISTENTE");
+
+        const conflictingAppointment = await tx.appointment.findFirst({
+          where: {
+            status: { notIn: ["CANCELLED", "LATE_CANCELLED"] },
+            startAt: { lt: endAt },
+            endAt: { gt: startAt },
+          },
+        });
+        if (conflictingAppointment) throw new Error("HORARIO_JA_OCUPADO");
+
+        const conflictingHold = await tx.appointmentHold.findFirst({
+          where: {
+            expiresAt: { gt: now },
+            startAt: { lt: endAt },
+            endAt: { gt: startAt },
+            holdToken: { not: holdToken },
+          },
+        });
+        if (conflictingHold) throw new Error("HORARIO_EM_RESERVA");
+
+        const data = {
+          serviceId, startAt, endAt, patientId, packageId, reason,
+          expiresAt: new Date(now.getTime() + holdExpiryMinutes * 60000),
+        };
+        return tx.appointmentHold.upsert({ where: { holdToken }, update: data, create: { holdToken, ...data } });
+      }, { isolationLevel: "Serializable" });
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? error.code : null;
+      if (attempt >= 2 || (code !== "P2034" && code !== "P2002")) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
     }
-
-    // 3. Verifica se existe outro hold ativo no mesmo intervalo
-    const conflictingHold = await tx.appointmentHold.findFirst({
-      where: {
-        expiresAt: { gt: new Date() },
-        startAt: { lt: endAt },
-        endAt: { gt: startAt },
-        holdToken: { not: holdToken },
-      },
-    });
-
-    if (conflictingHold) {
-      throw new Error("HORARIO_EM_RESERVA");
-    }
-
-    // 4. Cria ou atualiza o hold de forma atômica
-    const hold = await tx.appointmentHold.upsert({
-      where: { holdToken },
-      update: {
-        startAt,
-        endAt,
-        serviceId,
-        patientId,
-        packageId,
-        expiresAt,
-        reason,
-      },
-      create: {
-        holdToken,
-        startAt,
-        endAt,
-        serviceId,
-        patientId,
-        packageId,
-        expiresAt,
-        reason,
-      },
-    });
-
-    return hold;
-  });
+  }
 }
 
 /**

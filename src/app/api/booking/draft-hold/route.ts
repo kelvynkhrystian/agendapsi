@@ -9,7 +9,7 @@ const draftHoldSchema = z.object({
   serviceId: z.string().min(1),
   startAt: z.string().datetime(),
   endAt: z.string().datetime(),
-  holdToken: z.string().min(8),
+  holdToken: z.string().min(8).max(128),
 });
 
 export async function POST(req: NextRequest) {
@@ -21,14 +21,14 @@ export async function POST(req: NextRequest) {
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: "Limite de reservas preliminares excedido temporariamente. Aguarde alguns minutos." },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": String(rateCheck.retryAfterSeconds) } }
       );
     }
 
     if (await isRestoreInProgress()) {
       return NextResponse.json({ error: RESTORE_MAINTENANCE_MESSAGE }, { status: 503 });
     }
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
     const result = draftHoldSchema.safeParse(body);
 
     if (!result.success) {
@@ -58,6 +58,12 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: unknown) {
     if (error instanceof Error) {
+      if (error.message === "HORARIO_INVALIDO" || error.message === "SERVICO_INATIVO_OU_INEXISTENTE") {
+        return NextResponse.json({ error: "Este horário ou serviço não está mais disponível. Escolha outro horário." }, { status: 409 });
+      }
+      if (error.message === "RESERVA_DE_OUTRO_PACIENTE") {
+        return NextResponse.json({ error: "Esta reserva pertence a outra conta. Escolha o horário novamente." }, { status: 403 });
+      }
       if (error.message === "HORARIO_JA_OCUPADO") {
         return NextResponse.json(
           { error: "Este horário acabou de ser agendado por outro paciente." },
@@ -72,6 +78,10 @@ export async function POST(req: NextRequest) {
       }
     }
     console.error("Erro ao criar hold de agendamento:", error);
-    return NextResponse.json({ error: "Erro ao reservar horário." }, { status: 500 });
+    const retryable = error && typeof error === "object" && "code" in error && ["P2034", "P2002", "P2028"].includes(String(error.code));
+    return NextResponse.json(
+      { error: "Não conseguimos reservar este horário agora. Tente de novo ou escolha outro horário." },
+      { status: retryable ? 503 : 500 }
+    );
   }
 }

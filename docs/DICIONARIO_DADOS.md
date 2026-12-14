@@ -653,7 +653,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | Campo | Tipo | Obrigatório? | Padrão | Significado | Exemplo |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | `String` (cuid) | Sim | `cuid()` | ID primário do bloqueio | `"cly78a11i001008l0h9j8k01"` |
-| `holdToken` | `String` | Sim | Nenhum | Token criptográfico único entregue ao navegador do cliente | `"hold_8f9c01a2b34e56"` |
+| `holdToken` | `String` | Sim | Nenhum | Token criptográfico único do navegador. Reenviar o mesmo token e intervalo recupera a reserva ativa sem renovar o prazo. | `"hold_8f9c01a2b34e56"` |
 | `patientId` | `String?` | Não | `null` | Paciente que solicitou o hold (se já autenticado) | `null` |
 | `serviceId` | `String` | Sim | Nenhum | Chave referenciando `Service.id` | `"cly78a07e000608l0h9f4g67"` |
 | `packageId` | `String?` | Não | `null` | Chave referenciando `AppointmentPackage.id` (se hold de pacote) | `null` |

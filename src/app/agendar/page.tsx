@@ -111,6 +111,10 @@ function formatCPFInput(value: string): string {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
+function formatBookingDate(date: string): string {
+  return formatDate(date + "T00:00:00Z", "UTC");
+}
+
 function formatDateLong(dateStr: string): string {
   if (!dateStr) return "";
   try {
@@ -230,6 +234,9 @@ function BookingPageContent() {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [holdToken, setHoldToken] = useState<string>("");
+  const holdAttemptToken = useRef("");
+  const isReservingSlot = useRef(false);
+  const [slotsReload, setSlotsReload] = useState(0);
   const [holdExpiresAt, setHoldExpiresAt] = useState<number | null>(null);
   const [holdRemainingMs, setHoldRemainingMs] = useState<number | null>(null);
 
@@ -334,21 +341,22 @@ function BookingPageContent() {
       });
 
     // Recupera rascunho de agendamento salvo no sessionStorage (se houver)
-    const savedDraft = sessionStorage.getItem("psi_booking_draft");
-    if (savedDraft) {
-      try {
+    try {
+      const savedDraft = sessionStorage.getItem("psi_booking_draft");
+      if (savedDraft) {
         const parsed = JSON.parse(savedDraft);
         if (parsed.service) setSelectedService(parsed.service);
         if (parsed.modality) setSelectedModality(parsed.modality);
         if (parsed.date) setSelectedDate(parsed.date);
         if (parsed.slot) setSelectedSlot(parsed.slot);
-        if (parsed.holdToken) setHoldToken(parsed.holdToken);
-        if (typeof parsed.holdExpiresAt === "number" && parsed.holdExpiresAt > Date.now()) {
+        if (typeof parsed.holdExpiresAt === "number" && parsed.holdExpiresAt > Date.now() && typeof parsed.holdToken === "string") {
+          setHoldToken(parsed.holdToken);
+          holdAttemptToken.current = parsed.holdToken;
           setHoldExpiresAt(parsed.holdExpiresAt);
         }
-      } catch (e) {
-        console.error("Falha ao recuperar rascunho:", e);
       }
+    } catch (e) {
+      console.error("Falha ao recuperar rascunho:", e);
     }
   }, []);
 
@@ -481,7 +489,7 @@ function BookingPageContent() {
       setSlots([]);
       setSlotError(null);
     }
-  }, [selectedService?.id, selectedDate, step]);
+  }, [selectedService?.id, selectedDate, step, slotsReload]);
 
   // Comportamento do botão Voltar do cabeçalho
   const handleBack = () => {
@@ -509,27 +517,17 @@ function BookingPageContent() {
 
   // Cria Hold seguro e avança para a Etapa 3 (Identificação)
   const handleProceedToStep3 = async () => {
-    if (!selectedService || !selectedSlot || !selectedDate) return;
+    if (!selectedService || !selectedSlot || !selectedDate || isReservingSlot.current) return;
+    isReservingSlot.current = true;
     setError(null);
     setIsLoading(true);
 
-    const token =
-      Math.random().toString(36).substring(2, 15) +
-      Math.random().toString(36).substring(2, 15);
-    setHoldToken(token);
-
-    sessionStorage.setItem(
-      "psi_booking_draft",
-      JSON.stringify({
-        service: selectedService,
-        date: selectedDate,
-        slot: selectedSlot,
-        modality: selectedModality,
-        holdToken: token,
-      })
-    );
-
     try {
+      const token = holdAttemptToken.current || Array.from(
+        crypto.getRandomValues(new Uint8Array(24)), (byte) => byte.toString(16).padStart(2, "0")
+      ).join("");
+      holdAttemptToken.current = token;
+
       const res = await fetch("/api/booking/draft-hold", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -541,33 +539,39 @@ function BookingPageContent() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data.error || "Não foi possível reservar este horário temporariamente.");
-        setIsLoading(false);
+        setError(data?.error || "Não conseguimos reservar este horário agora. Tente de novo.");
+        if (res.status === 409 || res.status === 403) {
+          if (res.status === 403) holdAttemptToken.current = "";
+          setSelectedSlot(null);
+          setSlots([]);
+          setSlotsReload((version) => version + 1);
+        }
         return;
       }
 
-      const expiresAtMs = data.expiresAt
-        ? Math.min(new Date(data.expiresAt).getTime(), Date.now() + 30 * 60 * 1000)
-        : Date.now() + 30 * 60 * 1000;
-      setHoldExpiresAt(expiresAtMs);
-      sessionStorage.setItem(
-        "psi_booking_draft",
-        JSON.stringify({
-          service: selectedService,
-          date: selectedDate,
-          slot: selectedSlot,
-          modality: selectedModality,
-          holdToken: token,
-          holdExpiresAt: expiresAtMs,
-        })
-      );
+      const expiresAtMs = Math.min(Date.parse(data?.expiresAt), Date.now() + 30 * 60 * 1000);
+      if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now() || data?.holdToken !== token) {
+        setError("A reserva não foi confirmada. Tente reservar o horário novamente.");
+        return;
+      }
 
-      setIsLoading(false);
+      setHoldToken(token);
+      setHoldExpiresAt(expiresAtMs);
+      try {
+        sessionStorage.setItem("psi_booking_draft", JSON.stringify({
+          service: selectedService, date: selectedDate, slot: selectedSlot, modality: selectedModality,
+          holdToken: token, holdExpiresAt: expiresAtMs,
+        }));
+      } catch {
+        // A reserva continua disponível nesta página se o navegador bloquear o armazenamento.
+      }
       setStep(3);
     } catch {
-      setError("Erro ao comunicar com o servidor para reserva do horário.");
+      setError("Não foi possível conectar para reservar o horário. Tente de novo.");
+    } finally {
+      isReservingSlot.current = false;
       setIsLoading(false);
     }
   };
@@ -1320,7 +1324,7 @@ function BookingPageContent() {
                 <div className="flex items-center gap-2 min-w-0">
                   <Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />
                   <span className="truncate">
-                    <strong>{selectedService.name}</strong> • {formatDate(selectedDate)} às {selectedSlot.formattedTime}
+                    <strong>{selectedService.name}</strong> • {formatBookingDate(selectedDate)} às {selectedSlot.formattedTime}
                   </span>
                 </div>
                 <button
@@ -1843,7 +1847,7 @@ function BookingPageContent() {
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] text-slate-500 truncate">
                   {selectedSlot
-                    ? `${formatDate(selectedDate)} às ${selectedSlot.formattedTime}`
+                    ? `${formatBookingDate(selectedDate)} às ${selectedSlot.formattedTime}`
                     : "Escolha um horário livre"}
                 </p>
                 {selectedService && (

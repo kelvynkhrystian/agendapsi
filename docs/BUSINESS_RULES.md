@@ -23,6 +23,7 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 ### 1.3 Reserva Temporária (*Draft Hold*)
 - Ao selecionar um horário na etapa 2 do agendamento público, o sistema cria um registro `AppointmentHold` com validade de **30 minutos** (meia hora), garantindo tempo hábil para o paciente concluir o pagamento no checkout do gateway escolhido.
 - Enquanto o hold estiver ativo, o slot é considerado ocupado para outros usuários.
+- Repetir a mesma reserva com o mesmo token recupera a reserva ativa e mantém seu prazo original. Em caso de conflito entre visitantes, somente uma reserva ocupa o intervalo.
 - Se a confirmação não for concluída em 30 minutos, o hold expira automaticamente e o horário volta a ficar visível.
 
 ### 1.3 Contato via WhatsApp
