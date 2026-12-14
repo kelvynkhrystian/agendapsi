@@ -444,6 +444,7 @@ export async function sendEmailMessage(
     text: string;
     html?: string;
     replyTo?: string | null;
+    allowSandbox?: boolean;
   }
 ): Promise<{
   ok: boolean;
@@ -521,6 +522,16 @@ export async function sendEmailMessage(
           sanitizedErrorMessage: classified.message,
         };
       }
+    }
+
+    if (payload.allowSandbox === false) {
+      return {
+        ok: false,
+        provider: providerTag,
+        healthStatus: "NOT_CONFIGURED",
+        errorCode: "EMAIL_REAL_PROVIDER_REQUIRED",
+        sanitizedErrorMessage: "Configure um provedor de e-mail para enviar mensagens ao destinatário.",
+      };
     }
 
     // Zero-config Kagenda Relay

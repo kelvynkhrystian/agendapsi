@@ -20,7 +20,7 @@ test("1. PatientRegisterForm: componente compartilhado com campos estritos e pro
   // Proteção de Menores de Idade (LGPD & CFP)
   assert.ok(src.includes("isMinor"), "Deve permitir marcar paciente como menor de 18 anos");
   assert.ok(src.includes("guardianFullName"), "Deve conter campo Nome do Responsável Legal");
-  assert.ok(!src.includes("guardianCpf"), "Não deve solicitar CPF do Responsável Legal");
+  assert.ok(src.includes("guardianCpf"), "Deve confirmar o CPF do responsável legal de pacientes menores");
   assert.ok(src.includes("guardianPhone"), "Deve conter campo Telefone/WhatsApp do Responsável Legal");
   assert.ok(src.includes("guardianRelationship"), "Deve conter campo Grau de Parentesco");
 
@@ -30,6 +30,8 @@ test("1. PatientRegisterForm: componente compartilhado com campos estritos e pro
 
   // Endpoint oficial backend
   assert.ok(src.includes("/api/auth/register-patient"), "Deve enviar dados para /api/auth/register-patient");
+  assert.ok(src.includes("/api/auth/register-patient/code"), "Deve enviar o código antes de concluir o cadastro");
+  assert.ok(src.includes("one-time-code"), "Deve oferecer preenchimento automático do código quando disponível");
 });
 
 test("2. Reuso sem duplicação: /agendar e /cadastro utilizam o mesmo PatientRegisterForm", () => {

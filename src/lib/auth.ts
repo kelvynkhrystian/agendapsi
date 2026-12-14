@@ -86,6 +86,14 @@ async function getScopedSecret(purpose: string): Promise<Uint8Array> {
   return new Uint8Array(digest);
 }
 
+export async function hashScopedValue(purpose: string, value: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw", new Uint8Array(await getScopedSecret(purpose)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const hashed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(hashed), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * Assina um token JWT curto com propósito e chave derivada isolados (ex: desafio 2FA ou setup 2FA)
  */

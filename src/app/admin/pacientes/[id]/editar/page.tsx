@@ -12,13 +12,11 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import {
   ArrowLeft,
   User,
-  Phone,
   ShieldCheck,
   Save,
   Lock,
@@ -33,20 +31,7 @@ interface PatientData {
   fullName: string;
   email: string;
   phone: string;
-  cpf?: string | null;
-  birthDate?: string | null;
-  gender?: string | null;
-  address?: string | null;
-  emergencyContact?: string | null;
   isActive: boolean;
-  isMinor: boolean;
-  guardians?: Array<{
-    id: string;
-    fullName: string;
-    cpf: string;
-    phone: string;
-    relationship?: string;
-  }>;
 }
 
 export default function AdminEditarPacientePage({
@@ -64,11 +49,6 @@ export default function AdminEditarPacientePage({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [cpf, setCpf] = useState("");
-  const [birthDate, setBirthDate] = useState("");
-  const [gender, setGender] = useState("");
-  const [address, setAddress] = useState("");
-  const [emergencyContact, setEmergencyContact] = useState("");
   const [isActive, setIsActive] = useState(true);
 
   // Acesso & Senha (Admin pode criar nova senha sem ver a antiga, ou enviar e-mail de redefinição)
@@ -93,7 +73,7 @@ export default function AdminEditarPacientePage({
 
   useEffect(() => {
     setIsLoading(true);
-    fetch(`/api/patients/${id}`)
+    fetch(`/api/patients/${id}?view=edit`, { cache: "no-store" })
       .then((res) => {
         if (!res.ok) throw new Error("Paciente não encontrado.");
         return res.json();
@@ -103,13 +83,6 @@ export default function AdminEditarPacientePage({
         setFullName(data.fullName || "");
         setEmail(data.email || "");
         setPhone(data.phone || "");
-        setCpf(data.cpf || "");
-        setBirthDate(
-          data.birthDate ? new Date(data.birthDate).toISOString().slice(0, 10) : ""
-        );
-        setGender(data.gender || "");
-        setAddress(data.address || "");
-        setEmergencyContact(data.emergencyContact || "");
         setIsActive(data.isActive ?? true);
 
         setInitialData(
@@ -117,11 +90,8 @@ export default function AdminEditarPacientePage({
             fullName: data.fullName || "",
             email: data.email || "",
             phone: data.phone || "",
-            cpf: data.cpf || "",
-            birthDate: data.birthDate ? new Date(data.birthDate).toISOString().slice(0, 10) : "",
-            gender: data.gender || "",
-            address: data.address || "",
-            emergencyContact: data.emergencyContact || "",
+
+
             isActive: data.isActive ?? true,
           })
         );
@@ -139,11 +109,8 @@ export default function AdminEditarPacientePage({
       fullName,
       email,
       phone,
-      cpf,
-      birthDate,
-      gender,
-      address,
-      emergencyContact,
+
+
       isActive,
     });
     return initialData !== "" && current !== initialData;
@@ -248,11 +215,8 @@ export default function AdminEditarPacientePage({
           fullName,
           email: email.trim() || undefined,
           phone,
-          cpf: cpf.trim() || null,
-          birthDate: birthDate.trim() || null,
-          gender: gender.trim() || null,
-          address: address.trim() || null,
-          emergencyContact: emergencyContact.trim() || null,
+
+
           isActive,
         }),
       });
@@ -338,7 +302,7 @@ export default function AdminEditarPacientePage({
           Editar Cadastro: {patient.fullName}
         </h1>
         <p className="text-xs sm:text-sm text-[#525252] dark:text-[#A6A6A6] mt-1">
-          Atualize as informações de identificação, contato e situação cadastral do paciente.
+          Atualize o contato, a situação da conta e a senha do paciente.
         </p>
       </div>
 
@@ -361,10 +325,10 @@ export default function AdminEditarPacientePage({
           <CardHeader className="p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
             <CardTitle className="text-base font-bold flex items-center gap-2">
               <User className="h-4 w-4 text-[var(--primary)]" />
-              <span>Dados Pessoais e Identificação</span>
+              <span>Nome e contato</span>
             </CardTitle>
             <CardDescription className="text-xs">
-              Informações do paciente registradas no consultório
+              Informações usadas para identificar e contatar o paciente
             </CardDescription>
           </CardHeader>
 
@@ -380,96 +344,19 @@ export default function AdminEditarPacientePage({
               </div>
 
               <Input
-                label="CPF"
-                value={cpf}
-                onChange={(e) => setCpf(e.target.value)}
-                placeholder="000.000.000-00"
+                label="E-mail de Acesso *"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
               />
-
-              <Input
-                label="Data de Nascimento"
-                type="date"
-                value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
-              />
-
-              <Select
-                label="Identidade de Gênero"
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-              >
-                <option value="">Não informado</option>
-                <option value="Feminino">Feminino</option>
-                <option value="Masculino">Masculino</option>
-                <option value="Não-binário">Não-binário</option>
-                <option value="Outro">Outro</option>
-                <option value="Prefiro não informar">Prefiro não informar</option>
-              </Select>
-
-              {/* Informação do Responsável Legal se Menor de Idade */}
-              {patient.isMinor && patient.guardians && patient.guardians.length > 0 && (
-                <div className="sm:col-span-2 p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-1 text-xs text-amber-900 dark:text-amber-200">
-                  <span className="font-bold block uppercase tracking-wider">
-                    Responsável Legal Cadastrado:
-                  </span>
-                  <p>
-                    <strong>{patient.guardians[0].fullName}</strong> ({patient.guardians[0].relationship || "Responsável"}) — {patient.guardians[0].cpf ? `CPF: ${patient.guardians[0].cpf} • ` : ""}Tel: {patient.guardians[0].phone || "Não informado"}
-                  </p>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* SEÇÃO 2: CONTATO & LOCALIZAÇÃO */}
-        <Card className="shadow-xs">
-          <CardHeader className="p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
-            <CardTitle className="text-base font-bold flex items-center gap-2">
-              <Phone className="h-4 w-4 text-[var(--primary)]" />
-              <span>Canais de Contato</span>
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Telefone, WhatsApp e endereço residencial
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="p-5 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label="Telefone / WhatsApp *"
+                type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 required
               />
-
-              <div>
-                <Input
-                  label="E-mail de Acesso *"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <Input
-                  label="Endereço Residencial"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Rua, número, complemento, bairro, cidade - UF"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <Input
-                  label="Contato de Emergência"
-                  value={emergencyContact}
-                  onChange={(e) => setEmergencyContact(e.target.value)}
-                  placeholder="Nome do contato e telefone"
-                />
-              </div>
-
             </div>
           </CardContent>
         </Card>

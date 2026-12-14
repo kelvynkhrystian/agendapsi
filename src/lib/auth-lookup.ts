@@ -293,12 +293,13 @@ export async function healPatientEncryption(patient: Patient): Promise<void> {
  */
 export async function findPatientByNormalizedCpf(
   rawCpf: string | null | undefined,
-  excludePatientId?: string
+  excludePatientId?: string,
+  db: Pick<typeof prisma, "patient"> = prisma
 ): Promise<{ id: string; cpf: string | null } | null> {
   const digits = (rawCpf || "").replace(/\D/g, "");
   if (!digits) return null;
 
-  const candidates = await prisma.patient.findMany({
+  const candidates = await db.patient.findMany({
     where: {
       cpf: { not: null },
       ...(excludePatientId ? { id: { not: excludePatientId } } : {}),

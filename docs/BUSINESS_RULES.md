@@ -59,6 +59,10 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 
 ## 4. Cadastro de Pacientes e Proteção a Menores
 
+O cadastro público, inclusive na etapa de identificação do agendamento, envia um código de seis dígitos para confirmar o endereço de e-mail. O código vale 10 minutos. A conta e a aceitação dos termos são criadas na mesma transação que consome o código. O paciente segue para o fluxo que iniciou o cadastro.
+
+O mesmo e-mail pode pedir outro código após 60 segundos. Após cinco envios, o próximo fica disponível uma hora depois do último. Cinco códigos incorretos bloqueiam a confirmação e novos envios por uma hora. O servidor também limita a emissão a cinco códigos por IP e 30 por instalação por hora. O envio exige um provedor que entregue a mensagem ao destinatário.
+
 O acesso do profissional e do paciente expira sete dias após a emissão da sessão. O token e o cookie usam a mesma duração.
 
 ### 4.1 Menores de 18 Anos
@@ -70,6 +74,8 @@ O acesso do profissional e do paciente expira sete dias após a emissão da sess
 - O consentimento para o atendimento deve ser formalizado pelo responsável legal.
 
 ### 4.2 Edição de Perfil e Alteração Segura de E-mail
+
+- A edição administrativa do cadastro apresenta nome, e-mail, telefone e situação da conta, com ações separadas para redefinir a senha. Dados complementares já registrados continuam vinculados ao paciente.
 - **Edição Direta do Perfil:** O paciente autenticado pode editar diretamente seus dados cadastrais (nome completo, CPF, data de nascimento, telefone, endereço, gênero e contato de emergência) em `/paciente/perfil` sem necessidade de aprovação pelo Administrador.
 - **Validação e Unicidade do CPF:** O CPF informado é validado numericamente e verificado contra duplicidade no banco de dados (rejeitando CPFs já cadastrados para outros pacientes).
 - **Alteração Segura de E-mail de Acesso:**

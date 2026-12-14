@@ -261,6 +261,7 @@ function BookingPageContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorNoticeRef = useRef<HTMLDivElement>(null);
   const [slotError, setSlotError] = useState<string | null>(null);
   const [isConfirmed, setIsConfirmed] = useState(false);
 
@@ -385,6 +386,15 @@ function BookingPageContent() {
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     }
   }, [step, isConfirmed]);
+
+  useEffect(() => {
+    if (!error) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    errorNoticeRef.current?.scrollIntoView({
+      block: "start",
+      behavior: reduceMotion ? "instant" : "smooth",
+    });
+  }, [error]);
 
   // Consulta horários disponíveis quando serviço e data forem selecionados
   // Lei de Tesler: se hoje não tiver horários livres, avança automaticamente para o 1º dia livre (até 7 dias)
@@ -759,9 +769,11 @@ function BookingPageContent() {
 
         {/* Mensagem de Erro Global */}
         {error && (
-          <Alert variant="destructive" className="mb-5 rounded-2xl shadow-xs text-xs animate-fade-in">
-            {error}
-          </Alert>
+          <div ref={errorNoticeRef} className="scroll-mt-[calc(6rem+env(safe-area-inset-top))] sm:scroll-mt-28">
+            <Alert variant="destructive" className="mb-5 rounded-2xl shadow-xs text-xs animate-fade-in">
+              {error}
+            </Alert>
+          </div>
         )}
 
         {/* Conteúdo Dinâmico do Passo com Animação GSAP */}

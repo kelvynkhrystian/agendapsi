@@ -3116,6 +3116,7 @@ async function applyValidatedDatabaseSnapshot(
     async (tx) => {
       // 1. Limpeza em ordem topológica estrita (filhos -> pais), mantendo FKs sempre ativas
       await tx.patientEmailChangeToken.deleteMany();
+      await tx.patientRegistrationChallenge.deleteMany();
       await tx.passwordResetToken.deleteMany();
       await tx.session.deleteMany();
       await tx.videoMeeting.deleteMany();

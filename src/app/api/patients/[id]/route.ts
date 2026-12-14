@@ -23,17 +23,33 @@ const patientUpdateSchema = z.object({
 });
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     await requireAdmin();
     const { id } = await params;
 
+    if (req.nextUrl.searchParams.get("view") === "edit") {
+      const patient = await prisma.patient.findUnique({
+        where: { id },
+        select: { id: true, fullName: true, email: true, phone: true, isActive: true },
+      });
+      if (!patient) return NextResponse.json({ error: "Paciente não encontrado." }, { status: 404 });
+      return NextResponse.json(patient);
+    }
+
     const patient = await prisma.patient.findUnique({
       where: { id },
+      omit: {
+        passwordHash: true,
+        cpf: true,
+        birthDate: true,
+        gender: true,
+        address: true,
+        emergencyContact: true,
+      },
       include: {
-        guardians: true,
         appointments: {
           include: { service: true, payment: true, videoMeeting: true },
           orderBy: { startAt: "desc" },
@@ -66,8 +82,7 @@ export async function GET(
       return NextResponse.json({ error: "Paciente não encontrado." }, { status: 404 });
     }
 
-    const { passwordHash: _hash, ...safePatient } = patient;
-    return NextResponse.json(safePatient);
+    return NextResponse.json(patient);
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });

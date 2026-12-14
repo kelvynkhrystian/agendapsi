@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -58,12 +58,66 @@ export function PatientRegisterForm({
   // Menor de Idade
   const [isMinor, setIsMinor] = useState(false);
   const [guardianFullName, setGuardianFullName] = useState("");
+  const [guardianCpf, setGuardianCpf] = useState("");
   const [guardianPhone, setGuardianPhone] = useState("");
   const [guardianRelationship, setGuardianRelationship] = useState("Mãe");
 
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [retryAt, setRetryAt] = useState(0);
+  const [retryEmail, setRetryEmail] = useState("");
+  const [secondsRemaining, setSecondsRemaining] = useState(0);
+  const [verificationLocked, setVerificationLocked] = useState(false);
+
+  useEffect(() => {
+    if (!retryAt) return;
+    const update = () => {
+      const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+      setSecondsRemaining(seconds);
+      if (seconds === 0) setRetryAt(0);
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
+
+  function applyCooldown(seconds?: number) {
+    if (seconds && seconds > 0) {
+      setRetryEmail(email.trim().toLowerCase());
+      setSecondsRemaining(seconds);
+      setRetryAt(Date.now() + seconds * 1000);
+    }
+  }
+
+  const resendDelay = retryEmail === email.trim().toLowerCase() ? secondsRemaining : 0;
+
+  async function requestCode() {
+    setError(null);
+    setIsLoading(true);
+    try {
+      const response = await fetch("/api/auth/register-patient/code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await response.json();
+      applyCooldown(data.retryAfterSeconds);
+      if (!response.ok) {
+        setError(data.error || "Não foi possível enviar o código.");
+        return;
+      }
+      setChallengeId(data.challengeId);
+      setCode("");
+      setVerificationLocked(false);
+    } catch {
+      setError("Erro de comunicação ao solicitar o código. Tente novamente.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   const passwordStrength = evaluatePasswordStrength(password);
   const confirmMatches = confirmPassword.length > 0 && password === confirmPassword;
@@ -84,14 +138,19 @@ export function PatientRegisterForm({
     }
 
     if (isMinor) {
-      if (!guardianFullName.trim() || !guardianPhone.trim()) {
-        setError("Para pacientes menores de 18 anos, informe o nome e o telefone do responsável legal.");
+      if (!guardianFullName.trim() || !guardianPhone.trim() || guardianCpf.length !== 11) {
+        setError("Para pacientes menores de 18 anos, informe nome, CPF e telefone do responsável legal.");
         return;
       }
     }
 
     if (!acceptTerms) {
       setError("Você deve concordar com os Termos de Uso e Política de Privacidade.");
+      return;
+    }
+
+    if (!challengeId) {
+      await requestCode();
       return;
     }
 
@@ -105,10 +164,13 @@ export function PatientRegisterForm({
         phone: phone.trim(),
         isMinor,
         acceptTerms: true,
+        challengeId,
+        code,
       };
 
       if (isMinor) {
         payload.guardianFullName = guardianFullName.trim();
+        payload.guardianCpf = guardianCpf;
         payload.guardianPhone = guardianPhone.trim();
         payload.guardianRelationship = guardianRelationship;
       }
@@ -123,6 +185,8 @@ export function PatientRegisterForm({
 
       if (!res.ok) {
         setError(data.error || "Não foi possível concluir o cadastro.");
+        applyCooldown(data.retryAfterSeconds);
+        if (res.status === 429 && data.retryAfterSeconds) setVerificationLocked(true);
         setIsLoading(false);
         return;
       }
@@ -140,6 +204,46 @@ export function PatientRegisterForm({
       setIsLoading(false);
     }
   };
+
+  if (challengeId) {
+    return (
+      <form onSubmit={handleSubmit} className={`space-y-4 ${className}`}>
+        <Alert variant="info" title="Confirme seu e-mail">
+          <p>Enviamos um código de 6 dígitos para <strong className="break-all">{email.trim()}</strong>. Ele é válido por 10 minutos.</p>
+          <p className="mt-2">Se não encontrar a mensagem na caixa de entrada, verifique as pastas Spam e Lixo Eletrônico.</p>
+        </Alert>
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <Input
+          label="Código de confirmação"
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          required
+          autoFocus
+          className="h-11"
+        />
+        <Button type="submit" isLoading={isLoading} disabled={code.length !== 6 || verificationLocked} className="h-11 w-full">
+          {submitLabel}
+        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button type="button" variant="ghost" disabled={isLoading} onClick={() => {
+            setChallengeId(null);
+            setCode("");
+            setError(null);
+          }}>
+            Alterar e-mail
+          </Button>
+          <Button type="button" variant="outline" disabled={isLoading || resendDelay > 0} onClick={() => void requestCode()}>
+            {resendDelay > 0
+              ? `Reenviar em ${resendDelay < 60 ? `${resendDelay}s` : `${Math.ceil(resendDelay / 60)} min`}`
+              : "Reenviar código"}
+          </Button>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className={`space-y-4 ${className}`}>
@@ -230,6 +334,16 @@ export function PatientRegisterForm({
               placeholder="Nome completo do responsável"
               value={guardianFullName}
               onChange={(e) => setGuardianFullName(e.target.value)}
+              className="h-10 text-xs"
+            />
+
+            <Input
+              label="CPF do Responsável *"
+              inputMode="numeric"
+              required
+              placeholder="11 dígitos"
+              value={guardianCpf}
+              onChange={(event) => setGuardianCpf(event.target.value.replace(/\D/g, "").slice(0, 11))}
               className="h-10 text-xs"
             />
 
@@ -382,13 +496,14 @@ export function PatientRegisterForm({
       <Button
         type="submit"
         isLoading={isLoading}
+        disabled={resendDelay > 0}
         className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs mt-2"
         style={{
           backgroundColor: "var(--button-bg, var(--primary))",
           color: "var(--button-fg, #ffffff)",
         }}
       >
-        {submitLabel}
+        {resendDelay > 0 ? "Aguarde para solicitar outro código" : "Enviar código por e-mail"}
       </Button>
 
       {/* Link para Login */}

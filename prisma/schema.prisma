@@ -198,6 +198,29 @@ model PasswordResetToken {
   @@index([tokenHash])
 }
 
+model PatientRegistrationChallenge {
+  emailKey          String    @id @db.VarChar(64)
+  challengeId       String    @db.VarChar(36)
+  codeHash          String    @db.VarChar(64)
+  expiresAt         DateTime
+  lastSentAt        DateTime
+  sendWindowStart   DateTime
+  sendCount         Int
+  failedAttempts    Int       @default(0)
+  blockedUntil      DateTime?
+  purgeAfter        DateTime
+
+  @@index([purgeAfter])
+}
+
+model PatientRegistrationQuota {
+  key       String   @id @db.VarChar(64)
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
 model ConsentAcceptance {
   id            String   @id @default(cuid())
   patientId     String

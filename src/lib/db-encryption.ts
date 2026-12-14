@@ -272,6 +272,9 @@ export const MODEL_ENCRYPTION_MAP: Record<string, ModelEncryptionConfig> = {
     tokenHash: "deterministic",
     ipAddress: "random",
   },
+  // Os identificadores e códigos de cadastro já são autenticados por HMAC.
+  PatientRegistrationChallenge: {},
+  PatientRegistrationQuota: {},
   PasswordResetToken: {
     email: "deterministic_lower",
     tokenHash: "deterministic",

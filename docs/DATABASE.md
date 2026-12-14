@@ -69,6 +69,8 @@ O token e o cookie de acesso do profissional e do paciente têm validade de sete
 - `Guardian`: Dados do responsável legal caso o paciente seja menor (`id`, `patientId`, `fullName`, `cpf`, `phone`, `email`, `relationship`).
 - `PatientProfileChangeRequest`: Histórico de solicitações de alteração de dados sensíveis (`id`, `patientId`, `field`, `oldValue`, `newValue`, `status`, `reviewedAt`, `reviewedBy`).
 - `PatientEmailChangeToken`: Tokens temporários e criptografados (SHA-256) para validação autônoma e segura de troca de e-mail (`id`, `patientId`, `oldEmail`, `newEmail`, `tokenHash`, `expiresAt`, `usedAt`, `ipAddress`, `createdAt`).
+- `PatientRegistrationChallenge`: Desafio temporário do cadastro público por endereço normalizado, indexado pelo HMAC do e-mail. Armazena o HMAC do código, vencimento, limites e tentativas. O consumo e a criação do paciente são atômicos.
+- `PatientRegistrationQuota`: Contadores temporários por IP e instalação para limitar o envio de códigos. As chaves usam HMAC. Desafios e quotas são excluídos da exportação, e a restauração invalida desafios pendentes no destino.
 - `ConsentAcceptance`: Aceite formal de termos e políticas LGPD (`id`, `patientId`, `policyType`, `policyVersion`, `ipAddress`, `acceptedAt`).
 
 ### 3.3 Serviços e Disponibilidade

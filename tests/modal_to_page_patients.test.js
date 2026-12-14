@@ -79,11 +79,9 @@ test("2. Rota Dedicada de Edição de Paciente (/admin/pacientes/[id]/editar)", 
     content.includes("Editar Cadastro"),
     "Deve ter cabeçalho de edição claro"
   );
-  assert.ok(content.includes("Dados Pessoais"), "Deve conter seção de Dados Pessoais");
-  assert.ok(
-    content.includes("Canais de Contato") || content.includes("Contato"),
-    "Deve conter seção de Contato"
-  );
+  assert.ok(content.includes("Nome e contato"), "Deve agrupar nome, e-mail e telefone");
+  assert.match(content, /\?view=edit/, "Deve carregar apenas as informações de edição");
+  assert.doesNotMatch(content, /\b(?:cpf|birthDate|gender|address|emergencyContact|guardians)\b/i);
   assert.ok(content.includes("Situação Cadastral"), "Deve conter seção de Situação Cadastral");
 
   // Chamada de atualização para a API + gerenciamento seguro de senha e redefinição por e-mail

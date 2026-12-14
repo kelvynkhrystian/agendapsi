@@ -10,6 +10,7 @@ Este guia prático foi criado para permitir que desenvolvedores, operadores e pr
 | :--- | :--- | :--- | :--- | :--- |
 | **Administrador / Titular** | `AdminAccount` | `AdminAccount` | `Session` (1:N) | `src/lib/auth.ts`, `src/app/admin/configuracoes/page.tsx` |
 | **Pacientes** | `Patient`, `Guardian` | `Patient`, `Guardian` | `Appointment`, `Payment`, `ClinicalRecord` | `src/lib/patients.ts`, `src/app/admin/pacientes/page.tsx` |
+| **Confirmação de e-mail no cadastro público** | `PatientRegistrationChallenge`, `PatientRegistrationQuota` | `PatientRegistrationChallenge`, `PatientRegistrationQuota` | Tabelas temporárias sem vínculo com o paciente até a confirmação | `src/lib/patient-registration-code.ts`, `src/app/api/auth/register-patient/` |
 | **Sessões e Login Ativo** | `Session` | `Session` | `AdminAccount`, `Patient` | `src/lib/auth.ts`, `src/app/api/auth/login/route.ts` |
 | **Catálogo de Serviços** | `Service` | `Service` | `Appointment` (1:N), `AppointmentHold` (1:N) | `src/app/api/services/route.ts`, `src/app/admin/servicos/page.tsx` |
 | **Grade de Horários / Folgas** | `WeeklyAvailability`, `AvailabilityException` | `WeeklyAvailability`, `AvailabilityException` | Isoladas por configuração | `src/lib/availability.ts`, `src/app/admin/agenda/configuracoes/page.tsx` |

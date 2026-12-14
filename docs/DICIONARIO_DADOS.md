@@ -415,6 +415,33 @@ erDiagram
 
 ---
 
+### 3.4.3 Modelo: `PatientRegistrationChallenge`
+
+Cada e-mail normalizado tem um desafio temporário. O endereço e o código são representados por HMAC com chaves derivadas para cada finalidade. Desafios não são exportados em backup.
+
+| Campo | Tipo Prisma | Descrição |
+| :--- | :--- | :--- |
+| `emailKey` | `String` | HMAC do e-mail normalizado e chave primária. |
+| `challengeId` | `String` | UUID público temporário que identifica a emissão ativa. |
+| `codeHash` | `String` | HMAC do código, vinculado ao e-mail e à emissão. |
+| `expiresAt` | `DateTime` | Vencimento do código em UTC. |
+| `lastSentAt` | `DateTime` | Momento em que a última emissão foi reservada. |
+| `sendWindowStart` | `DateTime` | Início da janela de envios por e-mail. |
+| `sendCount` | `Int` | Quantidade de emissões reservadas na janela. |
+| `failedAttempts` | `Int` | Quantidade de confirmações incorretas na janela. |
+| `blockedUntil` | `DateTime?` | Fim do bloqueio por tentativas incorretas. |
+| `purgeAfter` | `DateTime` | Data indexada após a qual o desafio pode ser removido. |
+
+### 3.4.4 Modelo: `PatientRegistrationQuota`
+
+Mantém os limites temporários de envio por origem e instalação. Os contadores não entram no backup.
+
+| Campo | Tipo Prisma | Descrição |
+| :--- | :--- | :--- |
+| `key` | `String` | HMAC da origem ou da chave global, usado como chave primária. |
+| `count` | `Int` | Quantidade de envios reservados nesta janela. |
+| `expiresAt` | `DateTime` | Fim da janela em UTC. Campo indexado para remoção dos registros vencidos. |
+
 ### 3.5 Modelo: `ConsentAcceptance`
 
 #### A. Identificação

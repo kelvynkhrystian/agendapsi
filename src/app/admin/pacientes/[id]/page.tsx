@@ -126,21 +126,8 @@ interface PatientDetail {
   fullName: string;
   email: string;
   phone: string;
-  cpf?: string;
-  birthDate?: string;
-  isMinor: boolean;
-  gender?: string;
-  address?: string;
-  emergencyContact?: string;
   isActive: boolean;
   createdAt: string;
-  guardians: Array<{
-    id: string;
-    fullName: string;
-    cpf: string;
-    phone: string;
-    relationship: string;
-  }>;
   appointments: Array<{
     id: string;
     startAt: string;
@@ -962,29 +949,14 @@ export default function AdminPatientDetailPage({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-lg sm:text-xl font-bold break-words">{patient.fullName}</h1>
-                  {patient.isMinor && <Badge variant="warning">Menor de Idade</Badge>}
-                  {!patient.isActive && <Badge variant="destructive">Inativo</Badge>}
+
+                  <Badge variant={patient.isActive ? "success" : "destructive"}>{patient.isActive ? "Ativo" : "Inativo"}</Badge>
                 </div>
                 <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1 break-words">
                   <span className="break-all">{patient.email}</span> • {patient.phone} • Cadastrado em {formatDate(patient.createdAt)}
                 </p>
               </div>
             </div>
-
-            {patient.isMinor && patient.guardians.length > 0 && (
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-xs space-y-0.5">
-                <span className="font-semibold text-amber-800 dark:text-amber-300 block">
-                  Responsável Legal:
-                </span>
-                <div>
-                  {patient.guardians[0].fullName} ({patient.guardians[0].relationship})
-                </div>
-                <div>
-                  {patient.guardians[0].cpf ? `CPF: ${patient.guardians[0].cpf} • ` : ""}
-                  Tel: {patient.guardians[0].phone}
-                </div>
-              </div>
-            )}
           </div>
         </CardContent>
       </Card>
@@ -1098,20 +1070,6 @@ export default function AdminPatientDetailPage({
               <div className="flex flex-col sm:grid sm:grid-cols-2 gap-0.5 sm:gap-2 pb-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
                 <span className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">Telefone:</span>
                 <span className="font-semibold">{patient.phone}</span>
-              </div>
-              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-0.5 sm:gap-2 pb-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-                <span className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">CPF:</span>
-                <span className="font-semibold">{patient.cpf || "Não informado"}</span>
-              </div>
-              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-0.5 sm:gap-2 pb-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-                <span className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">Data de Nasc.:</span>
-                <span className="font-semibold">
-                  {patient.birthDate ? formatDate(patient.birthDate) : "Não informada"}
-                </span>
-              </div>
-              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-0.5 sm:gap-2 pb-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-                <span className="text-xs sm:text-sm text-[#737373] dark:text-[#A6A6A6]">Gênero:</span>
-                <span className="font-semibold">{patient.gender || "Não informado"}</span>
               </div>
             </CardContent>
           </Card>
