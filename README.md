@@ -1,129 +1,92 @@
-# Chamada PSI — Sistema de Gestão de Consultórios (v1.0)
+# Chamada PSI
 
-> **Chamada PSI** é uma aplicação web completa, segura e dedicada (*single-tenant*) desenvolvida sob medida para a rotina clínica de **psicólogos e psiquiatras**. Cada profissional possui sua própria instalação isolada, banco de dados criptografado em repouso e área privada de arquivos — reunindo **Site Público personalizável**, **Agendamento Online Inteligente**, **Prontuário Eletrônico Sigiloso**, **Teleconsulta**, **Formulários Clínicos**, **Financeiro com Pacotes** e **Backup & Monitoramento**.
+O Chamada PSI reúne **site do consultório, agenda, prontuário e financeiro** em uma aplicação web para psicólogos e psiquiatras. Cada instalação atende um profissional titular e tem seu próprio banco de dados e armazenamento de arquivos. O titular usa o painel administrativo e os pacientes acessam um portal próprio.
 
----
+[Ver o site de demonstração](https://agendak.kelvynk.com.br/)
 
-## 🧭 Índice Rápido da Documentação
+## O que o sistema oferece
 
-Escolha o guia certo para o que você precisa fazer agora:
+| Área | Recursos |
+| --- | --- |
+| Site público | Identidade visual, temas, logotipo, favicon, mídias e conteúdo configurável no painel. A página inicial gera metadados de SEO a partir do nome do consultório e da especialidade profissional. |
+| Agendamento | Fluxo público de serviço, data e horário, identificação e pagamento. A agenda do profissional tem modos semana, dia e lista, calendário mensal, remarcação e regras de disponibilidade, intervalos e bloqueios. |
+| Prontuário | Evoluções clínicas com histórico de revisões, disponíveis exclusivamente ao profissional titular. Inclui anamnese, formulários e compartilhamento de documentos com controle de acesso. |
+| Financeiro | Faturas, recebimentos, gráficos, pacotes de sessões, confirmação manual e estornos. Os meios de pagamento dependem da configuração da instalação, com opções como Mercado Pago, InfinitePay, Pix direto e acerto presencial. |
+| Teleconsulta | Sala própria com PeerJS ou integração com Google Meet e Jitsi. O acesso à consulta é disponibilizado pelo portal conforme o agendamento. |
+| Lembretes e e-mails | Modelos editáveis com entrega no aplicativo e, conforme o evento, por e-mail. O titular pode selecionar um, vários ou todos os pacientes ativos elegíveis em **Envios em massa**, revisar a mensagem e consultar os resultados em **Registros**. O remetente usa o nome cadastrado do consultório. |
+| Backup e monitoramento | Backups manuais e automáticos, restauração com modo de manutenção e endpoint técnico autenticado para consultar a saúde da instalação. |
 
-| Guia | Para quem é | Conteúdo |
-|---|---|---|
-| **[Manual do Administrador (`docs/MANUAL_DO_ADMINISTRADOR.md`)](docs/MANUAL_DO_ADMINISTRADOR.md)** | **Psicólogo / Psiquiatra (não-programador)** | Passo a passo em linguagem simples de como usar cada tela do sistema no dia a dia |
-| **[Guia Completo para Devs e IAs (`docs/GUIA_COMPLETO_DEV_E_IA.md`)](docs/GUIA_COMPLETO_DEV_E_IA.md)** | **Desenvolvedores e Agentes de IA** | Mapa completo da arquitetura, pastas, criptografia, padrões, armadilhas e regras do código |
-| **[Catálogo Completo de Rotas e APIs (`docs/ROUTES.md`)](docs/ROUTES.md)** | **Devs, Integrações e QA** | Todas as **52 páginas** e **142 endpoints `/api/*`** com métodos HTTP, permissões e finalidades |
-| **[Arquitetura do Sistema (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)** | **Engenharia** | Diagramas de camadas, fluxo de agendamento atômico e modelo de segurança |
-| **[Dicionário de Dados (`docs/DICIONARIO_DADOS.md`)](docs/DICIONARIO_DADOS.md)** | **Engenharia e DBA** | Todos os **42 modelos** e **13 enums** do Prisma detalhados campo a campo |
-| **[Guia do Banco (`docs/GUIA_BANCO.md`)](docs/GUIA_BANCO.md)** e **[Database (`docs/DATABASE.md`)](docs/DATABASE.md)** | **Engenharia e DBA** | Migrações, relacionamentos, criptografia e consultas |
-| **[Regras de Negócio (`docs/BUSINESS_RULES.md`)](docs/BUSINESS_RULES.md)** | **Produto e Engenharia** | Regras clínicas, financeiras, concorrência e ética CFP/LGPD |
-| **[Segurança e LGPD (`docs/SECURITY.md`)](docs/SECURITY.md)** e **[Backup (`docs/BACKUP_SEGURANCA.md`)](docs/BACKUP_SEGURANCA.md)** | **Segurança e Operações** | Sigilo, AES-256-GCM, 2FA, auditoria e restauração segura |
-| **[Deploy e Operações (`docs/DEPLOYMENT.md`)](docs/DEPLOYMENT.md)** | **Infraestrutura / Hostinger** | Variáveis de ambiente, build, cron jobs e hospedagem |
-| **[Instruções Contínuas (`AGENTS.md`)](AGENTS.md)** | **Agentes de Engenharia** | Regras permanentes e *Definition of Done* do repositório |
+Os pacientes podem marcar consultas, acompanhar pagamentos e pacotes, preencher formulários, acessar documentos compartilhados e entrar na teleconsulta. O cadastro público verifica o endereço de e-mail por código. O prontuário clínico é reservado ao titular.
 
----
+Uma cobrança pelos meios de checkout online tem prazo de **30 minutos** no aplicativo. O acerto presencial fica disponível sem esse contador. Os prazos de cobrança e de reserva temporária são regras distintas descritas nas [regras de negócio](docs/BUSINESS_RULES.md).
 
-## ✨ Principais Recursos
+## Executar localmente
 
-### 🌐 Site Público & Presença Digital
-- **Landing Page completa (`/` e `/site`)** organizada em 9 seções configuráveis em **Admin → Site** (Início/Hero, Atendimentos, Sobre Mim, Diferenciais, Como Funciona, Depoimentos com consentimento CFP, Localização & Contato, Chamada Final e Rodapé).
-- **Mídias Dinâmicas & Detector Visual de Cor do Hero:** suporte a imagem (JPG/PNG/WebP), vídeo (MP4/WebM) com reprodução única e animação ZIP, além de painel visual para detectar e ajustar a cor de fundo do Hero (Desktop e Mobile independentes ou cor manual fixa).
-- **Agendamento Guiado em 3 Etapas (`/agendar`):** seleção de serviço → data/horário livre com reserva temporária (*Draft Hold* de 15 min) → identificação e confirmação.
-- **Identidade Visual & Acessibilidade WCAG 2.1 AA:** presets de temas, cores com cálculo automático de contraste acessível e uploads de **Logo**, **Logo Horizontal** e **Favicon** salvos com nomes fixos (`logo.<ext>`, `logoHorizontal.<ext>`, `favicon.<ext>`).
+Use **Node.js 22 LTS** com npm e um banco **MySQL ou MariaDB** disponível. Clone o repositório, instale as dependências e copie o modelo de ambiente.
 
-### 🩺 Prática Clínica, Prontuário e Formulários
-- **Prontuário Eletrônico Exclusivo do Admin (`ClinicalRecord`):** inacessível por qualquer rota de paciente, com escala visual de humor e histórico versionado de revisões (`ClinicalRecordRevision`).
-- **Construtor de Formulários Clínicos & Anamnese:** criação de questionários customizados, importação inteligente a partir de PDF, envio ao paciente, acompanhamento de respostas e exportação em PDF.
-- **Documentos Privados:** arquivos salvos fora da pasta pública (`storage/uploads/`) e servidos somente via `/api/files/[id]/download` com controle de titularidade, revogação e prazo de validade.
+```bash
+git clone https://github.com/kelvynkhrystian/agendapsi.git
+cd agendapsi
+npm ci
+cp .env.example .env
+```
 
-### 📅 Agenda, Serviços e Pacotes
-- **Prevenção Matemática de Colisões:** verifica intervalos `[startAt, endAt)`, buffers de atendimento, grade semanal, exceções/férias e reservas temporárias.
-- **Gestão Completa de Serviços:** criação, edição, ativação/desativação rápida e exclusão permanente segura (impede exclusão física se houver consultas no histórico, oferecendo desativação).
-- **Pacotes de Sessões Atômicos ("Tudo ou Nada"):** todos os horários são confirmados em conjunto no aceite ou liberados imediatamente na recusa/expiração.
+No PowerShell, o comando equivalente para a última etapa é `Copy-Item .env.example .env`.
 
-### 💰 Financeiro, Teleconsulta e Comunicações
-- **Financeiro em Centavos (`Int`):** integração multi-gateway (**Mercado Pago**, **PagBank**, **InfinitePay**, **PIX Direto** e **Presencial**), confirmação manual, estorno e webhooks idempotentes.
-- **Teleconsulta Integrada (`/consulta-virtual/[token]`):** suporte a **PeerJS** (sala própria), **Google Meet** (via OAuth) e **Jitsi Meet**, com sala de espera e liberação automática 15 minutos antes da consulta para o paciente.
-- **Lembretes e Notificações:** templates editáveis para E-mail (SMTP / provedores), WhatsApp e SMS, com log detalhado de envios e reenvio manual.
+Ajuste `DATABASE_URL` para o banco local, `APP_URL` para `http://localhost:3000` e defina valores próprios para `JWT_SECRET`, `PSI_ENCRYPTION_KEY` e `ADMIN_SETUP_CODE`. O arquivo [`.env.example`](.env.example) também documenta as opções de monitoramento e tarefas agendadas.
 
-### 🛡️ Segurança, 2FA, Backup e Experiência UI
-- **Criptografia em Repouso Transparente (AES-256-GCM):** todas as tabelas sensíveis criptografadas via extensão Prisma (`src/lib/db-encryption.ts`), com fallback seguro no login para contas legadas e transição de chaves (`src/lib/auth-lookup.ts`).
-- **Autenticação Segura:** JWT `HS256` em cookie `HttpOnly` (`psi_auth_token`), proteção contra força bruta, **2FA (TOTP)** para o administrador e **redefinição emergencial do titular via `ADMIN_SETUP_CODE`** em `/recuperar-senha`.
-- **Backup & Monitoramento:** backups manuais e automáticos com retenção, checksum SHA-256, restauração segura com lock de manutenção, monitor de saúde a cada 12h e endpoint técnico `/api/technical/status` (*pull-only* via Bearer Token).
-- **Feedback Moderno Global:** sistema unificado de **Toasts** flutuantes (~3,5s) e **Modais de Confirmação** (`src/components/ui/feedback-provider.tsx`) substituindo 100% dos `alert()` e `confirm()` nativos do navegador.
+```bash
+npm run prisma:generate
+npx prisma migrate deploy
+npm run dev
+```
 
----
+Abra [http://localhost:3000](http://localhost:3000). Em uma instalação vazia, acesse `/setup` com o código definido em `ADMIN_SETUP_CODE` para criar a conta do titular. Para popular somente um banco local de desenvolvimento com dados de exemplo, use `npm run prisma:seed`.
 
-## 🛠️ Stack Tecnológica
+| Caminho | Entrada |
+| --- | --- |
+| `/` | Site público do consultório |
+| `/agendar` | Agendamento público |
+| `/login` | Acesso do titular e dos pacientes |
+| `/admin` | Painel do profissional titular |
+| `/paciente` | Portal do paciente |
+| `/admin/lembretes/envios` | Envio manual de e-mails pelo titular |
 
-| Camada | Tecnologia |
-|---|---|
-| **Framework Fullstack** | Next.js `16.4.6` (App Router & Route Handlers, build `--webpack`) |
-| **Biblioteca de UI** | React `19.3.0` + TypeScript `5.7` (Strict Mode) |
-| **Estilização e Ícones** | Tailwind CSS `v4` + Pulso Icons (`pulsoicon-react`) + GSAP |
-| **Banco de Dados & ORM** | MySQL / MariaDB via Prisma ORM `6.19.3` (42 modelos, 13 enums) |
-| **Autenticação & Segurança** | `jose` (JWT HS256), `bcryptjs`, AES-256-GCM nativo (`node:crypto`), TOTP 2FA |
-| **Validação** | Zod `3.24.2` |
-| **PDF e Arquivos** | `pdfkit`, `pdf-parse`, `adm-zip`, `qrcode` |
-| **Comunicação & Vídeo** | `nodemailer`, `peerjs` / `peer`, Google Calendar/Meet OAuth, Jitsi |
+## Implantação
 
----
+O servidor precisa de Node.js, acesso ao banco e armazenamento persistente para mídias públicas, arquivos privados e backups. Use HTTPS em produção e configure `APP_URL` com o domínio do consultório. Reserve um caminho persistente em `PUBLIC_UPLOADS_DIR` quando a publicação substituir o diretório da aplicação. Preserve a chave `PSI_ENCRYPTION_KEY` da instalação ao atualizar ou restaurar dados.
 
-## 🚀 Instalação e Execução Local
+```bash
+npm ci
+npm run build
+npm start
+```
 
-### Pré-requisitos
-- **Node.js** v20+ ou v22+
-- **MySQL** ou **MariaDB** rodando localmente (ex.: XAMPP na porta `3306` ou Docker)
+O build gera o cliente Prisma, **aplica as migrações no banco indicado por `DATABASE_URL`** e compila o Next.js. Confira a conexão antes de executar. Configure os provedores em **Admin → Integrações** e as rotinas agendadas conforme o [guia de implantação](docs/DEPLOYMENT.md).
 
-### Passo a passo
+Para publicar o site nos mecanismos de busca, preencha **Nome do Consultório / Site** e **Especialidade / Título Profissional** em **Admin → Site**. O sitemap da instalação lista a home quando o domínio e os dados de publicação estão configurados.
 
-1. **Clone e instale as dependências:**
-   ```bash
-   git clone <URL_DO_REPOSITORIO>
-   cd agendapsi
-   npm install
-   ```
+## Desenvolvimento
 
-2. **Configure o arquivo `.env`:**
-   ```bash
-   cp .env.example .env
-   ```
-   Ajuste `DATABASE_URL` e defina chaves fixas para `JWT_SECRET`, `PSI_ENCRYPTION_KEY` e `ADMIN_SETUP_CODE`.
-   > ⚠️ **Importante em produção:** nunca altere `PSI_ENCRYPTION_KEY` ou `JWT_SECRET` após criar dados no banco, pois elas protegem a criptografia em repouso.
+O projeto usa **Next.js App Router, React, TypeScript, Tailwind CSS, Prisma, MySQL/MariaDB e Zod**. Dados sensíveis são criptografados com AES-256-GCM. A aplicação separa as autorizações do titular e do paciente e registra operações administrativas em auditoria.
 
-3. **Aplique as migrações do banco:**
-   ```bash
-   npx prisma migrate deploy
-   ```
-   *(Em desenvolvimento ao alterar o schema, use `npx prisma migrate dev`.)*
+| Comando | Função |
+| --- | --- |
+| `npm run dev` | Executar com recarregamento em desenvolvimento. |
+| `npm run prisma:migrate` | Criar e aplicar migrações no banco de desenvolvimento. |
+| `npm test` | Rodar a suíte do Node.js. Use um banco local de testes para os casos de integração. |
+| `npx tsc --noEmit` | Conferir a tipagem sem gerar arquivos. |
+| `npm run docs:db:check` | Conferir a documentação do esquema Prisma. |
+| `npm run theme:check` | Validar os tokens do sistema de temas. |
+| `npm run db:encrypt` | Migrar dados legados para o formato criptografado. Consulte o guia do banco antes de usar. |
+| `npm run peer:server` | Iniciar o servidor de sinalização da sala própria, caso a instalação use PeerJS. |
 
-4. **Provisionamento inicial:**
-   - **Produção / Instalação limpa:** acesse `http://localhost:3000/setup` e informe o `ADMIN_SETUP_CODE` da `.env` para criar sua conta administrativa real.
-   - **Desenvolvimento local com dados de exemplo:**
-     ```bash
-     npm run prisma:seed
-     ```
-     *(Cria conta de teste `adminpsi@localhost.test` / senha `adminpsi` apenas se o banco ainda não possuir administrador.)*
+## Documentação
 
-5. **Inicie o servidor de desenvolvimento:**
-   ```bash
-   npm run dev
-   ```
-   Acesse `http://localhost:3000`.
-
----
-
-## ⚙️ Scripts Disponíveis (`package.json`)
-
-| Comando | Descrição |
-|---|---|
-| `npm run dev` | Inicia o servidor Next.js em modo desenvolvimento |
-| `npm run build` | Executa `prisma generate && prisma migrate deploy && next build --webpack` |
-| `npm start` | Inicia o servidor de produção compilado |
-| `npm test` | Executa toda a suíte de testes automatizados (`node --test tests/**/*.test.js`, 96 arquivos) |
-| `npm run prisma:migrate` | Cria e aplica nova migração em desenvolvimento |
-| `npm run prisma:seed` | Popula dados iniciais de desenvolvimento (idempotente) |
-| `npm run db:encrypt` | Criptografa registros legados em texto puro no MySQL (idempotente) |
-| `npm run docs:db:check` | Valida se todos os modelos/campos do `schema.prisma` estão documentados no Dicionário de Dados |
-| `npm run theme:check` | Valida tokens e integridade do sistema de temas |
-| `npm run peer:server` | Inicia servidor local de sinalização PeerJS para teleconsultas |
+- Operação diária do consultório. [Manual do administrador](docs/MANUAL_DO_ADMINISTRADOR.md)
+- Ambiente, publicação e tarefas agendadas. [Guia de implantação](docs/DEPLOYMENT.md)
+- Integrações, componentes e fluxos da aplicação. [Arquitetura](docs/ARCHITECTURE.md) · [Rotas e APIs](docs/ROUTES.md) · [Guia de desenvolvimento](docs/GUIA_COMPLETO_DEV_E_IA.md)
+- Regras de operação clínica e financeira. [Regras de negócio](docs/BUSINESS_RULES.md)
+- Modelos, campos, migrações e dados legados. [Dicionário de dados](docs/DICIONARIO_DADOS.md) · [Guia do banco](docs/GUIA_BANCO.md) · [Referência do banco](docs/DATABASE.md)
+- Proteção de dados, armazenamento e recuperação. [Segurança](docs/SECURITY.md) · [Backup e restauração](docs/BACKUP_SEGURANCA.md)
+- Convenções para mudanças no projeto. [Instruções de engenharia](AGENTS.md)
