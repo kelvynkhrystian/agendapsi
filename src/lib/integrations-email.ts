@@ -357,6 +357,14 @@ export async function verifyEmailConnection(sys?: EmailSettingsInput | null): Pr
 
   if (cap.mode === "DEFAULT") {
     const isCustomEnv = Boolean(process.env.PSI_DEFAULT_SMTP_HOST || process.env.SMTP_HOST);
+    if (process.env.NODE_ENV === "production" && (!isCustomEnv || cap.host?.toLowerCase() === "smtp.ethereal.email")) {
+      return {
+        ok: false,
+        healthStatus: "NOT_CONFIGURED",
+        message: "Configure um provedor de e-mail para habilitar os envios.",
+        latencyMs: Date.now() - startedAt,
+      };
+    }
     if (isCustomEnv) {
       try {
         const transporter = buildNodemailerTransport(cap);
@@ -445,6 +453,7 @@ export async function sendEmailMessage(
     html?: string;
     replyTo?: string | null;
     allowSandbox?: boolean;
+    senderName?: string;
   }
 ): Promise<{
   ok: boolean;
@@ -468,14 +477,16 @@ export async function sendEmailMessage(
       sanitizedErrorMessage: "O canal de e-mail está desativado pelo administrador.",
     };
   }
+  const identity = payload.senderName ? null : await import("./clinic-email").then((mod) => mod.getClinicEmailIdentity()).catch(() => null);
+  const senderName = (payload.senderName || identity?.senderName || "Consultório").replace(/["\r\n]/g, "").trim() || "Consultório";
 
   // Roteador Multi-Provedor Gratuito (Gmail, Brevo, Mailjet, Resend, Mailgun, SMTP Próprio)
   // Se houver 1+ provedor ativo e configurado no pool, distribui automaticamente respeitando limites e failover.
   try {
     const routerMod = await import("@/lib/email/registry").catch(() => null);
     if (routerMod?.sendEmailViaProviderRouter) {
-      const routed = await routerMod.sendEmailViaProviderRouter(payload, {
-        senderName: cap.senderName,
+      const routed = await routerMod.sendEmailViaProviderRouter({ ...payload, senderName }, {
+        senderName,
         replyTo: cap.replyTo,
       });
       if (routed) {
@@ -490,10 +501,14 @@ export async function sendEmailMessage(
   }
 
   if (cap.mode === "DEFAULT") {
-    const safeSenderName = (cap.senderName || "Chamada PSI — Notificações").replace(/["\r\n]/g, "").trim();
+    const safeSenderName = senderName;
     const fromHeader = (safeSenderName ? `"${safeSenderName}" <${cap.senderEmail || "notificacoes@chamadapsi.app"}>` : cap.senderEmail) || "notificacoes@chamadapsi.app";
 
     const isCustomEnv = Boolean(process.env.PSI_DEFAULT_SMTP_HOST || process.env.SMTP_HOST);
+    const allowSandbox = process.env.NODE_ENV !== "production" && payload.allowSandbox !== false;
+    if (!allowSandbox && (!isCustomEnv || cap.host?.toLowerCase() === "smtp.ethereal.email")) {
+      return { ok: false, provider: providerTag, healthStatus: "NOT_CONFIGURED", errorCode: "EMAIL_REAL_PROVIDER_REQUIRED", sanitizedErrorMessage: "Configure um provedor de e-mail para enviar mensagens ao destinatário." };
+    }
     if (isCustomEnv) {
       try {
         const transporter = buildNodemailerTransport(cap);
@@ -522,16 +537,6 @@ export async function sendEmailMessage(
           sanitizedErrorMessage: classified.message,
         };
       }
-    }
-
-    if (payload.allowSandbox === false) {
-      return {
-        ok: false,
-        provider: providerTag,
-        healthStatus: "NOT_CONFIGURED",
-        errorCode: "EMAIL_REAL_PROVIDER_REQUIRED",
-        sanitizedErrorMessage: "Configure um provedor de e-mail para enviar mensagens ao destinatário.",
-      };
     }
 
     // Zero-config Kagenda Relay
@@ -578,7 +583,8 @@ export async function sendEmailMessage(
     }
   }
 
-  if (!cap.configured || !cap.senderEmail) {
+  if (!cap.configured || !cap.senderEmail ||
+      ((process.env.NODE_ENV === "production" || payload.allowSandbox === false) && cap.host?.toLowerCase() === "smtp.ethereal.email")) {
     return {
       ok: false,
       provider: providerTag,
@@ -590,7 +596,7 @@ export async function sendEmailMessage(
 
   try {
     const transporter = buildNodemailerTransport(cap);
-    const safeSenderName = (cap.senderName || "Consultório PSI").replace(/["\r\n]/g, "").trim();
+    const safeSenderName = senderName;
     const fromHeader = (safeSenderName ? `"${safeSenderName}" <${cap.senderEmail}>` : cap.senderEmail) || undefined;
 
     const info = (await transporter.sendMail({

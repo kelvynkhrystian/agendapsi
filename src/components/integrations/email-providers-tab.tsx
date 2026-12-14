@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import {
@@ -23,7 +22,6 @@ import {
   Mail,
   Plus,
   RefreshCw,
-  Send,
   ShieldCheck,
   Sparkles,
   Wifi,
@@ -126,32 +124,22 @@ export interface EmailProvidersTabProps {
   refreshSignal?: number;
   emailEnabled?: boolean;
   onToggleEmailEnabled?: (next: boolean) => void;
-  emailTestAddress?: string;
-  onChangeEmailTestAddress?: (val: string) => void;
   onVerifyEmail?: () => void;
-  onSendTestEmail?: () => void;
   isVerifyingEmail?: boolean;
-  isTestingEmail?: boolean;
   isSavingEmail?: boolean;
   emailDirty?: boolean;
   emailFeedback?: { type: "success" | "error" | "info"; text: string } | null;
-  emailPreviewUrl?: string | null;
 }
 
 export function EmailProvidersTab({
   refreshSignal = 0,
   emailEnabled = true,
   onToggleEmailEnabled,
-  emailTestAddress = "",
-  onChangeEmailTestAddress,
   onVerifyEmail,
-  onSendTestEmail,
   isVerifyingEmail = false,
-  isTestingEmail = false,
   isSavingEmail = false,
   emailDirty = false,
   emailFeedback = null,
-  emailPreviewUrl = null,
 }: EmailProvidersTabProps) {
   const router = useRouter();
   const [providers, setProviders] = useState<EmailProviderDTO[]>([]);
@@ -332,8 +320,8 @@ export function EmailProvidersTab({
             </div>
           </div>
 
-          {/* ==================== 2. VERIFICAR CONEXÃO & E-MAIL DE TESTE NO TOPO ==================== */}
-          {(onVerifyEmail || onSendTestEmail) && (
+          {/* ==================== 2. VERIFICAR CONEXÃO ==================== */}
+          {onVerifyEmail && (
             <div className="rounded-xl border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#191919] p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-col lg:flex-row lg:items-center gap-3">
                 {onVerifyEmail && (
@@ -353,43 +341,13 @@ export function EmailProvidersTab({
                   </Button>
                 )}
 
-                <div className="hidden lg:block h-6 w-px bg-[#E5E5E5] dark:bg-[#2E2E2E]" />
-
-                {onSendTestEmail && onChangeEmailTestAddress && (
-                  <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                    <div className="flex-1 min-w-0">
-                      <Input
-                        type="email"
-                        aria-label="E-mail de Teste"
-                        placeholder="Digite um e-mail para testar o disparo (ex: voce@gmail.com)"
-                        value={emailTestAddress}
-                        onChange={(e) => onChangeEmailTestAddress(e.target.value)}
-                        className="h-10 bg-white dark:bg-[#141414]"
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      onClick={onSendTestEmail}
-                      disabled={isTestingEmail || isSavingEmail || !emailEnabled || emailDirty}
-                      className="h-10 px-4 text-xs gap-2 rounded-xl shrink-0"
-                    >
-                      {isTestingEmail ? (
-                        <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                      ) : (
-                        <Send className="h-4 w-4 shrink-0" />
-                      )}
-                      <span>{isTestingEmail ? "Enviando..." : "Enviar E-mail de Teste"}</span>
-                    </Button>
-                  </div>
-                )}
               </div>
 
               {!emailEnabled && (
                 <p className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span>
-                    O canal de e-mail está pausado. Ative o canal acima para verificar a conexão ou enviar um e-mail de teste.
+                    O canal de e-mail está pausado. Ative o canal acima para verificar a conexão.
                   </span>
                 </p>
               )}
@@ -406,18 +364,6 @@ export function EmailProvidersTab({
                   className="text-xs"
                 >
                   {emailFeedback.text}
-                  {emailPreviewUrl && (
-                    <div className="mt-1.5">
-                      <a
-                        href={emailPreviewUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-bold underline text-[var(--primary)]"
-                      >
-                        Abrir prévia do e-mail temporário (Ethereal) &rarr;
-                      </a>
-                    </div>
-                  )}
                 </Alert>
               )}
             </div>

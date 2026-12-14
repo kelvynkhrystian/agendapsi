@@ -776,6 +776,8 @@ export async function sendEmailViaProviderRouter(
     text: string;
     html?: string;
     replyTo?: string | null;
+    senderName?: string;
+    allowSandbox?: boolean;
   },
   fallbackDefaults?: {
     senderName?: string | null;
@@ -823,8 +825,12 @@ export async function sendEmailViaProviderRouter(
     const user = (record.smtpUser || "").trim();
     const pass = decryptSecret(record.smtpPassEncrypted);
     const senderEmail = (record.senderEmail || user).trim();
+    if ((process.env.NODE_ENV === "production" || payload.allowSandbox === false) && host.toLowerCase() === "smtp.ethereal.email") {
+      lastFailure = { ok: false, provider: `EMAIL_${key}`, healthStatus: "NOT_CONFIGURED", errorCode: "EMAIL_REAL_PROVIDER_REQUIRED", sanitizedErrorMessage: "Configure um provedor de e-mail para entregas reais." };
+      continue;
+    }
     const safeSenderName = (
-      record.senderName ||
+      payload.senderName || record.senderName ||
       fallbackDefaults?.senderName ||
       "Consultório PSI"
     )

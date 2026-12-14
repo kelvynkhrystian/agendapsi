@@ -25,7 +25,6 @@ import {
   Mail,
   RefreshCw,
   Save,
-  Send,
   ShieldCheck,
 } from "pulsoicon-react";
 import { cn } from "@/lib/utils";
@@ -41,7 +40,6 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isTestingConn, setIsTestingConn] = useState(false);
-  const [isSendingTest, setIsSendingTest] = useState(false);
 
   // Campos do formulário
   const [isEnabled, setIsEnabled] = useState(false);
@@ -58,11 +56,8 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
   const [showPass, setShowPass] = useState(false);
   const [clearPassword, setClearPassword] = useState(false);
   const [senderEmail, setSenderEmail] = useState("");
-  const [senderName, setSenderName] = useState("");
   const [replyTo, setReplyTo] = useState("");
 
-  // Envio de teste
-  const [testRecipient, setTestRecipient] = useState("");
 
   // Feedbacks
   const [feedback, setFeedback] = useState<{
@@ -87,7 +82,6 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
     setSmtpPass("");
     setClearPassword(false);
     setSenderEmail(dto.senderEmail);
-    setSenderName(dto.senderName);
     setReplyTo(dto.replyTo);
   }, []);
 
@@ -147,7 +141,6 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
           smtpPass: smtpPass.trim() || undefined,
           clearPassword: clearPassword || undefined,
           senderEmail: senderEmail.trim(),
-          senderName: senderName.trim(),
           replyTo: replyTo.trim(),
           resetTodayCounter: extra?.resetTodayCounter || undefined,
         }),
@@ -177,19 +170,8 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
     }
   };
 
-  const handleRunTest = async (sendRealEmail: boolean) => {
-    if (sendRealEmail) {
-      if (!testRecipient.trim() || !testRecipient.includes("@")) {
-        setTestFeedback({
-          type: "error",
-          text: "Informe um endereço de e-mail válido para receber o disparo de teste.",
-        });
-        return;
-      }
-      setIsSendingTest(true);
-    } else {
-      setIsTestingConn(true);
-    }
+  const handleVerifyConnection = async () => {
+    setIsTestingConn(true);
     setTestFeedback(null);
 
     try {
@@ -203,9 +185,7 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
           smtpUser: smtpUser.trim() || undefined,
           smtpPass: smtpPass.trim() || undefined,
           senderEmail: senderEmail.trim() || undefined,
-          senderName: senderName.trim() || undefined,
           replyTo: replyTo.trim() || undefined,
-          recipientEmail: sendRealEmail ? testRecipient.trim() : "",
         }),
       });
 
@@ -232,7 +212,6 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
       });
     } finally {
       setIsTestingConn(false);
-      setIsSendingTest(false);
     }
   };
 
@@ -554,17 +533,6 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#171717] dark:text-[#E5E5E5]">
-                  Nome do remetente
-                </label>
-                <Input
-                  value={senderName}
-                  onChange={(e) => setSenderName(e.target.value)}
-                  placeholder="Ex: Consultório Dr(a). Nome"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#171717] dark:text-[#E5E5E5]">
                   Responder para (Reply-To)
                 </label>
                 <Input
@@ -600,9 +568,9 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
         {/* Card 3: Testar Conexão e Disparo Real */}
         <Card>
           <CardHeader className="border-b border-[#E5E5E5] dark:border-[#262626]">
-            <CardTitle className="text-sm">Testar Conexão e Envio Real</CardTitle>
+            <CardTitle className="text-sm">Verificar conexão SMTP</CardTitle>
             <CardDescription className="text-xs">
-              Valide a autenticação SMTP antes ou depois de salvar, ou dispare um e-mail de teste real para sua caixa de entrada.
+              Confira a autenticação SMTP antes ou depois de salvar.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-5 space-y-4">
@@ -619,8 +587,8 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => handleRunTest(false)}
-                disabled={isTestingConn || isSendingTest}
+                onClick={handleVerifyConnection}
+                disabled={isTestingConn}
                 className="h-10 text-xs gap-2 rounded-xl shrink-0"
               >
                 {isTestingConn ? (
@@ -628,32 +596,9 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
                 ) : (
                   <Check className="h-4 w-4" />
                 )}
-                <span>Testar Conexão SMTP</span>
+                <span>Verificar conexão</span>
               </Button>
 
-              <div className="flex-1 flex flex-col sm:flex-row gap-2">
-                <Input
-                  type="email"
-                  value={testRecipient}
-                  onChange={(e) => setTestRecipient(e.target.value)}
-                  placeholder="seu-email@exemplo.com para teste real"
-                  className="h-10"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => handleRunTest(true)}
-                  disabled={isSendingTest || isTestingConn}
-                  className="h-10 text-xs gap-2 rounded-xl shrink-0"
-                >
-                  {isSendingTest ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" />
-                  )}
-                  <span>Enviar E-mail de Teste</span>
-                </Button>
-              </div>
             </div>
           </CardContent>
         </Card>

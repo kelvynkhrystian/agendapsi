@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getClinicEmailIdentity } from "@/lib/clinic-email";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { DEFAULT_NOTIFICATION_TEMPLATES } from "@/lib/notifications";
@@ -29,7 +30,7 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json(templates);
+    return NextResponse.json({ templates, identity: await getClinicEmailIdentity() });
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });

@@ -43,7 +43,7 @@ export async function collectTechnicalEmailProviders(capability: EmailCapability
   return {
     configuredProviders,
     smtpFallback: smtpConfigured ? getSafeEmailProvider(capability.mode === "CUSTOM" ? "SMTP_CUSTOM" : "SMTP_DEFAULT") : null,
-    usesSandboxFallback: capability.mode === "DEFAULT" && capability.host?.toLowerCase() === "smtp.ethereal.email",
+    usesSandboxFallback: process.env.NODE_ENV !== "production" && capability.mode === "DEFAULT" && capability.host?.toLowerCase() === "smtp.ethereal.email",
   };
 }
 

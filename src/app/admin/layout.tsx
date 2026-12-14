@@ -166,6 +166,7 @@ function normalizeSearchText(str: string): string {
 
 function getAdminBreadcrumbLabel(pathname: string): string {
   if (pathname.startsWith("/admin/notificacoes")) return "Notificações";
+  if (pathname.startsWith("/admin/lembretes/envios")) return "Envios em massa";
   if (pathname.startsWith("/admin/lembretes/registros")) return "Registros de Lembretes";
   if (pathname.startsWith("/admin/pacientes/")) return "Detalhes do Paciente";
   if (pathname.startsWith("/admin/formularios")) return "Formulários";

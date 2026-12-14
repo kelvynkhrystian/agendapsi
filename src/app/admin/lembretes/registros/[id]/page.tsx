@@ -216,7 +216,7 @@ export default function AdminMessageDetailPage({
           <Button
             variant="outline"
             size="sm"
-            disabled={resending || log.templateType === "REGISTRATION_CODE"}
+            disabled={resending || log.templateType === "REGISTRATION_CODE" || (log.templateType === "BULK_EMAIL" && log.status === "PROCESSING")}
             onClick={handleResend}
             className="w-full sm:w-auto gap-1.5 text-xs"
           >

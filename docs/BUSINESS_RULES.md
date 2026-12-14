@@ -147,6 +147,7 @@ O acesso do profissional e do paciente expira sete dias após a emissão da sess
 
 ### 7.1 Idempotência e Disparo de Lembretes
 - O disparador de lembretes (`/api/notifications/run-reminders`) é idempotente: verifica registros já existentes em `NotificationDelivery` antes de realizar novos disparos para evitar mensagens repetidas a pacientes.
+- Somente o profissional titular pode enviar comunicados a pacientes ativos com e-mail válido. Cada destinatário recebe um envio individual com a identidade do consultório, e cada lote registra no máximo uma tentativa por paciente.
 
 ### 7.2 Fidelidade e Ciclo de Vida de Status de Entrega
 O sistema rejeita estados falsos ou presumidos de entrega, registrando apenas evidências comprovadas:

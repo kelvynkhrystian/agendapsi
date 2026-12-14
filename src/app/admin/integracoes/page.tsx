@@ -130,21 +130,17 @@ export default function AdminIntegrationsPage() {
   const [smtpPass, setSmtpPass] = useState("");
   const [showSmtpPass, setShowSmtpPass] = useState(false);
   const [clearSmtpPass, setClearSmtpPass] = useState(false);
-  const [senderName, setSenderName] = useState("");
   const [senderEmail, setSenderEmail] = useState("");
   const [replyTo, setReplyTo] = useState("");
-  const [emailTestAddress, setEmailTestAddress] = useState("");
   const [emailDirty, setEmailDirty] = useState(false);
   const [isSavingEmail, setIsSavingEmail] = useState(false);
   const [isVerifyingEmail, setIsVerifyingEmail] = useState(false);
-  const [isTestingEmail, setIsTestingEmail] = useState(false);
   const [emailRouterRefreshKey, setEmailRouterRefreshKey] = useState(0);
   const [emailFeedback, setEmailFeedback] = useState<FeedbackState | null>(null);
-  const [emailPreviewUrl, setEmailPreviewUrl] = useState<string | null>(null);
   const [selectedSmtpPreset, setSelectedSmtpPreset] = useState<"GMAIL" | "HOSTINGER" | "BREVO" | null>(null);
 
   const isBusyRef = useRef(false);
-  isBusyRef.current = isSavingEmail || isVerifyingEmail || isTestingEmail;
+  isBusyRef.current = isSavingEmail || isVerifyingEmail;
 
   const syncEmailForm = useCallback((email: EmailIntegrationSnapshot) => {
     setEmailEnabled(email.enabled);
@@ -155,7 +151,6 @@ export default function AdminIntegrationsPage() {
     setSmtpUser(email.user || "");
     setSmtpPass("");
     setClearSmtpPass(false);
-    setSenderName(email.senderName || "");
     setSenderEmail(email.senderEmail || "");
     setReplyTo(email.replyTo || "");
     setEmailDirty(false);
@@ -262,7 +257,6 @@ export default function AdminIntegrationsPage() {
           encryption: smtpEncryption,
           user: smtpUser,
           clearPassword: false,
-          senderName,
           senderEmail,
           replyTo,
           recoveryStrategy: "ADMIN_ASSISTED",
@@ -317,7 +311,6 @@ export default function AdminIntegrationsPage() {
           user: smtpUser,
           password: smtpPass || undefined,
           clearPassword: clearSmtpPass,
-          senderName,
           senderEmail,
           replyTo,
           recoveryStrategy: "ADMIN_ASSISTED",
@@ -396,59 +389,6 @@ export default function AdminIntegrationsPage() {
     }
   };
 
-  const handleSendTestEmail = async () => {
-    setIsTestingEmail(true);
-    setEmailFeedback(null);
-    setEmailPreviewUrl(null);
-    try {
-      const res = await fetch("/api/admin/integrations/email/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: emailTestAddress }),
-      });
-      const data = await res.json();
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              email: {
-                ...prev.email,
-                status: data.healthStatus || prev.email.status,
-                healthMeta: data.healthMeta || prev.email.healthMeta,
-                healthMessage: res.ok
-                  ? data.message
-                  : data.error || prev.email.healthMessage,
-                lastCheckedAt: data.checkedAt || prev.email.lastCheckedAt,
-                lastTestedAt: res.ok
-                  ? data.testedAt || new Date().toISOString()
-                  : prev.email.lastTestedAt,
-                canSend: res.ok ? true : prev.email.canSend,
-              },
-            }
-          : prev
-      );
-      if (!res.ok) {
-        setEmailFeedback({
-          type: "error",
-          text: data.error || "Falha ao enviar o e-mail de teste.",
-        });
-      } else {
-        setEmailPreviewUrl(typeof data.previewUrl === "string" ? data.previewUrl : null);
-        setEmailFeedback({
-          type: data.isSandboxRelay ? "info" : "success",
-          text: data.message || "E-mail de teste enviado com sucesso!",
-        });
-      }
-      setEmailRouterRefreshKey((k) => k + 1);
-    } catch {
-      setEmailFeedback({
-        type: "error",
-        text: "Erro de comunicação ao disparar o e-mail de teste.",
-      });
-    } finally {
-      setIsTestingEmail(false);
-    }
-  };
 
   return (
     <div className="space-y-6 w-full pb-12">
@@ -497,7 +437,7 @@ export default function AdminIntegrationsPage() {
         <div className="rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#202020] p-4 flex items-start gap-3 text-xs text-[#525252] dark:text-[#D0D0D0]">
           <ShieldCheck className="h-4 w-4 text-[var(--primary)] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            As credenciais sensíveis (senhas, API Keys e tokens) são armazenadas criptografadas e nunca retornam em texto aberto. O status exibido abaixo reflete o último teste real executado no provedor salvo.
+            As credenciais sensíveis (senhas, API Keys e tokens) são armazenadas criptografadas e nunca retornam em texto aberto. O status exibido abaixo reflete o última verificação do provedor salvo.
           </p>
         </div>
 
@@ -512,16 +452,11 @@ export default function AdminIntegrationsPage() {
                 refreshSignal={emailRouterRefreshKey}
                 emailEnabled={emailEnabled}
                 onToggleEmailEnabled={handleToggleGlobalEmail}
-                emailTestAddress={emailTestAddress}
-                onChangeEmailTestAddress={setEmailTestAddress}
                 onVerifyEmail={handleVerifyEmail}
-                onSendTestEmail={handleSendTestEmail}
                 isVerifyingEmail={isVerifyingEmail}
-                isTestingEmail={isTestingEmail}
                 isSavingEmail={isSavingEmail}
                 emailDirty={emailDirty}
                 emailFeedback={emailFeedback}
-                emailPreviewUrl={emailPreviewUrl}
               />
 
               <details className="group rounded-2xl border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#141414] overflow-hidden">
@@ -553,7 +488,7 @@ export default function AdminIntegrationsPage() {
                   <div>
                     <CardTitle className="text-sm">Fallback Padrão &amp; Recuperação de Senha</CardTitle>
                     <CardDescription className="text-xs">
-                      Personalize o remetente padrão ou a estratégia quando o canal estiver pausado
+                      Configure o endereço de envio e o comportamento do canal quando estiver pausado.
                     </CardDescription>
                   </div>
 
@@ -575,7 +510,6 @@ export default function AdminIntegrationsPage() {
                   healthMeta={snapshot.email.healthMeta}
                   healthMessage={snapshot.email.healthMessage}
                   lastCheckedAt={snapshot.email.lastCheckedAt}
-                  lastTestedAt={snapshot.email.lastTestedAt}
                 />
 
                 <form onSubmit={handleSaveEmail} className="space-y-5">
@@ -695,19 +629,10 @@ export default function AdminIntegrationsPage() {
                       )}
 
                       <div className="rounded-xl border border-amber-500/25 bg-amber-50/60 dark:bg-amber-950/20 p-3 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
-                        <strong>Como funciona o envio real:</strong> Sem SMTP próprio na <code>.env</code> do servidor, o modo padrão usa uma caixa temporária de testes (<strong>Ethereal</strong>) — os e-mails ficam visíveis no link de prévia, mas <strong>não caem no Gmail/Hotmail real</strong> (regras antispam SPF/DKIM bloqueiam envios anônimos). Para enviar de verdade <strong>de graça</strong>, clique em <strong>Desbloquear SMTP Personalizado</strong> e use o atalho <strong>Gmail Grátis (500/dia)</strong> ou o e-mail gratuito da <strong>Hostinger</strong>.
+                        O nome exibido no remetente vem do campo Nome do Consultório / Site.
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-                        <Input
-                          label="Nome do Remetente"
-                          placeholder="Chamada PSI — Notificações"
-                          value={senderName}
-                          onChange={(e) => {
-                            setSenderName(e.target.value);
-                            setEmailDirty(true);
-                          }}
-                        />
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
                         <Input
                           label="E-mail de Envio"
                           type="email"
@@ -956,15 +881,6 @@ export default function AdminIntegrationsPage() {
                   )}
                 </div>
 
-                <Input
-                  label="Nome do Remetente"
-                  placeholder="Consultório PSI"
-                  value={senderName}
-                  onChange={(e) => {
-                    setSenderName(e.target.value);
-                    setEmailDirty(true);
-                  }}
-                />
 
                 <Input
                   label="E-mail de Envio (From)"
@@ -1004,30 +920,18 @@ export default function AdminIntegrationsPage() {
                 }
               >
                 {emailFeedback.text}
-                {emailPreviewUrl && (
-                  <div className="mt-2">
-                    <a
-                      href={emailPreviewUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 font-bold underline text-[var(--primary)]"
-                    >
-                      Abrir prévia do e-mail temporário (Ethereal) &rarr;
-                    </a>
-                  </div>
-                )}
               </Alert>
             )}
 
             {emailDirty && (
               <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-                Há alterações não salvas na seção de E-mail. Salve antes de verificar a conexão ou disparar um teste.
+                Há alterações não salvas na seção de E-mail. Salve antes de verificar a conexão.
               </p>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
               <p className="text-xs text-[#737373] dark:text-[#888888]">
-                Use os botões <strong>Verificar Conexão</strong> e <strong>Enviar E-mail de Teste</strong> no topo da página para testar qualquer alteração salva.
+                Use <strong>Verificar Conexão</strong> no topo da página para conferir as alterações salvas.
               </p>
               <Button
                 type="submit"

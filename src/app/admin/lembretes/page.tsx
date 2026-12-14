@@ -1,13 +1,12 @@
 "use client";
 
-import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
+import { RemindersNav } from "@/components/admin/reminders-nav";
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
-import { Sparkles, Eye, Save, RotateCcw, BellRing, History } from "pulsoicon-react";
+import { Eye, Save, RotateCcw, BellRing } from "pulsoicon-react";
 
 interface NotificationTemplate {
   id: string;
@@ -17,7 +16,16 @@ interface NotificationTemplate {
   deliveryMode: "APP_ONLY" | "APP_EMAIL" | "ALL_CHANNELS";
 }
 
+const groups = [
+  { label: "Consultas", includes: (key: string) => key.startsWith("APPOINTMENT_") },
+  { label: "Pagamentos", includes: (key: string) => key.startsWith("PAYMENT_") },
+  { label: "Pacotes", includes: (key: string) => key.startsWith("PACKAGE_") },
+  { label: "Documentos e formulários", includes: (key: string) => /^(ANAMNESIS|DOCUMENT)_/.test(key) },
+  { label: "Avisos ao profissional", includes: (key: string) => key.startsWith("ADMIN_") },
+];
+
 export default function AdminRemindersPage() {
+  const [professionalName, setProfessionalName] = useState("Profissional");
   const [templates, setTemplates] = useState<NotificationTemplate[]>([]);
   const [selectedEventType, setSelectedEventType] = useState<string>("");
   const [editedTitle, setEditedTitle] = useState("");
@@ -32,7 +40,8 @@ export default function AdminRemindersPage() {
     try {
       const res = await fetch("/api/admin/notification-templates");
       if (res.ok) {
-        const data: NotificationTemplate[] = await res.json();
+        const { templates: data, identity }: { templates: NotificationTemplate[]; identity: { professionalName: string } } = await res.json();
+        setProfessionalName(identity.professionalName);
         setTemplates(data);
         if (data.length > 0) {
           setSelectedEventType(data[0].eventType);
@@ -137,26 +146,20 @@ export default function AdminRemindersPage() {
     );
   }
 
-  // Gera prévia do texto substituindo variáveis de exemplo
-  const previewTitle = editedTitle
-    .replace("{nome_paciente}", "Carlos Eduardo")
-    .replace("{nome_profissional}", "Dr(a). Silva")
-    .replace("{servico}", "Psicoterapia Individual")
-    .replace("{data}", "10/11/2026")
-    .replace("{hora}", "14:30")
-    .replace("{valor}", "R$ 180,00")
-    .replace("{local}", "Sala Virtual Segura")
-    .replace("{link_consulta}", "https://consultorio.psi.br/consulta-virtual/demo");
-
-  const previewBody = editedBody
-    .replace("{nome_paciente}", "Carlos Eduardo")
-    .replace("{nome_profissional}", "Dr(a). Silva")
-    .replace("{servico}", "Psicoterapia Individual")
-    .replace("{data}", "10/11/2026")
-    .replace("{hora}", "14:30")
-    .replace("{valor}", "R$ 180,00")
-    .replace("{local}", "Sala Virtual Segura")
-    .replace("{link_consulta}", "https://consultorio.psi.br/consulta-virtual/demo");
+  const previewVariables: Record<string, string> = {
+    nome_paciente: "Nome do paciente",
+    nome_profissional: professionalName,
+    servico: "Psicoterapia Individual",
+    data: "20/12/2026",
+    hora: "14:30",
+    valor: "R$ 180,00",
+    local: "Sala virtual",
+    link_consulta: "Link da consulta",
+  };
+  const renderPreview = (value: string) =>
+    value.replace(/\{(\w+)\}/g, (token, key: string) => previewVariables[key] ?? token);
+  const previewTitle = renderPreview(editedTitle);
+  const previewBody = renderPreview(editedBody);
 
   return (
     <div className="space-y-6 w-full">
@@ -170,35 +173,7 @@ export default function AdminRemindersPage() {
         </p>
       </div>
 
-      {/* Subnavegação de Lembretes & Registros */}
-      <HorizontalSubnav aria-label="Seções de lembretes" className="font-heading font-semibold">
-        <Link
-          href="/admin/lembretes"
-          aria-current="page"
-          className="flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-        >
-          <BellRing className="h-4 w-4 shrink-0" />
-          <span>Lembretes</span>
-        </Link>
-        <Link
-          href="/admin/lembretes/registros"
-          className="flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/45 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#333333] dark:text-[#D0D0D0] dark:hover:text-[#F5F5F5] dark:hover:bg-[#262626] transition-colors"
-        >
-          <History className="h-4 w-4 shrink-0" />
-          <span>Registros</span>
-        </Link>
-      </HorizontalSubnav>
-
-      <div className="p-4 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/20 text-xs text-[var(--primary)] dark:bg-[#202020] dark:border-[#393939] dark:text-[#D0D0D0] space-y-1">
-        <p className="font-semibold flex items-center gap-1.5">
-          <Sparkles className="h-4 w-4 text-[var(--primary)] dark:text-[#C0C0C0]" />
-          <span>Regra de Mensagem Compartilhada Unificada (Task 6)</span>
-        </p>
-        <p>
-          Cada evento possui <strong>uma única mensagem central</strong> (título + corpo) e <strong>um dos dois modos de entrega</strong>:
-          Somente no aplicativo ou aplicativo e e-mail.
-        </p>
-      </div>
+      <RemindersNav active="templates" />
 
       {templateFeedback && <Alert variant="success">{templateFeedback}</Alert>}
 
@@ -207,22 +182,26 @@ export default function AdminRemindersPage() {
         <div className="space-y-3">
           <h3 className="font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">Selecione o Evento</h3>
           <div className="space-y-1.5 max-h-[500px] overflow-y-auto pr-1">
-            {templates.map((tpl) => (
-              <button
-                key={tpl.eventType}
-                onClick={() => handleSelectTemplate(tpl.eventType)}
-                className={`w-full text-left p-3.5 rounded-xl border text-xs transition-colors flex flex-col gap-1.5 ${
-                  selectedEventType === tpl.eventType
-                    ? "border-[var(--primary)] bg-[var(--primary)]/10 font-semibold text-[var(--primary)] dark:border-[#525252] dark:bg-[#292929] dark:text-[#FFFFFF]"
-                    : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020] hover:bg-[#F5F5F5] dark:hover:bg-[#292929] text-[#171717] dark:text-[#F5F5F5]"
-                }`}
-              >
-                <span>{tpl.title}</span>
-                <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] font-normal truncate">
-                  {tpl.deliveryMode === "APP_ONLY" && "Somente Aplicativo"}
-                  {tpl.deliveryMode === "APP_EMAIL" && "Aplicativo + Email"}
-                </span>
-              </button>
+            {groups.map((group) => (
+              <section key={group.label} className="space-y-1.5 pb-3">
+                <h4 className="px-1 text-xs font-semibold text-[#737373] dark:text-[#A6A6A6]">{group.label}</h4>
+                {templates.filter((tpl) => group.includes(tpl.eventType)).map((tpl) => (
+                  <button
+                    key={tpl.eventType}
+                    onClick={() => handleSelectTemplate(tpl.eventType)}
+                    className={`w-full text-left p-3.5 rounded-xl border text-xs transition-colors flex flex-col gap-1.5 ${
+                      selectedEventType === tpl.eventType
+                        ? "border-[var(--primary)] bg-[var(--primary)]/10 font-semibold text-[var(--primary)] dark:border-[#525252] dark:bg-[#292929] dark:text-[#FFFFFF]"
+                        : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020] hover:bg-[#F5F5F5] dark:hover:bg-[#292929] text-[#171717] dark:text-[#F5F5F5]"
+                    }`}
+                  >
+                    <span>{tpl.title}</span>
+                    <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] font-normal truncate">
+                      {tpl.deliveryMode === "APP_ONLY" ? "Somente aplicativo" : "Aplicativo + e-mail"}
+                    </span>
+                  </button>
+                ))}
+              </section>
             ))}
           </div>
         </div>
@@ -238,12 +217,11 @@ export default function AdminRemindersPage() {
             </CardHeader>
 
             <CardContent className="space-y-5 text-xs">
-              {/* Modo de Entrega (Exatamente 3 Opções) */}
               <div className="space-y-2">
                 <label className="font-semibold block text-[#404040] dark:text-[#E5E5E5]">
-                  Modo de Entrega Obrigatório:
+                  Modo de entrega
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <label
                     className={`p-3.5 sm:p-4 rounded-xl border cursor-pointer flex flex-col gap-2 transition-colors ${
                       editedMode === "APP_ONLY"
@@ -283,7 +261,7 @@ export default function AdminRemindersPage() {
                         onChange={() => setEditedMode("APP_EMAIL")}
                         className="accent-[var(--primary)] dark:accent-[#737373]"
                       />
-                      <span>Aplicativo + Email</span>
+                      <span>Aplicativo + e-mail</span>
                     </div>
                     <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] font-normal leading-relaxed">
                       Salva no app e envia a mesma mensagem por e-mail.

@@ -13,17 +13,14 @@ test("1. Subnavegação entre Lembretes e Registros", () => {
   const lembretesContent = fs.readFileSync(lembretesPagePath, "utf8");
   const registrosContent = fs.readFileSync(registrosPagePath, "utf8");
 
-  // Verifica abas de subnavegação em /admin/lembretes
-  assert.ok(lembretesContent.includes("/admin/lembretes"), "Deve referenciar link de lembretes");
-  assert.ok(lembretesContent.includes("/admin/lembretes/registros"), "Deve referenciar link de registros");
-  assert.ok(lembretesContent.includes("<span>Lembretes</span>"), "Deve conter texto da aba Lembretes");
-  assert.ok(lembretesContent.includes("<span>Registros</span>"), "Deve conter texto da aba Registros");
+  const bulkContent = fs.readFileSync(path.join(__dirname, "../src/app/admin/lembretes/envios/page.tsx"), "utf8");
+  const nav = fs.readFileSync(path.join(__dirname, "../src/components/admin/reminders-nav.tsx"), "utf8");
 
-  // Verifica abas de subnavegação em /admin/lembretes/registros
-  assert.ok(registrosContent.includes("/admin/lembretes"), "Deve referenciar link para voltar a lembretes");
-  assert.ok(registrosContent.includes("/admin/lembretes/registros"), "Deve referenciar aba ativa de registros");
-  assert.ok(registrosContent.includes("<span>Lembretes</span>"), "Deve conter aba Lembretes");
-  assert.ok(registrosContent.includes("<span>Registros</span>"), "Deve conter aba Registros");
+  assert.match(lembretesContent, /<RemindersNav active="templates"/);
+  assert.match(bulkContent, /<RemindersNav active="bulk"/);
+  assert.match(registrosContent, /<RemindersNav active="logs"/);
+  assert.match(nav, /Modelos de lembretes[\s\S]*Envios em massa[\s\S]*Registros/);
+  assert.match(nav, /href: "\/admin\/lembretes\/envios", label: "Envios em massa", icon: Send/);
   assert.ok(registrosContent.includes("Registros de Mensagens"), "Deve conter cabeçalho de registros");
 });
 
@@ -42,7 +39,7 @@ test("2. Páginas dedicadas completas (Full Page, sem modais pesados)", () => {
   assert.ok(listContent.includes("Aceitos pelo Provedor"), "Deve exibir métrica de aceitos");
   assert.ok(listContent.includes("Entregas Confirmadas"), "Deve exibir métrica de entregues");
   assert.ok(listContent.includes("Falhas de Envio"), "Deve exibir métrica de falhas");
-  assert.ok(listContent.includes("Simulados / Fila"), "Deve exibir métrica de simulados/fila");
+  assert.ok(listContent.includes("Na fila"), "Deve exibir a métrica de envios na fila");
 
   // Filtros funcionais
   assert.match(listContent, /channel: "EMAIL"/);

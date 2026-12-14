@@ -238,13 +238,13 @@ test("Integrações 1 — Contratos de Segurança (RBAC, Zod, Criptografia, LGPD
     "Desbloquear SMTP Personalizado",
     "Voltar para E-mail Padrão",
     "Verificar Conexão",
-    "Enviar E-mail de Teste",
     "Salvar Alterações",
     'role="switch"',
     "Nenhum provedor de e-mail padrão foi configurado no ambiente do servidor (.env)",
   ]) {
     assert.ok(pageContent.includes(required), `UI /admin/integracoes deve conter '${required}'`);
   }
+  assert.doesNotMatch(pageContent, /Enviar E-mail de Teste/);
   assert.doesNotMatch(pageContent, /<Tabs(?:Trigger|Content) value="(?:sms|whatsapp)">/);
 
   // Tabs UI reutilizado deve espelhar estilo pill de Admin -> Lembretes e exibir 1 painel por vez

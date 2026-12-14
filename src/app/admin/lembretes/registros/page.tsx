@@ -1,6 +1,6 @@
 "use client";
 
-import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
+import { RemindersNav } from "@/components/admin/reminders-nav";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import { formatDate, formatTime } from "@/lib/utils";
 import {
-  BellRing,
   History,
   Mail,
   Search,
@@ -85,7 +84,6 @@ export default function AdminMessageLogsPage() {
   // Estado de reenvio, limpeza e modal de visualização do e-mail enviado
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [isPurgingFake, setIsPurgingFake] = useState(false);
   const [previewLog, setPreviewLog] = useState<MessageLogItem | null>(null);
 
   const fetchLogs = async () => {
@@ -132,31 +130,6 @@ export default function AdminMessageLogsPage() {
     setEndDate("");
     setSearch("");
     setPage(1);
-  };
-
-  const handlePurgeFakeLogs = async () => {
-    setIsPurgingFake(true);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/admin/message-logs", { method: "DELETE" });
-      const data = await res.json();
-      if (!res.ok) {
-        const msg = data.error || "Não foi possível limpar os registros simulados.";
-        setFeedback({ type: "error", text: msg });
-        toast.error(msg);
-      } else {
-        const msg = data.message || "Registros simulados removidos.";
-        setFeedback({ type: "success", text: msg });
-        toast.success(msg);
-        fetchLogs();
-      }
-    } catch {
-      const msg = "Erro de comunicação ao limpar registros simulados.";
-      setFeedback({ type: "error", text: msg });
-      toast.error(msg);
-    } finally {
-      setIsPurgingFake(false);
-    }
   };
 
   const handleResend = async (id: string) => {
@@ -282,23 +255,7 @@ export default function AdminMessageLogsPage() {
       </div>
 
       {/* Subnavegação de Lembretes & Registros */}
-      <HorizontalSubnav aria-label="Seções de lembretes" className="font-heading font-semibold">
-        <Link
-          href="/admin/lembretes"
-          className="flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/45 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#333333] dark:text-[#D0D0D0] dark:hover:text-[#F5F5F5] dark:hover:bg-[#262626] transition-colors"
-        >
-          <BellRing className="h-4 w-4 shrink-0" />
-          <span>Lembretes</span>
-        </Link>
-        <Link
-          href="/admin/lembretes/registros"
-          aria-current="page"
-          className="flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-        >
-          <History className="h-4 w-4 shrink-0" />
-          <span>Registros</span>
-        </Link>
-      </HorizontalSubnav>
+      <RemindersNav active="logs" />
 
       {feedback && (
         <Alert variant={feedback.type === "success" ? "success" : "destructive"}>
@@ -326,9 +283,9 @@ export default function AdminMessageLogsPage() {
             <p className="text-lg sm:text-xl font-bold text-red-700 dark:text-red-400 mt-1">{summary.failed}</p>
           </Card>
           <Card className="p-3.5 sm:p-5 border-[#E5E5E5] dark:border-[#393939] col-span-2 sm:col-span-2 lg:col-span-1">
-            <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] font-medium">Simulados / Fila</p>
+            <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] font-medium">Na fila</p>
             <p className="text-lg sm:text-xl font-bold text-[#404040] dark:text-[#CCCCCC] mt-1">
-              {summary.simulated + summary.pending}
+              {summary.pending}
             </p>
           </Card>
         </div>
@@ -357,7 +314,6 @@ export default function AdminMessageLogsPage() {
                   <option value="DELIVERED">Entregue</option>
                   <option value="FAILED">Falhou</option>
                   <option value="PENDING">Na fila / Processando</option>
-                  <option value="SIMULATED">Simulado no sistema</option>
                 </select>
               </div>
 
@@ -433,16 +389,6 @@ export default function AdminMessageLogsPage() {
             </CardDescription>
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={isPurgingFake}
-              onClick={handlePurgeFakeLogs}
-              className="flex-1 sm:flex-none text-xs gap-1.5"
-              title="Remover definitivamente registros simulados ou de teste do banco"
-            >
-              <span>{isPurgingFake ? "Limpando..." : "Limpar simulados"}</span>
-            </Button>
             <Button variant="outline" size="sm" onClick={fetchLogs} className="flex-1 sm:flex-none text-xs gap-1.5">
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Atualizar</span>
@@ -508,7 +454,7 @@ export default function AdminMessageLogsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={resendingId === log.id || log.templateType === "REGISTRATION_CODE"}
+                          disabled={resendingId === log.id || log.templateType === "REGISTRATION_CODE" || (log.templateType === "BULK_EMAIL" && log.status === "PROCESSING")}
                           onClick={() => handleResend(log.id)}
                           className="w-full h-9 text-xs gap-1"
                           title="Reenviar esta mensagem"
@@ -597,7 +543,7 @@ export default function AdminMessageLogsPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={resendingId === log.id || log.templateType === "REGISTRATION_CODE"}
+                              disabled={resendingId === log.id || log.templateType === "REGISTRATION_CODE" || (log.templateType === "BULK_EMAIL" && log.status === "PROCESSING")}
                               onClick={() => handleResend(log.id)}
                               className="h-8 text-xs px-2.5 gap-1.5"
                               title="Reenviar esta mensagem"

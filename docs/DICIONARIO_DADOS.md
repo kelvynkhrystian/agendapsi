@@ -1752,6 +1752,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
   - `REMINDER_24H`: Lembrete automático de consulta enviado 24 horas antes do início.
   - `REMINDER_2H`: Lembrete automático de consulta enviado 2 horas antes do início.
   - `REGISTRATION_CODE`: Confirmação do cadastro. O registro guarda metadados operacionais, sem o código ou o texto da mensagem.
+  - `BULK_EMAIL`: Comunicado manual enviado individualmente pelo profissional.
 
 ### 4.11 Enum: `FormTemplateStatus`
 - **Finalidade:** Ciclo de vida do modelo de formulário personalizado.

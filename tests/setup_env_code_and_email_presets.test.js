@@ -85,7 +85,7 @@ test("Modo 1 (/setup + Troca de E-mail pela .env) e Presets Gratuitos de E-mail"
     assert.match(configPage, /emailSetupCode/);
   });
 
-  await t.test("4. Aba E-mail possui presets gratuitos (Gmail 500/dia, Hostinger, Brevo) e previewUrl", () => {
+  await t.test("4. Aba E-mail possui presets gratuitos (Gmail 500/dia, Hostinger, Brevo) com prévia interna de desenvolvimento", () => {
     const emailLib = fs.readFileSync(
       path.resolve(process.cwd(), "src/lib/integrations-email.ts"),
       "utf-8"
@@ -103,6 +103,6 @@ test("Modo 1 (/setup + Troca de E-mail pela .env) e Presets Gratuitos de E-mail"
     assert.match(integracoesPage, /Hostinger \(Grátis no domínio\)/);
     assert.match(integracoesPage, /smtp\.hostinger\.com/);
     assert.match(integracoesPage, /Brevo Grátis \(300\/dia\)/);
-    assert.match(integracoesPage, /emailPreviewUrl/);
+    assert.doesNotMatch(integracoesPage, /emailPreviewUrl/);
   });
 });

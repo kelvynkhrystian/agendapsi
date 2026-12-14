@@ -85,6 +85,7 @@ enum NotificationType {
   REMINDER_24H
   REMINDER_2H
   REGISTRATION_CODE
+  BULK_EMAIL
 }
 
 model AdminAccount {

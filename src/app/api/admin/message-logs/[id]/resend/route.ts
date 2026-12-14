@@ -81,42 +81,21 @@ export async function POST(
     const sys = await prisma.systemSettings.findFirst();
     const now = new Date();
 
+    if (log.templateType === "BULK_EMAIL" && log.status === "PROCESSING") {
+      return NextResponse.json({ error: "Aguarde a confirmação da tentativa antes de reenviar este e-mail." }, { status: 409 });
+    }
+
     if (log.channel === "EMAIL") {
       const cap = getEmailCapability(sys);
       if (!cap.canSendRealEmails) {
-        const updated = await prisma.notificationDelivery.update({
-          where: { id },
-          data: {
-            status: "SIMULATED",
-            simulated: true,
-            provider: "SIMULATED",
-            attemptCount: (log.attemptCount || 1) + 1,
-            attemptedAt: now,
-            errorDetails: cap.reason || "Canal de e-mail desativado ou não configurado; reenvio simulado.",
-            sanitizedErrorMessage: null,
-          },
-        });
-        await prisma.auditLog.create({
-          data: {
-            userId: admin.userId,
-            userRole: "ADMIN",
-            action: "MESSAGE_MANUALLY_RESENT",
-            resource: "NotificationDelivery",
-            resourceId: id,
-            details: "Reenvio manual de E-mail registrado como SIMULATED (provedor inativo).",
-          },
-        });
-        return NextResponse.json({
-          success: true,
-          message: "Reenvio processado como simulado (canal de e-mail desativado ou não configurado).",
-          delivery: updated,
-        });
+        return NextResponse.json({ error: cap.reason || "Configure um provedor de e-mail para reenviar a mensagem." }, { status: 409 });
       }
 
       const sendRes = await sendEmailMessage(sys, {
         to: log.recipient,
         subject: title,
         text: bodyText,
+        allowSandbox: false,
       });
       const doneAt = new Date();
 
