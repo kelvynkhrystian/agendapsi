@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSession, requireAuth } from "@/lib/auth";
 import { createAtomicAppointment } from "@/lib/schedule";
+import { allowsAutomaticConfirmation, isAppointmentPaymentOutstanding } from "@/lib/appointment-payment";
+import type { PaymentMethod } from "@prisma/client";
 import { dispatchNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { resolveAbsoluteMeetingUrl, resolveMeetingEntryHref } from "@/lib/utils";
@@ -52,7 +54,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (status) {
-      whereClause.status = status;
+      whereClause.status = status === "PENDING_CONFIRMATION" ? { in: ["PENDING_CONFIRMATION", "CONFIRMED"] } : status;
     }
 
     const [appointments, site, profile] = await Promise.all([
@@ -132,6 +134,8 @@ export async function GET(req: NextRequest) {
 
     const enriched = appointments.map((appt) => ({
       ...appt,
+      status: appt.status === "CONFIRMED" && isAppointmentPaymentOutstanding(appt.payment)
+        ? "PENDING_CONFIRMATION" : appt.status,
       // TASK 3: Para agendamentos presenciais, NUNCA expõe link de sala virtual
       meetingUrlSnapshot:
         appt.modality === "PRESENTIAL"
@@ -147,7 +151,7 @@ export async function GET(req: NextRequest) {
       },
     }));
 
-    return NextResponse.json(enriched);
+    return NextResponse.json(status ? enriched.filter((appt) => appt.status === status) : enriched);
   } catch (error: unknown) {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
@@ -180,7 +184,8 @@ export async function POST(req: NextRequest) {
     const data = result.data;
 
     // Se for paciente agendando diretamente, só pode agendar para si mesmo
-    if (session.role === "PATIENT" && data.patientId !== session.userId) {
+    if (session.role === "PATIENT" && (data.patientId !== session.userId || data.isFreeOneOff ||
+      data.paymentStatusChoice === "PAID" || data.paymentStatusChoice === "FREE" || data.packageId)) {
       return NextResponse.json({ error: "Operação não permitida." }, { status: 403 });
     }
 
@@ -193,6 +198,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const [service, patient, site, profile] = await Promise.all([
+      prisma.service.findUnique({ where: { id: data.serviceId } }),
+      prisma.patient.findUnique({ where: { id: data.patientId } }),
+      prisma.siteSettings.findUnique({ where: { id: "default" } }),
+      prisma.professionalProfile.findUnique({ where: { id: "default" } }),
+    ]);
+    if (!service || !patient) {
+      return NextResponse.json({ error: "Serviço ou paciente não encontrado." }, { status: 404 });
+    }
+
+    const isFree = data.isFreeOneOff || data.paymentStatusChoice === "FREE" || service.isFree || service.priceCents === 0;
+    const paymentChoice = isFree ? "FREE" : data.paymentStatusChoice ?? "PENDING";
+    const amountCents = isFree ? 0 : service.priceCents;
+    const paymentStatus = paymentChoice === "PAID" || isFree ? "APPROVED" : "PENDING";
+    const methods: PaymentMethod[] = [
+      "IN_PERSON", "PIX", "CREDIT_CARD", "WHATSAPP_ARRANGED", "MERCADO_PAGO", "PAGBANK", "INFINITEPAY", "ONLINE_SIMULATED",
+    ];
+    const method = paymentChoice === "WAITING" ? "WHATSAPP_ARRANGED" :
+      paymentChoice === "PAID" ? methods.find((candidate) => candidate === data.paymentMethod) ?? "IN_PERSON" : "IN_PERSON";
+    const status = isAppointmentPaymentOutstanding({ amountCents, status: paymentStatus }) ||
+      (session.role === "PATIENT" && !allowsAutomaticConfirmation(service.confirmationPolicy))
+      ? "PENDING_CONFIRMATION" : data.status;
+
     const appointment = await createAtomicAppointment({
       patientId: data.patientId,
       serviceId: data.serviceId,
@@ -200,17 +228,18 @@ export async function POST(req: NextRequest) {
       startAt,
       endAt,
       modality: data.modality,
-      status: data.status,
+      status,
       isAdminOverride: false,
       holdToken: data.holdToken,
+      payment: {
+        amountCents,
+        status: paymentStatus,
+        method,
+        isSimulated: false,
+        confirmedAt: paymentStatus === "APPROVED" ? new Date() : null,
+        confirmedBy: paymentStatus === "APPROVED" ? session.userId : null,
+      },
     });
-
-    const [service, patient, site, profile] = await Promise.all([
-      prisma.service.findUnique({ where: { id: data.serviceId } }),
-      prisma.patient.findUnique({ where: { id: data.patientId } }),
-      prisma.siteSettings.findUnique({ where: { id: "default" } }),
-      prisma.professionalProfile.findUnique({ where: { id: "default" } }),
-    ]);
 
     // Dispara notificações automáticas
     const patientName = patient?.fullName || "Paciente";
@@ -224,7 +253,7 @@ export async function POST(req: NextRequest) {
       await dispatchNotification({
         recipientId: patient.id,
         recipientRole: "PATIENT",
-        eventType: data.status === "CONFIRMED" ? "APPOINTMENT_CONFIRMED" : "APPOINTMENT_REGISTERED",
+        eventType: appointment.status === "CONFIRMED" ? "APPOINTMENT_CONFIRMED" : "APPOINTMENT_REGISTERED",
         targetUrl: "/paciente",
         relatedEntityType: "Appointment",
         relatedEntityId: appointment.id,
@@ -241,7 +270,7 @@ export async function POST(req: NextRequest) {
               ? ""
               : resolveAbsoluteMeetingUrl(appointment.meetingUrlSnapshot),
         },
-        idempotencyKey: `appt-patient-${appointment.id}-${data.status}`,
+        idempotencyKey: `appt-patient-${appointment.id}-${appointment.status}`,
       });
     }
 
@@ -268,58 +297,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Criação ou vínculo de cobrança/pagamento para o agendamento
-    const isFree = data.isFreeOneOff || data.paymentStatusChoice === "FREE";
-    const paymentChoice = data.paymentStatusChoice || (isFree ? "FREE" : "PENDING");
-    const amountCents = isFree ? 0 : (service?.priceCents || 0);
-
-    let paymentStatus: "PENDING" | "APPROVED" = "PENDING";
-    let paymentMethod = data.paymentMethod || "IN_PERSON";
-    let confirmedAt: Date | null = null;
-    let confirmedBy: string | null = null;
-
-    if (paymentChoice === "PAID") {
-      paymentStatus = "APPROVED";
-      confirmedAt = new Date();
-      confirmedBy = session.userId;
-    } else if (paymentChoice === "FREE") {
-      paymentStatus = "APPROVED";
-      paymentMethod = "IN_PERSON";
-      confirmedAt = new Date();
-      confirmedBy = session.userId;
-    } else if (paymentChoice === "WAITING") {
-      paymentStatus = "PENDING";
-      paymentMethod = "WHATSAPP_ARRANGED";
-    } else {
-      paymentStatus = "PENDING";
-    }
-
-    const validMethods = [
-      "IN_PERSON",
-      "PIX",
-      "CREDIT_CARD",
-      "WHATSAPP_ARRANGED",
-      "MERCADO_PAGO",
-      "PAGBANK",
-      "INFINITEPAY",
-      "ONLINE_SIMULATED",
-    ];
-    const safeMethod = validMethods.includes(paymentMethod) ? paymentMethod : "IN_PERSON";
-
-    const createdPayment = await prisma.payment.create({
-      data: {
-        appointmentId: appointment.id,
-        patientId: data.patientId,
-        amountCents,
-        status: paymentStatus,
-        method: safeMethod as any,
-        isSimulated: false,
-        confirmedAt,
-        confirmedBy,
-      },
-    });
-
-    if (patient && paymentStatus === "APPROVED" && paymentChoice === "PAID") {
+    const createdPayment = appointment.payment;
+    if (createdPayment && paymentChoice === "PAID") {
       await dispatchNotification({
         recipientId: patient.id,
         recipientRole: "PATIENT",
@@ -335,7 +314,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ ...appointment, payment: createdPayment }, { status: 201 });
+    return NextResponse.json(appointment, { status: 201 });
   } catch (error: unknown) {
     if (
       error instanceof Error &&

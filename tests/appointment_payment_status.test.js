@@ -2,6 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { isAppointmentPaymentOutstanding } from "../src/lib/appointment-payment.ts";
+
+test("A confirmação exige aprovação apenas para uma cobrança individual de valor positivo", () => {
+  assert.equal(isAppointmentPaymentOutstanding(null), false);
+  assert.equal(isAppointmentPaymentOutstanding({ amountCents: 0, status: "PENDING" }), false);
+  assert.equal(isAppointmentPaymentOutstanding({ amountCents: 14000, status: "PENDING" }), true);
+  assert.equal(isAppointmentPaymentOutstanding({ amountCents: 14000, status: "REJECTED" }), true);
+  assert.equal(isAppointmentPaymentOutstanding({ amountCents: 14000, status: "APPROVED" }), false);
+});
 
 test("Validação estrutural: Opções de Pagamento no Agendamento Admin", () => {
   const agendaPage = readFileSync(
@@ -48,7 +57,7 @@ test("Validação estrutural: Opções de Pagamento no Agendamento Admin", () =>
   );
 });
 
-test("Validação estrutural: API de agendamento gera e vincula registro de pagamento", () => {
+test("Validação estrutural: API de agendamento cria a cobrança na mesma transação da consulta", () => {
   const routeContent = readFileSync(
     resolve(process.cwd(), "src/app/api/appointments/route.ts"),
     "utf-8"
@@ -58,14 +67,9 @@ test("Validação estrutural: API de agendamento gera e vincula registro de paga
     routeContent.includes("paymentStatusChoice"),
     "createAppointmentSchema deve aceitar paymentStatusChoice"
   );
-  assert.ok(
-    routeContent.includes("prisma.payment.create"),
-    "POST /api/appointments deve criar o registro de pagamento"
-  );
-  assert.ok(
-    routeContent.includes("appointmentId: appointment.id"),
-    "Deve associar o pagamento ao ID do agendamento criado"
-  );
+  assert.match(routeContent, /createAtomicAppointment\(\{[\s\S]*?payment: \{/);
+  const scheduleSource = readFileSync(resolve(process.cwd(), "src/lib/schedule.ts"), "utf-8");
+  assert.match(scheduleSource, /tx\.appointment\.create\([\s\S]*?payment: payment \? \{ create: \{ \.\.\.payment, patientId \} \}/);
 });
 
 test("Validação estrutural: Portal do Paciente exibe faturas e cobranças a pagar", () => {

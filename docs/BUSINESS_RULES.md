@@ -29,6 +29,12 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 - O botão "Dúvidas / Agendar via WhatsApp" disponível no MiniSite público gera um link formatado com mensagem descritiva para o aplicativo do WhatsApp.
 - **Regra Fundamental:** O contato via WhatsApp **NÃO** cria registro de agendamento (`Appointment`) nem reserva temporária (`AppointmentHold`). O agendamento formal só ocorre através do fluxo de agendamento online ou inserção manual pelo profissional.
 
+### Confirmação e recebimento de consultas avulsas
+
+- Uma consulta com cobrança individual de valor positivo fica em `PENDING_CONFIRMATION` até o pagamento ser aprovado. O agendamento e a cobrança inicial são gravados na mesma transação.
+- O pagamento online aprovado confirma automaticamente nas políticas `AUTOMATIC` e `UPON_PAYMENT`. Nas políticas com aprovação do profissional, a consulta permanece pendente até a confirmação administrativa. O recebimento registrado pelo profissional confirma uma consulta pendente.
+- A conciliação de registros antigos reclassifica consultas confirmadas com cobrança individual em aberto e registra a alteração na auditoria. Consultas realizadas, faltas, cancelamentos e o aceite de pacotes seguem seus fluxos próprios.
+
 ---
 
 ## 2. Política de Cancelamento e Falta (No-Show)

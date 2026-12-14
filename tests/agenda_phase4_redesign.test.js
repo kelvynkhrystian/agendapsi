@@ -151,12 +151,13 @@ test("Phase 4 Agenda — 3. Modos de Exibição: Semana, Dia e Lista Cronológic
 
   // Visualização Lista
   assert.ok(
-    content.includes('viewMode === "list"'),
-    "Deve renderizar listagem corrida quando viewMode === 'list'"
+    content.includes('viewMode === "list"') && content.includes("<AppointmentList"),
+    "Deve renderizar a lista de agendamentos na visualização Lista"
   );
+  const list = fs.readFileSync(path.join(process.cwd(), "src", "components", "admin", "appointment-list.tsx"), "utf-8");
   assert.ok(
-    content.includes("Todas as Consultas da Semana"),
-    "Deve conter título da listagem cronológica"
+    list.includes("Consultas da semana") && list.includes("byDay") && list.includes("aria-expanded"),
+    "Deve agrupar as consultas por dia e oferecer detalhes expansíveis"
   );
 
   // EmptyState compartilhado

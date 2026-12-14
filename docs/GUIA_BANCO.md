@@ -66,6 +66,7 @@ Pelo papel (*role*) associado:
 ### 6. Onde ficam os agendamentos?
 Na tabela **`Appointment`** (modelo Prisma `Appointment`).
 - Cada linha representa uma consulta, com data/hora de início (`startAt`), término (`endAt`), modalidade (`modality`: `PRESENTIAL` ou `ONLINE`) e status (`status`: `PENDING_CONFIRMATION`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, etc.).
+- Na criação de uma consulta avulsa com cobrança, `Appointment` e `Payment` são persistidos juntos. A cobrança de valor positivo que ainda não foi aprovada mantém o agendamento em `PENDING_CONFIRMATION`.
 - Se estiver no meio do processo de agendamento online, o horário fica temporariamente bloqueado na tabela **`AppointmentHold`** por 15 minutos.
 - **Arquivo de referência:** `src/lib/appointments.ts`, `src/app/admin/agenda/page.tsx`.
 

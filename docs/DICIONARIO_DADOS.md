@@ -1679,7 +1679,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 ### 4.3 Enum: `AppointmentStatus`
 - **Finalidade:** Ciclo de vida da consulta na agenda do profissional.
 - **Transições e Valores:**
-  - `PENDING_CONFIRMATION`: Consulta solicitada, aguardando aprovação manual do profissional ou pagamento conforme a política do serviço (`ConfirmationPolicy`).
+  - `PENDING_CONFIRMATION`: Consulta solicitada, aguardando aprovação do profissional ou aprovação da cobrança individual de valor positivo. Só as políticas `AUTOMATIC` e `UPON_PAYMENT` confirmam a consulta automaticamente com pagamento online.
   - `CONFIRMED`: Consulta confirmada e slot formalmente ocupado.
   - `COMPLETED`: Atendimento realizado com sucesso.
   - `CANCELLED`: Cancelamento solicitado com antecedência legal (>= 72 horas).

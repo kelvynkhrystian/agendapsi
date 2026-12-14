@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { createAtomicAppointment } from "@/lib/schedule";
+import { allowsAutomaticConfirmation } from "@/lib/appointment-payment";
 import { dispatchNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { getPaymentProvider, getDecryptedGatewayCredentials, getActivePaymentOptions } from "@/lib/payments/registry";
@@ -122,16 +123,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Define status inicial baseado na política de confirmação do serviço
-    const policy = hold.service.confirmationPolicy;
-    let initialStatus: "PENDING_CONFIRMATION" | "CONFIRMED" = "CONFIRMED";
-
-    if (policy === "MANUAL_ADMIN" || policy === "PAYMENT_AND_ADMIN") {
-      initialStatus = "PENDING_CONFIRMATION";
-    }
-
-    // Criação atômica do agendamento
-    const appointment = await createAtomicAppointment({
+    const immediatelyPaid = chosenProvider === "ONLINE_SIMULATED";
+    const initialStatus = allowsAutomaticConfirmation(hold.service.confirmationPolicy) && (isFree || immediatelyPaid)
+      ? "CONFIRMED" : "PENDING_CONFIRMATION";
+    const { payment: initialPayment, ...appointment } = await createAtomicAppointment({
       patientId: session.userId,
       serviceId: hold.serviceId,
       startAt: hold.startAt,
@@ -139,62 +134,30 @@ export async function POST(req: NextRequest) {
       modality,
       status: initialStatus,
       holdToken,
+      payment: isFree ? undefined : {
+        amountCents: hold.service.priceCents,
+        status: immediatelyPaid ? "APPROVED" : "PENDING",
+        method: chosenProvider,
+        gatewayProvider: immediatelyPaid ? "SIMULATOR" : chosenProvider,
+        isSimulated: immediatelyPaid,
+        confirmedAt: immediatelyPaid ? new Date() : null,
+        confirmedBy: immediatelyPaid ? "SIMULATOR" : null,
+      },
     });
 
-    // Se o serviço não for gratuito, cria o pagamento
-    let payment = null;
+    let payment = initialPayment;
     let paymentInstructions = "";
     let paymentError: string | null = null;
 
-    if (!isFree) {
-      if (chosenProvider === "ONLINE_SIMULATED") {
-        payment = await prisma.payment.create({
-          data: {
-            appointmentId: appointment.id,
-            patientId: session.userId,
-            amountCents: hold.service.priceCents,
-            status: "APPROVED",
-            method: "ONLINE_SIMULATED",
-            gatewayProvider: "SIMULATOR",
-            isSimulated: true,
-            confirmedAt: new Date(),
-            confirmedBy: "SIMULATOR",
-          },
-        });
-      } else if (chosenProvider === "IN_PERSON") {
+    if (payment && !immediatelyPaid) {
+      if (chosenProvider === "IN_PERSON") {
         const inPersonGateway = await getDecryptedGatewayCredentials("IN_PERSON");
         paymentInstructions =
           inPersonGateway?.instructions ||
           "O pagamento poderá ser realizado diretamente na recepção em dinheiro, cartão ou Pix no dia do atendimento.";
-
-        payment = await prisma.payment.create({
-          data: {
-            appointmentId: appointment.id,
-            patientId: session.userId,
-            amountCents: hold.service.priceCents,
-            status: "PENDING",
-            method: "IN_PERSON",
-            gatewayProvider: "IN_PERSON",
-            isSimulated: false,
-          },
-        });
       } else {
-        // Gateway online real: Mercado Pago, Asaas ou PagBank
         const gatewayData = await getDecryptedGatewayCredentials(chosenProvider);
         const patientData = await prisma.patient.findUnique({ where: { id: session.userId } });
-
-        payment = await prisma.payment.create({
-          data: {
-            appointmentId: appointment.id,
-            patientId: session.userId,
-            amountCents: hold.service.priceCents,
-            status: "PENDING",
-            method: chosenProvider as any,
-            gatewayProvider: chosenProvider,
-            isSimulated: false,
-          },
-        });
-
         if (gatewayData && patientData) {
           try {
             const providerImpl = getPaymentProvider(chosenProvider);
@@ -333,7 +296,9 @@ export async function POST(req: NextRequest) {
         message:
           initialStatus === "CONFIRMED"
             ? "Consulta agendada e confirmada com sucesso!"
-            : "Consulta solicitada! Aguardando confirmação do profissional.",
+            : payment?.status === "PENDING"
+              ? "Horário reservado. A consulta aguarda a confirmação do pagamento."
+              : "Consulta solicitada! Aguardando confirmação do profissional.",
       },
       { status: 201 }
     );

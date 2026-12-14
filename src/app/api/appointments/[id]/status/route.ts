@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { dispatchNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
+import { isAppointmentPaymentOutstanding } from "@/lib/appointment-payment";
+
+const unpaidAppointmentMessage = "Registre o recebimento no Financeiro antes de confirmar a consulta.";
 
 const statusTransitionSchema = z.object({
   status: z.enum([
@@ -66,6 +69,9 @@ export async function PATCH(
         );
       }
     }
+    if (targetStatus === "CONFIRMED" && isAppointmentPaymentOutstanding(appointment.payment)) {
+      return NextResponse.json({ error: unpaidAppointmentMessage }, { status: 409 });
+    }
 
     const now = new Date();
     const cancellationNoticeDays = appointment.service.cancellationNoticeDays ?? 3;
@@ -89,7 +95,17 @@ export async function PATCH(
     // Atualiza o agendamento
     const updated = await prisma.$transaction(async (tx) => {
       const appt = await tx.appointment.update({
-        where: { id },
+        where: {
+          id,
+          status: appointment.status,
+          ...(finalStatus === "CONFIRMED" ? {
+            OR: [
+              { payment: { is: null } },
+              { payment: { is: { status: "APPROVED" } } },
+              { payment: { is: { amountCents: { lte: 0 } } } },
+            ],
+          } : {}),
+        },
         data: {
           status: finalStatus,
           isLateCancellation: isLate,
@@ -246,6 +262,9 @@ export async function PATCH(
       noticeDaysRequired: cancellationNoticeDays,
     });
   } catch (error: unknown) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+      return NextResponse.json({ error: "A consulta ou o pagamento mudou. Atualize a agenda e tente novamente." }, { status: 409 });
+    }
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso não autorizado." }, { status: 403 });
     }

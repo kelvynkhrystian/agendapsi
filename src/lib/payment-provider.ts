@@ -1,3 +1,4 @@
+import { confirmAppointmentAfterPayment } from "./appointment-payment";
 import { prisma } from "./prisma";
 import { PaymentStatus, PaymentMethod } from "@prisma/client";
 
@@ -104,10 +105,7 @@ export class FakePaymentProvider {
 
       // Se o pagamento for para agendamento e foi aprovado, garante status CONFIRMED
       if (appointmentId && simulateStatus === "APPROVED") {
-        await tx.appointment.update({
-          where: { id: appointmentId },
-          data: { status: "CONFIRMED" },
-        });
+        await confirmAppointmentAfterPayment(tx, appointmentId);
       }
 
       return {
@@ -188,8 +186,8 @@ export class FakePaymentProvider {
       });
 
       if (payment.appointmentId) {
-        await tx.appointment.update({
-          where: { id: payment.appointmentId },
+        await tx.appointment.updateMany({
+          where: { id: payment.appointmentId, status: "PENDING_CONFIRMATION" },
           data: { status: "CONFIRMED" },
         });
       }

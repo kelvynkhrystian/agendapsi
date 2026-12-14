@@ -1,3 +1,4 @@
+import { confirmAppointmentAfterPayment } from "@/lib/appointment-payment";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -124,13 +125,7 @@ export async function POST(req: NextRequest) {
       });
 
       if (payment.appointmentId) {
-        const appt = await tx.appointment.findUnique({ where: { id: payment.appointmentId } });
-        if (appt && appt.status === "PENDING_CONFIRMATION") {
-          await tx.appointment.update({
-            where: { id: payment.appointmentId },
-            data: { status: "CONFIRMED" },
-          });
-        }
+        await confirmAppointmentAfterPayment(tx, payment.appointmentId);
       }
 
       await tx.auditLog.create({

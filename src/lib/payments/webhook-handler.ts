@@ -1,3 +1,4 @@
+import { confirmAppointmentAfterPayment } from "../appointment-payment";
 import { prisma } from "../prisma";
 import { PaymentStatus } from "@prisma/client";
 import { PaymentProviderKey, WebhookEventResult } from "./types";
@@ -163,17 +164,7 @@ export async function processPaymentWebhook(
 
       // Se pagamento aprovado e vinculado a agendamento, confirma o agendamento
       if (isNowApproved && payment.appointmentId) {
-        const currentApt = await tx.appointment.findUnique({
-          where: { id: payment.appointmentId },
-          include: { service: true },
-        });
-
-        if (currentApt && currentApt.status === "PENDING_CONFIRMATION") {
-          await tx.appointment.update({
-            where: { id: payment.appointmentId },
-            data: { status: "CONFIRMED" },
-          });
-        }
+        await confirmAppointmentAfterPayment(tx, payment.appointmentId);
       }
 
       // Se pagamento cancelado/expirado no gateway antes de ser pago, libera o horário na agenda

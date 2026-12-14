@@ -3,6 +3,8 @@
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
+import { AppointmentList, describeAgendaStatus, describeAppointmentPayment } from "@/components/admin/appointment-list";
+import { isAppointmentPaymentOutstanding } from "@/lib/appointment-payment";
 import { animateTabContent } from "@/lib/animation/gsap";
 import {
   formatTime,
@@ -29,7 +31,7 @@ import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StepProgress } from "@/components/ui/step-progress";
-import { useToast } from "@/components/ui/feedback-provider";
+import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   BookingDateTimePicker,
   type Slot,
@@ -86,6 +88,7 @@ interface AppointmentItem {
   serviceId: string;
   startAt: string;
   endAt: string;
+  createdAt: string;
   modality: "PRESENTIAL" | "ONLINE" | "BOTH";
   status: "PENDING_CONFIRMATION" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "LATE_CANCELLED" | "NO_SHOW";
   isAdminOverride: boolean;
@@ -176,6 +179,7 @@ function calendarDateKey(date: Date) {
 
 export default function AdminAgendaPage() {
   const { toast } = useToast();
+  const confirm = useConfirm();
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [services, setServices] = useState<ServiceOption[]>([]);
   const [patients, setPatients] = useState<PatientOption[]>([]);
@@ -280,6 +284,8 @@ export default function AdminAgendaPage() {
   // Modal Detalhes e Ações no Agendamento
   const [selectedAppt, setSelectedAppt] = useState<AppointmentItem | null>(null);
   const [statusActionError, setStatusActionError] = useState<string | null>(null);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
+  const statusMutationInProgress = useRef(false);
   const [agendaFeedback, setAgendaFeedback] = useState<string | null>(null);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeletingAppt, setIsDeletingAppt] = useState(false);
@@ -494,38 +500,58 @@ export default function AdminAgendaPage() {
     }
   };
 
-  // Atualização de status
-  const handleUpdateStatus = async (
-    targetStatus: string,
+  const updateAppointmentStatus = async (
+    appointment: AppointmentItem,
+    targetStatus: AppointmentItem["status"],
     reason?: string,
-    refundAction?: string
+    refundAction?: string,
+    inline = false
   ) => {
-    if (!selectedAppt) return;
+    if (statusMutationInProgress.current) return;
+    statusMutationInProgress.current = true;
+    setStatusUpdatingId(appointment.id);
     setStatusActionError(null);
+    const showError = inline ? toast.error : setStatusActionError;
     try {
-      const res = await fetch(`/api/appointments/${selectedAppt.id}/status`, {
+      if (inline && targetStatus === "CANCELLED") {
+        const accepted = await confirm({
+          title: "Cancelar consulta?",
+          description: "O paciente será avisado e, se houver uma cobrança pendente, ela será cancelada.",
+          confirmLabel: "Cancelar consulta",
+          cancelLabel: "Manter consulta",
+          variant: "danger",
+        });
+        if (!accepted) return;
+      }
+      const res = await fetch("/api/appointments/" + appointment.id + "/status", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: targetStatus,
-          reason,
-          refundAction,
-        }),
+        body: JSON.stringify({ status: targetStatus, reason, refundAction }),
       });
-
       const data = await res.json().catch(() => null);
-      if (res.ok) {
+      if (!res.ok) {
+        showError(data?.error || "Não foi possível atualizar o status da consulta.");
+        if (res.status === 409) fetchAppointments();
+        return;
+      }
+      if (inline) {
+        toast.success("Status da consulta atualizado.");
+      } else {
         setSelectedAppt(null);
         setIsRescheduling(false);
-        fetchAppointments();
-        refreshCalendar();
-      } else {
-        setStatusActionError(data?.error || "Não foi possível atualizar o status da consulta.");
       }
-    } catch (e) {
-      console.error(e);
-      setStatusActionError("Erro de comunicação ao atualizar o status da consulta.");
+      fetchAppointments();
+      refreshCalendar();
+    } catch {
+      showError("Erro de comunicação ao atualizar o status da consulta.");
+    } finally {
+      statusMutationInProgress.current = false;
+      setStatusUpdatingId(null);
     }
+  };
+
+  const handleUpdateStatus = (targetStatus: AppointmentItem["status"], reason?: string, refundAction?: string) => {
+    if (selectedAppt) void updateAppointmentStatus(selectedAppt, targetStatus, reason, refundAction);
   };
 
   const openAppointmentDetails = (appt: AppointmentItem) => {
@@ -887,6 +913,7 @@ export default function AdminAgendaPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="ALL">Todos os Status</option>
+            <option value="PENDING_CONFIRMATION">Aguardando confirmação</option>
             <option value="CONFIRMED">Confirmados</option>
             <option value="COMPLETED">Realizados</option>
             <option value="CANCELLED">Cancelados</option>
@@ -1211,69 +1238,18 @@ export default function AdminAgendaPage() {
             </Card>
           )}
 
-          {/* VISUALIZAÇÃO: LISTA (LIST VIEW) */}
           {viewMode === "list" && (
-            <Card className="shadow-xs">
-              <CardHeader className="p-4 sm:p-5 border-b border-[#E5E5E5] dark:border-[#393939]">
-                <CardTitle className="text-lg">Todas as Consultas da Semana</CardTitle>
-                <CardDescription>
-                  Visualização cronológica corrida das {filteredAppointments.length} consulta(s)
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-4 sm:p-5">
-                {filteredAppointments.length > 0 ? (
-                  <div className="divide-y divide-[#E5E5E5] dark:divide-[#393939]">
-                    {filteredAppointments.map((appt) => (
-                      <div
-                        key={appt.id}
-                        onClick={() => openAppointmentDetails(appt)}
-                        className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-[#F3F4F6]/50 dark:hover:bg-[#292929]/50 p-2 rounded-xl transition-colors cursor-pointer"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-3.5 min-w-0">
-                          <div className="flex sm:block items-center gap-2 text-left sm:text-center font-mono text-xs shrink-0 sm:w-24">
-                            <span className="font-bold text-[#171717] dark:text-[#F5F5F5] sm:block">
-                              {formatDate(appt.startAt, clinicTimezone)}
-                            </span>
-                            <span className="text-[#737373] dark:text-[#A6A6A6]">
-                              {formatTime(appt.startAt, clinicTimezone)}
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <span className="font-heading font-semibold text-sm text-[#171717] dark:text-[#F5F5F5] block truncate">
-                              {appt.patient.fullName}
-                            </span>
-                            <span className="text-xs text-[#737373] dark:text-[#A6A6A6] break-words">
-                              {appt.service.name} • {appt.service.durationMinutes} min •{" "}
-                              {appt.modality === "ONLINE" ? "Teleconsulta" : "Presencial"}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
-                          <Badge
-                            variant={
-                              appt.status === "CONFIRMED"
-                                ? "success"
-                                : appt.status === "COMPLETED"
-                                ? "default"
-                                : "warning"
-                            }
-                          >
-                            {formatAppointmentStatus(appt.status)}
-                          </Badge>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <EmptyState
-                    icon={<CalendarIcon className="h-6 w-6 text-[var(--primary)]" />}
-                    title="Nenhuma consulta encontrada com os filtros selecionados"
-                    description="Tente alterar o filtro de status ou navegar para outra semana."
-                  />
-                )}
-              </CardContent>
-            </Card>
+            <AppointmentList
+              appointments={filteredAppointments}
+              timezone={clinicTimezone}
+              isLoading={isLoading}
+              updatingId={statusUpdatingId}
+              onEdit={openAppointmentDetails}
+              onStatusChange={(appointment, status) => void updateAppointmentStatus(
+                appointment, status, status === "CANCELLED" ? "Cancelado pelo profissional" : undefined,
+                status === "NO_SHOW" ? "RETAIN" : undefined, true
+              )}
+            />
           )}
         </div>
 
@@ -1555,24 +1531,16 @@ export default function AdminAgendaPage() {
                 <div>
                   <span className="text-xs text-[#737373] dark:text-[#A6A6A6] block">Status Atual:</span>
                   <Badge variant={selectedAppt.status === "CONFIRMED" ? "success" : "default"}>
-                    {formatAppointmentStatus(selectedAppt.status)}
+                    {describeAgendaStatus(selectedAppt.status, selectedAppt.payment)}
                   </Badge>
                 </div>
                 <div>
                   <span className="text-xs text-[#737373] dark:text-[#A6A6A6] block">Pagamento:</span>
-                  {selectedAppt.payment ? (
-                    <Badge variant={selectedAppt.payment.status === "APPROVED" ? "success" : "warning"}>
-                      {selectedAppt.payment.status === "APPROVED"
-                        ? selectedAppt.payment.amountCents === 0
-                          ? "Cortesia (Gratuito)"
-                          : `Pago (${formatBRL(selectedAppt.payment.amountCents)})`
-                        : `A pagar (${formatBRL(selectedAppt.payment.amountCents)})`}
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline">
-                      {formatBRL(selectedAppt.service.priceCents)}
-                    </Badge>
-                  )}
+                  <Badge variant={selectedAppt.payment?.status === "APPROVED" ? "success" : isAppointmentPaymentOutstanding(selectedAppt.payment) ? "warning" : "default"}>
+                    {describeAppointmentPayment(selectedAppt.payment, selectedAppt.service.priceCents)}
+                    {(selectedAppt.payment?.amountCents ?? selectedAppt.service.priceCents) > 0 &&
+                      " (" + formatBRL(selectedAppt.payment?.amountCents ?? selectedAppt.service.priceCents) + ")"}
+                  </Badge>
                 </div>
                 {selectedAppt.modality === "PRESENTIAL" && selectedAppt.establishment?.address && (
                   <div className="sm:col-span-2 pt-1 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
@@ -1640,6 +1608,11 @@ export default function AdminAgendaPage() {
                 </span>
 
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                  {selectedAppt.status === "PENDING_CONFIRMATION" && !isAppointmentPaymentOutstanding(selectedAppt.payment) && (
+                    <Button size="sm" disabled={statusUpdatingId !== null} onClick={() => handleUpdateStatus("CONFIRMED")}>
+                      <Check className="h-4 w-4" /> Confirmar consulta
+                    </Button>
+                  )}
                   {(selectedAppt.status === "CONFIRMED" ||
                     selectedAppt.status === "PENDING_CONFIRMATION" ||
                     selectedAppt.status === "NO_SHOW") && (

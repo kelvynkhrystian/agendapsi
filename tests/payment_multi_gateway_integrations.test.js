@@ -166,7 +166,11 @@ test("7. Conciliação Automática e Atualização de Status", async () => {
   assert.ok(src.includes("paymentWebhookEvent"), "Deve registrar idempotência via paymentWebhookEvent");
   assert.ok(src.includes("status: newStatus"), "Deve atualizar status do pagamento recebido");
   assert.ok(src.includes("isNowApproved = newStatus === \"APPROVED\""), "Deve identificar pagamento aprovado");
-  assert.ok(src.includes("status: \"CONFIRMED\""), "Deve confirmar consulta após pagamento aprovado");
+  assert.match(src, /if \(isNowApproved && payment\.appointmentId\) \{\s+await confirmAppointmentAfterPayment/);
+  const confirmation = fs.readFileSync(path.join(process.cwd(), "src/lib/appointment-payment.ts"), "utf8");
+  assert.match(confirmation, /status: "PENDING_CONFIRMATION"/);
+  assert.match(confirmation, /confirmationPolicy: \{ in: \["AUTOMATIC", "UPON_PAYMENT"\] \}/);
+  assert.match(confirmation, /data: \{ status: "CONFIRMED" \}/);
 });
 
 test("8. Estorno Seguro de Pagamento (Refund) com Verificação de Saldo", async () => {

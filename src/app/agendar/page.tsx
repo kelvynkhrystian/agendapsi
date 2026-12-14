@@ -263,7 +263,8 @@ function BookingPageContent() {
   const [error, setError] = useState<string | null>(null);
   const errorNoticeRef = useRef<HTMLDivElement>(null);
   const [slotError, setSlotError] = useState<string | null>(null);
-  const [isConfirmed, setIsConfirmed] = useState(false);
+  const [bookingResult, setBookingResult] = useState<{ confirmed: boolean; message: string } | null>(null);
+  const isConfirmed = bookingResult !== null;
 
   // Carrega configurações do site, perfil e serviços públicos
   useEffect(() => {
@@ -643,7 +644,10 @@ function BookingPageContent() {
       }
       sessionStorage.removeItem("psi_booking_draft");
       setIsLoading(false);
-      setIsConfirmed(true);
+      setBookingResult({
+        confirmed: data.appointment?.status === "CONFIRMED",
+        message: typeof data.message === "string" ? data.message : "Acompanhe o status em Minhas Consultas.",
+      });
 
       // Se for pagamento online com checkout oficial, redireciona direto para o checkout!
       if (data.payment?.checkoutUrl && typeof window !== "undefined") {
@@ -779,18 +783,18 @@ function BookingPageContent() {
         {/* Conteúdo Dinâmico do Passo com Animação GSAP */}
         <div className="w-full">
           {/* ================= TELA DE SUCESSO ================= */}
-          {isConfirmed ? (
+          {bookingResult ? (
             <div className="text-center py-6 px-4 bg-white border border-slate-200/90 rounded-3xl shadow-sm space-y-6">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
-                <CheckCircle2 className="w-9 h-9 stroke-[2.2]" />
+              <div className={cn("w-16 h-16 rounded-full flex items-center justify-center mx-auto shadow-xs", bookingResult.confirmed ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-amber-700")}>
+                {bookingResult.confirmed ? <CheckCircle2 className="w-9 h-9 stroke-[2.2]" /> : <Clock className="w-9 h-9" />}
               </div>
 
               <div className="space-y-1.5">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                  Agendamento realizado com sucesso!
+                  {bookingResult.confirmed ? "Consulta confirmada" : "Horário reservado"}
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto leading-relaxed">
-                  Sua consulta foi agendada e reservada na agenda do profissional. Enviamos a confirmação para o seu e-mail.
+                  {bookingResult.message}
                 </p>
               </div>
 

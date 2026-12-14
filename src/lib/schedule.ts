@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import type { Prisma } from "@prisma/client";
 import { expireStaleOnlinePayments } from "./payments/expiration";
 import { provisionVideoMeeting } from "./video-provider";
 import { toLocalDateString, zonedTimeToUtc, formatTime } from "./utils";
@@ -423,6 +424,7 @@ export async function createAtomicAppointment({
   status = "CONFIRMED",
   isAdminOverride = false,
   holdToken,
+  payment,
 }: {
   patientId: string;
   serviceId: string;
@@ -433,6 +435,7 @@ export async function createAtomicAppointment({
   status?: "PENDING_CONFIRMATION" | "CONFIRMED";
   isAdminOverride?: boolean;
   holdToken?: string;
+  payment?: Omit<Prisma.PaymentUncheckedCreateWithoutAppointmentInput, "patientId">;
 }) {
   // Libera horários de pagamentos online expirados (> 30 min) antes de reservar
   await expireStaleOnlinePayments().catch(() => {});
@@ -476,10 +479,12 @@ export async function createAtomicAppointment({
         modality,
         status,
         isAdminOverride: false,
+        payment: payment ? { create: { ...payment, patientId } } : undefined,
       },
       include: {
         patient: true,
         service: true,
+        payment: true,
       },
     });
 

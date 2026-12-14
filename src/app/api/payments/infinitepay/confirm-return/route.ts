@@ -1,3 +1,4 @@
+import { confirmAppointmentAfterPayment } from "@/lib/appointment-payment";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
@@ -109,11 +110,8 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      if (payment.appointmentId && payment.appointment?.status === "PENDING_CONFIRMATION") {
-        await tx.appointment.update({
-          where: { id: payment.appointmentId },
-          data: { status: "CONFIRMED" },
-        });
+      if (payment.appointmentId) {
+        await confirmAppointmentAfterPayment(tx, payment.appointmentId);
       }
     });
 
