@@ -268,7 +268,7 @@ test("Integrações 1 — Contratos de Segurança (RBAC, Zod, Criptografia, LGPD
   // O consentimento legado não é solicitado em telas de cadastro ou edição.
   for (const formPath of [
     "src/components/auth/patient-register-form.tsx",
-    "src/app/admin/pacientes/novo/page.tsx",
+    "src/components/admin/patient-registration-form.tsx",
     "src/app/admin/pacientes/[id]/editar/page.tsx",
   ]) {
     const content = fs.readFileSync(path.join(process.cwd(), formPath), "utf8");

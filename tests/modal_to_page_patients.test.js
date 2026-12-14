@@ -8,6 +8,8 @@ test("1. Rota Dedicada de Novo Paciente (/admin/pacientes/novo)", () => {
   assert.ok(fs.existsSync(filePath), "A página /admin/pacientes/novo/page.tsx deve existir");
 
   const content = fs.readFileSync(filePath, "utf8");
+  const form = fs.readFileSync(path.join(__dirname, "../src/components/admin/patient-registration-form.tsx"), "utf8");
+  assert.match(content, /<AdminPatientRegistrationForm/);
 
   // Botão/Link de retorno visível
   assert.ok(
@@ -25,15 +27,15 @@ test("1. Rota Dedicada de Novo Paciente (/admin/pacientes/novo)", () => {
     "Deve ter título de página claro"
   );
   assert.ok(
-    content.includes("Dados de Cadastro e Acesso") || content.includes("Dados Pessoais"),
+    form.includes("Dados de Cadastro e Acesso") || form.includes("Dados Pessoais"),
     "Deve conter seção principal de cadastro"
   );
   assert.ok(
-    content.includes("sendAccessEmail") && content.includes("Enviar e-mail de cadastro com acesso à plataforma"),
+    form.includes("sendAccessEmail") && form.includes("Enviar e-mail de cadastro com acesso à plataforma"),
     "Deve conter toggle de envio de e-mail de cadastro com acesso à plataforma"
   );
   assert.ok(
-    content.includes("Proteção e Atendimento de Menor de Idade") || content.includes("Proteção ao Menor"),
+    form.includes("Proteção ao Menor") && form.includes("guardianCpf"),
     "Deve conter seção de Proteção ao Menor de Idade"
   );
 

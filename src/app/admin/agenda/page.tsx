@@ -4,6 +4,7 @@ import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
 import { AppointmentList, describeAgendaStatus, describeAppointmentPayment } from "@/components/admin/appointment-list";
+import { AdminPatientRegistrationForm, type RegisteredPatient } from "@/components/admin/patient-registration-form";
 import { isAppointmentPaymentOutstanding } from "@/lib/appointment-payment";
 import { animateTabContent } from "@/lib/animation/gsap";
 import {
@@ -44,6 +45,7 @@ import {
   Video,
   Clock,
   User,
+  UserPlus,
   AlertTriangle,
   CheckCircle,
   XCircle,
@@ -224,9 +226,12 @@ export default function AdminAgendaPage() {
     animateTabContent(calendarContainerRef.current);
   }, [viewMode]);
 
-  // Modal Novo Agendamento (3 etapas conectadas — mesmo seletor visual de /agendar)
+  // Fluxo de agendamento no painel
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [createStep, setCreateStep] = useState<1 | 2 | 3>(1);
+  const [createStep, setCreateStep] = useState<1 | 2 | 3 | 4>(1);
+  const [patientMode, setPatientMode] = useState<"existing" | "new" | null>(null);
+  const [registeredPatient, setRegisteredPatient] = useState<RegisteredPatient | null>(null);
+  const [isRegisteringPatient, setIsRegisteringPatient] = useState(false);
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [appointmentDate, setAppointmentDate] = useState("");
@@ -245,6 +250,10 @@ export default function AdminAgendaPage() {
   useEffect(() => {
     if (isModalOpen) {
       setCreateStep(1);
+      setPatientMode(null);
+      setRegisteredPatient(null);
+      setSelectedPatientId("");
+      setSelectedServiceId("");
       setModalError(null);
       setSelectedCreateSlot(null);
       setCreateSlotError(null);
@@ -446,9 +455,22 @@ export default function AdminAgendaPage() {
     [clinicTimezone]
   );
 
+  const continueWithNewPatient = (patient: RegisteredPatient) => {
+    setPatients((current) => [
+      ...current.filter(({ id }) => id !== patient.id),
+      { id: patient.id, fullName: patient.fullName },
+    ]);
+    setRegisteredPatient(patient);
+    setSelectedPatientId(patient.id);
+    setPatientMode("existing");
+    setModalError(null);
+    setCreateStep(2);
+  };
+
   // Criação de agendamento manual (respeitando estritamente os horários disponíveis)
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (createStep !== 4 || isSubmitting) return;
     setModalError(null);
     setIsSubmitting(true);
 
@@ -480,7 +502,7 @@ export default function AdminAgendaPage() {
         setModalError(data.error || "Não foi possível criar o agendamento.");
         if (res.status === 409) {
           setSelectedCreateSlot(null);
-          setCreateStep(2);
+          setCreateStep(3);
           if (appointmentDate && selectedServiceId) {
             loadCreateSlots(appointmentDate, selectedServiceId, false);
           }
@@ -1729,25 +1751,27 @@ export default function AdminAgendaPage() {
         </Modal>
       )}
 
-      {/* ================= MODAL: CRIAR AGENDAMENTO (3 ETAPAS CONECTADAS) ================= */}
+      {/* Novo agendamento */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Novo Agendamento no Consultório"
-        description="Agende uma consulta diretamente com validação atômica de horários"
-        maxWidth={createStep === 2 ? "lg" : "md"}
+        description="Escolha o paciente e os detalhes da consulta."
+        maxWidth={createStep === 3 ? "lg" : "md"}
+        preventClose={isRegisteringPatient || isSubmitting}
       >
-        <form onSubmit={handleCreateAppointment} className="space-y-4 text-xs sm:text-sm">
+        <div className="space-y-4 text-xs sm:text-sm">
           <StepProgress
             variant="compact"
             steps={[
-              { id: 1, label: "Paciente e Serviço", shortLabel: "Paciente" },
-              { id: 2, label: "Data e Horário", shortLabel: "Horário" },
-              { id: 3, label: "Revisão", shortLabel: "Revisão" },
+              { id: 1, label: "Paciente" },
+              { id: 2, label: "Serviço" },
+              { id: 3, label: "Data e Horário", shortLabel: "Horário" },
+              { id: 4, label: "Revisão" },
             ]}
             currentStep={createStep}
             onStepClick={(stepId) => {
-              if (stepId < createStep) {
+              if (!isSubmitting && !isRegisteringPatient && stepId < createStep) {
                 setModalError(null);
                 setCreateStep(stepId as 1 | 2 | 3);
               }
@@ -1757,23 +1781,114 @@ export default function AdminAgendaPage() {
           {modalError && <Alert variant="destructive">{modalError}</Alert>}
 
           {createStep === 1 && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="Escolha do paciente">
+                <Button
+                  type="button"
+                  variant={patientMode === "new" ? "primary" : "outline"}
+                  aria-pressed={patientMode === "new"}
+                  disabled={isRegisteringPatient}
+                  onClick={() => {
+                    setPatientMode("new");
+                    setModalError(null);
+                  }}
+                  className="justify-start gap-2"
+                >
+                  <UserPlus className="h-4 w-4 shrink-0" />
+                  Novo paciente
+                </Button>
+                <Button
+                  type="button"
+                  variant={patientMode === "existing" ? "primary" : "outline"}
+                  aria-pressed={patientMode === "existing"}
+                  disabled={isRegisteringPatient}
+                  onClick={() => {
+                    setPatientMode("existing");
+                    setModalError(null);
+                  }}
+                  className="justify-start gap-2"
+                >
+                  <User className="h-4 w-4 shrink-0" />
+                  Paciente cadastrado
+                </Button>
+              </div>
+
+              {patientMode === "new" && (
+                <AdminPatientRegistrationForm
+                  embedded
+                  onCreated={continueWithNewPatient}
+                  onCancel={() => setPatientMode(null)}
+                  onSubmittingChange={setIsRegisteringPatient}
+                />
+              )}
+
+              {patientMode === "existing" && (
+                <form
+                  className="space-y-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!selectedPatientId) return;
+                    setModalError(null);
+                    setCreateStep(2);
+                  }}
+                >
+                  <Select
+                    label="Paciente *"
+                    value={selectedPatientId}
+                    onChange={(event) => setSelectedPatientId(event.target.value)}
+                    required
+                  >
+                    <option value="">Selecione o paciente...</option>
+                    {patients.map((patient) => (
+                      <option key={patient.id} value={patient.id}>{patient.fullName}</option>
+                    ))}
+                  </Select>
+                  <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5">
+                    <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
+                    <Button type="submit" disabled={!selectedPatientId} className="gap-1.5">
+                      Continuar
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+
+        </div>
+        <form hidden={createStep === 1} onSubmit={handleCreateAppointment} className="mt-4 space-y-4 text-xs sm:text-sm">
+          {createStep === 2 && (
             <div className="space-y-3.5">
-              <Select
-                label="Paciente *"
-                value={selectedPatientId}
-                onChange={(e) => {
-                  setSelectedPatientId(e.target.value);
-                  setModalError(null);
-                }}
-                required
-              >
-                <option value="">Selecione o paciente...</option>
-                {patients.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.fullName}
-                  </option>
-                ))}
-              </Select>
+              <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] px-3 py-2.5 flex items-center gap-2">
+                <User className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                <span className="font-semibold break-words">{patients.find((patient) => patient.id === selectedPatientId)?.fullName}</span>
+              </div>
+              {registeredPatient?.id === selectedPatientId && registeredPatient.emailError && (
+                <Alert variant="warning">
+                  <div className="space-y-2">
+                    <p>Paciente cadastrado. {registeredPatient.emailError}</p>
+                    {registeredPatient.setupLink && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={async () => {
+                          const setupLink = registeredPatient.setupLink;
+                          if (!setupLink) return;
+                          try {
+                            await navigator.clipboard.writeText(setupLink);
+                            toast.success("Link de acesso copiado.");
+                          } catch {
+                            toast.error("Não foi possível copiar o link de acesso.");
+                          }
+                        }}
+                      >
+                        Copiar link de acesso
+                      </Button>
+                    )}
+                  </div>
+                </Alert>
+              )}
 
               <Select
                 label="Serviço *"
@@ -1929,8 +2044,8 @@ export default function AdminAgendaPage() {
               </div>
 
               <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-2">
-                <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto justify-center">
-                  Cancelar
+                <Button type="button" variant="outline" onClick={() => { setModalError(null); setCreateStep(1); }} className="w-full sm:w-auto justify-center">
+                  Voltar
                 </Button>
                 <Button
                   type="button"
@@ -1948,7 +2063,7 @@ export default function AdminAgendaPage() {
                       appointmentDate && appointmentDate >= todayStr ? appointmentDate : todayStr;
                     setAppointmentDate(initialDate);
                     setModalError(null);
-                    setCreateStep(2);
+                    setCreateStep(3);
                     loadCreateSlots(initialDate, selectedServiceId, true);
                   }}
                   className="w-full sm:w-auto justify-center gap-1.5"
@@ -1960,7 +2075,7 @@ export default function AdminAgendaPage() {
             </div>
           )}
 
-          {createStep === 2 && (() => {
+          {createStep === 3 && (() => {
             const serviceObj = services.find((s) => s.id === selectedServiceId);
 
             return (
@@ -2059,7 +2174,7 @@ export default function AdminAgendaPage() {
                     variant="outline"
                     onClick={() => {
                       setModalError(null);
-                      setCreateStep(1);
+                      setCreateStep(2);
                     }}
                     className="w-full sm:w-auto justify-center gap-1.5"
                   >
@@ -2075,7 +2190,7 @@ export default function AdminAgendaPage() {
                         return;
                       }
                       setModalError(null);
-                      setCreateStep(3);
+                      setCreateStep(4);
                     }}
                     className="w-full sm:w-auto justify-center gap-1.5"
                   >
@@ -2087,7 +2202,7 @@ export default function AdminAgendaPage() {
             );
           })()}
 
-          {createStep === 3 && (() => {
+          {createStep === 4 && (() => {
             const patientObj = patients.find((p) => p.id === selectedPatientId);
             const serviceObj = services.find((s) => s.id === selectedServiceId);
 
@@ -2179,8 +2294,9 @@ export default function AdminAgendaPage() {
                     variant="outline"
                     onClick={() => {
                       setModalError(null);
-                      setCreateStep(2);
+                      setCreateStep(3);
                     }}
+                    disabled={isSubmitting}
                     className="w-full sm:w-auto justify-center gap-1.5"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />

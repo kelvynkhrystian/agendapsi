@@ -79,6 +79,7 @@ O acesso do profissional e do paciente expira sete dias após a emissão da sess
   - Telefone de contato do responsável;
   - Grau de parentesco / relação legal.
 - O consentimento para o atendimento deve ser formalizado pelo responsável legal.
+- O agendamento do painel permite escolher um paciente cadastrado ou cadastrar um novo na primeira etapa. O cadastro é salvo nessa etapa e o paciente fica selecionado para escolher o serviço. Para menor de idade, o cadastro exige nome, CPF e telefone do responsável legal.
 
 ### 4.2 Edição de Perfil e Alteração Segura de E-mail
 

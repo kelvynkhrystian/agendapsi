@@ -284,7 +284,7 @@ erDiagram
 | `id` | `String` (cuid) | Sim | `cuid()` | Identificador do registro | `"cly78a03a000208l0h9b0c23"` |
 | `patientId` | `String` | Sim | Nenhum | Chave estrangeira referenciando `Patient.id` | `"cly78a02x000108l0h8a9bc12"` |
 | `fullName` | `String` | Sim | Nenhum | Nome completo do responsável legal | `"Patrícia Lima"` |
-| `cpf` | `String` | Sim | Nenhum | CPF do responsável legal | `"234.567.890-11"` |
+| `cpf` | `String` | Sim | Nenhum | CPF do responsável legal, salvo com 11 dígitos em novos cadastros | `"23456789011"` |
 | `phone` | `String` | Sim | Nenhum | Telefone direto do responsável legal | `"(11) 97654-3210"` |
 | `email` | `String` | Sim | Nenhum | E-mail para notificações e termos | `"patricia.lima@email.com"` |
 | `relationship` | `String` | Sim | Nenhum | Grau de parentesco ou vínculo legal | `"Mãe"`, `"Pai"`, `"Tutor Legal"` |

@@ -48,6 +48,7 @@ Na tabela **`AdminAccount`** (modelo Prisma `AdminAccount`).
 Na tabela **`Patient`** (modelo Prisma `Patient`).
 - Cada pessoa que agenda uma consulta ou é cadastrada pelo profissional recebe uma linha nessa tabela.
 - Se o paciente for menor de 18 anos (`isMinor = true`), os dados de seu responsável legal são salvos na tabela vinculada **`Guardian`**.
+- Tanto na ficha de cadastro quanto no novo agendamento do painel, o cadastro administrativo salva nome, CPF com 11 dígitos e telefone do responsável legal para menores.
 - **Arquivo de referência:** `src/app/admin/pacientes/page.tsx`, `src/lib/patients.ts`.
 
 ### 4. Onde ficam as senhas?
