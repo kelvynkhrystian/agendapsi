@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
-import { formatFriendlyProviderName, parseDeliveryMetadata } from "@/lib/message-logs-filter";
+import { z } from "zod";
+import { formatFriendlyProviderName, isFakeOrSimulatedDeliveryLog, parseDeliveryMetadata } from "@/lib/message-logs-filter";
+
+const messageIdSchema = z.string().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/);
 
 export async function GET(
   req: NextRequest,
@@ -15,7 +18,7 @@ export async function GET(
       where: { id },
     });
 
-    if (!log) {
+    if (!log || log.historyHiddenAt) {
       return NextResponse.json({ error: "Registro de mensagem não encontrado." }, { status: 404 });
     }
 
@@ -86,5 +89,45 @@ export async function GET(
     }
     console.error("Erro ao obter detalhes da mensagem:", error);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const admin = await requireAdmin();
+    const parsed = messageIdSchema.safeParse((await context.params).id);
+    if (!parsed.success) return NextResponse.json({ error: "Registro inválido." }, { status: 400 });
+    const id = parsed.data;
+    const log = await prisma.notificationDelivery.findUnique({ where: { id } });
+    if (!log || log.channel !== "EMAIL" || isFakeOrSimulatedDeliveryLog(log)) {
+      return NextResponse.json({ error: "Registro de e-mail não encontrado." }, { status: 404 });
+    }
+
+    await prisma.$transaction(async (db) => {
+      const changed = await db.notificationDelivery.updateMany({
+        where: { id, channel: "EMAIL", simulated: false, historyHiddenAt: null },
+        data: { historyHiddenAt: new Date() },
+      });
+      if (changed.count === 0) return;
+      await db.auditLog.create({
+        data: {
+          userId: admin.userId,
+          userRole: "ADMIN",
+          action: "EMAIL_LOG_REMOVED_FROM_HISTORY",
+          resource: "NotificationDelivery",
+          resourceId: id,
+        },
+      });
+    });
+    return NextResponse.json({ success: true, message: "E-mail removido do histórico." });
+  } catch (error: unknown) {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
+      return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
+    }
+    console.error("Erro ao remover e-mail do histórico:", error);
+    return NextResponse.json({ error: "Não foi possível remover o e-mail do histórico." }, { status: 500 });
   }
 }

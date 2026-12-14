@@ -1120,6 +1120,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `acceptedAt` | `DateTime?` | Não | `null` | Timestamp de aceitação pelo servidor/provedor | `2026-11-04T12:00:01.000Z` |
 | `deliveredAt` | `DateTime?` | Não | `null` | Timestamp de entrega confirmada via webhook | `2026-11-04T12:00:05.000Z` |
 | `failedAt` | `DateTime?` | Não | `null` | Timestamp em que ocorreu a falha no envio | `null` |
+| `historyHiddenAt` | `DateTime?` | Não | `null` | Data em UTC da remoção administrativa do e-mail da lista. O total operacional continua incluindo o disparo. | `null` |
 | `errorCode` | `String?` | Não | `null` | Código técnico de erro retornado | `"SMTP_AUTH_ERROR"` |
 | `sanitizedErrorMessage` | `String?` (Text) | Não | `null` | Mensagem de erro higienizada sem dados sensíveis | `"Servidor recusou a conexão na porta 587"` |
 | `relatedAppointmentId` | `String?` | Não | `null` | ID da consulta vinculada ao disparo se houver | `"cly78a20w001208l0h8x1y23"` |
@@ -1750,6 +1751,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
   - `VIDEO_ACCESS`: Envio de link seguro de acesso à teleconsulta.
   - `REMINDER_24H`: Lembrete automático de consulta enviado 24 horas antes do início.
   - `REMINDER_2H`: Lembrete automático de consulta enviado 2 horas antes do início.
+  - `REGISTRATION_CODE`: Confirmação do cadastro. O registro guarda metadados operacionais, sem o código ou o texto da mensagem.
 
 ### 4.11 Enum: `FormTemplateStatus`
 - **Finalidade:** Ciclo de vida do modelo de formulário personalizado.

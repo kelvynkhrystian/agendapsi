@@ -255,3 +255,5 @@ Este documento cataloga **todas as 52 páginas web** e **todos os 142 endpoints 
 | `GET` | `/api/technical/status` | Bearer Token | Monitoramento técnico *pull-only* (métricas agregadas sem PII ou dados clínicos) |
 | `POST` | `/api/cron/backup` | `CRON_SECRET` | Gatilho agendado de backup automático |
 | `POST` | `/api/cron/health-monitor` | `CRON_SECRET` | Gatilho agendado de verificação de saúde (12h) |
+
+Em `/api/technical/status`, `integrations.video.lastTestedAt` e `testStatus` correspondem ao provedor ativo. Google Meet e Jitsi usam o último diagnóstico registrado pelo monitor de saúde. Sem diagnóstico aplicável, os campos de teste ficam nulos. Para o Google Meet, `connectedAt` indica quando a conta foi conectada via OAuth.

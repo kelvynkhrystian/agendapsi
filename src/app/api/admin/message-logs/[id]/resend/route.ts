@@ -17,8 +17,12 @@ export async function POST(
       where: { id },
     });
 
-    if (!log) {
+    if (!log || log.historyHiddenAt) {
       return NextResponse.json({ error: "Registro de mensagem não encontrado." }, { status: 404 });
+    }
+
+    if (log.templateType === "REGISTRATION_CODE") {
+      return NextResponse.json({ error: "Solicite outro código na tela de cadastro." }, { status: 400 });
     }
 
     // Regra de segurança: Não reenviar mensagens de consultas finalizadas ou canceladas

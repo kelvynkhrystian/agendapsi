@@ -422,17 +422,15 @@ async function walkPersistentDirectory(
   return { files, totalBytes };
 }
 
-export async function collectStorageOverview(
-  db: PrismaClient = defaultPrisma,
+export async function collectStorageFileUsage(
   roots: BackupStorageRoots = getDefaultStorageRoots()
-): Promise<StorageOverviewStats> {
-  const [privateWalk, minisiteWalk, publicUploadsWalk, backupsWalk, storedFileRecordsCount] =
+): Promise<Omit<StorageOverviewStats, "storedFileRecordsCount">> {
+  const [privateWalk, minisiteWalk, publicUploadsWalk, backupsWalk] =
     await Promise.all([
       walkPersistentDirectory(roots.privateUploadsDir, [roots.backupDir]),
       walkPersistentDirectory(roots.minisiteDir, [roots.backupDir]),
       walkPersistentDirectory(roots.publicUploadsDir, [roots.backupDir]),
       walkPersistentDirectory(roots.backupDir),
-      db.storedFile.count(),
     ]);
 
   const fileCount =
@@ -443,7 +441,6 @@ export async function collectStorageOverview(
   return {
     fileCount,
     totalBytes,
-    storedFileRecordsCount,
     breakdown: {
       privateUploads: { count: privateWalk.files.length, bytes: privateWalk.totalBytes },
       minisiteMedia: { count: minisiteWalk.files.length, bytes: minisiteWalk.totalBytes },
@@ -451,6 +448,17 @@ export async function collectStorageOverview(
       backups: { count: backupsWalk.files.length, bytes: backupsWalk.totalBytes },
     },
   };
+}
+
+export async function collectStorageOverview(
+  db: PrismaClient = defaultPrisma,
+  roots: BackupStorageRoots = getDefaultStorageRoots()
+): Promise<StorageOverviewStats> {
+  const [usage, storedFileRecordsCount] = await Promise.all([
+    collectStorageFileUsage(roots),
+    db.storedFile.count(),
+  ]);
+  return { ...usage, storedFileRecordsCount };
 }
 
 export async function computeSchemaMetadata(db: PrismaClient = defaultPrisma): Promise<{
@@ -2267,7 +2275,7 @@ const TABLE_DATE_FIELDS: Record<PersistentTableKey, readonly string[]> = {
   storedFileShares: ["expiresAt", "revokedAt", "sharedAt"],
   videoMeetings: ["createdAt"],
   notificationTemplates: ["updatedAt"],
-  notificationDeliveries: ["sentAt", "attemptedAt", "acceptedAt", "deliveredAt", "failedAt", "createdAt", "updatedAt"],
+  notificationDeliveries: ["sentAt", "attemptedAt", "acceptedAt", "deliveredAt", "failedAt", "historyHiddenAt", "createdAt", "updatedAt"],
   notifications: ["readAt", "createdAt"],
   sharedNotificationTemplates: ["updatedAt"],
   siteSettings: ["updatedAt"],

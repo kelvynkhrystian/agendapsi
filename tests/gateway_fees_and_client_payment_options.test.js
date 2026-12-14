@@ -50,8 +50,10 @@ test("Validação de Taxas Oficiais e Configuração dos Gateways", () => {
   // 3. Guia de Conexão com Links Oficiais
   assert.ok(GATEWAYS_CONNECTION_GUIDES.INFINITEPAY.portalUrl.includes("infinitepay.io"));
   assert.ok(GATEWAYS_CONNECTION_GUIDES.MERCADO_PAGO.portalUrl.includes("mercadopago.com.br"));
-  assert.ok(GATEWAYS_CONNECTION_GUIDES.PAGBANK.portalUrl.includes("pagseguro.uol.com.br"));
-  assert.ok(GATEWAYS_CONNECTION_GUIDES.INFINITEPAY.steps.length >= 3);
+  assert.ok(new URL(GATEWAYS_CONNECTION_GUIDES.PAGBANK.portalUrl).hostname === "minhaconta.pagbank.com.br");
+  const ipSteps = GATEWAYS_CONNECTION_GUIDES.INFINITEPAY.steps;
+  assert.ok(ipSteps.some((step) => step.title.includes("Checkout Integrado")));
+  assert.ok(ipSteps.some((step) => step.title.includes("InfiniteTag")));
 
   // 4. Integração na visão geral dos gateways (PaymentsTab)
   const tabPath = path.resolve(process.cwd(), "src/components/integrations/payments-tab.tsx");

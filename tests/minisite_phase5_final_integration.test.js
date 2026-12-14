@@ -2,42 +2,25 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
-const AdmZip = require("adm-zip");
+const { withMediaStorage, generateFrameZip } = require("./helpers/minisite-fixtures");
 
 // ==============================================================================
 // 1. TESTES DE AUDITORIA E INTEGRAÇÃO FINAL (PHASE 5/5)
 // ==============================================================================
 
-test("Phase 5 Audit — 1. Teste Real de Extração e Ordenação de ZIP de 40 Frames", () => {
-  const topZipPath = path.join(process.cwd(), "storage", "minisite", "top", "b.zip");
-  const sobreZipPath = fs.existsSync(path.join(process.cwd(), "storage", "minisite", "sobre", "a.zip"))
-    ? path.join(process.cwd(), "storage", "minisite", "sobre", "a.zip")
-    : path.join(process.cwd(), "storage", "minisite", "mid", "a.zip");
-
-  assert.strictEqual(fs.existsSync(topZipPath), true, "storage/minisite/top/b.zip deve existir");
-  assert.strictEqual(fs.existsSync(sobreZipPath), true, "storage/minisite/sobre/a.zip deve existir");
-
-  // Testa b.zip
-  const topZip = new AdmZip(topZipPath);
-  const topEntries = topZip.getEntries().filter((e) => !e.isDirectory && e.entryName.endsWith(".png"));
-  assert.strictEqual(topEntries.length, 40, "b.zip deve conter exatamente 40 frames PNG");
-
-  topEntries.sort((a, b) =>
-    path.basename(a.entryName).localeCompare(path.basename(b.entryName), undefined, { numeric: true, sensitivity: "base" })
-  );
-  assert.strictEqual(path.basename(topEntries[0].entryName), "ezgif-frame-001.png");
-  assert.strictEqual(path.basename(topEntries[39].entryName), "ezgif-frame-040.png");
-
-  // Testa a.zip
-  const midZip = new AdmZip(sobreZipPath);
-  const midEntries = midZip.getEntries().filter((e) => !e.isDirectory && e.entryName.endsWith(".png"));
-  assert.strictEqual(midEntries.length, 40, "a.zip deve conter exatamente 40 frames PNG");
-
-  midEntries.sort((a, b) =>
-    path.basename(a.entryName).localeCompare(path.basename(b.entryName), undefined, { numeric: true, sensitivity: "base" })
-  );
-  assert.strictEqual(path.basename(midEntries[0].entryName), "ezgif-frame-001.png");
-  assert.strictEqual(path.basename(midEntries[39].entryName), "ezgif-frame-040.png");
+test("Phase 5 Audit — 1. Extração e ordenação de ZIP com 40 frames", async () => {
+  await withMediaStorage(async ({ processZipBuffer }) => {
+    for (const [slot, folder] of [["hero", "top"], ["about", "sobre"]]) {
+      const media = await processZipBuffer(generateFrameZip(40), slot);
+      assert.strictEqual(media.frameCount, 40);
+      for (const [index, url] of media.frames.entries()) {
+        assert.ok(url.startsWith("/api/minisite/media/" + folder + "/"));
+        const relativePath = url.replace("/api/minisite/media/", "");
+        const frame = fs.readFileSync(path.join("storage", "minisite", relativePath));
+        assert.strictEqual(frame.at(-1), index + 1);
+      }
+    }
+  });
 });
 
 test("Phase 5 Audit — 2. Isolamento Estrito de Modo Escuro e Tokens Globais", () => {

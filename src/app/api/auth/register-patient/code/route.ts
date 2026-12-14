@@ -9,6 +9,7 @@ import {
 } from "@/lib/patient-registration-code";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { maskRecipient } from "@/lib/notifications";
 
 const schema = z.object({ email: registrationEmailSchema });
 const sendError = "Não foi possível enviar o código agora. Aguarde um minuto e tente novamente.";
@@ -48,6 +49,23 @@ export async function POST(req: NextRequest) {
       text: `Seu código para confirmar o cadastro é ${verification.code}. Ele vale por 10 minutos. Use-o na tela de cadastro. Se você não solicitou este código, ignore a mensagem.`,
       allowSandbox: false,
     }).catch(() => null);
+
+    const deliverySucceeded = Boolean(delivery?.ok && !delivery.isSandboxRelay);
+    await prisma.notificationDelivery.create({
+      data: {
+        recipient: email,
+        maskedRecipient: maskRecipient(email, "EMAIL"),
+        channel: "EMAIL",
+        templateType: "REGISTRATION_CODE",
+        subjectOrCategory: "Confirmação de cadastro",
+        status: deliverySucceeded ? "ACCEPTED" : "FAILED",
+        simulated: Boolean(delivery?.isSandboxRelay),
+        provider: delivery?.provider ?? "SYSTEM",
+        acceptedAt: deliverySucceeded ? new Date() : null,
+        failedAt: deliverySucceeded ? null : new Date(),
+        errorCode: delivery?.errorCode ?? null,
+      },
+    }).catch(() => {});
 
     if (!delivery?.ok || delivery.isSandboxRelay) {
       await prisma.patientRegistrationChallenge.updateMany({

@@ -66,33 +66,22 @@ test("1. Modelagem de Dados: GatewayConfiguration, Payment, Refund e PaymentWebh
 });
 
 test("2. Suporte a Múltiplos Gateways Ativos Simultaneamente", async () => {
-  // Garante que o banco possui os 4 slots
-  const count = await prisma.gatewayConfiguration.count();
-  assert.ok(count >= 4, "Deve haver pelo menos 4 slots de gateways cadastrados");
-
-  // Ativa simultaneamente Mercado Pago, PagBank e Pagamento Presencial
-  await prisma.gatewayConfiguration.update({
-    where: { providerKey: "MERCADO_PAGO" },
-    data: { isEnabled: true },
-  });
-  await prisma.gatewayConfiguration.update({
-    where: { providerKey: "PAGBANK" },
-    data: { isEnabled: true },
-  });
-  await prisma.gatewayConfiguration.update({
-    where: { providerKey: "IN_PERSON" },
-    data: { isEnabled: true },
-  });
-
-  const activeGateways = await prisma.gatewayConfiguration.findMany({
-    where: { isEnabled: true },
-  });
-
-  assert.ok(activeGateways.length >= 3, "Múltiplos gateways devem estar habilitados simultaneamente");
-  const keys = activeGateways.map((g) => g.providerKey);
-  assert.ok(keys.includes("MERCADO_PAGO"), "Mercado Pago deve estar ativo");
-  assert.ok(keys.includes("PAGBANK"), "PagBank deve estar ativo");
-  assert.ok(keys.includes("IN_PERSON"), "Pagamento Presencial deve estar ativo");
+  const rolledBack = new Error("Reverter dados de teste");
+  await assert.rejects(prisma.$transaction(async (tx) => {
+    const providers = ["INFINITEPAY", "MERCADO_PAGO", "IN_PERSON"];
+    for (const [index, providerKey] of providers.entries()) {
+      await tx.gatewayConfiguration.upsert({
+        where: { providerKey },
+        create: { providerKey, name: providerKey, slotNumber: 901 + index, isEnabled: true },
+        update: { isEnabled: true },
+      });
+    }
+    const activeGateways = await tx.gatewayConfiguration.findMany({
+      where: { providerKey: { in: providers }, isEnabled: true },
+    });
+    assert.deepEqual(new Set(activeGateways.map((gateway) => gateway.providerKey)), new Set(providers));
+    throw rolledBack;
+  }), (error) => error === rolledBack);
 });
 
 test("3. Criptografia e Mascaramento Seguro de Credenciais", async () => {

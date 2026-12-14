@@ -433,7 +433,9 @@ export async function detectExistingFrames(slot: MediaSlot): Promise<FrameProces
 
     return null;
   } catch (e) {
-    console.warn(`Aviso ao detectar frames em ${baseDir}:`, e);
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
+      console.warn(`Aviso ao detectar frames em ${baseDir}:`, e);
+    }
     return null;
   }
 }

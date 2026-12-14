@@ -28,12 +28,13 @@ test("Remarcação de Consultas — 1. Contratos de Segurança, Autorização e 
     path.join(process.cwd(), "src", "app", "admin", "agenda", "page.tsx"),
     "utf8"
   );
+  const dateTimePicker = fs.readFileSync(path.join(process.cwd(), "src/components/booking/booking-date-time-picker.tsx"), "utf8");
+  assert.ok(agendaPage.includes("<BookingDateTimePicker"), "A remarcação deve usar o seletor compartilhado");
+  assert.match(dateTimePicker, /Horários disponíveis/i);
   for (const requiredLabel of [
     "Remarcar",
     "Remarcar Consulta",
     "Data Atual",
-    "Novo Dia",
-    "Horários Disponíveis",
     "Novo Horário",
     "Cancelar",
     "Confirmar Remarcação",
@@ -70,7 +71,10 @@ function compileTsLibsToTempDir(tempDir) {
     fs.symlinkSync(nmTarget, nmLink, process.platform === "win32" ? "junction" : "dir");
   }
 
-  for (const relPath of files) {
+  const compiled = new Set();
+  function compile(relPath) {
+    if (compiled.has(relPath)) return;
+    compiled.add(relPath);
     const absIn = path.join(process.cwd(), relPath);
     const source = fs.readFileSync(absIn, "utf8");
     const transpiled = ts.transpileModule(source, {
@@ -82,10 +86,20 @@ function compileTsLibsToTempDir(tempDir) {
       },
       fileName: absIn,
     });
-    const outText = transpiled.outputText.replace(/@\/lib\//g, "./");
-    const outPath = path.join(tempDir, path.basename(relPath, ".ts") + ".js");
+    const outPath = path.join(tempDir, path.relative("src/lib", relPath).replace(/\.ts$/, ".js"));
+    const outText = transpiled.outputText.replace(/require\("(@\/lib\/[^"]+|\.[^"]+)"\)/g, (original, specifier) => {
+      const dependency = specifier.startsWith("@/lib/")
+        ? path.join("src/lib", specifier.slice(6) + ".ts")
+        : path.join(path.dirname(relPath), specifier + ".ts");
+      if (!fs.existsSync(dependency)) return original;
+      compile(dependency);
+      const importPath = path.relative(path.dirname(relPath), dependency).replaceAll(path.sep, "/").replace(/\.ts$/, ".js");
+      return `require("${importPath.startsWith(".") ? importPath : "./" + importPath}")`;
+    });
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, outText, "utf8");
   }
+  files.forEach(compile);
 }
 
 function getNextWeekdays(startFromDaysAhead, count) {

@@ -26,6 +26,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Info,
+  Trash2,
 } from "pulsoicon-react";
 
 interface MessageLogItem {
@@ -83,6 +84,7 @@ export default function AdminMessageLogsPage() {
 
   // Estado de reenvio, limpeza e modal de visualização do e-mail enviado
   const [resendingId, setResendingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [isPurgingFake, setIsPurgingFake] = useState(false);
   const [previewLog, setPreviewLog] = useState<MessageLogItem | null>(null);
 
@@ -191,6 +193,30 @@ export default function AdminMessageLogsPage() {
       toast.error(msg);
     } finally {
       setResendingId(null);
+    }
+  };
+
+  const handleRemove = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Remover e-mail do histórico?",
+      description: "O e-mail sai da lista. Os totais de envio e falha continuam incluindo este registro.",
+      confirmLabel: "Remover registro",
+      variant: "danger",
+    });
+    if (!confirmed) return;
+
+    setRemovingId(id);
+    try {
+      const response = await fetch(`/api/admin/message-logs/${id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível remover o registro.");
+      toast.success(data.message);
+      if (logs.length === 1 && page > 1) setPage(page - 1);
+      else await fetchLogs();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível remover o registro.");
+    } finally {
+      setRemovingId(null);
     }
   };
 
@@ -445,17 +471,10 @@ export default function AdminMessageLogsPage() {
                   return (
                     <div key={log.id} className="p-4 space-y-2.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                          <Mail className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                          <span>E-mail</span>
-                        </span>
                         {renderStatusBadge(log)}
                       </div>
 
                       <div className="space-y-0.5">
-                        <p className="font-semibold text-[#171717] dark:text-[#F5F5F5] break-words">
-                          {log.subjectOrCategory}
-                        </p>
                         <p className="font-mono text-[11px] text-[#525252] dark:text-[#CCCCCC] break-all">
                           {log.maskedRecipient}
                         </p>
@@ -470,7 +489,7 @@ export default function AdminMessageLogsPage() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 pt-1">
+                      <div className="grid grid-cols-2 gap-2 pt-1">
                         <Button
                           variant="outline"
                           size="sm"
@@ -489,13 +508,20 @@ export default function AdminMessageLogsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={resendingId === log.id}
+                          disabled={resendingId === log.id || log.templateType === "REGISTRATION_CODE"}
                           onClick={() => handleResend(log.id)}
                           className="w-full h-9 text-xs gap-1"
                           title="Reenviar esta mensagem"
                         >
                           <Send className="h-3.5 w-3.5" />
                           <span>{resendingId === log.id ? "..." : "Reenviar"}</span>
+                        </Button>
+                        <Button
+                          type="button" variant="outline" size="sm" disabled={removingId !== null}
+                          onClick={() => void handleRemove(log.id)} className="w-full h-9 text-xs gap-1 text-red-600 dark:text-red-400"
+                        >
+                          <Trash2 className="size-3.5" />
+                          Remover
                         </Button>
                       </div>
                     </div>
@@ -509,9 +535,7 @@ export default function AdminMessageLogsPage() {
                   <thead className="bg-[#F8F8F8] dark:bg-[#1B1B1B] border-y border-[#E5E5E5] dark:border-[#393939] text-[#737373] dark:text-[#A6A6A6] font-semibold">
                     <tr>
                       <th className="py-3.5 px-4 sm:px-6">Data e Hora</th>
-                      <th className="py-3.5 px-3 sm:px-4">Canal</th>
                       <th className="py-3.5 px-4 sm:px-6">Destinatário</th>
-                      <th className="py-3.5 px-4 sm:px-6">Categoria / Assunto</th>
                       <th className="py-3.5 px-3 sm:px-4">Provedor</th>
                       <th className="py-3.5 px-3 sm:px-4">Status</th>
                       <th className="py-3.5 px-3 text-center">Tentativas</th>
@@ -530,22 +554,9 @@ export default function AdminMessageLogsPage() {
                             {formatDate(log.sentAt)} {formatTime(log.sentAt)}
                           </td>
 
-                          {/* Canal */}
-                          <td className="py-3.5 px-3 sm:px-4 whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1.5 font-medium">
-                              <Mail className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                              <span>E-mail</span>
-                            </span>
-                          </td>
-
                           {/* Destinatário Mascarado */}
                           <td className="py-3.5 px-4 sm:px-6 font-mono text-[11px] text-[#171717] dark:text-[#F5F5F5]">
                             {log.maskedRecipient}
-                          </td>
-
-                          {/* Assunto / Categoria */}
-                          <td className="py-3.5 px-4 sm:px-6 max-w-xs truncate text-[#171717] dark:text-[#F5F5F5] font-medium">
-                            {log.subjectOrCategory}
                           </td>
 
                           {/* Provedor */}
@@ -586,13 +597,20 @@ export default function AdminMessageLogsPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={resendingId === log.id}
+                              disabled={resendingId === log.id || log.templateType === "REGISTRATION_CODE"}
                               onClick={() => handleResend(log.id)}
                               className="h-8 text-xs px-2.5 gap-1.5"
                               title="Reenviar esta mensagem"
                             >
                               <Send className="h-3.5 w-3.5" />
                               <span>{resendingId === log.id ? "Reenviando..." : "Reenviar"}</span>
+                            </Button>
+                            <Button
+                              type="button" variant="ghost" size="sm" disabled={removingId !== null}
+                              onClick={() => void handleRemove(log.id)} aria-label="Remover e-mail do histórico" title="Remover e-mail do histórico"
+                              className="h-8 w-8 p-0 text-red-600 dark:text-red-400"
+                            >
+                              <Trash2 className="size-4" />
                             </Button>
                           </td>
                         </tr>

@@ -121,9 +121,8 @@ test("7. Remoção de redundância: Configurações Gerais preservadas exclusiva
   assert.ok(
     settingsContent.includes("Perfil") &&
       settingsContent.includes("Aparência") &&
-      settingsContent.includes("Consultas Virtuais") &&
       settingsContent.includes("Segurança & Monitoramento"),
-    "As 4 abas autorizadas de /admin/configuracoes devem ser preservadas"
+    "Perfil, Aparência e Segurança & Monitoramento devem estar em Configurações"
   );
   assert.ok(
     servicesContent.includes("/api/admin/services/settings") &&

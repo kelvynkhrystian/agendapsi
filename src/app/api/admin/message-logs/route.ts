@@ -23,6 +23,7 @@ export async function GET(req: NextRequest) {
 
     const where: Record<string, unknown> = {
       simulated: false,
+      historyHiddenAt: null,
     };
 
     // 1. Filtro por Canal

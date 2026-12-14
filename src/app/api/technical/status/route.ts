@@ -1,12 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import fs from "fs";
-import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getSession, verifyPassword } from "@/lib/auth";
 import { getEmailCapability } from "@/lib/integrations-email";
 import { getGatewayConfigs } from "@/lib/payments/registry";
-import { sanitizeErrorMessage } from "@/lib/secrets";
+import { collectTechnicalEmailProviders, getTechnicalMetrics } from "@/lib/technical-monitoring";
+import { z } from "zod";
+
+const videoProbeSchema = z.object({
+  provider: z.enum(["GOOGLE_MEET", "JITSI"]),
+  ok: z.boolean(),
+  status: z.enum(["OK", "ERROR", "NOT_CONFIGURED"]),
+});
+
+const videoHealthReportSchema = z.object({
+  video: z.object({
+    probes: z.object({
+      GOOGLE_MEET: videoProbeSchema.optional(),
+      JITSI: videoProbeSchema.optional(),
+    }),
+  }),
+});
 
 function timingSafeCompare(a: string, b: string): boolean {
   const bufA = Buffer.from(a, "utf8");
@@ -233,7 +247,7 @@ export async function GET(req: NextRequest) {
 
     // 3. Coleta exclusivamente dados operacionais e de saúde das integrações
     // (ZERO dados de pacientes, agendamentos, transações financeiras ou prontuários)
-    const [settings, gateways, lastEmailDelivery] =
+    const [settings, gateways, lastEmailDelivery, metrics] =
       await Promise.all([
         prisma.systemSettings.findFirst(),
         getGatewayConfigs(req.nextUrl.origin),
@@ -242,6 +256,7 @@ export async function GET(req: NextRequest) {
           orderBy: { sentAt: "desc" },
           select: { status: true, simulated: true, sentAt: true },
         }),
+        getTechnicalMetrics(),
       ]);
 
     await prisma.technicalAccessLog.create({
@@ -252,24 +267,6 @@ export async function GET(req: NextRequest) {
         success: true,
       },
     });
-
-    // 4. Saúde do disco local (sem expor contagem de arquivos de pacientes)
-    let availableDiskSpaceBytes: number | null = null;
-    let storageStatus = "OPERATIONAL";
-    try {
-      const storageDir = path.resolve(process.cwd(), process.env.STORAGE_DIR || "storage/uploads");
-      if (!fs.existsSync(storageDir)) {
-        fs.mkdirSync(storageDir, { recursive: true });
-      }
-      const stats = fs.statfsSync(storageDir);
-      availableDiskSpaceBytes = Number(BigInt(stats.bavail) * BigInt(stats.bsize));
-      if (availableDiskSpaceBytes < 100 * 1024 * 1024) {
-        storageStatus = "LOW_DISK_SPACE";
-      }
-    } catch {
-      availableDiskSpaceBytes = null;
-      storageStatus = "UNAVAILABLE";
-    }
 
     // 5. Saúde real dos gateways de pagamento configurados (qual está usando e se está OK)
     const paymentGatewaysStatus = gateways.map((g) => {
@@ -284,7 +281,7 @@ export async function GET(req: NextRequest) {
         ok: mapped.ok,
         status: mapped.status,
         healthStatus: g.healthStatus,
-        message: g.healthMessage ? sanitizeErrorMessage(g.healthMessage) : null,
+        message: null,
         lastCheckedAt: g.lastCheckedAt,
         lastTestedAt: g.lastTestedAt,
         lastWebhookReceivedAt: g.lastWebhookReceivedAt,
@@ -311,25 +308,57 @@ export async function GET(req: NextRequest) {
 
     // 6. Saúde do e-mail e da teleconsulta
     const emailCap = getEmailCapability(settings);
-
-    const emailEval = mapHealthToTechnicalStatus(
+    const providers = await collectTechnicalEmailProviders(emailCap);
+    const hasRealProvider = providers.configuredProviders.some((provider) => provider.enabled) ||
+      providers.smtpFallback !== null;
+    const emailHealth = mapHealthToTechnicalStatus(
       emailCap.enabled,
-      emailCap.configured,
+      hasRealProvider,
       settings?.emailHealthStatus,
       lastEmailDelivery
     );
+    const { lastFailureAt, lastSentAt } = metrics.email;
+    const hasUnresolvedRecentEmailFailure = lastFailureAt !== null &&
+      lastFailureAt.getTime() >= Date.now() - 24 * 60 * 60 * 1000 &&
+      (!lastSentAt || lastFailureAt > lastSentAt);
+    const emailEval = emailCap.enabled && emailHealth.ok && hasUnresolvedRecentEmailFailure
+      ? { status: "DELIVERY_FAILED", ok: false }
+      : emailHealth;
 
     const activeVideoProvider = settings?.activeVideoProvider || "PEERJS";
     let videoOk = true;
-    let videoStatus = "OPERATIONAL";
-    if (activeVideoProvider === "GOOGLE_MEET") {
-      const connected = settings?.googleMeetStatus === "CONNECTED";
-      videoOk = connected;
-      videoStatus = connected ? "OPERATIONAL" : "NOT_CONNECTED";
-    } else if (activeVideoProvider === "PEERJS") {
-      if (settings?.peerJsTestStatus === "ERROR" || settings?.peerJsTestStatus === "FAILED") {
+    let videoStatus = "CONFIGURED_UNTESTED";
+    let videoLastTestedAt: Date | null = null;
+    let videoTestStatus: string | null = null;
+    const googleConnectedAt = activeVideoProvider === "GOOGLE_MEET" ? settings?.googleMeetConnectedAt ?? null : null;
+
+    if (activeVideoProvider === "PEERJS") {
+      videoLastTestedAt = settings?.peerJsLastTestedAt ?? null;
+      videoTestStatus = settings?.peerJsTestStatus ?? null;
+      videoOk = videoTestStatus !== "ERROR" && videoTestStatus !== "FAILED";
+      videoStatus = videoOk ? (videoTestStatus === "SUCCESS" ? "OPERATIONAL" : "CONFIGURED_UNTESTED") : "ERROR";
+    } else if (activeVideoProvider === "GOOGLE_MEET" || activeVideoProvider === "JITSI") {
+      const lastRunAt = settings?.autoHealthLastRunAt;
+      if (lastRunAt && settings?.autoHealthLastSummary && (!googleConnectedAt || lastRunAt >= googleConnectedAt)) {
+        let report: unknown;
+        try {
+          report = JSON.parse(settings.autoHealthLastSummary);
+        } catch {
+          report = null;
+        }
+        const parsed = videoHealthReportSchema.safeParse(report);
+        const probe = parsed.success ? parsed.data.video.probes[activeVideoProvider] : undefined;
+        if (probe?.provider === activeVideoProvider) {
+          videoLastTestedAt = lastRunAt;
+          videoTestStatus = probe.ok ? "SUCCESS" : "FAILED";
+          videoOk = probe.ok;
+          videoStatus = probe.ok ? "OPERATIONAL" : probe.status;
+        }
+      }
+      if (activeVideoProvider === "GOOGLE_MEET" &&
+          (settings?.googleMeetStatus !== "CONNECTED" || !settings.googleMeetRefreshToken)) {
         videoOk = false;
-        videoStatus = "ERROR";
+        videoStatus = "NOT_CONNECTED";
       }
     }
 
@@ -338,16 +367,18 @@ export async function GET(req: NextRequest) {
       paymentsOverallStatus === "DEGRADED" ||
       !emailEval.ok ||
       !videoOk ||
-      storageStatus !== "OPERATIONAL";
+      metrics.storage.status !== "OPERATIONAL" ||
+      (settings?.autoBackupEnabled === true && metrics.backups.lastJobStatus === "FAILED");
 
     const applicationVersion = process.env.npm_package_version || "1.0.0";
-    const installationId = process.env.INSTALLATION_ID || "psi-standalone-instance-default";
+    const configuredInstallationId = process.env.INSTALLATION_ID?.trim();
+    const installationId = configuredInstallationId || "psi-standalone-instance-default";
     const timestamp = new Date().toISOString();
 
     const basePayload = {
       installation: {
         applicationVersion,
-        ...(isAuthenticated ? { installationId } : {}),
+        ...(isAuthenticated ? { installationId, installationIdConfigured: Boolean(configuredInstallationId) } : {}),
         timestamp,
         applicationStatus: hasAnySubsystemError ? "DEGRADED" : "OPERATIONAL",
         databaseStatus: "OPERATIONAL",
@@ -367,9 +398,13 @@ export async function GET(req: NextRequest) {
             },
           }
         : {}),
-      storage: {
-        status: storageStatus,
-        availableDiskSpaceBytes,
+      metricsCheckedAt: metrics.checkedAt,
+      storage: metrics.storage,
+      backups: {
+        ...metrics.backups,
+        automaticEnabled: settings?.autoBackupEnabled ?? false,
+        automaticFrequency: settings?.autoBackupFrequency ?? null,
+        lastAutomaticRunAt: settings?.autoBackupLastRunAt ?? null,
       },
       payments: {
         overallStatus: paymentsOverallStatus,
@@ -382,14 +417,14 @@ export async function GET(req: NextRequest) {
       integrations: {
         email: {
           enabled: emailCap.enabled,
-          configured: emailCap.configured,
+          configured: hasRealProvider,
           ok: emailEval.ok,
           status: emailEval.status,
           mode: settings?.emailMode || "DEFAULT",
           healthStatus: settings?.emailHealthStatus || "NOT_CONFIGURED",
-          message: settings?.emailHealthMessage
-            ? sanitizeErrorMessage(settings.emailHealthMessage)
-            : null,
+          message: emailEval.ok ? null : "Há uma falha na configuração ou no envio de e-mails.",
+          ...providers,
+          ...metrics.email,
           lastCheckedAt: settings?.emailLastCheckedAt
             ? settings.emailLastCheckedAt.toISOString()
             : null,
@@ -401,10 +436,9 @@ export async function GET(req: NextRequest) {
           activeProvider: activeVideoProvider,
           ok: videoOk,
           status: videoStatus,
-          lastTestedAt: settings?.peerJsLastTestedAt
-            ? settings.peerJsLastTestedAt.toISOString()
-            : null,
-          testStatus: settings?.peerJsTestStatus || null,
+          lastTestedAt: videoLastTestedAt?.toISOString() ?? null,
+          testStatus: videoTestStatus,
+          ...(activeVideoProvider === "GOOGLE_MEET" ? { connectedAt: googleConnectedAt?.toISOString() ?? null } : {}),
         },
       },
       ...(isPublicLocalAllowed ? { accessMode: "UNAUTHENTICATED_LOCAL_DEV" } : {}),

@@ -141,7 +141,7 @@ test("Localização pt-BR — 4. Integração das Telas de Admin e Paciente com 
 
   const pacienteFinanceiro = fs.readFileSync(path.join(process.cwd(), "src", "app", "paciente", "financeiro", "page.tsx"), "utf-8");
   assert.ok(
-    pacienteFinanceiro.includes("formatPaymentStatus(p.status)"),
+    pacienteFinanceiro.includes("getHistoryStatusBadge(p)") && ["Cortesia", "Pago", "Cancelado", "Estornado", "Recusado"].every((label) => pacienteFinanceiro.includes(label)),
     "Tela de Financeiro do Paciente deve formatar os status de pagamento em pt-BR"
   );
   assert.ok(

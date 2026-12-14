@@ -91,6 +91,7 @@ Na tabela **`Payment`** (modelo Prisma `Payment`) e em **`GatewayConfiguration`*
 Em duas tabelas, dependendo do tipo:
 - **Notificações internas (sininho do cabeçalho):** ficam na tabela **`Notification`** (modelo Prisma `Notification`), com `recipientId`, `title`, `message`, `isRead` e `targetUrl`.
 - **Registro de e-mails, SMS e WhatsApp externos:** ficam na tabela **`NotificationDelivery`** (modelo Prisma `NotificationDelivery`), que grava para quem foi enviado (mascarado para LGPD), o canal (`EMAIL`, `SMS` ou `WHATSAPP`), o provedor e o status real de aceitação, entrega ou falha.
+- **Monitoramento externo:** `/api/technical/status` usa `EmailProviderConfig`, `NotificationDelivery` e `BackupJob` para retornar métricas agregadas. Registros de e-mail removidos da lista têm `historyHiddenAt` preenchido e permanecem nos totais.
 - **Arquivo de referência:** `src/components/NotificationBell.tsx`, `src/app/api/notifications/route.ts`.
 
 ### 11. Onde ficam as mensagens personalizadas?

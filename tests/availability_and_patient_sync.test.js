@@ -87,6 +87,13 @@ function addMinutes(date, minutes) {
 }
 
 test("PSI — Disponibilidade de Horários e Sincronização de Agendamentos", async (t) => {
+  const service = await prisma.service.create({ data: { name: "Atendimento de teste de sincronização", durationMinutes: 60 } });
+  t.after(async () => {
+    await prisma.appointment.deleteMany({ where: { serviceId: service.id } });
+    await prisma.service.delete({ where: { id: service.id } });
+    await prisma.$disconnect();
+  });
+
   await t.test("1. Conversão precisa de Fuso Horário no Consultório (America/Sao_Paulo)", () => {
     // 2026-11-14T01:00:00.000Z é 22:00 de 2026-11-13 em SP
     const dt = new Date("2026-11-14T01:00:00.000Z");
@@ -115,9 +122,6 @@ test("PSI — Disponibilidade de Horários e Sincronização de Agendamentos", a
 
     const settings = await prisma.systemSettings.findUnique({ where: { id: "default" } });
     assert.equal(settings?.minBookingNoticeHours, 0, "Antecedência mínima deve ser 0 horas");
-
-    const service = await prisma.service.findFirst({ where: { isActive: true } });
-    assert.ok(service, "Serviço ativo deve existir");
 
     let weeklyFriday = await prisma.weeklyAvailability.findFirst({
       where: { dayOfWeek: 5, isActive: true },
@@ -173,9 +177,6 @@ test("PSI — Disponibilidade de Horários e Sincronização de Agendamentos", a
       });
     }
 
-    const service = await prisma.service.findFirst({ where: { isActive: true } });
-    assert.ok(service, "Serviço deve existir");
-
     // Cria agendamento para amanhã às 14:00 (horário de SP)
     const tomorrow = new Date(Date.now() + 86400000);
     const tomorrowStr = toLocalDateString(tomorrow, "America/Sao_Paulo");
@@ -226,8 +227,6 @@ test("PSI — Disponibilidade de Horários e Sincronização de Agendamentos", a
     let patient = await prisma.patient.findFirst({
       where: { email: "paciente.teste.sync@consultorio.com" },
     });
-    const service = await prisma.service.findFirst({ where: { isActive: true } });
-
     const nextWeek = new Date(Date.now() + 7 * 86400000);
     const nextWeekStr = toLocalDateString(nextWeek, "America/Sao_Paulo");
     const startAt = zonedTimeToUtc(nextWeekStr, "10:00", "America/Sao_Paulo");
@@ -255,5 +254,4 @@ test("PSI — Disponibilidade de Horários e Sincronização de Agendamentos", a
     await prisma.appointment.delete({ where: { id: presAppt.id } });
   });
 
-  await prisma.$disconnect();
 });

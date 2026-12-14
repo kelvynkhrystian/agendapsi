@@ -3,23 +3,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-test("1. Visão Geral de Pagamentos: 4 Cards em Linha no Desktop com Presencial em Primeiro", () => {
+test("1. Visão Geral de Pagamentos: Três meios disponíveis em linha no desktop", () => {
   const tabPath = path.join(process.cwd(), "src", "components", "integrations", "payments-tab.tsx");
   assert.ok(fs.existsSync(tabPath), "payments-tab.tsx deve existir");
 
   const src = fs.readFileSync(tabPath, "utf-8");
 
-  // Ordem com Pagamento Presencial em primeiro
-  assert.ok(
-    src.includes('"IN_PERSON",\n  "MERCADO_PAGO"') || src.includes('"IN_PERSON", "MERCADO_PAGO"') || src.includes('"IN_PERSON"'),
-    "Deve conter IN_PERSON na lista"
-  );
-  const inPersonIdx = src.indexOf('"IN_PERSON"');
-  const mpIdx = src.indexOf('"MERCADO_PAGO"');
-  assert.ok(inPersonIdx < mpIdx, "Pagamento Presencial deve ser o primeiro item");
-
-  // Layout em linha no desktop (4 colunas)
-  assert.ok(src.includes("lg:grid-cols-4"), "Deve exibir os 4 cards em linha no desktop com lg:grid-cols-4");
+  assert.match(src, /const GATEWAY_ORDER:[^=]+?= \[\s*"INFINITEPAY",\s*"MERCADO_PAGO",\s*"IN_PERSON",\s*\]/);
+  assert.ok(src.includes("lg:grid-cols-3"), "Deve exibir os três meios em linha no desktop");
 
   // Reuso do ToggleSwitch animado
   assert.ok(src.includes("ToggleSwitch"), "Deve importar e renderizar ToggleSwitch");
@@ -88,11 +79,11 @@ test("4. Proteção de Gateways Disponíveis para Pacientes", () => {
   const registryPath = path.join(process.cwd(), "src", "lib", "payments", "registry.ts");
   const registrySrc = fs.readFileSync(registryPath, "utf-8");
   assert.ok(registrySrc.includes("getActivePaymentOptions"), "Deve validar gateways ativos");
-  assert.ok(registrySrc.includes('healthStatus: { not: "NOT_CONFIGURED" }'), "Não deve disponibilizar gateway sem credenciais para pacientes");
+  assert.ok(registrySrc.includes('Boolean(g.configDataEncrypted) && g.healthStatus !== "NOT_CONFIGURED"'), "Não deve disponibilizar gateway sem credenciais para pacientes");
 });
 
-test("5. Remoção do Bloco de Marketing do PeerJS em Configurações → Consultas Virtuais", () => {
-  const configPagePath = path.join(process.cwd(), "src", "app", "admin", "configuracoes", "page.tsx");
+test("5. Remoção do Bloco de Marketing do PeerJS em Integrações → Consultas Virtuais", () => {
+  const configPagePath = path.join(process.cwd(), "src", "components", "integrations", "video-providers-tab.tsx");
   const configSrc = fs.readFileSync(configPagePath, "utf-8");
 
   // O bloco de marketing explicativo deve ter sido removido

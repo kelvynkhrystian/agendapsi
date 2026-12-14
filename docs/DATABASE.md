@@ -119,6 +119,7 @@ As referências de mídia pública guardam o caminho da versão publicada. Salva
 - `SupportMonitoringConfig`: Tabela dedicada de suporte técnico (`id`, `contactName`, `contactPhone`, `contactEmail` em texto puro e `apiPasswordHash` criptografado/hasheado via `bcrypt` como único campo protegido) utilizada para autenticar e alimentar o contato de suporte no endpoint `GET /api/technical/status`.
 - `AuditLog`: Log de segurança de operações sensíveis (`id`, `userId`, `userRole`, `action`, `resource`, `resourceId`, `details`, `ipAddress`, `createdAt`).
 - `TechnicalAccessLog`: Log de acessos ao endpoint `/api/technical/status`.
+- `NotificationDelivery.historyHiddenAt`: Indica que o registro de e-mail saiu do histórico administrativo. As agregações técnicas incluem esse registro. O backup preserva o campo ao restaurar os dados.
 - As preferências e os registros legados de mensageria permanecem no banco. O fluxo atual de lembretes usa aplicativo e e-mail, e a recuperação de senha usa e-mail ou atendimento assistido.
 - Logos, favicons e ícones enviados usam `PUBLIC_UPLOADS_DIR` quando configurado. O mesmo diretório participa do backup e da restauração.
 - `BackupJob`: Registro de backups gerados e integridade (`id`, `filename`, `sizeBytes`, `checksumSha256`, `status`, `details`, `createdAt`).

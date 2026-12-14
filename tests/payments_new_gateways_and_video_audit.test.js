@@ -324,7 +324,7 @@ test("5. Auditoria de Vídeo e Google Meet: OAuth CSRF state, refresh_token, gat
   assert.ok(cbSrc.includes("verifyScopedToken"), "Callback deve validar state assinado");
   assert.ok(cbSrc.includes("verifiedState.adminId !== session.userId"), "Callback deve validar titularidade do state anti-CSRF");
   assert.ok(cbSrc.includes("!effectiveRefreshToken"), "Callback deve validar ausência de refresh_token");
-  assert.ok(cbSrc.includes("tab=video") && cbSrc.includes("google_connected=1"), "Callback deve redirecionar direto para aba video");
+  assert.ok(cbSrc.includes("/admin/integracoes?tab=consultas") && cbSrc.includes("google_connected=1"), "Callback deve redirecionar para Consultas Virtuais em Integrações");
 
   const calSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/google-calendar.ts"), "utf8");
   assert.ok(calSrc.includes("process.env.GOOGLE_CLIENT_ID"), "Refresh de token deve suportar fallback do .env");

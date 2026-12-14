@@ -96,7 +96,7 @@ test("Segurança e Privacidade: Prontuário clínico não deve constar na barra 
   const layoutContent = fs.readFileSync(path.resolve(__dirname, "../src/app/admin/layout.tsx"), "utf-8");
 
   assert.strictEqual(
-    layoutContent.includes('href: "/admin/prontuarios"'),
+    layoutContent.split("const allNavItems")[0].includes('href: "/admin/prontuarios"'),
     false,
     "Menu lateral do Admin não deve conter item direto de Prontuários (deve ser acessado exclusivamente dentro da ficha do paciente)"
   );

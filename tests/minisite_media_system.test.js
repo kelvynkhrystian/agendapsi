@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const { withMediaStorage } = require("./helpers/minisite-fixtures");
 
 // ==============================================================================
 // 1. LÓGICA DE VALIDAÇÃO DE SEGURANÇA E PROCESSAMENTO DE ZIP DE FRAMES
@@ -336,25 +337,12 @@ test("MiniSite Media System — 7. Validação de Limites de FPS (10 a 60)", () 
   assert.strictEqual(manager.getHeroConfig().fps, 24);
 });
 
-test("MiniSite Media System — 8. Presença e Existência dos 40 Frames Locais Fornecidos pelo Usuário", () => {
-  const topDir = path.join(process.cwd(), "storage", "minisite", "top");
-  const sobreDir = fs.existsSync(path.join(process.cwd(), "storage", "minisite", "sobre"))
-    ? path.join(process.cwd(), "storage", "minisite", "sobre")
-    : path.join(process.cwd(), "storage", "minisite", "mid");
-
-  assert.strictEqual(fs.existsSync(topDir), true, "Diretório storage/minisite/top deve existir");
-  assert.strictEqual(fs.existsSync(sobreDir), true, "Diretório storage/minisite/sobre deve existir");
-
-  const topFiles = fs.readdirSync(topDir);
-  const sobreFiles = fs.readdirSync(sobreDir);
-
-  const topPngs = topFiles.filter((f) => f.endsWith(".png"));
-  const sobrePngs = sobreFiles.filter((f) => f.endsWith(".png"));
-
-  assert.strictEqual(topPngs.length, 40, "storage/minisite/top deve conter exatamente 40 frames PNG");
-  assert.strictEqual(sobrePngs.length, 40, "storage/minisite/sobre deve conter exatamente 40 frames PNG");
-  assert.strictEqual(fs.existsSync(path.join(topDir, "b.zip")), true, "b.zip deve existir no top");
-  assert.strictEqual(fs.existsSync(path.join(sobreDir, "a.zip")), true, "a.zip deve existir no sobre");
+test("MiniSite Media System — 8. Detecção de mídias em instalação recém-criada", async () => {
+  await withMediaStorage(async ({ detectExistingFrames }) => {
+    for (const slot of ["hero", "hero_mobile", "about"]) {
+      assert.strictEqual(await detectExistingFrames(slot), null);
+    }
+  });
 });
 
 test("MiniSite Media System — 9. Conformidade do Schema Prisma e Dicionário de Dados", () => {

@@ -84,6 +84,7 @@ enum NotificationType {
   VIDEO_ACCESS
   REMINDER_24H
   REMINDER_2H
+  REGISTRATION_CODE
 }
 
 model AdminAccount {
@@ -626,6 +627,7 @@ model NotificationDelivery {
   sanitizedErrorMessage String?             @db.Text // Detalhe higienizado do erro (sem senhas/tokens)
   relatedAppointmentId  String?             // ID da consulta relacionada, se aplicável
   metadataJson          String?             @db.Text // Carga serializada para reenvio e diagnóstico
+  historyHiddenAt       DateTime?
 
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @default(now()) @updatedAt

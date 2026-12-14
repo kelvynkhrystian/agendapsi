@@ -2,32 +2,22 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const { withMediaStorage, writeLegacyFrames } = require("./helpers/minisite-fixtures");
 
 // ==============================================================================
 // TESTES DE FIXAÇÃO: MÍDIAS DO MINISITE (HERO: TOP / SOBRE MIM: SOBRE)
 // ==============================================================================
 
-test("1. Detecção e Presença de Arquivos Reais em storage/minisite/top e sobre", () => {
-  const topDir = path.join(process.cwd(), "storage", "minisite", "top");
-  const sobreDir = path.join(process.cwd(), "storage", "minisite", "sobre");
-
-  assert.strictEqual(fs.existsSync(topDir), true, "storage/minisite/top deve existir");
-  assert.strictEqual(fs.existsSync(sobreDir), true, "storage/minisite/sobre deve existir");
-
-  const topFiles = fs.readdirSync(topDir).filter(f => f.endsWith(".png"));
-  const sobreFiles = fs.readdirSync(sobreDir).filter(f => f.endsWith(".png"));
-
-  assert.strictEqual(topFiles.length >= 40, true, "storage/minisite/top deve conter ao menos 40 frames PNG");
-  assert.strictEqual(sobreFiles.length >= 40, true, "storage/minisite/sobre deve conter ao menos 40 frames PNG");
-
-  topFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
-  sobreFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
-
-  assert.strictEqual(topFiles[0], "ezgif-frame-001.png");
-  assert.strictEqual(topFiles[39], "ezgif-frame-040.png");
-
-  assert.strictEqual(sobreFiles[0], "ezgif-frame-001.png");
-  assert.strictEqual(sobreFiles[39], "ezgif-frame-040.png");
+test("1. Detecção de frames legados no Hero e em Sobre Mim", async () => {
+  await withMediaStorage(async ({ detectExistingFrames }) => {
+    for (const [slot, folder] of [["hero", "top"], ["about", "sobre"]]) {
+      writeLegacyFrames(folder, 40);
+      const media = await detectExistingFrames(slot);
+      assert.strictEqual(media.frameCount, 40);
+      assert.strictEqual(media.frames[0], "/api/minisite/media/" + folder + "/ezgif-frame-001.png");
+      assert.strictEqual(media.frames[39], "/api/minisite/media/" + folder + "/ezgif-frame-040.png");
+    }
+  });
 });
 
 test("2. Validação e Segurança da Rota Pública de Mídia (/api/minisite/media/[...path])", () => {
@@ -86,7 +76,7 @@ test("4. Suporte a Ordenação Numérica Natural e Extração Segura de Frames Z
 });
 
 test("5. Frontend Admin Simplificado: Três Áreas Universais sem Botões Manuais de Tipo", () => {
-  const adminPagePath = path.join(process.cwd(), "src", "app", "admin", "configuracoes", "page.tsx");
+  const adminPagePath = path.join(process.cwd(), "src", "app", "admin", "minisite", "page.tsx");
   const adminContent = fs.readFileSync(adminPagePath, "utf-8");
   const cardPath = path.join(process.cwd(), "src", "components", "admin", "minisite-media-slot-card.tsx");
   const cardContent = fs.readFileSync(cardPath, "utf-8");

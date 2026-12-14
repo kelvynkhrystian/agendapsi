@@ -185,6 +185,8 @@ A ação de reenvio de mensagens (`POST /api/admin/message-logs/[id]/resend`) po
   - Todos os números correspondem a agregações reais do banco de dados MySQL e do sistema de arquivos.
   - Métricas não mensuráveis pelo ambiente retornam explicitamente `null` (ex.: espaço livre em disco quando não suportado pelo sistema operacional).
   - A disponibilidade operacional do e-mail considera o histórico real de disparos registrado em `NotificationDelivery`. O monitoramento inclui e-mail, teleconsulta e pagamentos.
+  - O status técnico informa provedores de e-mail configurados, aceitação, entrega confirmada e falhas no histórico e nas últimas 24 horas. Também informa bytes usados por área, espaço livre do disco, quantidade e data dos backups completos disponíveis. As métricas agregadas ficam em cache por até 30 segundos.
+  - Remover um e-mail do histórico oculta o registro da lista, dos detalhes e do reenvio, com auditoria. A operação preserva os totais e a idempotência. O conteúdo dos códigos de cadastro não é gravado no histórico. Novos códigos são solicitados pela tela de cadastro.
 - Em desenvolvimento, o simulador de e-mail pode registrar disparos de teste na tabela com status `SIMULATED`.
 
 ---
