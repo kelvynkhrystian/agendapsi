@@ -32,6 +32,10 @@ Este documento fornece as instruções completas para instalação, configuraç�
    - `NODE_ENV`: Defina como `production`.
    - `APP_TIMEZONE`: Fuso horário do consultório (ex: `America/Sao_Paulo`).
 
+### Indexação no Google
+
+Use o domínio público da instalação em `APP_URL` e preencha **Nome do Consultório / Site** e **Especialidade / Título Profissional** em **Site → Início / Hero**. A página inicial gera o título, a descrição e a URL canônica a partir desses dados. O arquivo `/sitemap.xml` lista a página inicial e pode ser enviado no Google Search Console da instalação.
+
 ---
 
 ## 3. Instalação e Migração do Banco de Dados

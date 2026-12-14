@@ -47,6 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: clinicName && clinicName !== "PSI" ? `${clinicName} — Chamada PSI` : "Chamada PSI — Gestão de Consultórios",
       description:
         "Sistema completo e seguro para gestão de consultórios, agendamentos, prontuários eletrônicos e teleconsultas.",
+      robots: { index: false, follow: true },
       icons: site?.faviconUrl ? [{ rel: "icon", url: site.faviconUrl }] : undefined,
     };
   } catch {
@@ -54,6 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: "Chamada PSI — Gestão de Consultórios",
       description:
         "Sistema completo e seguro para gestão de consultórios, agendamentos, prontuários eletrônicos e teleconsultas.",
+      robots: { index: false, follow: true },
     };
   }
 }

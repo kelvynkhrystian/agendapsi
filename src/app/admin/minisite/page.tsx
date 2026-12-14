@@ -1237,7 +1237,7 @@ export default function AdminMiniSitePage() {
                   required
                 />
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
-                  Exibido na aba do navegador, no rodapé, nas telas de login/agendamento, em e-mails, PDFs e no topo quando não houver logotipo.
+                  Usado no título da página inicial para o Google, na aba do navegador, no rodapé e nas comunicações do consultório.
                 </p>
               </div>
               <div>
@@ -1263,7 +1263,7 @@ export default function AdminMiniSitePage() {
                   required
                 />
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
-                  Exibido logo abaixo do seu nome no topo (Hero) do Site.
+                  Exibido abaixo do seu nome na abertura do site. Também compõe o título e a descrição da página inicial para o Google.
                 </p>
               </div>
               <div>

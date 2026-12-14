@@ -2,10 +2,12 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import Image from "next/image";
+import type { Metadata } from "next";
 import { DiferenciaisRail } from "./diferenciais-rail";
 import atendimentosStyles from "./atendimentos.module.css";
 import diferenciaisStyles from "./diferenciais.module.css";
 import { prisma } from "@/lib/prisma";
+import { buildHomeSeo, getPublishedHomeSeo } from "@/lib/home-seo";
 import { getSession } from "@/lib/auth";
 import { formatBRL } from "@/lib/utils";
 import { resolveHeroBackgroundColor } from "@/lib/hero-background";
@@ -99,6 +101,26 @@ const DEFAULT_COMO_FUNCIONA_FALLBACK_STEPS = [
       "Sua jornada de cuidado, com sessões contínuas e um plano terapêutico personalizado, no seu ritmo e de forma consistente.",
   },
 ] as const;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const seo = await getPublishedHomeSeo();
+  if (!seo) return {};
+
+  return {
+    title: seo.title,
+    description: seo.description,
+    alternates: { canonical: seo.url.href },
+    robots: { index: true, follow: true },
+    openGraph: {
+      type: "website",
+      locale: "pt_BR",
+      url: seo.url.href,
+      siteName: seo.name,
+      title: seo.title,
+      description: seo.description,
+    },
+  };
+}
 
 export default async function HomePage() {
   let site, profile, services, session, publishedLegalPages;
@@ -317,12 +339,25 @@ export default async function HomePage() {
 
   const effectiveHeroBgColor = resolveHeroBackgroundColor(site);
   const mobileHeroBgRgb = hexToRgbTriplet(effectiveHeroBgColor);
+  const seo = buildHomeSeo(site, profile);
 
   const content = (
     <div
       data-theme="light"
       className="minisite-root light min-h-screen flex flex-col bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white font-sans overflow-x-hidden"
     >
+      {seo && (
+        <script type="application/ld+json">
+          {JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: seo.name,
+            url: seo.url.href,
+            description: seo.description,
+            inLanguage: "pt-BR",
+          }).replace(/</g, "\\u003c")}
+        </script>
+      )}
       {/* ================= TELA DE CARREGAMENTO DO SITE ================= */}
       <MiniSitePreloader brandLabel={professionalName} durationMs={2000} />
 
