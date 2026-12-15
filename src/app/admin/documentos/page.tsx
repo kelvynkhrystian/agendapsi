@@ -219,7 +219,7 @@ export default function AdminDocumentsPage() {
           />
         </div>
 
-        <HorizontalSubnav aria-label="Categorias de documentos" activeValue={selectedCategory}>
+        <HorizontalSubnav fitMobile aria-label="Categorias de documentos" activeValue={selectedCategory}>
           {CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.id;
             return (

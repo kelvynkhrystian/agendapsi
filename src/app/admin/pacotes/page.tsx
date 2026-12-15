@@ -448,7 +448,7 @@ export default function AdminPackagesPage() {
             />
           </div>
 
-          <HorizontalSubnav aria-label="Status dos pacotes" activeValue={statusFilter}>
+          <HorizontalSubnav fitMobile aria-label="Status dos pacotes" activeValue={statusFilter}>
             {filterOptions.map((opt) => {
               const active = statusFilter === opt.key;
               return (
