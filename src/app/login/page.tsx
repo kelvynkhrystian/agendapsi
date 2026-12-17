@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { BookingHeader } from "@/components/booking/booking-header";
+import { SiteFooter } from "@/components/minisite/site-footer";
+import type { SiteSectionsConfig } from "@/lib/site-sections";
 import {
   LogIn,
   UserCheck,
@@ -48,7 +50,8 @@ function LoginContent() {
   // Dados dinâmicos do consultório e do profissional
   const [site, setSite] = useState<SiteSettingsData | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [sectionsConfig, setSectionsConfig] = useState<any>(null);
+  const [sectionsConfig, setSectionsConfig] = useState<SiteSectionsConfig | null>(null);
+  const [publishedLegalPageIds, setPublishedLegalPageIds] = useState<string[] | null>(null);
 
   // Estados do formulário
   const [email, setEmail] = useState("");
@@ -85,6 +88,9 @@ function LoginContent() {
         const siteData = data.site || data;
         setSite(siteData);
         if (data.profile) setProfile(data.profile);
+        if (Array.isArray(data.publishedLegalPageIds)) {
+          setPublishedLegalPageIds(data.publishedLegalPageIds);
+        }
         if (data.sectionsConfig) {
           try {
             setSectionsConfig(
@@ -420,12 +426,13 @@ function LoginContent() {
         </div>
       </main>
 
-      {/* 3. Rodapé Oficial */}
-      <footer className="py-5 px-4 text-center border-t border-slate-200/60 bg-white/40">
-        <p className="text-xs text-slate-600">
-          &copy; {new Date().getFullYear()} {brandName}. Todos os direitos reservados.
-        </p>
-      </footer>
+      <SiteFooter
+        clinicName={site?.clinicName || brandName}
+        professionalName={profile?.displayName || profile?.fullName}
+        crpCrm={profile?.crpCrm}
+        rodapeConfig={sectionsConfig?.rodape}
+        publishedLegalPageIds={publishedLegalPageIds}
+      />
     </div>
   );
 }
