@@ -43,7 +43,8 @@ export async function GET() {
   const savedIntro = site?.heroSubtitle?.trim();
   const intro = savedIntro && savedIntro !== "Subtítulo do Hero Original" ? savedIntro : "Conheça os atendimentos e encontre um horário para começar.";
   const bio = profile?.bio?.trim() || site?.aboutText?.trim() || intro;
-  const credentials = [title, profile?.crpCrm?.trim()].filter(Boolean).join(" · ");
+  const registration = profile?.crpCrm?.trim();
+  const credentials = [title, registration].filter(Boolean).join(" · ");
   const logo = imageUrl(site?.logoUrl) || undefined;
   const favicon = imageUrl(site?.faviconUrl);
   const portrait = imageUrl(site?.heroPosterUrl)
@@ -120,6 +121,7 @@ export async function GET() {
     bio: escapeHtml(bio),
     portrait: escapeHtml(portrait),
     credentials: escapeHtml(credentials),
+    heroRegistration: registration ? `<p class="eyebrow">${escapeHtml(registration)}</p>` : "",
     favicon: favicon ? `<link rel="icon" href="${escapeHtml(favicon)}">` : "",
     aboutBadgeIcon: favicon ? `<img class="badge__icon" src="${escapeHtml(favicon)}" alt="">` : '<span class="badge__drop"></span>',
     logo: logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(brand)}">` : escapeHtml(brand),
