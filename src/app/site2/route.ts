@@ -47,7 +47,6 @@ export async function GET() {
   const credentials = [title, registration].filter(Boolean).join(" · ");
   const logo = imageUrl(site?.logoUrl) || undefined;
   const favicon = imageUrl(site?.faviconUrl);
-  const loaderLogo = logo || favicon;
   const portrait = imageUrl(site?.heroPosterUrl)
     || imageUrl(site?.heroMediaType === "IMAGE" ? site.heroMediaUrl : undefined)
     || imageUrl(profile?.avatarUrl)
@@ -112,7 +111,10 @@ export async function GET() {
   ].join("");
 
   const values: Record<string, string> = {
-    loaderLogo: loaderLogo ? `<img class="site2-loader__logo" src="${escapeHtml(loaderLogo)}" alt="" fetchpriority="high">` : "",
+    loaderIcon: favicon ? `<div class="site2-loader__icon" aria-hidden="true">
+      <img class="site2-loader__icon-base" src="${escapeHtml(favicon)}" alt="" fetchpriority="high">
+      <img class="site2-loader__icon-fill" src="${escapeHtml(favicon)}" alt="">
+    </div>` : "",
     brand: escapeHtml(brand),
     name: escapeHtml(name),
     title: escapeHtml(title),

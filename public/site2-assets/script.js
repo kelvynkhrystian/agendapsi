@@ -14,7 +14,7 @@
     if (!loader || reduce || !doc.classList.contains('site2-loading')) return;
 
     var counter = loader.querySelector('[data-loader-value]');
-    var logo = loader.querySelector('.site2-loader__logo');
+    var icon = loader.querySelector('.site2-loader__icon-base');
     var portrait = document.querySelector('.hero__media img');
     var minimumMs = 1500;
     var start = performance.now();
@@ -45,18 +45,20 @@
       });
     }
 
-    if (logo) {
-      function hideBrokenLogo() { logo.hidden = true; }
-      if (logo.complete && !logo.naturalWidth) hideBrokenLogo();
-      else logo.addEventListener('error', hideBrokenLogo, { once: true, signal: listeners.signal });
+    if (icon) {
+      function hideBrokenIcon() { icon.parentElement.hidden = true; }
+      if (icon.complete && !icon.naturalWidth) hideBrokenIcon();
+      else icon.addEventListener('error', hideBrokenIcon, { once: true, signal: listeners.signal });
     }
     frame = window.requestAnimationFrame(update);
 
-    var imagesReady = Promise.all([waitForImage(logo), waitForImage(portrait)]);
+    var imagesReady = Promise.all([waitForImage(icon), waitForImage(portrait)]);
     Promise.all([wait(minimumMs), Promise.race([imagesReady, wait(2300)])]).then(function () {
       listeners.abort();
       window.cancelAnimationFrame(frame);
       setProgress(100);
+      return wait(120);
+    }).then(function () {
       loader.dataset.state = 'fading';
       return wait(180);
     }).then(function () {
