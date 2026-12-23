@@ -243,6 +243,7 @@
 .brand img { max-height: 74px; object-fit: contain; object-position: left center; }
 .brand { color: var(--ink); }
 .about__stage { width: min(88%, 440px); justify-self: center; }
+.hero__cta > .btn { min-height: 85px; }
 .hero__cta > .micro { flex-basis: 100%; }
 .about__cta-row { margin-top: 1.5rem; }
 .contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .875rem; }
@@ -289,20 +290,20 @@
   color: #fff;
 }
 .floating-actions {
-  --action-size: 48px;
+  --action-size: 52.8px;
   --action-gap: 10px;
   --action-transition: .32s;
   position: fixed;
   z-index: 24;
   inset-inline-end: max(16px, env(safe-area-inset-right));
-  inset-block-end: max(16px, env(safe-area-inset-bottom));
+  inset-block-end: calc(max(16px, env(safe-area-inset-bottom)) + 12px);
 }
 .floating-actions .btn {
   position: absolute;
   inset-inline-end: 0;
   inset-block-end: 0;
-  width: var(--button-size, var(--action-size));
-  min-height: var(--button-size, var(--action-size));
+  width: var(--action-size);
+  min-height: var(--action-size);
   padding: 0;
   border-radius: 50%;
   box-shadow: 0 6px 18px rgb(59 43 37 / 14%);
@@ -311,7 +312,6 @@
     visibility 0s;
 }
 .floating-actions .floating-actions__whatsapp {
-  --button-size: calc(var(--action-size) * 1.1);
   inset-block-end: calc(var(--action-size) + var(--action-gap));
 }
 .floating-actions__whatsapp .ico {
@@ -415,8 +415,8 @@
     margin-top: 0;
     gap: 8px;
   }
-  .hero__cta .btn {
-    min-height: 44px;
+  .hero__cta > .btn {
+    min-height: 67px;
     padding-block: 9px;
     font-size: .91rem;
   }

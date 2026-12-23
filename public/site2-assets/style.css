@@ -111,7 +111,11 @@ h3 { font-size: clamp(1.45rem, 2vw, 1.75rem); line-height: 1.15; }
    cabeçalho em vez da tela inteira, causando a sobreposição. */
 .header::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
-  background: rgba(251, 247, 242, .9);
+  background: transparent;
+  transition: background-color .3s;
+}
+.header.is-scrolled::before {
+  background: rgba(255, 255, 255, .96);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
 .header.is-scrolled { border-color: var(--line); box-shadow: 0 8px 30px -20px rgba(59, 43, 37, .25); }
