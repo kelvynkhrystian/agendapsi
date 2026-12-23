@@ -319,15 +319,6 @@ h3 { font-size: clamp(1.45rem, 2vw, 1.75rem); line-height: 1.15; }
 .why h3 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); margin-bottom: 10px; }
 .why p { color: var(--muted); }
 
-/* ---------- Depoimentos ---------- */
-#depoimentos .section__head { margin-bottom: clamp(24px, 3vw, 36px); }
-.reviews-widget { position: relative; min-height: 280px; }
-/* encobre o selo "Free Google Reviews Widget" do plano gratuito do Elfsight */
-.reviews-widget::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46px;
-  background: var(--sand); pointer-events: none; z-index: 2;
-}
-
 /* ---------- E-book ---------- */
 #ebook { padding-bottom: clamp(40px, 6vw, 64px); }
 .ebook { display: grid; grid-template-columns: 1.1fr .9fr; gap: clamp(36px, 6vw, 90px); align-items: center; }
@@ -413,7 +404,7 @@ h3 { font-size: clamp(1.45rem, 2vw, 1.75rem); line-height: 1.15; }
   font-size: 1.05rem; color: var(--muted); line-height: 1.45;
 }
 
-.footer__social { display: flex; gap: 12px; margin-top: 24px; }
+.footer__social { display: flex; gap: 12px; }
 .footer__social a {
   display: grid; place-items: center; width: 46px; height: 46px;
   background: var(--red-d); border: 1px solid var(--red-d); border-radius: 50%; color: #fff; transition: background .3s, transform .3s;

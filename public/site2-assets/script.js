@@ -9,6 +9,66 @@
   var hasIO = 'IntersectionObserver' in window;
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+  function startLoader() {
+    var loader = document.getElementById('site2-loader');
+    if (!loader || reduce || !doc.classList.contains('site2-loading')) return;
+
+    var counter = loader.querySelector('[data-loader-value]');
+    var logo = loader.querySelector('.site2-loader__logo');
+    var portrait = document.querySelector('.hero__media img');
+    var minimumMs = 1500;
+    var start = performance.now();
+    var frame;
+    var listeners = new AbortController();
+
+    function setProgress(value) {
+      counter.textContent = String(value).padStart(2, '0');
+      loader.style.setProperty('--load-progress', value / 100);
+    }
+
+    function update(now) {
+      var elapsed = clamp((now - start) / minimumMs, 0, 1);
+      setProgress(Math.round((1 - (1 - elapsed) ** 2.35) * 99));
+      if (elapsed < 1) frame = window.requestAnimationFrame(update);
+    }
+
+    function wait(ms) {
+      return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+    }
+
+    function waitForImage(image) {
+      if (!image || image.complete) return Promise.resolve();
+      return new Promise(function (resolve) {
+        var options = { once: true, signal: listeners.signal };
+        image.addEventListener('load', resolve, options);
+        image.addEventListener('error', resolve, options);
+      });
+    }
+
+    if (logo) {
+      function hideBrokenLogo() { logo.hidden = true; }
+      if (logo.complete && !logo.naturalWidth) hideBrokenLogo();
+      else logo.addEventListener('error', hideBrokenLogo, { once: true, signal: listeners.signal });
+    }
+    frame = window.requestAnimationFrame(update);
+
+    var imagesReady = Promise.all([waitForImage(logo), waitForImage(portrait)]);
+    Promise.all([wait(minimumMs), Promise.race([imagesReady, wait(2300)])]).then(function () {
+      listeners.abort();
+      window.cancelAnimationFrame(frame);
+      setProgress(100);
+      loader.dataset.state = 'fading';
+      return wait(180);
+    }).then(function () {
+      loader.dataset.state = 'opening';
+      loader.setAttribute('aria-hidden', 'true');
+      return wait(1730);
+    }).then(function () {
+      doc.classList.remove('site2-loading');
+    });
+  }
+  startLoader();
+
   /* Acompanha o mouse só dentro da área do botão. */
   var buttonPointer = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
   document.querySelectorAll('.btn').forEach(function (button) {
@@ -203,12 +263,14 @@
     var max = doc.scrollHeight - vh;
 
     header.classList.toggle('is-scrolled', sy > 8);
+    var heroVisible = hero && hero.getBoundingClientRect().bottom > header.getBoundingClientRect().bottom;
     if (floatingWhatsApp && footer) {
       var footerBounds = footer.getBoundingClientRect();
-      floatingWhatsApp.hidden = footerBounds.top < vh && footerBounds.bottom > 0;
+      var footerVisible = footerBounds.top < vh && footerBounds.bottom > 0;
+      floatingWhatsApp.inert = footerVisible || (small.matches && heroVisible);
     }
     if (backToTop && hero) {
-      backToTop.hidden = hero.getBoundingClientRect().bottom > header.getBoundingClientRect().bottom;
+      backToTop.inert = heroVisible;
     }
     if (bar && max > 0) bar.style.setProperty('--sp', clamp(sy / max, 0, 1).toFixed(4));
 
@@ -232,7 +294,10 @@
       var r = steps.getBoundingClientRect();
       if (r.bottom > -100 && r.top < vh + 100) {
         var vert = stacked.matches;
-        var p = vert ? (vh * 0.62 - r.top) / r.height : (vh * 0.8 - r.top) / (vh * 0.5);
+        var desktopStart = vh * 0.8;
+        var desktopFinish = Math.min(vh * 0.5, vh - r.height);
+        var p = vert ? (vh * 0.62 - r.top) / r.height
+          : (desktopStart - r.top) / (desktopStart - desktopFinish);
         p = clamp(p, 0, 1);
         if (reduce) p = 1;
         steps.style.setProperty('--p', p.toFixed(3));

@@ -47,6 +47,7 @@ export async function GET() {
   const credentials = [title, registration].filter(Boolean).join(" · ");
   const logo = imageUrl(site?.logoUrl) || undefined;
   const favicon = imageUrl(site?.faviconUrl);
+  const loaderLogo = logo || favicon;
   const portrait = imageUrl(site?.heroPosterUrl)
     || imageUrl(site?.heroMediaType === "IMAGE" ? site.heroMediaUrl : undefined)
     || imageUrl(profile?.avatarUrl)
@@ -70,9 +71,6 @@ export async function GET() {
     </article>`;
   }).join("\n");
   const steps = sections.comoFunciona.isVisible ? sections.comoFunciona.steps : [];
-  const testimonials = sections.depoimentos.isVisible
-    ? sections.depoimentos.items.filter((item) => item.isVisible && item.consentConfirmed && item.quote.trim())
-    : [];
   const whatsapp = buildWhatsAppChatUrl(site?.whatsappNumber || site?.phone, site?.whatsappDefaultMessage, name);
   const location = site?.showLocation === false ? null : site;
   const address = formatFullAddress(location);
@@ -114,6 +112,7 @@ export async function GET() {
   ].join("");
 
   const values: Record<string, string> = {
+    loaderLogo: loaderLogo ? `<img class="site2-loader__logo" src="${escapeHtml(loaderLogo)}" alt="" fetchpriority="high">` : "",
     brand: escapeHtml(brand),
     name: escapeHtml(name),
     title: escapeHtml(title),
@@ -128,7 +127,7 @@ export async function GET() {
     whatsapp: whatsapp ? `<a class="btn btn--ghost btn--whatsapp" href="${escapeHtml(whatsapp)}" target="_blank" rel="noopener noreferrer">
       <svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg>WhatsApp
     </a>` : "",
-    floatingWhatsApp: whatsapp ? `<a class="btn floating-actions__whatsapp" href="${escapeHtml(whatsapp)}" target="_blank" rel="noopener noreferrer" aria-label="Conversar pelo WhatsApp">
+    floatingWhatsApp: whatsapp ? `<a class="btn floating-actions__whatsapp" href="${escapeHtml(whatsapp)}" target="_blank" rel="noopener noreferrer" aria-label="Conversar pelo WhatsApp" inert>
       <svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg>
     </a>` : "",
     contactEyebrow: escapeHtml(sections.localizacao.eyebrow || "Contato"),
@@ -153,7 +152,10 @@ export async function GET() {
     footerContact: contactFields.length ? `<ul class="footer__list footer__contact">
       ${contactFields.map(({ value }) => `<li>${value}</li>`).join("")}
     </ul>` : "",
-    footerSocial: socialLinks ? `<div class="footer__social">${socialLinks}</div>` : "",
+    footerSocial: socialLinks ? `<section class="footer__col" aria-labelledby="footer-social-title">
+      <h2 class="footer__title" id="footer-social-title">Redes</h2>
+      <div class="footer__social">${socialLinks}</div>
+    </section>` : "",
     footerLegal: legalLinks.length ? `<nav aria-label="Informações legais"><ul class="footer__legal">${legalLinks.join("")}</ul></nav>` : "",
     footerCopyright: escapeHtml(footer.copyrightText?.trim() || `© ${new Date().getFullYear()} ${brand}. Todos os direitos reservados.`),
     footerCredit: `${escapeHtml(DEVELOPER_ATTRIBUTION.prefix)} <a href="${escapeHtml(DEVELOPER_ATTRIBUTION.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(DEVELOPER_ATTRIBUTION.brandName)}</a>`,
@@ -172,12 +174,6 @@ export async function GET() {
           <span class="step__n">${String(index + 1).padStart(2, "0")}</span>
           <h3>${escapeHtml(step.title)}</h3><p>${escapeHtml(step.description)}</p>
         </li>`).join("")}</ol></div>
-    </section>` : "",
-    testimonials: testimonials.length ? `<section class="section" id="depoimentos" aria-labelledby="dep-titulo">
-      <div class="wrap"><div class="section__head reveal"><h2 id="dep-titulo" class="split">Depoimentos</h2></div>
-        <div class="site2-testimonials">${testimonials.map((item) => `<figure class="reveal">
-          <blockquote>${escapeHtml(item.quote)}</blockquote><figcaption>${escapeHtml(item.author)}</figcaption>
-        </figure>`).join("")}</div></div>
     </section>` : "",
   };
 

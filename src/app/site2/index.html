@@ -11,9 +11,26 @@
   <link rel="stylesheet" href="/site2-assets/fonts.css">
   <link rel="stylesheet" href="/site2-assets/style.css">
   <link rel="stylesheet" href="/site2-assets/clinic.css">
-  <script>document.documentElement.classList.add('js')</script>
+  <script>
+    document.documentElement.classList.add('js');
+    if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      document.documentElement.classList.add('site2-loading');
+      window.setTimeout(function () { document.documentElement.classList.remove('site2-loading'); }, 5000);
+    }
+  </script>
 </head>
 <body>
+  <div class="site2-loader" id="site2-loader" role="status" data-state="loading">
+    <div class="site2-loader__columns" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    {{loaderLogo}}
+    <div class="site2-loader__counter">
+      <span>Carregando</span>
+      <span class="site2-loader__percent" aria-hidden="true"><span data-loader-value>00</span><sup>%</sup></span>
+    </div>
+    <div class="site2-loader__track" aria-hidden="true"></div>
+  </div>
   <a class="skip" href="#conteudo">Ir para o conteúdo</a>
   <div class="progress" aria-hidden="true"><i></i></div>
 
@@ -109,8 +126,6 @@
       </div>
     </section>
 
-    {{testimonials}}
-
     <section class="section" id="faq" aria-labelledby="faq-titulo">
       <div class="wrap">
         <div class="section__head reveal"><h2 id="faq-titulo" class="split">Perguntas frequentes</h2></div>
@@ -150,8 +165,8 @@
         <div class="footer__col footer__col--contact">
           <h2 class="footer__title">Contato</h2>
           {{footerContact}}
-          {{footerSocial}}
         </div>
+        {{footerSocial}}
       </div>
       <div class="footer__base">
         {{footerLegal}}
@@ -162,7 +177,7 @@
   </footer>
   <div class="floating-actions">
     {{floatingWhatsApp}}
-    <a class="btn floating-actions__top" href="#inicio" aria-label="Voltar ao topo" hidden>
+    <a class="btn floating-actions__top" href="#inicio" aria-label="Voltar ao topo" inert>
       <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg>
     </a>
   </div>
