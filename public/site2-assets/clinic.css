@@ -14,7 +14,7 @@
     --column-duration: 1.01s;
     --column-delay: .33s;
     position: fixed;
-    z-index: 100;
+    z-index: 160;
     inset: 0;
     display: grid;
     place-items: center;
@@ -110,6 +110,26 @@
 }
 @keyframes site2-column-up {
   to { transform: translateY(-100%); }
+}
+
+.hero { background-color: #fcf6f0; }
+.section--sand { background-color: #faefe5; }
+.footer { background-color: #f6e7d9; }
+
+:is(.hero, .section--sand, .footer) {
+  position: relative;
+  isolation: isolate;
+}
+:is(.hero, .section--sand, .footer)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: url("/site2-assets/floral.png") center top / 310px repeat;
+  filter: brightness(0) saturate(100%) invert(43%) sepia(90%) saturate(3400%) hue-rotate(5deg) brightness(95%) contrast(104%);
+  opacity: .08;
+  pointer-events: none;
 }
 
 .hero h1 em {

@@ -534,6 +534,13 @@ h3 { font-size: clamp(1.45rem, 2vw, 1.75rem); line-height: 1.15; }
 /* ==========================================================
    MOBILE
    ========================================================== */
+@media (max-width: 767px) {
+  :root { --header-h: 50px; }
+  .header.is-scrolled .header__in { height: var(--header-h); }
+  .header .brand img { max-height: calc(var(--header-h) - 12px); }
+  .header .nav { top: calc(var(--header-h) + 1px); }
+}
+
 @media (max-width: 640px) {
   body { font-size: 1rem; }
   .brand { width: 160px; }
