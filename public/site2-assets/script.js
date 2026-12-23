@@ -9,6 +9,34 @@
   var hasIO = 'IntersectionObserver' in window;
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+  /* Acompanha o mouse só dentro da área do botão. */
+  var buttonPointer = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  document.querySelectorAll('.btn').forEach(function (button) {
+    var bounds;
+
+    function reset() {
+      bounds = undefined;
+      button.classList.remove('is-pointer-active');
+      button.style.removeProperty('--pointer-x');
+      button.style.removeProperty('--pointer-y');
+    }
+
+    button.addEventListener('pointerenter', function (event) {
+      if (!buttonPointer.matches || event.pointerType !== 'mouse') return;
+      bounds = button.getBoundingClientRect();
+    });
+    button.addEventListener('pointermove', function (event) {
+      if (!bounds || !buttonPointer.matches || event.pointerType !== 'mouse') return;
+      var x = event.clientX - bounds.left - bounds.width / 2;
+      var y = event.clientY - bounds.top - bounds.height / 2;
+      button.style.setProperty('--pointer-x', clamp(x * .12, -7, 7) + 'px');
+      button.style.setProperty('--pointer-y', clamp(y * .2, -5, 5) + 'px');
+      button.classList.add('is-pointer-active');
+    });
+    button.addEventListener('pointerleave', reset);
+    button.addEventListener('pointercancel', reset);
+  });
+
   /* Ano no rodapé */
   var ano = document.getElementById('ano');
   if (ano) ano.textContent = new Date().getFullYear();
@@ -156,8 +184,10 @@
 
   /* ---------- Rolagem: progresso, header, parallax, linha do tempo ---------- */
   var header = document.querySelector('.header');
-  var fab = document.querySelector('.fab');
   var hero = document.getElementById('inicio');
+  var footer = document.querySelector('.footer');
+  var floatingWhatsApp = document.querySelector('.floating-actions__whatsapp');
+  var backToTop = document.querySelector('.floating-actions__top');
   var bar = document.querySelector('.progress');
   var steps = document.querySelector('.steps');
   var stepEls = steps ? Array.prototype.slice.call(steps.children) : [];
@@ -173,7 +203,13 @@
     var max = doc.scrollHeight - vh;
 
     header.classList.toggle('is-scrolled', sy > 8);
-    if (fab && hero) fab.classList.toggle('is-on', sy > hero.offsetHeight * 0.7);
+    if (floatingWhatsApp && footer) {
+      var footerBounds = footer.getBoundingClientRect();
+      floatingWhatsApp.hidden = footerBounds.top < vh && footerBounds.bottom > 0;
+    }
+    if (backToTop && hero) {
+      backToTop.hidden = hero.getBoundingClientRect().bottom > header.getBoundingClientRect().bottom;
+    }
     if (bar && max > 0) bar.style.setProperty('--sp', clamp(sy / max, 0, 1).toFixed(4));
 
     if (!reduce) {

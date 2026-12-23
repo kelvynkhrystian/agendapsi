@@ -60,20 +60,21 @@
             <figure class="hero__media ph ph--static" data-ph="Imagem do Hero">
               <img src="{{portrait}}" alt="{{name}}" fetchpriority="high" decoding="async">
             </figure>
-            <span class="fx fx--a" aria-hidden="true"><span class="orb orb--terra"></span></span>
-            <span class="fx fx--b" aria-hidden="true"><span class="orb orb--red"></span></span>
+            <span class="fx fx--a" aria-hidden="true"><span class="orb"></span></span>
+            <span class="fx fx--b" aria-hidden="true"><span class="orb"></span></span>
           </div>
         </div>
 
         <div class="hero__text">
           <p class="eyebrow">{{credentials}}</p>
-          <h1 id="hero-titulo" class="split">{{name}}</h1>
+          <h1 id="hero-titulo" class="split">{{name}} <em>Psicoterapia online e presencial</em></h1>
           <p class="lead">{{intro}}</p>
         </div>
 
         <div class="hero__cta">
           <a class="btn" href="/agendar">Agendar consulta <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           {{whatsapp}}
+          <p class="micro">Atendimento de segunda a sexta, das 8h às 21h30.</p>
         </div>
       </div>
     </section>
@@ -87,21 +88,23 @@
         <div class="about__stage">
           <span class="plate plate--fill" aria-hidden="true" data-speed="-.05"></span>
           <span class="plate plate--line" aria-hidden="true" data-speed=".06"></span>
-          <figure class="about__media ph reveal" data-ph="Foto da profissional">
-            <img src="{{aboutPhoto}}" alt="" loading="lazy" decoding="async">
+          <figure class="about__media ph ph--static reveal" data-ph="Foto da profissional">
+            <img src="{{portrait}}" alt="" loading="lazy" decoding="async">
           </figure>
           <div class="badge" aria-hidden="true" data-speed="-.08">
             <svg viewBox="0 0 200 200" data-spin><defs><path id="circ" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs><text><textPath href="#circ" textLength="486" lengthAdjust="spacing">{{credentials}}</textPath></text></svg>
-            <span class="badge__drop"></span>
+            {{aboutBadgeIcon}}
           </div>
-          <span class="fx fx--about" aria-hidden="true" data-speed="-.1"><span class="orb orb--sand"></span></span>
+          <span class="fx fx--about" aria-hidden="true" data-speed="-.1"><span class="orb"></span></span>
         </div>
 
         <div class="about__text">
           <p class="eyebrow reveal">Sobre</p>
           <h2 id="sobre-titulo" class="split">Conheça {{name}}</h2>
           <p class="lead reveal">{{bio}}</p>
-          <a class="btn btn--ghost reveal" href="#contato">Entre em contato</a>
+          <div class="about__cta-row reveal">
+            <a class="btn btn--ghost about__cta" href="#contato">Entre em contato <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </div>
         </div>
       </div>
     </section>
@@ -119,24 +122,50 @@
     </section>
 
     <section class="section section--sand" id="contato" aria-labelledby="contato-titulo">
-      <div class="wrap">
-        <div class="section__head reveal">
-          <h2 id="contato-titulo" class="split">Contato e agendamento</h2>
-          {{address}}
-          {{directions}}
+      <div class="wrap contact">
+        <div class="contact__details">
+          <p class="eyebrow reveal">{{contactEyebrow}}</p>
+          <h2 id="contato-titulo" class="split">{{contactTitle}}</h2>
+          {{contactSubtitle}}
+          <div class="contact-actions reveal">
+            <a class="btn" href="/agendar">Agendar consulta <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            {{whatsapp}}
+          </div>
+          {{contactInfo}}
+          {{contactDirections}}
         </div>
-        <a class="btn" href="/agendar">Agendar consulta</a>
-        {{whatsapp}}
+        {{contactMap}}
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="wrap footer__bottom">
-      <p>© <span id="ano"></span> {{brand}}</p>
-      <a href="/">Página principal</a>
+    <div class="wrap">
+      <div class="footer__grid">
+        <div class="footer__col footer__col--brand">
+          <a href="#inicio">{{footerLogo}}</a>
+          {{footerDescription}}
+        </div>
+        {{footerServices}}
+        <div class="footer__col footer__col--contact">
+          <h2 class="footer__title">Contato</h2>
+          {{footerContact}}
+          {{footerSocial}}
+        </div>
+      </div>
+      <div class="footer__base">
+        {{footerLegal}}
+        <p>{{footerCopyright}}</p>
+        <p class="footer__credit">{{footerCredit}}</p>
+      </div>
     </div>
   </footer>
+  <div class="floating-actions">
+    {{floatingWhatsApp}}
+    <a class="btn floating-actions__top" href="#inicio" aria-label="Voltar ao topo" hidden>
+      <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg>
+    </a>
+  </div>
   <script src="/site2-assets/script.js" defer></script>
 </body>
 </html>

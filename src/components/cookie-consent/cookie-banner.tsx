@@ -75,6 +75,8 @@ export function CookieBanner() {
 
   // Listener para reabertura de preferências a partir do rodapé
   useEffect(() => {
+    if (isInternalArea) return;
+
     const handleOpenPreferences = () => {
       try {
         const raw = localStorage.getItem(CONSENT_STORAGE_KEY);
@@ -87,11 +89,14 @@ export function CookieBanner() {
       setShowPreferencesModal(true);
     };
 
+    if (new URLSearchParams(window.location.search).has("preferencias-de-cookies")) {
+      handleOpenPreferences();
+    }
     window.addEventListener("open-psi-cookie-preferences", handleOpenPreferences);
     return () => {
       window.removeEventListener("open-psi-cookie-preferences", handleOpenPreferences);
     };
-  }, []);
+  }, [isInternalArea, pathname]);
 
   const saveConsent = (
     choice: "accepted_all" | "rejected_optional" | "custom",
