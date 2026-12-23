@@ -1,0 +1,13 @@
+.hero__media img, .about__media img, .card__img img {
+  object-fit: contain;
+  object-position: center bottom;
+}
+.brand img { max-height: 74px; object-fit: contain; object-position: left center; }
+.brand { color: var(--terra-d); }
+.hero__cta .link, #contato .link { margin-inline-start: .85rem; }
+.site2-testimonials { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.site2-testimonials figure { padding: 1.25rem; background: var(--cream); border-radius: 1rem; }
+.site2-testimonials figcaption { margin-top: .5rem; color: var(--terra-d); }
+
+.faq.faq--clinic { display: block; }
+.hero__media img { padding-top: 5%; }
