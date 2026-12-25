@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSession, requireAuth } from "@/lib/auth";
-import { createAtomicAppointment } from "@/lib/schedule";
+import { createAtomicAppointment, ensureFixedAppointmentsThrough, shiftCalendarDate } from "@/lib/schedule";
 import { allowsAutomaticConfirmation, isAppointmentPaymentOutstanding } from "@/lib/appointment-payment";
 import type { PaymentMethod } from "@prisma/client";
 import { dispatchNotification } from "@/lib/notifications";
@@ -33,6 +33,12 @@ export async function GET(req: NextRequest) {
     const endDateStr = searchParams.get("endDate");
     const status = searchParams.get("status");
     const patientId = searchParams.get("patientId");
+    if (session.role === "ADMIN" && endDateStr) {
+      const through = new Date(endDateStr);
+      if (!Number.isNaN(through.getTime())) {
+        await ensureFixedAppointmentsThrough(shiftCalendarDate(through.toISOString().slice(0, 10), 1));
+      }
+    }
 
     const whereClause: Record<string, unknown> = {};
 
@@ -134,7 +140,7 @@ export async function GET(req: NextRequest) {
 
     const enriched = appointments.map((appt) => ({
       ...appt,
-      status: appt.status === "CONFIRMED" && isAppointmentPaymentOutstanding(appt.payment)
+      status: appt.status === "CONFIRMED" && !appt.fixedScheduleId && isAppointmentPaymentOutstanding(appt.payment)
         ? "PENDING_CONFIRMATION" : appt.status,
       // TASK 3: Para agendamentos presenciais, NUNCA expõe link de sala virtual
       meetingUrlSnapshot:
@@ -207,6 +213,9 @@ export async function POST(req: NextRequest) {
     if (!service || !patient) {
       return NextResponse.json({ error: "Serviço ou paciente não encontrado." }, { status: 404 });
     }
+    if (!service.isActive) {
+      return NextResponse.json({ error: "Este serviço está inativo. Escolha outro serviço." }, { status: 409 });
+    }
 
     const isFree = data.isFreeOneOff || data.paymentStatusChoice === "FREE" || service.isFree || service.priceCents === 0;
     const paymentChoice = isFree ? "FREE" : data.paymentStatusChoice ?? "PENDING";
@@ -222,6 +231,7 @@ export async function POST(req: NextRequest) {
       ? "PENDING_CONFIRMATION" : data.status;
 
     const appointment = await createAtomicAppointment({
+      auditActor: session,
       patientId: data.patientId,
       serviceId: data.serviceId,
       packageId: data.packageId,

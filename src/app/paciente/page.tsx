@@ -11,6 +11,7 @@ import {
   resolveMeetingEntryHref,
 } from "@/lib/utils";
 import { buildGoogleCalendarUrl } from "@/lib/ux-helpers";
+import { AppointmentPaymentActions } from "@/components/booking/appointment-payment-actions";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -48,6 +49,7 @@ import {
 
 interface Appointment {
   id: string;
+  packageId?: string | null;
   startAt: string;
   endAt: string;
   modality: string;
@@ -58,6 +60,8 @@ interface Appointment {
     name: string;
     durationMinutes: number;
     cancellationNoticeDays: number;
+    priceCents?: number;
+    isFree?: boolean;
   };
   establishment?: {
     name: string;
@@ -558,6 +562,11 @@ export default function PatientAppointmentsPage() {
                         Cancelar Consulta
                       </Button>
                     </div>
+                    <div className="empty:hidden pt-2">
+                      <AppointmentPaymentActions appointment={appt} onPaymentChange={(payment) =>
+                        setAppointments((items) => items.map((item) => item.id === appt.id ? { ...item, payment } : item))
+                      } />
+                    </div>
                   </div>
                 </Card>
               );
@@ -599,7 +608,7 @@ export default function PatientAppointmentsPage() {
                     {appt.modality === "PRESENTIAL" ? "Presencial" : "Online"}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-center">
+                <div className="flex w-full flex-col items-start gap-2 sm:max-w-72 sm:items-end">
                   <Badge
                     variant={
                       appt.status === "COMPLETED"
@@ -611,6 +620,9 @@ export default function PatientAppointmentsPage() {
                   >
                     {formatAppointmentStatus(appt.status)}
                   </Badge>
+                  <AppointmentPaymentActions appointment={appt} onPaymentChange={(payment) =>
+                    setAppointments((items) => items.map((item) => item.id === appt.id ? { ...item, payment } : item))
+                  } />
                 </div>
               </div>
             ))}

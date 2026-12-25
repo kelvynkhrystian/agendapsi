@@ -6,7 +6,7 @@ Este documento fornece as instruções completas para instalação, configuraç�
 
 ## 1. Requisitos do Sistema
 
-- **Runtime:** Node.js v18.17.0+ ou v20+ (Recomendado Node v20 LTS ou v22 LTS).
+- **Runtime:** Node.js 20.9 ou superior, conforme o requisito do Next.js instalado. Use Node.js 22 LTS ou uma versão LTS compatível.
 - **Banco de Dados:** MySQL 8.0+ ou MariaDB 10.5+ com suporte a transações ACID (`InnoDB`).
 - **Armazenamento:** Disco local persistente com permissão de escrita fora do diretório público (`./storage/uploads` e `./storage/backups`).
 - **Logo, favicon e mídias públicas:** Defina `PUBLIC_UPLOADS_DIR` para o mesmo diretório persistente em todos os deploys. Ao mudar esse caminho, copie os arquivos públicos existentes preservando as subpastas, inclusive `branding/`. As URLs `/uploads/...` são servidas pela aplicação a partir desse diretório.

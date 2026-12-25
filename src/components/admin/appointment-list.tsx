@@ -16,6 +16,7 @@ import { formatAppointmentStatus, formatBRL, formatDate, formatModality, formatP
 interface ListAppointment {
   id: string;
   patientId: string;
+  fixedScheduleId?: string | null;
   startAt: string;
   endAt: string;
   createdAt: string;
@@ -27,6 +28,10 @@ interface ListAppointment {
 }
 
 const editableStatuses: AppointmentStatus[] = ["PENDING_CONFIRMATION", "CONFIRMED", "COMPLETED", "NO_SHOW", "CANCELLED"];
+
+export function FixedPatientBadge() {
+  return <Badge variant="default" className="w-fit whitespace-nowrap px-1.5 py-0.5 text-[10px]">Paciente fixo</Badge>;
+}
 
 export function describeAppointmentPayment(payment: ListAppointment["payment"], servicePrice: number) {
   if (!payment) return servicePrice === 0 ? "Gratuito" : "Sem cobrança vinculada";
@@ -101,6 +106,7 @@ export function AppointmentList<T extends ListAppointment>({ appointments, timez
                       </div>
                       <div className="min-w-0">
                         <p className="break-words text-sm font-semibold">{patient.fullName}</p>
+                        {appointment.fixedScheduleId && <FixedPatientBadge />}
                         <p className="break-words text-xs text-[#646464] dark:text-[#AEAEAE] 2xl:hidden">{service.name} · {service.durationMinutes} min</p>
                       </div>
                       <div className="hidden min-w-0 2xl:block">

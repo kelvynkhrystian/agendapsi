@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    if (!resetRecord) {
+    if (!resetRecord || (resetRecord.role === "PATIENT" && !(await isPatientPortalEnabled()))) {
       return NextResponse.json(
         { error: "O link de redefinição de senha é inválido ou expirou. Solicite um novo link." },
         { status: 400 }

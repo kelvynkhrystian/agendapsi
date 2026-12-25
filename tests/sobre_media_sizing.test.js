@@ -76,8 +76,9 @@ test("3. Preservação estrita do preview do Admin, Hero Desktop e Hero Mobile",
     "utf-8"
   );
 
-  assert.ok(
-    playerSrc.includes('? "w-full h-full object-contain"\n'),
+  assert.match(
+    playerSrc,
+    /const mediaClassName = previewMode\s*\? "w-full h-full object-contain"\s*:/,
     "previewMode no painel Admin permanece inalterado"
   );
   assert.ok(

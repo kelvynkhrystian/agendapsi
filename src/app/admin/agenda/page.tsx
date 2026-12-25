@@ -1,13 +1,17 @@
 "use client";
 
+import { ShareGoogleMeet } from "@/components/admin/share-patient-link";
+import { AppointmentPaymentActions } from "@/components/booking/appointment-payment-actions";
+
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
-import { AppointmentList, describeAgendaStatus, describeAppointmentPayment } from "@/components/admin/appointment-list";
+import { AppointmentList, FixedPatientBadge, describeAgendaStatus, describeAppointmentPayment } from "@/components/admin/appointment-list";
 import { AdminPatientRegistrationForm, type RegisteredPatient } from "@/components/admin/patient-registration-form";
 import { isAppointmentPaymentOutstanding } from "@/lib/appointment-payment";
 import { animateTabContent } from "@/lib/animation/gsap";
 import {
+  cn,
   formatTime,
   formatDate,
   getDayOfWeekName,
@@ -67,6 +71,8 @@ import {
   CreditCard,
 } from "pulsoicon-react";
 
+const RESCHEDULABLE_STATUSES = new Set(["CONFIRMED", "PENDING_CONFIRMATION", "NO_SHOW"]);
+
 interface RescheduleHistoryItem {
   id: string;
   createdAt: string;
@@ -87,6 +93,8 @@ interface AvailableSlotOption {
 
 interface AppointmentItem {
   id: string;
+  fixedScheduleId?: string | null;
+  packageId?: string | null;
   patientId: string;
   serviceId: string;
   startAt: string;
@@ -111,6 +119,7 @@ interface AppointmentItem {
     name: string;
     durationMinutes: number;
     priceCents: number;
+    isFree?: boolean;
   };
   payment?: {
     id: string;
@@ -221,6 +230,7 @@ export default function AdminAgendaPage() {
   const hasUserSelectedViewRef = useRef(false);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [isLoading, setIsLoading] = useState(true);
+  const [appointmentsLoadError, setAppointmentsLoadError] = useState<"access" | "load" | null>(null);
   const calendarContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -312,6 +322,9 @@ export default function AdminAgendaPage() {
 
   // Fluxo de Remarcação dentro de Detalhes da Consulta
   const [isRescheduling, setIsRescheduling] = useState(false);
+  const [rescheduleFromDrop, setRescheduleFromDrop] = useState(false);
+  const [draggedAppointment, setDraggedAppointment] = useState<AppointmentItem | null>(null);
+  const [dragTargetDate, setDragTargetDate] = useState<string | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleSlots, setRescheduleSlots] = useState<AvailableSlotOption[]>([]);
   const [selectedRescheduleSlot, setSelectedRescheduleSlot] = useState<AvailableSlotOption | null>(null);
@@ -319,6 +332,10 @@ export default function AdminAgendaPage() {
   const [isSubmittingReschedule, setIsSubmittingReschedule] = useState(false);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   const [rescheduleSuccessBanner, setRescheduleSuccessBanner] = useState<string | null>(null);
+  const rescheduleSlotsRequest = useRef<AbortController | null>(null);
+  const todayInClinic = toLocalDateString(new Date(), clinicTimezone);
+
+  useEffect(() => () => rescheduleSlotsRequest.current?.abort(), []);
 
   const rangeStart = viewMode === "month"
     ? new Date(miniCalMonth.getFullYear(), miniCalMonth.getMonth(), 1)
@@ -335,16 +352,28 @@ export default function AdminAgendaPage() {
     const controller = new AbortController();
     appointmentsRequest.current = controller;
     setIsLoading(true);
+    setAppointmentsLoadError(null);
 
     const params = new URLSearchParams({ startDate, endDate });
     fetch(`/api/appointments?${params}`, { signal: controller.signal })
-      .then((res) => res.json())
-      .then((data) => {
-        if (!controller.signal.aborted) setAppointments(Array.isArray(data) ? data : []);
+      .then(async (response) => {
+        if (controller.signal.aborted) return;
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        if (!response.ok) {
+          setAppointmentsLoadError(response.status === 403 ? "access" : "load");
+          return;
+        }
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(data)) throw new Error("Resposta inválida ao carregar a agenda.");
+        setAppointments(data);
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
-          setAppointments([]);
+          setAppointmentsLoadError("load");
           console.error(error);
         }
       })
@@ -359,10 +388,6 @@ export default function AdminAgendaPage() {
   }, [fetchAppointments]);
 
   useEffect(() => {
-    fetch("/api/services")
-      .then((r) => r.json())
-      .then((d) => setServices(Array.isArray(d) ? d : []));
-
     fetch("/api/patients")
       .then((r) => r.json())
       .then((d) => setPatients(Array.isArray(d) ? d : []));
@@ -376,6 +401,26 @@ export default function AdminAgendaPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+
+    const request = new AbortController();
+    setServices([]);
+    fetch("/api/services?public=true", { signal: request.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Falha ao carregar serviços.");
+        return response.json();
+      })
+      .then((data) => {
+        if (!request.signal.aborted) setServices(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setModalError("Não foi possível carregar os serviços disponíveis.");
+      });
+
+    return () => request.abort();
+  }, [isModalOpen]);
 
   const navigatePeriod = (direction: -1 | 1) => {
     if (viewMode === "month") {
@@ -612,8 +657,10 @@ export default function AdminAgendaPage() {
   };
 
   const openAppointmentDetails = (appt: AppointmentItem) => {
+    rescheduleSlotsRequest.current?.abort();
     setSelectedAppt(appt);
     setIsRescheduling(false);
+    setRescheduleFromDrop(false);
     setIsConfirmingDelete(false);
     setIsDeletingAppt(false);
     setStatusActionError(null);
@@ -661,64 +708,74 @@ export default function AdminAgendaPage() {
 
   const loadRescheduleSlots = async (
     dateStr: string,
-    serviceId: string,
-    appointmentId: string
+    appointment: AppointmentItem
   ) => {
+    rescheduleSlotsRequest.current?.abort();
+    setRescheduleSlots([]);
+    setSelectedRescheduleSlot(null);
     if (!dateStr) {
-      setRescheduleSlots([]);
+      setIsLoadingRescheduleSlots(false);
       return;
     }
+    const controller = new AbortController();
+    rescheduleSlotsRequest.current = controller;
     setIsLoadingRescheduleSlots(true);
     setRescheduleError(null);
-    setSelectedRescheduleSlot(null);
 
     try {
       const res = await fetch(
         `/api/availability/slots?date=${encodeURIComponent(dateStr)}&serviceId=${encodeURIComponent(
-          serviceId
-        )}&excludeAppointmentId=${encodeURIComponent(appointmentId)}&forAdmin=true`
+          appointment.serviceId
+        )}&excludeAppointmentId=${encodeURIComponent(appointment.id)}&forAdmin=true`,
+        { signal: controller.signal }
       );
       const data = await res.json().catch(() => null);
+      if (controller.signal.aborted) return;
       if (!res.ok) {
         setRescheduleSlots([]);
         setRescheduleError(
           data?.error || "Não foi possível carregar os horários disponíveis para esta data."
         );
       } else {
-        setRescheduleSlots(Array.isArray(data) ? data : []);
+        const currentStart = Date.parse(appointment.startAt);
+        setRescheduleSlots(Array.isArray(data)
+          ? data.filter((slot: AvailableSlotOption) => Date.parse(slot.startAt) !== currentStart)
+          : []);
       }
     } catch {
+      if (controller.signal.aborted) return;
       setRescheduleSlots([]);
       setRescheduleError("Erro de comunicação ao buscar horários disponíveis.");
     } finally {
-      setIsLoadingRescheduleSlots(false);
+      if (!controller.signal.aborted) setIsLoadingRescheduleSlots(false);
     }
   };
 
-  const handleStartReschedule = () => {
-    if (!selectedAppt) return;
-    const todayStr = toLocalDateString(new Date());
-    const currentApptDateStr = toLocalDateString(selectedAppt.startAt);
-    const initialDate = currentApptDateStr >= todayStr ? currentApptDateStr : todayStr;
-
+  const startReschedule = (appt: AppointmentItem, destination?: string) => {
+    const currentDate = toLocalDateString(appt.startAt, clinicTimezone);
+    const initialDate = destination ?? (currentDate >= todayInClinic ? currentDate : todayInClinic);
+    openAppointmentDetails(appt);
+    setRescheduleFromDrop(Boolean(destination));
     setIsRescheduling(true);
-    setIsConfirmingDelete(false);
-    setStatusActionError(null);
-    setRescheduleSuccessBanner(null);
-    setRescheduleError(null);
     setRescheduleDate(initialDate);
-    loadRescheduleSlots(initialDate, selectedAppt.serviceId, selectedAppt.id);
+    void loadRescheduleSlots(initialDate, appt);
+  };
+
+  const resetAppointmentDrag = () => {
+    setDraggedAppointment(null);
+    setDragTargetDate(null);
   };
 
   const handleRescheduleDateChange = (nextDate: string) => {
+    if (isSubmittingReschedule) return;
     setRescheduleDate(nextDate);
     if (selectedAppt) {
-      loadRescheduleSlots(nextDate, selectedAppt.serviceId, selectedAppt.id);
+      void loadRescheduleSlots(nextDate, selectedAppt);
     }
   };
 
   const handleConfirmReschedule = async () => {
-    if (!selectedAppt || !selectedRescheduleSlot) return;
+    if (!selectedAppt || !selectedRescheduleSlot?.available || isLoadingRescheduleSlots || isSubmittingReschedule) return;
     setIsSubmittingReschedule(true);
     setRescheduleError(null);
 
@@ -737,18 +794,16 @@ export default function AdminAgendaPage() {
           res.status === 409
             ? "Este horário não está mais disponível. Selecione outro horário."
             : data?.error || "Não foi possível confirmar a remarcação.";
-        setRescheduleError(errMsg);
         if (res.status === 409) {
-          setSelectedRescheduleSlot(null);
-          if (rescheduleDate) {
-            loadRescheduleSlots(rescheduleDate, selectedAppt.serviceId, selectedAppt.id);
-          }
+          void loadRescheduleSlots(rescheduleDate, selectedAppt);
         }
+        setRescheduleError(errMsg);
         return;
       }
 
       const updatedAppt: AppointmentItem = data.appointment;
-      setSelectedAppt(updatedAppt);
+      setSelectedAppt(rescheduleFromDrop ? null : updatedAppt);
+      setRescheduleFromDrop(false);
       setAppointments((prev) =>
         prev.map((item) => (item.id === updatedAppt.id ? updatedAppt : item))
       );
@@ -758,7 +813,7 @@ export default function AdminAgendaPage() {
       setAgendaFeedback("Consulta remarcada com sucesso.");
       refreshCalendar();
 
-      const movedDate = new Date(updatedAppt.startAt);
+      const movedDate = new Date(`${toLocalDateString(updatedAppt.startAt, clinicTimezone)}T12:00:00`);
       const weekEnd = new Date(currentWeekStart);
       weekEnd.setDate(weekEnd.getDate() + 7);
       if (movedDate < currentWeekStart || movedDate >= weekEnd) {
@@ -947,13 +1002,14 @@ export default function AdminAgendaPage() {
                   else handleSelectMiniCalDay(item.date);
                 }}
                 aria-label={`Selecionar ${dayLabel}${isCurrentToday ? " (Hoje)" : ""}${hasAppointments ? " — possui consultas" : ""}`}
+                aria-current={isCurrentToday ? "date" : undefined}
                 aria-pressed={isSelected}
                 title={`${dayLabel}${isCurrentToday ? " (Hoje)" : ""}`}
                 className={`relative mx-auto flex items-center justify-center font-medium transition-all cursor-pointer ${viewMode === "month" ? "min-h-11 w-full flex-col rounded-xl py-1 sm:min-h-14" : "h-8 w-8 rounded-full"} ${
-                  isSelected
+                  isCurrentToday
+                    ? "bg-[var(--configured-panel-highlight,var(--primary))] text-[var(--button-fg,#ffffff)] font-bold shadow-xs"
+                    : isSelected
                     ? "bg-[var(--button-bg,var(--primary))] dark:bg-[var(--dark-accent,var(--primary))] text-[var(--button-fg,#ffffff)] font-bold shadow-xs"
-                    : isCurrentToday
-                    ? "border border-[var(--primary)] dark:border-[var(--primary)] text-[var(--button-outline-fg,var(--primary))] dark:text-[#F5F5F5] font-bold bg-white dark:bg-[#202020]"
                     : item.isCurrentMonth
                     ? "text-[#171717] dark:text-[#F5F5F5] hover:bg-[#F3F4F6] dark:hover:bg-[#292929]"
                     : "text-[#D1D5DB] dark:text-[#737373] hover:text-[#9CA3AF]"
@@ -966,7 +1022,7 @@ export default function AdminAgendaPage() {
                 {viewMode !== "month" && hasAppointments && (
                   <span
                     aria-hidden="true"
-                    className={`absolute bottom-0.5 h-1 w-1 rounded-full ${isSelected ? "bg-current" : "bg-[var(--primary)]"}`}
+                    className={`absolute bottom-0.5 h-1 w-1 rounded-full bg-[var(--configured-panel-highlight,var(--primary))] ${isCurrentToday || isSelected ? "ring-1 ring-white" : ""}`}
                   />
                 )}
               </button>
@@ -1118,7 +1174,22 @@ export default function AdminAgendaPage() {
       )}
 
       {/* ================= 2. WORKSPACE LAYOUT: MAIN CALENDAR + SIDEBAR ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start lg:items-stretch">
+      {appointmentsLoadError && (
+        <Alert variant="destructive" className="flex-wrap items-center gap-3">
+          <span>
+            {appointmentsLoadError === "access"
+              ? "O acesso à agenda requer uma conta de profissional."
+              : "Não foi possível carregar os agendamentos."}
+          </span>
+          {appointmentsLoadError === "load" ? (
+            <Button size="sm" variant="outline" onClick={fetchAppointments}>Tentar novamente</Button>
+          ) : (
+            <Link href="/login" className="font-semibold underline underline-offset-4">Entrar</Link>
+          )}
+        </Alert>
+      )}
+      {isLoading && <p role="status" className="py-3 text-sm text-[#737373] dark:text-[#A6A6A6]">Carregando agendamentos…</p>}
+      <div className={cn("grid grid-cols-1 lg:grid-cols-4 gap-6 items-start lg:items-stretch", (isLoading || appointmentsLoadError) && "hidden")}>
         {/* ================= COLUNA PRINCIPAL: AGENDA (3 COLUNAS) ================= */}
         <div
           ref={calendarContainerRef}
@@ -1131,22 +1202,44 @@ export default function AdminAgendaPage() {
             <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#191919] shadow-xs overflow-hidden flex-1 flex flex-col lg:absolute lg:inset-0">
               <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[#E5E5E5] dark:divide-[#333333] flex-1 min-h-0">
                 {weekDays.map((day, dayIdx) => {
+                  const dayKey = calendarDateKey(day);
                   const isToday = new Date().toDateString() === day.toDateString();
                   const isSelected = selectedDayDate.toDateString() === day.toDateString();
+                  const acceptsDrop = !!draggedAppointment && dayKey >= todayInClinic;
 
                   const dayAppointments = filteredAppointments.filter((a) => {
                     if (statusFilter !== "LATE_CANCELLED" && a.status === "LATE_CANCELLED") {
                       return false;
                     }
-                    const aDate = new Date(a.startAt);
-                    return aDate.toDateString() === day.toDateString();
+                    return toLocalDateString(a.startAt, clinicTimezone) === dayKey;
                   });
 
                   return (
                     <div
                       key={dayIdx}
+                      role="group"
+                      aria-label={`${getDayOfWeekName(day.getDay())}, ${day.getDate()} de ${MONTH_NAMES[day.getMonth()]}`}
+                      onDragOver={(event) => {
+                        if (!acceptsDrop) return;
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "move";
+                        setDragTargetDate(dayKey);
+                      }}
+                      onDragLeave={(event) => {
+                        if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+                        setDragTargetDate((current) => current === dayKey ? null : current);
+                      }}
+                      onDrop={(event) => {
+                        if (!acceptsDrop || !draggedAppointment) return;
+                        event.preventDefault();
+                        if (event.dataTransfer.getData("application/x-psi-appointment") !== draggedAppointment.id) return;
+                        startReschedule(draggedAppointment, dayKey);
+                        resetAppointmentDrag();
+                      }}
                       className={`flex flex-col min-h-0 md:min-h-[560px] lg:min-h-0 h-full overflow-hidden transition-colors ${
-                        isToday
+                        acceptsDrop && dragTargetDate === dayKey
+                          ? "bg-[var(--configured-panel-highlight)]/12 ring-2 ring-inset ring-[var(--configured-panel-highlight)]"
+                          : isToday
                           ? "bg-[var(--primary)]/[0.03] dark:bg-[#292929]/30"
                           : "bg-white dark:bg-[#202020]"
                       }`}
@@ -1169,9 +1262,10 @@ export default function AdminAgendaPage() {
                         </div>
                         <div className="md:mt-1 flex items-center justify-center gap-2">
                           <span
+                            aria-current={isToday ? "date" : undefined}
                             className={`h-7 w-7 rounded-full flex items-center justify-center font-heading text-sm ${
                               isToday
-                                ? "bg-[var(--button-bg,var(--primary))] dark:bg-[var(--dark-accent,var(--primary))] text-[var(--button-fg,var(--primary-foreground,#ffffff))] font-bold shadow-2xs"
+                                ? "bg-[var(--configured-panel-highlight,var(--primary))] text-[var(--button-fg,var(--primary-foreground,#ffffff))] font-bold shadow-2xs"
                                 : "font-bold text-[#171717] dark:text-[#F5F5F5]"
                             }`}
                           >
@@ -1186,17 +1280,36 @@ export default function AdminAgendaPage() {
                       </div>
 
                       {/* Lista de Consultas do dia */}
-                      <div className="flex-1 min-h-0 p-2 space-y-2 md:overflow-y-auto md:max-h-[480px] lg:max-h-none">
+                      <div className="flex-1 min-h-0 p-2 space-y-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-y-auto md:max-h-[480px] lg:max-h-none">
                         {dayAppointments.length > 0 ? (
                           dayAppointments.map((appt) => {
                             const isCancelled =
                               appt.status === "CANCELLED" || appt.status === "LATE_CANCELLED";
+                            const canReschedule = RESCHEDULABLE_STATUSES.has(appt.status);
 
                             return (
                               <div
                                 key={appt.id}
+                                role="button"
+                                tabIndex={0}
                                 onClick={() => openAppointmentDetails(appt)}
-                                className={`group p-3 rounded-xl border text-xs cursor-pointer transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs overflow-hidden ${
+                                onKeyDown={(event) => {
+                                  if (event.key !== "Enter" && event.key !== " ") return;
+                                  event.preventDefault();
+                                  openAppointmentDetails(appt);
+                                }}
+                                draggable={canReschedule}
+                                title={canReschedule ? "Arraste para escolher outro horário" : undefined}
+                                onDragStart={(event) => {
+                                  if (!canReschedule) return;
+                                  event.dataTransfer.effectAllowed = "move";
+                                  event.dataTransfer.setData("application/x-psi-appointment", appt.id);
+                                  setDraggedAppointment(appt);
+                                }}
+                                onDragEnd={resetAppointmentDrag}
+                                className={`group p-3 rounded-xl border text-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs overflow-hidden ${
+                                  canReschedule ? "cursor-grab active:cursor-grabbing select-none" : "cursor-pointer"
+                                } ${
                                   appt.isAdminOverride
                                     ? "border-purple-300 bg-purple-50/80 dark:border-purple-800/60 dark:bg-purple-950/30 text-purple-900 dark:text-purple-200"
                                     : isCancelled
@@ -1227,6 +1340,7 @@ export default function AdminAgendaPage() {
                                 <div className="text-[11px] text-[#737373] dark:text-[#A6A6A6] truncate mt-0.5">
                                   {appt.service.name}
                                 </div>
+                                {appt.fixedScheduleId && <FixedPatientBadge />}
 
                                 <div className="flex flex-wrap items-center justify-between gap-1 mt-2 pt-1.5 border-t border-black/5 dark:border-white/5">
                                   <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] flex items-center gap-1 whitespace-nowrap">
@@ -1262,7 +1376,7 @@ export default function AdminAgendaPage() {
                         ) : (
                           <div className="h-full min-h-0 md:min-h-[220px] flex flex-row md:flex-col items-center justify-center gap-1.5 md:gap-0 text-[11px] text-[#9CA3AF] dark:text-[#71717A] py-3 md:py-8">
                             <Clock className="h-3.5 w-3.5 md:h-4 md:w-4 md:mb-1 opacity-50" />
-                            <span>Livre</span>
+                            <span>{acceptsDrop && dragTargetDate === dayKey ? "Solte para escolher o horário" : "Livre"}</span>
                           </div>
                         )}
                       </div>
@@ -1326,7 +1440,6 @@ export default function AdminAgendaPage() {
                       <EmptyState
                         icon={<CalendarCheck className="h-6 w-6 text-[var(--primary)]" />}
                         title="Nenhum atendimento para esta data"
-                        description="Você está com o dia totalmente livre ou com a grade sem marcações."
                         action={{
                           label: "Agendar Neste Dia",
                           onClick: () => {
@@ -1359,6 +1472,7 @@ export default function AdminAgendaPage() {
                                 {appt.service.name} • {appt.service.durationMinutes} minutos •{" "}
                                 {appt.modality === "ONLINE" ? "Teleconsulta" : "Presencial"}
                               </p>
+                              {appt.fixedScheduleId && <FixedPatientBadge />}
                               {appt.isAdminOverride && (
                                 <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 font-bold uppercase">
                                   Encaixe Especial
@@ -1422,7 +1536,9 @@ export default function AdminAgendaPage() {
         </div>
 
         {/* ================= COLUNA LATERAL: MINI CALENDÁRIO (1 COLUNA) ================= */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 lg:gap-6 items-start">
+        <div className={`grid grid-cols-1 items-start gap-4 lg:gap-6 ${
+          viewMode === "list" || viewMode === "month" ? "content-start" : "md:grid-cols-2 lg:grid-cols-1"
+        }`}>
           {viewMode !== "month" && <div className="hidden sm:block">{calendarCard}</div>}
 
           {/* Resumo da Semana */}
@@ -1459,6 +1575,50 @@ export default function AdminAgendaPage() {
               </div>
             </CardContent>
           </Card>
+
+          {viewMode === "month" && (
+            <Card className="shadow-xs">
+              <CardHeader className="border-b border-[#E5E5E5] p-4 dark:border-[#333333]">
+                <CardTitle className="text-sm">Semana selecionada</CardTitle>
+                <div className="text-xs text-[#737373] dark:text-[#A6A6A6]">
+                  {formatDate(weekDays[0])} a {formatDate(weekDays[6])}
+                </div>
+              </CardHeader>
+              <CardContent className="p-3">
+                <div className="grid grid-cols-7 gap-0.5" role="group" aria-label="Dias da semana selecionada">
+                  {weekDays.map((day) => {
+                    const dateKey = calendarDateKey(day);
+                    const isSelected = dateKey === calendarDateKey(selectedDayDate);
+                    const count = isLoading ? 0 : monthlyCounts.get(dateKey) ?? 0;
+
+                    return (
+                      <button
+                        key={dateKey}
+                        type="button"
+                        aria-label={`Abrir ${WEEKDAY_FULL_NAMES[day.getDay()]}, ${formatDate(day)}`}
+                        aria-pressed={isSelected}
+                        onClick={() => changeAgendaView("day", day)}
+                        className={cn(
+                          "flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg text-xs",
+                          isSelected
+                            ? "bg-[var(--button-bg,var(--primary))] font-bold text-[var(--button-fg,#fff)]"
+                            : "hover:bg-[var(--primary)]/10"
+                        )}
+                      >
+                        <span className="text-[10px] uppercase">{WEEKDAY_FULL_NAMES[day.getDay()].slice(0, 3)}</span>
+                        <span className="tabular-nums">{day.getDate()}</span>
+                        {count > 0 && (
+                          <span className="text-[10px]" title={`${count} ${count === 1 ? "consulta" : "consultas"}`}>
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 
@@ -1466,9 +1626,12 @@ export default function AdminAgendaPage() {
       {selectedAppt && (
         <Modal
           isOpen={!!selectedAppt}
+          preventClose={isSubmittingReschedule}
           onClose={() => {
+            rescheduleSlotsRequest.current?.abort();
             setSelectedAppt(null);
             setIsRescheduling(false);
+            setRescheduleFromDrop(false);
             setStatusActionError(null);
             setRescheduleError(null);
             setRescheduleSuccessBanner(null);
@@ -1508,13 +1671,14 @@ export default function AdminAgendaPage() {
                 slots={rescheduleSlots}
                 selectedSlot={selectedRescheduleSlot}
                 onSelectSlot={(slot) => {
+                  if (isSubmittingReschedule) return;
                   setSelectedRescheduleSlot(slot);
                   setRescheduleError(null);
                 }}
                 isLoadingSlots={isLoadingRescheduleSlots}
                 slotError={null}
                 timezone={clinicTimezone}
-                maxWeeks={8}
+                maxWeeks={Math.max(8, Math.ceil((Date.parse(rescheduleDate) - Date.parse(todayInClinic)) / 604_800_000))}
                 compact
               />
 
@@ -1548,7 +1712,10 @@ export default function AdminAgendaPage() {
                   variant="ghost"
                   disabled={isSubmittingReschedule}
                   onClick={() => {
+                    rescheduleSlotsRequest.current?.abort();
+                    if (rescheduleFromDrop) setSelectedAppt(null);
                     setIsRescheduling(false);
+                    setRescheduleFromDrop(false);
                     setRescheduleError(null);
                     setSelectedRescheduleSlot(null);
                   }}
@@ -1560,7 +1727,7 @@ export default function AdminAgendaPage() {
                   type="button"
                   variant="primary"
                   isLoading={isSubmittingReschedule}
-                  disabled={!selectedRescheduleSlot || isSubmittingReschedule}
+                  disabled={!selectedRescheduleSlot?.available || isLoadingRescheduleSlots || isSubmittingReschedule}
                   onClick={handleConfirmReschedule}
                   className="gap-1.5 w-full sm:w-auto justify-center"
                 >
@@ -1582,6 +1749,7 @@ export default function AdminAgendaPage() {
                   <span className="font-heading font-semibold text-[#171717] dark:text-[#F5F5F5] block">
                     {selectedAppt.patient.fullName}
                   </span>
+                  {selectedAppt.fixedScheduleId && <FixedPatientBadge />}
                   <span className="text-xs text-[#737373] dark:text-[#A6A6A6] block mt-0.5">
                     {selectedAppt.patient.phone}
                   </span>
@@ -1611,9 +1779,15 @@ export default function AdminAgendaPage() {
                   <span className="text-xs text-[#737373] dark:text-[#A6A6A6] block">Pagamento:</span>
                   <Badge variant={selectedAppt.payment?.status === "APPROVED" ? "success" : isAppointmentPaymentOutstanding(selectedAppt.payment) ? "warning" : "default"}>
                     {describeAppointmentPayment(selectedAppt.payment, selectedAppt.service.priceCents)}
-                    {(selectedAppt.payment?.amountCents ?? selectedAppt.service.priceCents) > 0 &&
+                    {(!selectedAppt.fixedScheduleId || selectedAppt.payment) &&
+                      (selectedAppt.payment?.amountCents ?? selectedAppt.service.priceCents) > 0 &&
                       " (" + formatBRL(selectedAppt.payment?.amountCents ?? selectedAppt.service.priceCents) + ")"}
                   </Badge>
+                  {selectedAppt.fixedScheduleId && !selectedAppt.payment && selectedAppt.service.priceCents > 0 && (
+                    <p className="mt-1 text-xs text-[#737373] dark:text-[#A6A6A6]">
+                      Valor do serviço: {formatBRL(selectedAppt.service.priceCents)}.
+                    </p>
+                  )}
                 </div>
                 {selectedAppt.modality === "PRESENTIAL" && selectedAppt.establishment?.address && (
                   <div className="sm:col-span-2 pt-1 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
@@ -1624,6 +1798,21 @@ export default function AdminAgendaPage() {
                   </div>
                 )}
               </div>
+
+              <AppointmentPaymentActions
+                key={selectedAppt.id}
+                appointment={selectedAppt}
+                admin
+                onPaymentChange={(payment) => {
+                  setSelectedAppt((current) => current?.id === selectedAppt.id ? {
+                    ...current,
+                    payment,
+                    status: payment.status === "APPROVED" && current.status === "PENDING_CONFIRMATION" ? "CONFIRMED" : current.status,
+                  } : current);
+                  fetchAppointments();
+                  refreshCalendar();
+                }}
+              />
 
               {selectedAppt.modality !== "PRESENTIAL" &&
                 resolveMeetingEntryHref(selectedAppt.meetingUrlSnapshot) && (
@@ -1649,6 +1838,8 @@ export default function AdminAgendaPage() {
                     </a>
                   </div>
                 )}
+
+              {selectedAppt.modality !== "PRESENTIAL" && <ShareGoogleMeet key={selectedAppt.id} appointmentId={selectedAppt.id} />}
 
               {selectedAppt.rescheduleHistory && selectedAppt.rescheduleHistory.length > 0 && (
                 <div className="p-3.5 rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] space-y-1.5">
@@ -1680,21 +1871,19 @@ export default function AdminAgendaPage() {
                   Ações da Consulta
                 </span>
 
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2 [&>button]:w-full [&>button:last-child:nth-child(odd)]:col-span-2">
                   {selectedAppt.status === "PENDING_CONFIRMATION" && !isAppointmentPaymentOutstanding(selectedAppt.payment) && (
                     <Button size="sm" disabled={statusUpdatingId !== null} onClick={() => handleUpdateStatus("CONFIRMED")}>
                       <Check className="h-4 w-4" /> Confirmar consulta
                     </Button>
                   )}
-                  {(selectedAppt.status === "CONFIRMED" ||
-                    selectedAppt.status === "PENDING_CONFIRMATION" ||
-                    selectedAppt.status === "NO_SHOW") && (
+                  {RESCHEDULABLE_STATUSES.has(selectedAppt.status) && (
                     <Button
                       variant="primary"
                       size="sm"
                       className="text-xs gap-1.5 w-full sm:w-auto justify-center"
                       title="Alterar data e horário desta consulta"
-                      onClick={handleStartReschedule}
+                      onClick={() => startReschedule(selectedAppt)}
                     >
                       <CalendarClock className="h-3.5 w-3.5 text-current" />
                       <span>Remarcar</span>

@@ -22,7 +22,6 @@ import {
 } from "pulsoicon-react";
 import { cn } from "@/lib/utils";
 import type { GatewayConfigDTO, PaymentProviderKey } from "@/lib/payments/types";
-import { HealthMonitorCard } from "@/components/admin/health-monitor-card";
 import { PaymentProviderLogo } from "@/components/payments/payment-provider-logo";
 import { GATEWAYS_FEES_DATA } from "@/lib/payments/fees-info";
 import { GatewayFeeComparisonModal } from "@/components/payments/gateway-fee-card";
@@ -187,7 +186,6 @@ export function PaymentsTab() {
       )}
 
       {/* Monitor de Disponibilidade 12h (Específico de Pagamentos) */}
-      <HealthMonitorCard mode="payments" onRefreshParent={fetchGateways} />
 
       {/* Grid Responsivo dos Gateways de Pagamento */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

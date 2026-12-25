@@ -26,51 +26,37 @@ export function getOnlinePaymentExpiresAt(createdAt: Date | string): Date {
 export async function expireStaleOnlinePayments(): Promise<number> {
   const cutoff = new Date(Date.now() - ONLINE_PAYMENT_WINDOW_MS);
 
-  const stalePayments = await prisma.payment.findMany({
-    where: {
-      status: { in: ["PENDING", "REJECTED"] },
-      method: { in: ["INFINITEPAY", "MERCADO_PAGO", "PAGBANK"] },
-      createdAt: { lt: cutoff },
-    },
-    include: {
-      appointment: {
-        select: { id: true, status: true },
-      },
-    },
-    take: 50,
-  });
-
-  if (stalePayments.length === 0) {
-    return 0;
-  }
-
   const now = new Date();
-  const paymentIds = stalePayments.map((p) => p.id);
-  const appointmentIdsToCancel = stalePayments
-    .filter(
-      (p) =>
-        p.appointment &&
-        (p.appointment.status === "PENDING_CONFIRMATION" ||
-          p.appointment.status === "CONFIRMED")
-    )
-    .map((p) => p.appointment!.id);
+  const pending = {
+    status: { in: ["PENDING", "REJECTED"] as ("PENDING" | "REJECTED")[] },
+    keepsAppointmentReserved: false,
+    method: { in: [...ONLINE_CHECKOUT_METHODS] },
+    createdAt: { lt: cutoff },
+  };
+  const stalePayments = await prisma.payment.findMany({
+    where: pending, select: { id: true, appointmentId: true }, take: 50,
+  });
+  if (!stalePayments.length) return 0;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.payment.updateMany({
-      where: {
-        id: { in: paymentIds },
-        status: { in: ["PENDING", "REJECTED"] },
-      },
-      data: {
-        status: "CANCELLED",
-        gatewayStatus: "EXPIRED_30M",
-      },
-    });
+  return prisma.$transaction(async (tx) => {
+    let expired = 0;
+    const appointmentIdsToCancel: string[] = [];
+    for (const payment of stalePayments) {
+      const changed = await tx.payment.updateMany({
+        where: { ...pending, id: payment.id },
+        data: { status: "CANCELLED", gatewayStatus: "EXPIRED_30M" },
+      });
+      if (changed.count) {
+        expired += changed.count;
+        if (payment.appointmentId) appointmentIdsToCancel.push(payment.appointmentId);
+      }
+    }
 
     if (appointmentIdsToCancel.length > 0) {
       await tx.appointment.updateMany({
         where: {
           id: { in: appointmentIdsToCancel },
+          fixedScheduleId: null,
           status: { in: ["PENDING_CONFIRMATION", "CONFIRMED"] },
         },
         data: {
@@ -82,7 +68,6 @@ export async function expireStaleOnlinePayments(): Promise<number> {
         },
       });
     }
+    return expired;
   });
-
-  return stalePayments.length;
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-test("Valida que Pacotes e Horários foram integrados dentro de Serviços e removidos do menu lateral e configurações", () => {
+test("Serviços reúne avulsos, pacotes e horários fixos na página e no submenu lateral", () => {
   const layoutPath = path.join(process.cwd(), "src", "app", "admin", "layout.tsx");
   const layoutContent = fs.readFileSync(layoutPath, "utf-8");
 
@@ -14,20 +14,27 @@ test("Valida que Pacotes e Horários foram integrados dentro de Serviços e remo
     "Pacotes não deve mais constar como item no menu lateral esquerdo"
   );
 
-  // 2. A página de serviços deve conter as 4 abas integradas
+  // 2. A página de serviços deve conter as abas integradas
   const servicosPath = path.join(process.cwd(), "src", "app", "admin", "servicos", "page.tsx");
   const servicosContent = fs.readFileSync(servicosPath, "utf-8");
+  const tabsContent = fs.readFileSync(path.join(process.cwd(), "src", "lib", "admin-service-tabs.ts"), "utf-8");
+
+  assert.ok(layoutContent.includes("aria-expanded={expanded}"));
+  assert.ok(layoutContent.includes("href={serviceTabHref(tab)}"));
+  assert.ok(servicosContent.includes('activeTab === "services"') && tabsContent.includes('services: "Avulsos"'));
+  assert.ok(servicosContent.includes('activeTab === "fixed"') && tabsContent.includes('fixed: "Fixos"'));
+  assert.match(servicosContent, /<AdminFixedSchedules\b/);
 
   assert.ok(
-    servicosContent.includes('handleTabChange("packages")') && servicosContent.includes("Pacotes"),
+    servicosContent.includes('activeTab === "packages"') && tabsContent.includes('packages: "Pacotes"'),
     "Serviços deve conter a aba Pacotes"
   );
   assert.ok(
-    servicosContent.includes('handleTabChange("horarios")') && servicosContent.includes("Horários"),
+    servicosContent.includes('activeTab === "horarios"') && tabsContent.includes('horarios: "Horários"'),
     "Serviços deve conter a aba Horários"
   );
   assert.ok(
-    servicosContent.includes('handleTabChange("general")') && servicosContent.includes("Configurações Gerais"),
+    servicosContent.includes('activeTab === "general"') && tabsContent.includes('general: "Configurações Gerais"'),
     "Serviços deve conter a aba Configurações Gerais"
   );
   assert.ok(

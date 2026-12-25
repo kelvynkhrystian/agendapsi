@@ -25,6 +25,7 @@ function compileIntegrationLibsToTempDir(tempDir) {
     "src/lib/site-media-cleanup.ts",
     "src/lib/backup.ts",
     "src/lib/notifications.ts",
+    "src/lib/patient-contact.ts",
   ];
 
   const nmTarget = path.join(process.cwd(), "node_modules");
@@ -225,26 +226,22 @@ test("Integrações 1 — Contratos de Segurança (RBAC, Zod, Criptografia, LGPD
     "utf8"
   );
   for (const required of [
-    "@/components/ui/tabs",
-    "<TabsList",
-    '<TabsTrigger value="email">',
-    '<TabsTrigger value="consultas">',
-    '<TabsTrigger value="pagamentos">',
-    '<TabsContent value="email">',
+    'activeTab === "email"',
+    'activeTab === "consultas"',
+    'activeTab === "pagamentos"',
     "E-mail",
-    "Ativar E-mail",
     "E-mail Padrão",
     "E-mail Personalizado",
     "Desbloquear SMTP Personalizado",
     "Voltar para E-mail Padrão",
-    "Verificar Conexão",
     "Salvar Alterações",
-    'role="switch"',
     "Nenhum provedor de e-mail padrão foi configurado no ambiente do servidor (.env)",
   ]) {
     assert.ok(pageContent.includes(required), `UI /admin/integracoes deve conter '${required}'`);
   }
   assert.doesNotMatch(pageContent, /Enviar E-mail de Teste/);
+  assert.doesNotMatch(pageContent, /Ativar E-mail|Verificar Conexão/);
+  assert.doesNotMatch(pageContent, /<TabsList/);
   assert.doesNotMatch(pageContent, /<Tabs(?:Trigger|Content) value="(?:sms|whatsapp)">/);
 
   // Tabs UI reutilizado deve espelhar estilo pill de Admin -> Lembretes e exibir 1 painel por vez

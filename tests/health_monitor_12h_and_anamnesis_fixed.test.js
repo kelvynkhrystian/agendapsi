@@ -194,6 +194,15 @@ test("4. Módulo de Formulários — Anamnese Fixa, Protegida e Sempre em Primei
 
   // 4. Perguntas padrão do modelo de anamnese são ricas e clínicas
   assert.ok(formsSystem.DEFAULT_ANAMNESIS_QUESTIONS.length >= 8);
+  assert.ok(formsSystem.DEFAULT_ANAMNESIS_QUESTIONS.every((q) => q.type !== "INFO_SECTION"));
+  const oldSection = {
+    type: "INFO_SECTION",
+    label: "4. Expectativas e Objetivos",
+    description: "O que você espera alcançar com o processo terapêutico.",
+  };
+  const customSection = { ...oldSection, description: "Orientações do consultório" };
+  assert.deepEqual(formsSystem.anamnesisQuestions("system-anamnesis", [oldSection, customSection]), [customSection]);
+  assert.deepEqual(formsSystem.anamnesisQuestions("form-1", [oldSection]), [oldSection]);
   const queixaQuestion = formsSystem.DEFAULT_ANAMNESIS_QUESTIONS.find((q) =>
     q.label.includes("queixa") || q.label.includes("motivo")
   );
@@ -253,7 +262,7 @@ test("5. Proteção de Exclusão da Anamnese nas Rotas de API e Interface", () =
   );
 });
 
-test("6. UI do Monitor de Saúde 12h Integrada ao Painel Admin", () => {
+test("6. Monitor de Saúde permanece ativo em segundo plano", () => {
   const cardComponent = fs.readFileSync(
     path.join(process.cwd(), "src", "components", "admin", "health-monitor-card.tsx"),
     "utf8"
@@ -267,8 +276,8 @@ test("6. UI do Monitor de Saúde 12h Integrada ao Painel Admin", () => {
     "utf8"
   );
   assert.ok(
-    paymentsTab.includes("HealthMonitorCard"),
-    "PaymentsTab deve renderizar HealthMonitorCard"
+    !paymentsTab.includes("HealthMonitorCard"),
+    "PaymentsTab deve manter o monitor de pagamentos fora da interface"
   );
 
   const configPage = fs.readFileSync(
@@ -276,7 +285,11 @@ test("6. UI do Monitor de Saúde 12h Integrada ao Painel Admin", () => {
     "utf8"
   );
   assert.ok(
-    configPage.includes("HealthMonitorCard"),
-    "Página de configurações de vídeo deve renderizar HealthMonitorCard"
+    !configPage.includes("HealthMonitorCard"),
+    "Configurações deve manter o monitor fora da interface"
   );
+  const monitor = fs.readFileSync(path.join(process.cwd(), "src", "lib", "health-monitor.ts"), "utf8");
+  const route = fs.readFileSync(path.join(process.cwd(), "src", "app", "api", "admin", "health-monitor", "route.ts"), "utf8");
+  assert.doesNotMatch(monitor, /!sys\.autoHealthMonitorEnabled/);
+  assert.match(route, /if \(parsed\.data\.enabled === false\)/);
 });

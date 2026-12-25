@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
-import { HealthMonitorCard } from "@/components/admin/health-monitor-card";
 import {
   Video,
   Activity,
@@ -445,8 +444,6 @@ export function VideoProvidersTab() {
         </p>
       </div>
 
-      {/* Monitor de Disponibilidade 12h — Específico de Consultas Virtuais */}
-      <HealthMonitorCard mode="video" onRefreshParent={refreshVideoProviders} />
 
       {videoFeedback && <Alert variant="success">{videoFeedback}</Alert>}
       {videoError && <Alert variant="destructive">{videoError}</Alert>}

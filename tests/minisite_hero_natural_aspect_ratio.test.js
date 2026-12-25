@@ -162,10 +162,11 @@ test("Hero Desktop Redesign: Mídia como background absoluto, sobreposição gra
     "GSAP Motion Controller deve aplicar parallax de ~12% com ScrollTrigger em #hero-parallax-layer"
   );
 
-  // 3. Alinhamento à esquerda no desktop com margem de 7-8vw e largura máxima de 500-650px
+  // 4. Alinhamento com o cabeçalho no desktop
   assert.ok(
-    pageContent.includes("lg:pl-[7vw] xl:pl-[8vw]"),
-    "Conteúdo e badge do Hero devem alinhar à esquerda com 7-8vw de recuo no desktop"
+    pageContent.includes("lg:w-[calc(100%_-_2rem)] lg:max-w-6xl lg:px-[calc(1rem_+_1px)]") &&
+      pageContent.split("${heroDesktopFrameClassName}").length === 3,
+    "Conteúdo e badge do Hero devem compartilhar as margens do cabeçalho no desktop"
   );
   assert.ok(
     pageContent.includes("lg:max-w-xl xl:max-w-2xl"),

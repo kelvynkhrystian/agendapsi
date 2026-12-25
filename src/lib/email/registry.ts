@@ -681,8 +681,8 @@ export async function verifyOrTestEmailProvider(
         subject: `[Teste de Integração] ${meta.name} conectado com sucesso`,
         text: `Olá!\n\nEste é um e-mail de teste disparado pelo roteador multi-provedor do Chamada PSI utilizando ${meta.name} (${host}:${port}).\n\nSe você recebeu esta mensagem, o provedor está pronto para uso em produção.`,
         html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
-          <h2 style="margin:0 0 12px;color:#111827;">${meta.name} conectado com sucesso</h2>
-          <p style="margin:0 0 12px;color:#374151;line-height:1.5;">
+    <h2 style="margin:0 0 12px;color:#171717;">${meta.name} conectado com sucesso</h2>
+    <p style="margin:0 0 12px;color:#404040;line-height:1.5;">
             Este é um disparo de teste do roteador multi-provedor de e-mails do seu sistema.
           </p>
           <p style="margin:0;color:#6b7280;font-size:13px;">

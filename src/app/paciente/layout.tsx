@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { resolvePatientContainerClass } from "@/lib/layout-containers";
 import { usePortalMobileMenu } from "@/components/ui/use-portal-mobile-menu";
+import { usePortalSession } from "@/components/ui/use-portal-session";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -44,6 +45,7 @@ export default function PatientLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  usePortalSession();
   const { sidebarOpen, setSidebarOpen, menuTriggerRef, menuCloseRef } = usePortalMobileMenu();
   const [patientName, setPatientName] = useState("Paciente");
   const [supportUrl, setSupportUrl] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export default function PatientLayout({
   };
 
   return (
-    <div data-portal-menu-open={sidebarOpen} className="min-h-screen flex bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5] selection:bg-[var(--primary)] selection:text-white">
+    <div data-portal-menu-open={sidebarOpen} className="psi-private-shell min-h-screen flex bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5] selection:bg-[var(--primary)] selection:text-white">
       <aside
         id="patient-portal-menu"
         className="portal-mobile-menu fixed top-0 bottom-0 left-0 z-50 w-64 border-r border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#141414] flex flex-col shadow-xs"
@@ -131,7 +133,7 @@ export default function PatientLayout({
                 className={cn(
                   "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-heading font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
                   isActive
-                    ? "bg-[var(--button-bg,var(--primary))] dark:bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-sm"
+                    ? "bg-[var(--panel-highlight)] text-[var(--button-fg,#ffffff)] font-semibold shadow-sm"
                     : "text-[#525252] dark:text-[#C0C0C0] hover:bg-[#F2F2F2] dark:hover:bg-[#202020] hover:text-[#171717] dark:hover:text-[#FFFFFF]"
                 )}
               >

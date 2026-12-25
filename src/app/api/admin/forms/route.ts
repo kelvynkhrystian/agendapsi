@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
     await requireAdmin();
 
     // Garante a existência do formulário de Anamnese padrão do sistema
-    await ensureSystemAnamnesisFormTemplate(prisma);
+    const anamnesis = await ensureSystemAnamnesisFormTemplate(prisma);
 
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search")?.trim() || "";
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
       isSystem: isSystemAnamnesisForm(f),
       createdAt: f.createdAt.toISOString(),
       updatedAt: f.updatedAt.toISOString(),
-      questionsCount: f._count.questions,
+      questionsCount: f.id === anamnesis?.id ? anamnesis._count.questions : f._count.questions,
       assignmentsCount: f._count.assignments,
     }));
 
@@ -103,7 +103,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const body = await req.json().catch(() => ({}));
     const parsed = createFormSchema.safeParse(body);
@@ -117,30 +117,41 @@ export async function POST(req: NextRequest) {
 
     const { title, description, instructions, status, questions } = parsed.data;
 
-    const created = await prisma.formTemplate.create({
-      data: {
-        title,
-        description: description || null,
-        instructions: instructions || null,
-        status,
-        version: 1,
-        questions: {
-          create: questions.map((q, idx) => ({
-            type: q.type,
-            label: q.label,
-            description: q.description || null,
-            placeholder: q.placeholder || null,
-            isRequired: q.isRequired,
-            orderIndex: q.orderIndex ?? idx,
-            options: q.options && q.options.length > 0 ? (q.options as any) : undefined,
-          })),
+    const created = await prisma.$transaction(async (tx) => {
+      const record = await tx.formTemplate.create({
+        data: {
+          title,
+          description: description || null,
+          instructions: instructions || null,
+          status,
+          version: 1,
+          questions: {
+            create: questions.map((q, idx) => ({
+              type: q.type,
+              label: q.label,
+              description: q.description || null,
+              placeholder: q.placeholder || null,
+              isRequired: q.isRequired,
+              orderIndex: q.orderIndex ?? idx,
+              options: q.options && q.options.length > 0 ? (q.options as any) : undefined,
+            })),
+          },
         },
-      },
-      include: {
-        questions: {
-          orderBy: { orderIndex: "asc" },
+        include: {
+          questions: {
+            orderBy: { orderIndex: "asc" },
+          },
         },
-      },
+      });
+      await tx.auditLog.create({ data: {
+        userId: admin.userId,
+        userRole: admin.role,
+        action: "FORM_CREATED",
+        resource: "FormTemplate",
+        resourceId: record.id,
+        details: JSON.stringify({ title: record.title }),
+      } });
+      return record;
     });
 
     return NextResponse.json({ form: created }, { status: 201 });

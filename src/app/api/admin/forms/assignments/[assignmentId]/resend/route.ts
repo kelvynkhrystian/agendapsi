@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
 import { requireAdmin } from "@/lib/auth";
 
 export async function POST(
@@ -20,6 +21,10 @@ export async function POST(
 
     if (!assignment) {
       return NextResponse.json({ error: "Atribuição não encontrada." }, { status: 404 });
+    }
+
+    if (assignment.publicTokenHash || !(await isPatientPortalEnabled())) {
+      return NextResponse.json({ error: "Este formulário deve ser compartilhado por link." }, { status: 403 });
     }
 
     if (assignment.status === "COMPLETED") {

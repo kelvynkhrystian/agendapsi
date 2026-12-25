@@ -1,5 +1,8 @@
 "use client";
 
+import { useContext } from "react";
+import { PatientAccessContext } from "@/components/auth/patient-access-context";
+
 import React, { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
@@ -43,6 +46,7 @@ interface ProfileData {
 }
 
 function LoginContent() {
+  const patientPortalEnabled = useContext(PatientAccessContext);
   const router = useRouter();
   const searchParams = useSearchParams();
   const fromParam = searchParams.get("from");
@@ -397,6 +401,7 @@ function LoginContent() {
             )}
 
             {/* Separador Visual */}
+            {patientPortalEnabled && <>
             <div className="relative my-4">
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t border-slate-200" />
@@ -415,9 +420,10 @@ function LoginContent() {
                 className="public-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--public-accent-border)] text-xs font-semibold text-[var(--primary-text,var(--primary))] transition-colors hover:bg-[var(--public-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:text-sm"
               >
                 <UserCheck className="size-4" aria-hidden="true" />
-                Criar Cadastro de Paciente
+                Cadastro
               </Link>
             </div>
+            </>}
           </div>
 
           <p className="text-center text-xs text-slate-600 mt-6">

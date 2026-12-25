@@ -27,7 +27,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantStyles = {
       primary:
-        "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] hover:brightness-110 active:brightness-95 dark:bg-[var(--dark-accent,var(--button-bg,var(--primary)))] dark:text-[#FFFFFF] focus-visible:ring-[var(--primary)] shadow-xs",
+        "bg-[var(--panel-highlight,var(--button-bg,var(--primary)))] text-[var(--button-fg,#ffffff)] hover:brightness-110 active:brightness-95 dark:bg-[var(--dark-accent,var(--button-bg,var(--primary)))] dark:text-[#FFFFFF] focus-visible:ring-[var(--panel-highlight,var(--primary))] shadow-xs",
       secondary:
         "bg-[var(--button-secondary-bg,#ffffff)] text-[var(--button-secondary-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/25 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#242424] dark:text-[#F5F5F5] dark:border-[#333333] dark:hover:bg-[#2C2C2C] focus-visible:ring-[var(--primary)] shadow-2xs",
       outline:

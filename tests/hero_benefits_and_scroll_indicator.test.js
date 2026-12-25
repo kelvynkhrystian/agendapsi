@@ -67,7 +67,7 @@ test("Hero Scroll Indicator: Sem rótulo de texto, cor do tema via var(--primary
   assert.ok(!src.includes("dangerouslySetInnerHTML"), "Não deve usar dangerouslySetInnerHTML");
 });
 
-test("Hero Benefits & Scroll Indicator: Alinhamento à direita acima do WhatsApp, benefícios ~1.5x e proximidade com CTAs", () => {
+test("Hero Benefits & Scroll Indicator: Indicador à direita e benefícios compactos próximos aos CTAs", () => {
   const pagePath = path.join(process.cwd(), "src", "app", "page.tsx");
   const pageContent = fs.readFileSync(pagePath, "utf-8");
 
@@ -80,14 +80,14 @@ test("Hero Benefits & Scroll Indicator: Alinhamento à direita acima do WhatsApp
     "Indicador deve ficar centralizado verticalmente (~50% do Hero) no extremo direito (top-1/2 -translate-y-1/2 right-6)"
   );
 
-  // Ampliação proporcional dos benefícios (~1.5x vs baseline anterior) e redução do gap com CTAs
+  // Redução proporcional dos ícones e das caixas do Hero
   assert.ok(
-    pageContent.includes("lg:w-[58px] lg:h-[58px] xl:w-[62px] xl:h-[62px]"),
-    "Container do ícone dos benefícios deve permanecer ampliado proporcionalmente"
+    pageContent.includes("size-10 sm:size-10.5 lg:size-11 xl:size-11.75"),
+    "Container do ícone dos benefícios deve ter aproximadamente 75% do tamanho anterior"
   );
   assert.ok(
-    pageContent.includes("lg:h-[29px] lg:w-[29px] xl:h-[31px] xl:w-[31px]"),
-    "Ícone ThemeIcon dos benefícios deve permanecer ampliado proporcionalmente"
+    pageContent.includes("size-5 lg:size-[22px] xl:size-[23px]"),
+    "Ícone ThemeIcon deve acompanhar a redução do container"
   );
   assert.ok(
     pageContent.includes("pt-1 mb-3.5 sm:mb-4"),

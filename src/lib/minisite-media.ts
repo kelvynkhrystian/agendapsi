@@ -14,6 +14,39 @@ export type PlaybackMode = "AUTOMATIC" | "SCROLL";
 export type PlaybackDirection = "FORWARD" | "ALTERNATE";
 export type PlaybackSpeed = 0.5 | 1 | 2;
 
+export type AvatarSource = { src: string; kind: "image" | "video" };
+
+export function getAvatarSources(
+  mediaType: string,
+  mediaUrl: string | null,
+  posterUrl: string | null,
+  framesJson: string | null,
+): AvatarSource[] {
+  const sources: AvatarSource[] = [];
+  const src = mediaUrl?.trim();
+  if (mediaType === "IMAGE" && src) sources.push({ src, kind: "image" });
+
+  const poster = posterUrl?.trim();
+  if (poster && poster !== src && !/\.(mp4|webm|mov|avi)([?#]|$)/i.test(poster)) {
+    sources.push({ src: poster, kind: "image" });
+  }
+
+  if (mediaType === "FRAME_ANIMATION" && framesJson) {
+    try {
+      const frames: unknown = JSON.parse(framesJson);
+      const firstFrame = Array.isArray(frames) && frames.find((frame) => typeof frame === "string" && frame.trim());
+      if (typeof firstFrame === "string" && firstFrame.trim() !== poster) {
+        sources.push({ src: firstFrame.trim(), kind: "image" });
+      }
+    } catch {
+      // Um conjunto inválido não fornece uma imagem para o avatar.
+    }
+  }
+
+  if (mediaType === "VIDEO" && src) sources.push({ src, kind: "video" });
+  return sources;
+}
+
 export const ALLOWED_PLAYBACK_SPEEDS: readonly PlaybackSpeed[] = [0.5, 1, 2];
 
 export interface DetectedFileFormat {

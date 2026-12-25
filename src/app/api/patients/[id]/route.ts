@@ -1,3 +1,5 @@
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
+import { patientContactEmail } from "@/lib/patient-contact";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -36,7 +38,7 @@ export async function GET(
         select: { id: true, fullName: true, email: true, phone: true, isActive: true },
       });
       if (!patient) return NextResponse.json({ error: "Paciente não encontrado." }, { status: 404 });
-      return NextResponse.json(patient);
+      return NextResponse.json({ ...patient, email: patientContactEmail(patient.email) });
     }
 
     const patient = await prisma.patient.findUnique({
@@ -82,7 +84,7 @@ export async function GET(
       return NextResponse.json({ error: "Paciente não encontrado." }, { status: 404 });
     }
 
-    return NextResponse.json(patient);
+    return NextResponse.json({ ...patient, email: patientContactEmail(patient.email) });
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
@@ -122,7 +124,8 @@ export async function PATCH(
 
     let normalizedEmail: string | undefined;
     if (rawEmail) {
-      normalizedEmail = rawEmail.trim().toLowerCase();
+      normalizedEmail = patientContactEmail(rawEmail).toLowerCase();
+      if (!normalizedEmail) return NextResponse.json({ error: "Informe um endereço de e-mail válido." }, { status: 400 });
       const [emailOwner, adminOwner] = await Promise.all([
         prisma.patient.findUnique({
           where: { email: normalizedEmail },
@@ -171,6 +174,7 @@ export async function PATCH(
       }
     }
 
+    if (newPassword && !(await isPatientPortalEnabled())) return NextResponse.json({ error: "O painel do paciente está desativado." }, { status: 403 });
     const newPasswordHash = newPassword ? await hashPassword(newPassword) : undefined;
 
     const updated = await prisma.patient.update({
@@ -223,7 +227,7 @@ export async function PATCH(
     });
 
     const { passwordHash: _hash, ...safeUpdated } = updated;
-    return NextResponse.json(safeUpdated);
+    return NextResponse.json({ ...safeUpdated, email: patientContactEmail(safeUpdated.email) });
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });

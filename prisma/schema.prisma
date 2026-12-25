@@ -18,6 +18,12 @@ enum Modality {
   BOTH
 }
 
+enum FixedBillingFrequency {
+  PER_SESSION
+  WEEKLY
+  MONTHLY
+}
+
 enum AppointmentStatus {
   PENDING_CONFIRMATION
   CONFIRMED
@@ -134,6 +140,7 @@ model Patient {
   profileChanges     PatientProfileChangeRequest[]
   emailChangeTokens  PatientEmailChangeToken[]
   appointments       Appointment[]
+  fixedSchedules     FixedSchedule[]
   appointmentHolds   AppointmentHold[]
   packages           AppointmentPackage[]
   anamnesisSubmits   AnamnesisSubmission[]
@@ -267,6 +274,7 @@ model Service {
   updatedAt              DateTime           @updatedAt
 
   appointments           Appointment[]
+  fixedSchedules         FixedSchedule[]
   holds                  AppointmentHold[]
 }
 
@@ -301,6 +309,8 @@ model Appointment {
   service            Service           @relation(fields: [serviceId], references: [id])
   packageId          String?
   package            AppointmentPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  fixedScheduleId    String?
+  fixedSchedule      FixedSchedule?    @relation(fields: [fixedScheduleId], references: [id], onDelete: SetNull)
   startAt            DateTime
   endAt              DateTime
   modality           Modality
@@ -323,6 +333,33 @@ model Appointment {
   @@index([startAt, endAt])
   @@index([patientId])
   @@index([status])
+  @@index([fixedScheduleId, startAt])
+}
+
+model FixedSchedule {
+  id               String                @id @default(cuid())
+  groupId          String?               @db.VarChar(36)
+  patientId        String
+  patient          Patient               @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  serviceId        String
+  service          Service               @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  startsOn         String                @db.VarChar(10)
+  nextOn           String                @db.VarChar(10)
+  startTime        String                @db.VarChar(5)
+  timezone         String                @db.VarChar(64)
+  durationMinutes  Int
+  modality         Modality
+  billingFrequency FixedBillingFrequency
+  endedAt          DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  appointments Appointment[]
+
+  @@index([endedAt, nextOn])
+  @@index([groupId, endedAt])
+  @@index([patientId])
+  @@index([serviceId])
 }
 
 model AppointmentHold {
@@ -376,6 +413,7 @@ model Payment {
   status             PaymentStatus  @default(PENDING)
   method             PaymentMethod  @default(ONLINE_SIMULATED)
   isSimulated        Boolean        @default(true)
+  keepsAppointmentReserved Boolean  @default(false)
   gatewayProvider    String?        @db.VarChar(255)
   gatewayPaymentId   String?        @db.VarChar(512)
   gatewayStatus      String?        @db.Text
@@ -527,6 +565,7 @@ model ClinicalRecord {
   noteRichText  String                   @db.MediumText
   summary       String?                  @db.Text
   moodRating    Int?
+  archivedAt    DateTime?
   createdAt     DateTime                 @default(now())
   updatedAt     DateTime                 @updatedAt
 
@@ -753,6 +792,7 @@ model LegalPage {
 
 model SystemSettings {
   id                           String             @id @default("default")
+  patientPortalEnabled         Boolean            @default(true)
   timezone                     String             @default("America/Sao_Paulo") @db.VarChar(255)
   minBookingNoticeHours        Int                @default(24)
   maxBookingHorizonDays        Int                @default(30)
@@ -981,6 +1021,7 @@ model FormQuestion {
 
 model PatientFormAssignment {
   id           String               @id @default(cuid())
+  publicTokenHash String?           @unique @db.VarChar(64)
   patientId    String
   templateId   String
   formVersion  Int                  @default(1)

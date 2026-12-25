@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { formatBRL, formatDate, formatPaymentStatus, formatPaymentMethod, parseBrlToCents } from "@/lib/utils";
+import { OverviewPeriodFilter } from "@/components/admin/overview-controls";
+import { OVERVIEW_PERIOD_OPTIONS, selectOverviewPoints, type OverviewPeriod } from "@/lib/admin-overview-period";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { StepProgress } from "@/components/ui/step-progress";
+import styles from "../dashboard.module.css";
 import {
   MiniSparkline,
   PaymentMethodMetric,
@@ -23,7 +26,6 @@ import {
   DollarSign,
   Clock,
   CheckCircle2,
-  RefreshCw,
   RotateCcw,
   Receipt,
   TrendingUp,
@@ -71,18 +73,19 @@ interface FinanceAnalytics {
   byMethod: PaymentMethodMetric[];
   byStatus?: PaymentStatusMetric[];
   series: {
-    d14: RevenueSeriesPoint[];
     d30: RevenueSeriesPoint[];
     m6: RevenueSeriesPoint[];
   };
 }
+
+const filterSelectClassName = "mt-1 h-9 w-full min-w-0 rounded-xl border border-[#E5E5E5] bg-white px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] dark:border-[#333333] dark:bg-[#202020] sm:mt-0 sm:w-auto";
+const chartPaymentMethods = new Set(["IN_PERSON", "INFINITEPAY", "MERCADO_PAGO", "WHATSAPP_ARRANGED"]);
 
 export default function AdminFinancePage() {
   const [payments, setPayments] = useState<PaymentItem[]>([]);
   const [timezone, setTimezone] = useState<string>("America/Sao_Paulo");
   const [totals, setTotals] = useState({
     realApprovedCents: 0,
-    simulatedApprovedCents: 0,
     pendingCents: 0,
   });
   const [analytics, setAnalytics] = useState<FinanceAnalytics>({
@@ -95,11 +98,15 @@ export default function AdminFinancePage() {
     approvalRate: 0,
     byMethod: [],
     byStatus: [],
-    series: { d14: [], d30: [], m6: [] },
+    series: { d30: [], m6: [] },
   });
+  const [period, setPeriod] = useState<OverviewPeriod>("30d");
+  const [includeHistory, setIncludeHistory] = useState(false);
+  const [refreshCount, setRefreshCount] = useState(0);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [methodFilter, setMethodFilter] = useState("ALL");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Modal Estorno
   const [refundPayment, setRefundPayment] = useState<PaymentItem | null>(null);
@@ -113,30 +120,38 @@ export default function AdminFinancePage() {
   const [refundError, setRefundError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
-  const fetchPayments = () => {
-    setIsLoading(true);
-    let url = "/api/payments?";
-    if (statusFilter !== "ALL") url += `status=${statusFilter}&`;
-    if (methodFilter !== "ALL") url += `method=${methodFilter}&`;
+  const refreshPayments = () => setRefreshCount((count) => count + 1);
 
-    fetch(url)
-      .then((r) => r.json())
+  useEffect(() => {
+    const request = new AbortController();
+    setIsLoading(true);
+    setLoadError(null);
+    const params = new URLSearchParams();
+    if (!includeHistory) params.set("period", period);
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (methodFilter !== "ALL") params.set("method", methodFilter);
+
+    fetch(`/api/payments?${params}`, { signal: request.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Não foi possível carregar os lançamentos.");
+        return response.json();
+      })
       .then((d) => {
+        if (request.signal.aborted) return;
         if (d.timezone) setTimezone(d.timezone);
         setPayments(Array.isArray(d.payments) ? d.payments : []);
         if (d.totals) setTotals(d.totals);
         if (d.analytics) setAnalytics(d.analytics);
-        setIsLoading(false);
       })
-      .catch((e) => {
-        console.error(e);
-        setIsLoading(false);
+      .catch(() => {
+        if (request.signal.aborted) return;
+        setLoadError("Não foi possível carregar os lançamentos.");
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setIsLoading(false);
       });
-  };
-
-  useEffect(() => {
-    fetchPayments();
-  }, [statusFilter, methodFilter]);
+    return () => request.abort();
+  }, [period, includeHistory, statusFilter, methodFilter, refreshCount]);
 
   // Confirmação manual de pagamento (Presencial ou WhatsApp)
   const handleConfirmManual = async (id: string) => {
@@ -146,7 +161,7 @@ export default function AdminFinancePage() {
       });
       if (res.ok) {
         setActionMessage("Pagamento confirmado manualmente com sucesso!");
-        fetchPayments();
+        refreshPayments();
       }
     } catch (e) {
       console.error(e);
@@ -222,21 +237,26 @@ export default function AdminFinancePage() {
       setRequiresManualRefund(false);
       setIsRefunding(false);
       setActionMessage("Estorno processado com sucesso!");
-      fetchPayments();
+      refreshPayments();
     } catch (e: unknown) {
       setRefundError("Erro de comunicação ao enviar solicitação de estorno.");
       setIsRefunding(false);
     }
   };
 
-  const sparkReal = (analytics.series.d14 || []).slice(-7).map((p) => p.realCents);
-  const sparkSim = (analytics.series.d14 || []).slice(-7).map((p) => p.simulatedCents);
-  const sparkPend = (analytics.series.d14 || []).slice(-7).map((p) => p.pendingCents);
+  const chartPeriod = includeHistory ? "6m" : period;
+  const chartPoints = selectOverviewPoints(chartPeriod, analytics.series.d30, analytics.series.m6);
+  const sparkReal = chartPoints.map((point) => point.realCents);
+  const sparkPend = chartPoints.map((point) => point.pendingCents);
+  const realReceiptCount = payments.filter((payment) => payment.status === "APPROVED" && !payment.isSimulated).length;
+  const averageReceiptCents = realReceiptCount > 0
+    ? Math.round(totals.realApprovedCents / realReceiptCount)
+    : null;
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
         <div>
           <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
             Gestão Financeira
@@ -246,28 +266,28 @@ export default function AdminFinancePage() {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={fetchPayments}
-          className="w-full sm:w-auto gap-1.5"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 text-current ${isLoading ? "animate-spin" : ""}`} />
-          <span>Atualizar Dados</span>
-        </Button>
+        <div className="w-full lg:w-auto">
+          <OverviewPeriodFilter
+            value={includeHistory ? null : period}
+            periods={OVERVIEW_PERIOD_OPTIONS}
+            onChange={(value) => {
+              setPeriod(value);
+              setIncludeHistory(false);
+            }}
+            appearance="buttons"
+          />
+        </div>
       </div>
 
       {actionMessage && <Alert variant="success">{actionMessage}</Alert>}
+      {loadError && <Alert variant="destructive">{loadError}</Alert>}
 
-      {/* 4 Cards Bento Harmonizados — Destaque Hero Laranja + 3 Cards Neutros com Sparklines */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        {/* Receita Real Confirmada (Card Hero Laranja/Tema) */}
+      {/* Indicadores financeiros */}
+      <div className="grid auto-rows-fr grid-cols-2 gap-2.5 [--metric-gradient-angle:135deg] sm:gap-4 lg:grid-cols-4">
+        {/* Receita real confirmada */}
         <div
-          className="relative overflow-hidden rounded-2xl p-3.5 sm:p-5 bg-[var(--button-bg,#CA4C0A)] text-white shadow-md flex flex-col justify-between min-h-[120px] sm:min-h-[146px]"
-          style={{
-            background:
-              "linear-gradient(135deg, var(--button-bg, #CA4C0A) 0%, var(--primary, #EA580C) 100%)",
-          }}
+          className={`${styles.metric} relative overflow-hidden rounded-2xl p-3.5 sm:p-5 bg-[var(--button-bg,var(--primary))] text-white shadow-md flex flex-col justify-between min-h-[120px] sm:min-h-[146px]`}
+          data-highlight="always"
         >
           <div
             className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/15 blur-xl"
@@ -284,14 +304,14 @@ export default function AdminFinancePage() {
 
           <div className="relative z-10 mt-2 flex items-end justify-between gap-2 sm:gap-3">
             <div className="min-w-0">
-              <div className="font-heading text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight tabular-nums text-white whitespace-nowrap">
+              <div className="font-heading text-lg sm:text-2xl font-bold tracking-tight tabular-nums text-white min-w-0 break-words">
                 {formatBRL(totals.realApprovedCents)}
               </div>
               <p className="text-[10px] sm:text-[11px] text-white/90 mt-1 sm:mt-1.5 font-medium leading-snug">
-                Pagamentos presenciais e WhatsApp
+                Recebimentos confirmados
               </p>
             </div>
-            <MiniSparkline values={sparkReal} variant="on-accent" className="hidden sm:block w-16" />
+            <MiniSparkline values={sparkReal} variant="on-accent" className="hidden max-w-16 shrink-0 lg:block" />
           </div>
         </div>
 
@@ -307,42 +327,40 @@ export default function AdminFinancePage() {
           </div>
 
           <div className="mt-2 flex items-end justify-between gap-2 sm:gap-3">
-            <div className="font-heading text-lg sm:text-2xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] whitespace-nowrap">
+            <div className="font-heading text-lg sm:text-2xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] min-w-0 break-words">
               {formatBRL(totals.pendingCents)}
             </div>
-            <MiniSparkline values={sparkPend} variant="amber" className="hidden sm:block" />
+            <MiniSparkline values={sparkPend} variant="amber" className="hidden max-w-20 shrink-0 lg:block" />
           </div>
 
           <p className="text-[10px] sm:text-xs text-[#737373] dark:text-[#8C8C8C] mt-1.5 sm:mt-2 leading-snug">
-            {analytics.pendingCount} lançamento(s) aguardando confirmação
+            {analytics.pendingCount} {analytics.pendingCount === 1 ? "lançamento aguardando confirmação" : "lançamentos aguardando confirmação"}
           </p>
         </Card>
 
-        {/* Receita Simulada */}
-        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
-          <div className="flex items-start justify-between gap-1.5 sm:gap-2">
-            <div className="flex flex-wrap items-center gap-1 min-w-0">
-              <span className="text-[11px] sm:text-xs font-medium text-[#525252] dark:text-[#A6A6A6] leading-tight">
-                Receita Simulada
-              </span>
-              <Badge variant="simulated" size="sm" className="text-[9px] px-1.5 py-0">
-                SIMULADO
-              </Badge>
-            </div>
-            <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-xl bg-[var(--primary)]/10 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#242424] dark:text-[#D0D0D0] dark:border dark:border-[#333333] flex items-center justify-center shrink-0">
-              <Receipt className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+        <Card
+          className={`${styles.metric} relative overflow-hidden bg-[#F5F5F5] dark:bg-[#242424] border-[#E5E5E5] dark:border-[#333333] flex flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5 lg:border-transparent lg:shadow-md dark:lg:border-transparent dark:lg:shadow-md`}
+          data-highlight="desktop"
+        >
+          <div
+            className="pointer-events-none absolute -right-8 -top-8 hidden h-28 w-28 rounded-full bg-white/15 blur-xl lg:block"
+            aria-hidden="true"
+          />
+          <div className="relative flex items-center justify-between gap-1.5 sm:gap-2">
+            <span className="text-[11px] sm:text-xs font-medium text-[var(--metric-fg,#525252)] dark:text-[var(--metric-fg,#B8B8B8)] leading-tight">
+              Valor médio por recebimento
+            </span>
+            <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-xl bg-[var(--metric-icon-bg,#E5E5E5)] text-[var(--metric-fg,#525252)] dark:bg-[var(--metric-icon-bg,#333333)] dark:text-[var(--metric-fg,#D0D0D0)] flex items-center justify-center shrink-0">
+              <Receipt aria-hidden="true" className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
           </div>
 
-          <div className="mt-2 flex items-end justify-between gap-2 sm:gap-3">
-            <div className="font-heading text-lg sm:text-2xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] whitespace-nowrap">
-              {formatBRL(totals.simulatedApprovedCents)}
-            </div>
-            <MiniSparkline values={sparkSim} variant="primary" className="hidden sm:block" />
+          <div className="relative mt-2 font-heading text-lg sm:text-2xl font-bold tracking-tight tabular-nums text-[var(--metric-fg,#171717)] dark:text-[var(--metric-fg,#F5F5F5)] break-words">
+            {averageReceiptCents !== null && !isLoading && !loadError ? formatBRL(averageReceiptCents) : "—"}
           </div>
 
-          <p className="text-[10px] sm:text-xs text-[#737373] dark:text-[#8C8C8C] mt-1.5 sm:mt-2 leading-snug">
-            Ambiente de testes isolado
+          <p className="relative text-[10px] sm:text-xs text-[var(--metric-fg,#666666)] dark:text-[var(--metric-fg,#A6A6A6)] mt-1.5 sm:mt-2 leading-snug">
+            {!isLoading && !loadError && `${realReceiptCount} ${realReceiptCount === 1 ? "recebimento real confirmado" : "recebimentos reais confirmados"}`}
           </p>
         </Card>
 
@@ -367,25 +385,27 @@ export default function AdminFinancePage() {
           </div>
 
           <p className="text-[10px] sm:text-xs text-[#737373] dark:text-[#8C8C8C] mt-1.5 sm:mt-2 tabular-nums leading-snug">
-            {analytics.refundedCount} estorno(s) · {formatBRL(analytics.refundedCents)}
+            {analytics.refundedCount} {analytics.refundedCount === 1 ? "estorno" : "estornos"} · {formatBRL(analytics.refundedCents)}
           </p>
         </Card>
       </div>
 
       {/* Gráficos Financeiros (Evolução Temporal + Distribuição por Meio/Status) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-        <div className="lg:col-span-7 xl:col-span-8">
+        <div className="min-w-0 lg:col-span-8">
           <StemPerformanceChart
             title="Evolução Financeira"
-            subtitle="Receitas confirmadas, simuladas e pendentes nos últimos períodos"
-            series={analytics.series}
+            subtitle={includeHistory ? "Receitas confirmadas e valores pendentes nos últimos 6 meses" : "Receitas confirmadas e valores pendentes no período selecionado"}
+            points={chartPoints}
+            groupByMonth={chartPeriod === "6m"}
             showAppointmentsCount={false}
+            className="lg:h-full"
           />
         </div>
 
-        <div className="lg:col-span-5 xl:col-span-4">
+        <div className="min-w-0 lg:col-span-4">
           <PaymentMethodsDonutChart
-            byMethod={analytics.byMethod}
+            byMethod={analytics.byMethod.filter(({ method }) => chartPaymentMethods.has(method))}
             byStatus={analytics.byStatus}
             approvalRate={analytics.approvalRate}
             totalCount={analytics.totalCount}
@@ -394,46 +414,51 @@ export default function AdminFinancePage() {
         </div>
       </div>
 
-      {/* Filtros */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 p-3.5 bg-white dark:bg-[#141414] rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C]">
-        <div className="grid grid-cols-1 sm:flex sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <span className="text-xs font-medium text-[#737373] dark:text-[#A6A6A6] shrink-0">Status:</span>
-            <select
-              className="h-9 sm:h-10 flex-1 sm:flex-initial rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#202020] px-3 text-xs text-[#171717] dark:text-[#F5F5F5] outline-none focus:ring-2 focus:ring-[var(--primary)]/30 cursor-pointer shadow-2xs"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="ALL">Todos os Status</option>
-              <option value="APPROVED">Aprovados</option>
-              <option value="PENDING">Pendentes</option>
-              <option value="REFUNDED">Estornados</option>
-              <option value="CANCELLED">Cancelados</option>
-              <option value="REJECTED">Rejeitados</option>
-            </select>
-          </div>
-
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <span className="text-xs font-medium text-[#737373] dark:text-[#A6A6A6] shrink-0">Método:</span>
-            <select
-              className="h-9 sm:h-10 flex-1 sm:flex-initial rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#202020] px-3 text-xs text-[#171717] dark:text-[#F5F5F5] outline-none focus:ring-2 focus:ring-[var(--primary)]/30 cursor-pointer shadow-2xs"
-              value={methodFilter}
-              onChange={(e) => setMethodFilter(e.target.value)}
-            >
-              <option value="ALL">Todos os Meios</option>
-              <option value="MERCADO_PAGO">Mercado Pago</option>
-              <option value="PAGBANK">PagBank / PagSeguro</option>
-              <option value="INFINITEPAY">InfinitePay</option>
-              <option value="IN_PERSON">Presencial</option>
-              <option value="WHATSAPP_ARRANGED">Combinado WhatsApp</option>
-              <option value="ONLINE_SIMULATED">Online Simulado</option>
-            </select>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 items-end gap-2.5 rounded-xl border border-[#E5E5E5] bg-white p-3.5 dark:border-[#2C2C2C] dark:bg-[#141414] sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+        <label className="min-w-0 text-xs text-[#666666] dark:text-[#A6A6A6] sm:flex sm:items-center sm:gap-2">
+          Status
+          <select className={filterSelectClassName} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="ALL">Todos os status</option>
+            <option value="APPROVED">Aprovados</option>
+            <option value="PENDING">Pendentes</option>
+            <option value="REFUNDED">Estornados</option>
+            <option value="CANCELLED">Cancelados</option>
+            <option value="REJECTED">Rejeitados</option>
+          </select>
+        </label>
+        <label className="min-w-0 text-xs text-[#666666] dark:text-[#A6A6A6] sm:flex sm:items-center sm:gap-2">
+          Meio de pagamento
+          <select className={filterSelectClassName} value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)}>
+            <option value="ALL">Todos os meios</option>
+            <option value="ASAAS">Asaas</option>
+            <option value="CREDIT_CARD">Cartão de crédito</option>
+            <option value="INFINITEPAY">InfinitePay</option>
+            <option value="MERCADO_PAGO">Mercado Pago</option>
+            <option value="PAGBANK">PagBank / PagSeguro</option>
+            <option value="PIX">Pix</option>
+            <option value="PIX_DIRECT">Pix Direto</option>
+            <option value="IN_PERSON">Presencial</option>
+            <option value="WHATSAPP_ARRANGED">Combinado WhatsApp</option>
+            <option value="ONLINE_SIMULATED">Online Simulado</option>
+          </select>
+        </label>
+        <Button
+          type="button"
+          variant={includeHistory ? "primary" : "outline"}
+          size="sm"
+          aria-pressed={includeHistory}
+          onClick={() => setIncludeHistory((value) => !value)}
+          className="col-span-2 justify-self-start min-h-9"
+        >
+          Todo o histórico
+        </Button>
       </div>
 
-      {/* Tabela e Cards de Lançamentos */}
       <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C]">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 border-b border-[#E5E5E5] px-4 py-3 dark:border-[#2C2C2C] sm:px-5 sm:py-3">
+          <CardTitle className="text-base">Lançamentos</CardTitle>
+          {!isLoading && <span className="text-xs tabular-nums text-[#666666] dark:text-[#A6A6A6]">{payments.length} {payments.length === 1 ? "registro" : "registros"}</span>}
+        </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
             <div className="p-8 text-center text-xs text-[#737373] animate-pulse">

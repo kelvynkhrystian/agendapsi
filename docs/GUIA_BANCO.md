@@ -15,8 +15,9 @@ Este guia prático foi criado para permitir que desenvolvedores, operadores e pr
 | **Catálogo de Serviços** | `Service` | `Service` | `Appointment` (1:N), `AppointmentHold` (1:N) | `src/app/api/services/route.ts`, `src/app/admin/servicos/page.tsx` |
 | **Grade de Horários / Folgas** | `WeeklyAvailability`, `AvailabilityException` | `WeeklyAvailability`, `AvailabilityException` | Isoladas por configuração | `src/lib/availability.ts`, `src/app/admin/agenda/configuracoes/page.tsx` |
 | **Consultas Agendadas** | `Appointment` | `Appointment` | `Patient` (N:1), `Service` (N:1), `VideoMeeting` (1:1) | `src/lib/appointments.ts`, `src/app/admin/agenda/page.tsx` |
-| **Pré-reservas (Hold 15 min)** | `AppointmentHold` | `AppointmentHold` | `Service` (N:1), `Patient` (N:1) | `src/lib/availability.ts`, `src/app/api/appointments/hold/route.ts` |
+| **Pré-reservas (Hold 15 min)** | `AppointmentHold` | `AppointmentHold` | `Service` (N:1), `Patient` (N:1) | `src/lib/schedule.ts`, `src/app/api/booking/draft-hold/route.ts` |
 | **Pacotes de Sessões** | `AppointmentPackage` | `AppointmentPackage` | `Patient` (N:1), `Appointment` (1:N), `Payment` (1:1) | `src/app/admin/pacotes/page.tsx`, `src/app/paciente/pacotes/page.tsx` |
+| **Fixos** | `FixedSchedule` | `FixedSchedule` | `Patient` e `Service` (N:1), `Appointment` (1:N, por `fixedScheduleId`), dias reunidos por `groupId` | Serviços → Fixos |
 | **Cobranças, Gateways e Pagamentos** | `Payment`, `PaymentAttempt`, `Refund`, `GatewayConfiguration`, `PaymentWebhookEvent` | `Payment`, `PaymentAttempt`, `Refund`, `GatewayConfiguration`, `PaymentWebhookEvent` | `Appointment` (1:1), `Patient` (N:1) | `src/lib/payments/`, `src/app/admin/financeiro/page.tsx`, `src/app/admin/integracoes/page.tsx` |
 | **Anamnese (Fichas e Respostas)** | `AnamnesisTemplate`, `AnamnesisSubmission` | `AnamnesisTemplate`, `AnamnesisSubmission` | `Patient` (N:1), `AnamnesisTemplate` (N:1) | `src/app/admin/anamnese/page.tsx`, `src/app/paciente/anamnese/page.tsx` |
 | **Prontuários e Evoluções** | `ClinicalRecord`, `ClinicalRecordRevision` | `ClinicalRecord`, `ClinicalRecordRevision` | `Patient` (N:1), `Appointment` (1:1), `StoredFile` (1:N) | `src/app/admin/prontuarios/page.tsx` (ADMIN EXCLUSIVO) |
@@ -30,9 +31,13 @@ Este guia prático foi criado para permitir que desenvolvedores, operadores e pr
 | **Trilha de Auditoria (LGPD)** | `AuditLog`, `TechnicalAccessLog` | `AuditLog`, `TechnicalAccessLog` | `userId` -> Autor da ação | `src/app/admin/auditoria/page.tsx` |
 | **Backups do Sistema e Agendamento** | `BackupJob`, `SystemSettings` | `BackupJob`, `SystemSettings` | Isolada por execução; retenção automática via `maxBackupsRetained` | `src/app/admin/arquivos/page.tsx`, `src/lib/auto-backup.ts`, `storage/backups/` |
 
+O seletor de horários fixos cruza a disponibilidade das oito primeiras ocorrências de cada dia escolhido. Na confirmação, a criação semanal revalida os horários em transação e grava as sessões vinculadas à regra.
+
 ---
 
 ## 2. Perguntas e Respostas Frequentes
+
+O monitor automático usa o intervalo salvo em `SystemSettings.autoHealthCheckIntervalHours` (12 horas por padrão). O indicador legado `autoHealthMonitorEnabled` é mantido para compatibilidade com backups e não pausa a rotina.
 
 ### 1. Onde os usuários são salvos?
 No PSI, os usuários **não** ficam misturados em uma única tabela genérica. Eles são salvos em duas tabelas distintas:
@@ -86,6 +91,7 @@ Na tabela **`Payment`** (modelo Prisma `Payment`) e em **`GatewayConfiguration`*
 - O valor da cobrança é gravado no campo `amountCents` (inteiro em centavos de Real: R$ 150,00 = 15000).
 - Os meios suportados em `PaymentMethod` incluem `MERCADO_PAGO`, `PAGBANK` (PagBank / PagSeguro), `INFINITEPAY`, `PIX_DIRECT` (Pix Direto Taxa 0% via BR Code EMVCo para qualquer banco), `ASAAS`, `IN_PERSON`, `WHATSAPP_ARRANGED` e `ONLINE_SIMULATED` (apenas dev).
 - Cada pagamento se conecta a uma consulta avulsa (`appointmentId`) ou a um pacote de sessões (`packageId`).
+- Em consultas já reservadas, `keepsAppointmentReserved` mantém o horário separado da expiração do checkout. A migração dos fixos preenche cobranças pendentes de sessões futuras elegíveis e preserva os lançamentos existentes.
 - As credenciais criptografadas dos gateways ficam em **`GatewayConfiguration`**, os eventos de webhook em **`PaymentWebhookEvent`**, as tentativas em **`PaymentAttempt`** e eventuais estornos em **`Refund`**.
 - **Arquivo de referência:** `src/lib/payments/registry.ts`, `src/app/admin/financeiro/page.tsx`, `src/app/admin/integracoes/page.tsx`.
 
@@ -106,6 +112,7 @@ Na tabela **`SharedNotificationTemplate`** (modelo Prisma `SharedNotificationTem
 Na tabela **`ClinicalRecord`** (modelo Prisma `ClinicalRecord`).
 - Contém a anotação de evolução clínica da sessão (`noteRichText`), o resumo (`summary`), a nota de humor (`moodRating`) e a data (`sessionDate`).
 - O histórico de alterações anteriores é preservado na tabela **`ClinicalRecordRevision`**.
+- O administrador pode retirar e restaurar uma evolução da lista de registros. O campo `archivedAt` guarda esse estado e as transições ficam na auditoria.
 - **Regra de Sigilo Absoluto:** Apenas o Administrador pode ler esses registros. Nenhuma rota de paciente possui permissão de leitura.
 - **Arquivo de referência:** `src/app/admin/prontuarios/page.tsx`.
 
@@ -158,3 +165,9 @@ No PSI, a comunicação entre o banco e as telas do frontend segue um fluxo prev
 - `FormQuestion`: Guarda as perguntas ordenadas (`orderIndex`) com seus 9 tipos suportados e alternativas (`options` em JSON).
 - `PatientFormAssignment`: Registra a atribuição para um paciente específico com um `snapshot` imutável da estrutura do formulário no instante do envio, garantindo que edições posteriores no modelo não alterem respostas históricas.
 
+
+Em `/admin/auditoria`, confira o autor e a data do evento. Remarcações mostram os horários anterior e novo. Criações de agendamentos e serviços e operações de modelos de formulário persistem a auditoria junto da alteração. Eventos antigos que não gravaram o dado podem aparecer sem esse detalhe.
+
+### Migração do modo interno
+
+`20261224225000_patient_portal_and_form_links` adiciona a opção do painel aos ajustes do sistema e o digest único do link à atribuição de formulário. A migração deixa o painel ligado nas instalações existentes. Backups anteriores recebem o padrão ligado e atribuições sem link. Ao investigar um compartilhamento, consulte a expiração e o status da atribuição.

@@ -49,15 +49,49 @@ test("Admin Dashboard — 1. Badge 'Ao Vivo' removida mantendo título e indicad
     "O indicador visual verde pulsante da badge 'Ao Vivo' deve ser removido"
   );
   assert.ok(content.includes("Últimas Atividades"), "Seção Últimas Atividades deve permanecer intacta");
+  const activitySource = fs.readFileSync(path.join(process.cwd(), "src", "lib", "audit-activity.ts"), "utf8");
   assert.ok(
-    content.includes("formatActivityAction(act.action)"),
-    "Últimas Atividades deve usar formatActivityAction"
+    content.includes("act.label") && activitySource.includes("formatActivityAction(action)"),
+    "Últimas Atividades deve usar o rótulo traduzido na consulta de auditoria"
   );
   assert.ok(
     content.includes("formatDate(act.createdAt, data.timezone)") &&
       content.includes("formatTime(act.createdAt, data.timezone)"),
     "Últimas Atividades deve formatar data e hora usando o timezone configurado"
   );
+});
+
+test("Histórico apresenta autoria e horários sem devolver detalhes brutos do registro", async () => {
+  const createdAt = new Date("2026-12-24T23:00:00.000Z");
+  const rows = [
+    { id: "1", action: "APPOINTMENT_RESCHEDULED", createdAt, userId: "admin", userRole: "ADMIN", resource: "Appointment", resourceId: "appointment", details: JSON.stringify({ previousStartAt: "2026-12-25T12:00:00.000Z", newStartAt: "2026-12-25T14:00:00.000Z", reason: "anotação particular" }) },
+    { id: "2", action: "PATIENT_PERMANENTLY_DELETED", createdAt, userId: "admin", userRole: "ADMIN", resource: "Patient", resourceId: "deleted", details: JSON.stringify({ fullName: "Paciente de teste", email: "privado@example.test" }) },
+    { id: "3", action: "EMAIL_PROVIDER_UPDATED", createdAt, userId: "admin", userRole: "ADMIN", resource: "EmailProviderConfig", resourceId: "email", details: JSON.stringify({ providerKey: "BREVO", isEnabled: true, smtpPass: "credencial privada" }) },
+    { id: "4", action: "BACKUP_AUTO_GENERATED", createdAt, userId: null, userRole: "SYSTEM", resource: "BackupJob", resourceId: "backup", details: JSON.stringify({ filename: "storage/backups/backup-teste.zip", checksumSha256: "metadado interno" }) },
+  ];
+  const { formatActivityAction } = loadTsModule("src/lib/translations.ts");
+  const { readAuditActivities } = loadTsModule("src/lib/audit-activity.ts", {
+    "@/lib/utils": loadTsModule("src/lib/utils.ts", { "./translations": { formatActivityAction } }),
+    "@/lib/email/types": loadTsModule("src/lib/email/types.ts"),
+    "@/lib/prisma": { prisma: {
+      auditLog: { findMany: async () => rows },
+      adminAccount: { findMany: async () => [{ id: "admin", name: "Profissional de teste" }] },
+      patient: { findMany: async () => [] },
+      appointment: { findMany: async () => [{ id: "appointment", patient: { fullName: "Paciente da consulta" }, service: { name: "Consulta inicial" } }] },
+    } },
+  });
+
+  const result = await readAuditActivities({ take: 8 });
+  assert.equal(result[0].actor, "Profissional de teste · Profissional");
+  assert.equal(result[0].subject, "Paciente da consulta");
+  assert.equal(result[0].previousStartAt, "2026-12-25T12:00:00.000Z");
+  assert.equal(result[0].newStartAt, "2026-12-25T14:00:00.000Z");
+  assert.equal(result[1].subject, "Paciente de teste");
+  assert.match(result[2].subject, /Brevo/i);
+  assert.equal(result[2].context, "Provedor ativo");
+  assert.equal(result[3].actor, "Sistema");
+  assert.equal(result[3].subject, "backup-teste.zip");
+  assert.doesNotMatch(JSON.stringify(result), /anotação particular|privado@example.test|credencial privada|metadado interno|storage[/]/);
 });
 
 test("Admin Dashboard API — 2. Retorna timezone configurado sem alterar estatísticas", () => {

@@ -1,3 +1,4 @@
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getEmailCapability, sendEmailMessage } from "@/lib/integrations-email";
@@ -16,6 +17,9 @@ const sendError = "Não foi possível enviar o código agora. Aguarde um minuto 
 
 export async function POST(req: NextRequest) {
   try {
+    if (!(await isPatientPortalEnabled())) {
+      return NextResponse.json({ error: "Entre em contato com o consultório para atendimento." }, { status: 403 });
+    }
     const ip = registrationClientIp(req.headers);
     const rate = checkRateLimit("register-code-request", ip, { windowMs: 60_000, max: 20 });
     if (!rate.allowed) {

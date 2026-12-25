@@ -26,7 +26,7 @@ import { CookieBanner } from "@/components/cookie-consent/cookie-banner";
 import { CookiePreferencesTrigger } from "@/components/cookie-consent/cookie-preferences-trigger";
 import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
 import { detectExistingFrames, getLocalMediaDimensions } from "@/lib/minisite-media";
-import { getDiferencialPortrait, getServicePortraits, orderSiteServices, parseSiteSectionsConfig, DEVELOPER_ATTRIBUTION } from "@/lib/site-sections";
+import { getDiferencialPortrait, orderSiteServices, parseSiteSectionsConfig, DEVELOPER_ATTRIBUTION } from "@/lib/site-sections";
 import {
   formatFullAddress,
   getGoogleMapsDestinationUrl,
@@ -60,6 +60,7 @@ import {
 
 const bookingCtaClassName =
   "public-action inline-flex min-h-[54px] max-w-full items-center justify-center gap-2 bg-[var(--button-bg,var(--primary))] px-3 py-3.5 text-center font-heading font-semibold text-[var(--button-fg,#ffffff)] shadow-md transition-all [overflow-wrap:anywhere] hover:shadow-lg hover:brightness-110 active:scale-[0.98] min-[360px]:px-6 sm:px-7 lg:min-h-12";
+const heroDesktopFrameClassName = "lg:w-[calc(100%_-_2rem)] lg:max-w-6xl lg:px-[calc(1rem_+_1px)]";
 
 function hexToRgbTriplet(hex: string): string {
   const match = /^#([0-9A-Fa-f]{6})$/.exec(hex.trim());
@@ -312,7 +313,6 @@ export default async function HomePage() {
   // Configurações Dinâmicas das Seções do Site
   const sections = parseSiteSectionsConfig(site?.sectionsConfigJson);
   const orderedServices = orderSiteServices(services, sections.siteServiceOrder);
-  const servicePortraits = getServicePortraits(sections.diferenciais.items, professionalName);
   const visibleDiferenciais = sections.diferenciais.items.filter(
     (item) => item.isVisible && item.title.trim().length > 0
   );
@@ -426,7 +426,7 @@ export default async function HomePage() {
             no tablet (md..lg) acima da mídia; no desktop (lg+) alinhado à esquerda acima do nome */}
         <div
           id="hero-badge-wrapper"
-          className="hidden md:flex w-full max-w-3xl mx-auto px-4 sm:px-6 lg:max-w-none lg:mx-0 lg:pl-[7vw] xl:pl-[8vw] lg:pr-8 relative z-20 lg:z-10 order-1 flex-col items-center lg:items-start text-center lg:text-left pointer-events-none mb-2 md:mb-3 lg:mb-4"
+          className={`hidden md:flex w-full max-w-3xl mx-auto px-4 sm:px-6 ${heroDesktopFrameClassName} relative z-20 lg:z-10 order-1 flex-col items-center lg:items-start text-center lg:text-left pointer-events-none mb-2 md:mb-3 lg:mb-4`}
         >
           <div
             id="hero-badge"
@@ -536,7 +536,7 @@ export default async function HomePage() {
         </div>
 
         {/* Conteúdo Textual e Ações do Hero: Mobile centralizado e próximo à base suavizada da mídia; Desktop alinhado à esquerda sobre a mídia */}
-        <div id="hero-content" className="w-full max-w-3xl mx-auto px-4 sm:px-6 lg:max-w-none lg:mx-0 lg:pl-[7vw] xl:pl-[8vw] lg:pr-8 relative z-20 lg:z-10 order-3 lg:order-2 flex flex-col items-center lg:items-start text-center lg:text-left -mt-3 sm:-mt-4 lg:mt-0">
+        <div id="hero-content" className={`w-full max-w-3xl mx-auto px-4 sm:px-6 ${heroDesktopFrameClassName} relative z-20 lg:z-10 order-3 lg:order-2 flex flex-col items-center lg:items-start text-center lg:text-left -mt-3 sm:-mt-4 lg:mt-0`}>
           <div className="w-full lg:max-w-xl xl:max-w-2xl flex flex-col items-center lg:items-start text-center lg:text-left lg:[text-shadow:0_1px_3px_rgba(255,255,255,0.6)]">
             {/* Nome, Especialidade e Linha Decorativa com Tipografia Elegante */}
             <div id="hero-title-group" className="space-y-1.5 pt-0 lg:pt-1 mb-4 sm:mb-5 flex flex-col items-center lg:items-start text-center lg:text-left">
@@ -577,7 +577,7 @@ export default async function HomePage() {
             {/* Botões de Ação Hero */}
             <div
               id="hero-cta"
-              className="flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-3 sm:gap-3.5 w-full max-w-md lg:max-w-none pt-1 mb-3.5 sm:mb-4"
+              className="flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-3 sm:gap-3.5 w-full max-w-md lg:max-w-none pt-1 mb-3.5 sm:mb-4 [--public-action-font-size:14px]"
             >
               <div className="hero-cta-item w-full lg:w-auto shrink-0">
                 <Link
@@ -613,29 +613,29 @@ export default async function HomePage() {
                   activeBenefits.length === 1
                     ? "grid grid-cols-1 max-w-xs lg:flex lg:flex-row lg:items-start lg:justify-start"
                     : activeBenefits.length === 2
-                    ? "grid grid-cols-2 max-w-sm lg:flex lg:flex-row lg:items-start lg:justify-start lg:gap-8 xl:gap-10"
-                    : "grid grid-cols-3 lg:flex lg:flex-row lg:items-start lg:justify-start lg:gap-5 xl:gap-8"
+                    ? "grid grid-cols-2 max-w-sm lg:flex lg:flex-row lg:items-start lg:justify-start lg:gap-6 xl:gap-7.5"
+                    : "grid grid-cols-3 lg:flex lg:flex-row lg:items-start lg:justify-start lg:gap-4 xl:gap-6"
                 } gap-3 sm:gap-5`}
               >
                 {activeBenefits.map((item) => (
                   <div
                     key={item.id}
-                    className="hero-benefit-item group flex flex-col items-center text-center space-y-2 p-2 lg:p-0 lg:flex-row lg:items-center lg:text-left lg:space-y-0 lg:gap-3.5 xl:gap-4 rounded-2xl transition-colors min-w-0"
+                    className="hero-benefit-item group flex flex-col items-center text-center space-y-1.5 p-1.5 lg:p-0 lg:flex-row lg:items-center lg:text-left lg:space-y-0 lg:gap-2.5 xl:gap-3 rounded-xl transition-colors min-w-0"
                   >
-                    <div className="w-13 h-13 sm:w-14 sm:h-14 lg:w-[58px] lg:h-[58px] xl:w-[62px] xl:h-[62px] rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs shrink-0">
+                    <div className="size-10 sm:size-10.5 lg:size-11 xl:size-11.75 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs shrink-0">
                       <ThemeIcon
                         iconName={item.icon}
                         customIconUrl={item.customIconUrl}
-                        className="h-6.5 w-6.5 sm:h-7 sm:w-7 lg:h-[29px] lg:w-[29px] xl:h-[31px] xl:w-[31px] text-[var(--primary)]"
+                        className="size-5 lg:size-[22px] xl:size-[23px] text-[var(--primary)]"
                         alt={item.title}
                       />
                     </div>
                     <div className="flex flex-col min-w-0">
-                      <span className="text-xs sm:text-sm lg:text-[15px] xl:text-[17px] font-heading font-bold uppercase tracking-tight text-slate-800 leading-tight">
+                      <span className="text-xs xl:text-[13px] font-heading font-bold uppercase tracking-tight text-slate-800 leading-tight">
                         {item.title}
                       </span>
                       {item.subtitle && (
-                        <span className="text-[11px] sm:text-xs lg:text-[13px] xl:text-[14px] text-slate-500 font-normal leading-snug line-clamp-1 lg:line-clamp-2">
+                        <span className="text-[11px] text-slate-500 font-normal leading-snug line-clamp-1 lg:line-clamp-2">
                           {item.subtitle}
                         </span>
                       )}
@@ -695,7 +695,7 @@ export default async function HomePage() {
           <div className="max-w-5xl mx-auto space-y-10">
             <div id="atendimentos-header" className="text-center space-y-2.5">
               {sections.atendimentos.eyebrow && (
-                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
+                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--public-accent)]">
                   — {sections.atendimentos.eyebrow} —
                 </span>
               )}
@@ -715,9 +715,6 @@ export default async function HomePage() {
                 const icons = [Brain, Heart, Compass, Sparkles, User];
                 const IconComponent = icons[index % icons.length];
                 const media = sections.atendimentos.cardMedia[service.id];
-                const portrait = media?.mediaMode === "icon"
-                  ? null
-                  : media?.portraitUrl ?? servicePortraits[index % servicePortraits.length];
                 const modalityLabel =
                   service.modality === "ONLINE"
                     ? "Teleconsulta"
@@ -732,15 +729,9 @@ export default async function HomePage() {
                     transitionTypes={["booking-forward"]}
                     className={`${atendimentosStyles.card} grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-5 py-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:px-6 lg:py-6`}
                   >
-                    {portrait ? (
-                      <div className="relative h-24 w-12 min-[375px]:w-14 lg:h-28 lg:w-16">
-                        <Image src={portrait} alt="" fill sizes="(min-width: 1024px) 64px, 56px" className="object-contain" />
-                      </div>
-                    ) : (
-                      <div className="grid size-12 place-items-center rounded-xl bg-[var(--service-icon-bg)] text-[var(--service-icon)] lg:size-14">
-                        {media?.icon ? <ThemeIcon iconName={media.icon} className="size-7" alt="" /> : <IconComponent className="size-7" aria-hidden="true" />}
-                      </div>
-                    )}
+                    <div className="grid size-12 place-items-center rounded-xl bg-[var(--service-icon-bg)] text-[var(--service-icon)] lg:size-14">
+                      {media?.icon ? <ThemeIcon iconName={media.icon} className="size-7" alt="" /> : <IconComponent className="size-7" aria-hidden="true" />}
+                    </div>
                     <div className="min-w-0 space-y-1.5 border-s border-[var(--service-line)] ps-4">
                       <h3 data-reveal-title className="font-heading text-lg font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere] lg:text-xl xl:text-[1.4rem]">
                         {service.name}
@@ -760,7 +751,7 @@ export default async function HomePage() {
                           Gratuito
                         </span>
                       ) : (
-                        <span className="whitespace-nowrap rounded-full bg-[var(--public-accent-soft)] px-3 py-1 font-heading text-sm font-extrabold text-[var(--primary-text,var(--primary))] tabular-nums">
+                        <span className="whitespace-nowrap rounded-full bg-[var(--public-accent-soft)] px-3 py-1 font-heading text-sm font-extrabold text-[var(--public-accent)] tabular-nums">
                           {formatBRL(service.priceCents)}
                         </span>
                       )}
@@ -823,7 +814,7 @@ export default async function HomePage() {
             <div id="sobre-content" className="w-full md:w-7/12 space-y-4">
               <div className="space-y-1">
                 {sections.sobre.eyebrow && (
-                  <span className="text-xs font-heading font-bold uppercase tracking-[0.2em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
+                  <span className="text-xs font-heading font-bold uppercase tracking-[0.2em] text-[var(--public-accent)]">
                     {sections.sobre.eyebrow}
                   </span>
                 )}
@@ -838,7 +829,7 @@ export default async function HomePage() {
 
               <div data-reveal-part className="pt-2 flex flex-wrap items-center gap-3">
                 <Link href="/agendar" transitionTypes={["booking-forward"]}>
-                  <span className="public-action inline-flex items-center gap-1.5 font-heading font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:underline">
+                  <span className="public-action inline-flex items-center gap-1.5 font-heading font-bold text-[var(--public-accent)] hover:underline">
                     <span>{sections.sobre.ctaLabel}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
@@ -855,7 +846,7 @@ export default async function HomePage() {
           <div className="max-w-6xl mx-auto space-y-10">
             <div id="diferenciais-header" className="text-center space-y-2.5">
               {sections.diferenciais.eyebrow && (
-                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
+                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--public-accent)]">
                   — {sections.diferenciais.eyebrow} —
                 </span>
               )}
@@ -925,7 +916,7 @@ export default async function HomePage() {
                 {sections.comoFunciona.eyebrow && (
                   <span
                     id="como-funciona-eyebrow"
-                    className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]"
+                    className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--public-accent)]"
                   >
                     — {sections.comoFunciona.eyebrow} —
                   </span>
@@ -956,7 +947,7 @@ export default async function HomePage() {
                     data-icon-trigger
                     className={`${atendimentosStyles.card} ${atendimentosStyles.stepCard} como-funciona-step flex min-w-0 flex-col gap-3 px-4 pb-5 pt-4 sm:px-5 sm:pb-6`}
                   >
-                    <span className="grid size-8 place-items-center self-end rounded-full bg-[var(--public-accent-soft)] text-base font-black tabular-nums text-[var(--primary-text,var(--primary))] ring-1 ring-[var(--service-inset)]">
+                    <span className="grid size-8 place-items-center self-end rounded-full bg-[var(--public-accent-soft)] text-base font-black tabular-nums text-[var(--public-accent)] ring-1 ring-[var(--service-inset)]">
                       <span className="sr-only">Passo </span>{index + 1}
                     </span>
                     <div className="flex min-w-0 items-center gap-3">
@@ -995,7 +986,7 @@ export default async function HomePage() {
           <div className="max-w-2xl mx-auto space-y-8 text-center">
             <div id="depoimentos-header" className="space-y-2">
               {sections.depoimentos.eyebrow && (
-                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
+                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--public-accent)]">
                   — {sections.depoimentos.eyebrow} —
                 </span>
               )}
@@ -1011,7 +1002,7 @@ export default async function HomePage() {
                   return (
                     <figure key={dep.id || index} className="depoimento-card flex w-full min-w-0 flex-col justify-between gap-5 rounded-3xl border border-[var(--public-accent-border)] bg-linear-to-br from-white to-[var(--public-accent-soft)] p-5 text-left sm:p-8">
                       <div className="space-y-3">
-                        <Quote className="size-7 text-[var(--primary-text,var(--primary))]" aria-hidden="true" />
+                        <Quote className="size-7 text-[var(--public-accent)]" aria-hidden="true" />
                         <blockquote data-reveal-part className="font-heading text-base font-medium leading-relaxed text-[var(--public-accent-ink)] [overflow-wrap:anywhere] sm:text-lg">
                           {dep.quote}
                         </blockquote>
@@ -1021,7 +1012,7 @@ export default async function HomePage() {
                           <p className="text-sm font-bold text-[var(--public-accent-ink)] [overflow-wrap:anywhere]">{dep.author}</p>
                           {dep.roleLabel?.trim() && <p className="text-xs text-slate-600 [overflow-wrap:anywhere]">{dep.roleLabel}</p>}
                         </div>
-                        <span role="img" className="flex items-center gap-0.5 text-[var(--primary-text,var(--primary))]" aria-label={`${starCount} de 5 estrelas`}>
+                        <span role="img" className="flex items-center gap-0.5 text-[var(--public-accent)]" aria-label={`${starCount} de 5 estrelas`}>
                           {Array.from({ length: starCount }, (_, i) => <Star key={i} className="size-3.5 fill-current" aria-hidden="true" />)}
                         </span>
                       </figcaption>
@@ -1046,7 +1037,7 @@ export default async function HomePage() {
           <div className="max-w-4xl mx-auto space-y-8">
             <div id="localizacao-header" className="text-center space-y-2">
               {sections.localizacao.eyebrow && (
-                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--primary-text,var(--button-bg,var(--primary)))]">
+                <span className="text-xs font-heading font-bold uppercase tracking-[0.25em] text-[var(--public-accent)]">
                   — {sections.localizacao.eyebrow} —
                 </span>
               )}
@@ -1152,7 +1143,7 @@ export default async function HomePage() {
                         href={mapsDestinationUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="public-action font-heading font-bold text-[var(--primary-text,var(--button-bg,var(--primary)))] hover:underline inline-flex items-center gap-1"
+                        className="public-action font-heading font-bold text-[var(--public-accent)] hover:underline inline-flex items-center gap-1"
                       >
                         <span>Abrir visualização no Google Maps</span>
                         <ArrowRight className="h-3 w-3" />

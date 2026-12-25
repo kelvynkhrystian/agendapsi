@@ -15,7 +15,7 @@ import {
 import {
   PRELOADER_COMPLETE_EVENT,
   PRELOADER_REVEAL_EVENT,
-} from "@/components/minisite/site-preloader";
+} from "@/lib/site-preloader";
 
 declare global {
   interface Window {

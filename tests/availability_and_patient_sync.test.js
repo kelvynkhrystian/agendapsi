@@ -113,29 +113,9 @@ test("PSI — Disponibilidade de Horários e Sincronização de Agendamentos", a
     assert.equal(back22, "22:00");
   });
 
-  await t.test("2. Cálculo de slots disponíveis com Antecedência Mínima = 0 horas", async () => {
-    await prisma.systemSettings.upsert({
-      where: { id: "default" },
-      update: { minBookingNoticeHours: 0, defaultBufferMinutes: 0, timezone: "America/Sao_Paulo" },
-      create: { id: "default", minBookingNoticeHours: 0, defaultBufferMinutes: 0, timezone: "America/Sao_Paulo" },
-    });
-
-    const settings = await prisma.systemSettings.findUnique({ where: { id: "default" } });
-    assert.equal(settings?.minBookingNoticeHours, 0, "Antecedência mínima deve ser 0 horas");
-
-    let weeklyFriday = await prisma.weeklyAvailability.findFirst({
-      where: { dayOfWeek: 5, isActive: true },
-    });
-    if (!weeklyFriday) {
-      weeklyFriday = await prisma.weeklyAvailability.create({
-        data: { dayOfWeek: 5, startTime: "08:00", endTime: "23:00", isActive: true },
-      });
-    }
-    assert.ok(weeklyFriday, "Sexta-feira deve ter disponibilidade configurada");
-
-    // Simulação da geração de slots de 60m para o dia 2026-11-13 (08:00 às 23:00)
-    const periodStart = zonedTimeToUtc("2026-11-13", weeklyFriday.startTime, "America/Sao_Paulo");
-    const periodEnd = zonedTimeToUtc("2026-11-13", weeklyFriday.endTime, "America/Sao_Paulo");
+  await t.test("2. Slots de 60 minutos respeitam o fim da disponibilidade", () => {
+    const periodStart = zonedTimeToUtc("2026-11-13", "08:00", DEFAULT_TIMEZONE);
+    const periodEnd = zonedTimeToUtc("2026-11-13", "23:00", DEFAULT_TIMEZONE);
     const duration = service.durationMinutes;
 
     let cur = new Date(periodStart);

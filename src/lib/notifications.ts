@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { NotificationChannel, NotificationType } from "@prisma/client";
 import { formatBRL, formatDate, formatTime } from "./utils";
+import { patientContactEmail } from "./patient-contact";
 import { getEmailCapability, sendEmailMessage } from "./integrations-email";
 import { getSmsCapability, sendSmsMessage } from "./integrations-sms";
 import { getWhatsAppCapability, sendWhatsAppMessage } from "./integrations-whatsapp";
@@ -400,7 +401,7 @@ export async function dispatchNotification(params: DispatchNotificationParams) {
         where: { id: params.recipientId },
         select: { email: true },
       });
-      if (patient?.email) recipientEmail = patient.email;
+      if (patient?.email) recipientEmail = patientContactEmail(patient.email);
     }
 
     // 3. E-mail se APP_EMAIL ou ALL_CHANNELS
@@ -564,6 +565,7 @@ export async function sendNotification({
   enforceSmsOptIn = true,
   useTemplateIfConfigured = false,
   messageType,
+  omitMessageFromLog = false,
 }: {
   recipient: string;
   channel: NotificationChannel;
@@ -579,7 +581,11 @@ export async function sendNotification({
   enforceSmsOptIn?: boolean;
   useTemplateIfConfigured?: boolean;
   messageType?: string;
+  omitMessageFromLog?: boolean;
 }) {
+  if (channel === "EMAIL" && !patientContactEmail(recipient)) {
+    return { success: false, skipped: true, simulated: false, status: "SKIPPED" };
+  }
   if (idempotencyKey) {
     const existing = await prisma.notificationDelivery.findUnique({
       where: { idempotencyKey },
@@ -622,7 +628,7 @@ export async function sendNotification({
           attemptCount: 1,
           errorDetails: emailCap.reason || "Canal de e-mail desativado ou não configurado.",
           idempotencyKey,
-          metadataJson: JSON.stringify({ subject: title, message: bodyText, variables }),
+          metadataJson: JSON.stringify(omitMessageFromLog ? { subject: title } : { subject: title, message: bodyText, variables }),
         },
       });
       return {
@@ -667,7 +673,7 @@ export async function sendNotification({
         sanitizedErrorMessage: emailRes.ok ? null : emailRes.sanitizedErrorMessage,
         errorDetails: emailRes.ok ? null : emailRes.sanitizedErrorMessage,
         idempotencyKey,
-        metadataJson: JSON.stringify({
+        metadataJson: JSON.stringify(omitMessageFromLog ? { subject: title } : {
           subject: title,
           message: bodyText,
           providerName,

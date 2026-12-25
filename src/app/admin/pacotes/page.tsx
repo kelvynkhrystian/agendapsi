@@ -417,10 +417,10 @@ export default function AdminPackagesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-            Pacotes de Sessões & Recorrência
+            Pacotes de Sessões
           </h2>
           <p className="text-sm text-[#737373] dark:text-[#A6A6A6] mt-0.5">
-            Proponha pacotes com datas pré-fixadas e proteção atômica de agenda.
+            Monte pacotes com uma quantidade definida de sessões e datas combinadas.
           </p>
         </div>
 

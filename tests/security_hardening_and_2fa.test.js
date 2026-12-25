@@ -38,6 +38,7 @@ const fileValidation = loadTsModule("src/lib/file-validation.ts");
 const authMod = loadTsModule("src/lib/auth.ts", {
   "next/headers": { cookies: async () => ({ get: () => undefined }) },
   "./prisma": { prisma: {} },
+  "./patient-portal": { isPatientPortalEnabled: async () => true },
   "@prisma/client": { Role: { ADMIN: "ADMIN", PATIENT: "PATIENT" } },
 });
 const twoFactor = loadTsModule("src/lib/two-factor.ts", {

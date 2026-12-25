@@ -3,6 +3,7 @@
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ClipboardList,
   Plus,
@@ -23,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { Dropdown, DropdownItem } from "@/components/ui/dropdown";
 import { useToast } from "@/components/ui/feedback-provider";
 import { formatDate } from "@/lib/utils";
 
@@ -64,6 +66,7 @@ function getStatusPresentation(status: FormTemplate["status"]): {
 }
 
 export default function AdminFormsPage() {
+  const router = useRouter();
   const { toast } = useToast();
   const [forms, setForms] = useState<FormTemplate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -246,7 +249,7 @@ export default function AdminFormsPage() {
             />
           </div>
 
-          <HorizontalSubnav fitMobile aria-label="Status dos formulários" activeValue={statusFilter}>
+          <HorizontalSubnav aria-label="Status dos formulários" activeValue={statusFilter}>
             {filterTabs.map((tab) => {
               const active = statusFilter === tab.key;
               return (
@@ -344,9 +347,9 @@ export default function AdminFormsPage() {
           </Button>
         </div>
       ) : (
-        <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] overflow-hidden shadow-2xs">
+        <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] shadow-2xs">
           {/* Cabeçalho da Lista */}
-          <div className="px-4 sm:px-5 py-2.5 bg-[#F8F8F8] dark:bg-[#141414] border-b border-[#E5E5E5] dark:border-[#242424] flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">
+          <div className="rounded-t-2xl px-4 sm:px-5 py-2.5 bg-[#F8F8F8] dark:bg-[#141414] border-b border-[#E5E5E5] dark:border-[#242424] flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">
             <span>Modelos de Formulário</span>
             <span className="tabular-nums normal-case font-medium text-[#525252] dark:text-[#A6A6A6]">
               {filteredForms.length} {filteredForms.length === 1 ? "modelo" : "modelos"}
@@ -356,17 +359,19 @@ export default function AdminFormsPage() {
           <div className="divide-y divide-[#E5E5E5] dark:divide-[#242424]">
             {filteredForms.map((form) => {
               const statusInfo = getStatusPresentation(form.status);
+              const editHref = `/admin/formularios/${form.id}/editar`;
+              const hasAssignments = form.assignmentsCount > 0;
+              const removeLabel = hasAssignments ? "Arquivar formulário" : "Excluir formulário";
               return (
                 <div
                   key={form.id}
-                  className="group p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 hover:bg-[#FAFAFA] dark:hover:bg-[#1F1F1F] transition-colors"
+                  className="group p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 last:rounded-b-2xl hover:bg-[#FAFAFA] dark:hover:bg-[#1F1F1F] transition-colors"
                 >
                   {/* Identidade, Descrição e Métricas */}
-                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                    <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/12 border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center shrink-0">
-                      <ClipboardList className="w-5 h-5" />
+                  <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 max-[360px]:grid-cols-[minmax(0,1fr)_auto] lg:flex lg:gap-3.5">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-transparent text-white max-[360px]:hidden [background-image:var(--configured-panel-gradient)] lg:border-[var(--primary)]/20 lg:bg-[var(--primary)]/12 lg:text-[var(--primary)] lg:[background-image:none]">
+                      <ClipboardList className="size-5" aria-hidden="true" />
                     </div>
-
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-semibold text-sm sm:text-base text-[#171717] dark:text-[#F5F5F5] leading-snug break-words group-hover:text-[var(--primary)] transition-colors">
@@ -417,10 +422,51 @@ export default function AdminFormsPage() {
                         )}
                       </div>
                     </div>
+                    <div className="shrink-0 lg:hidden">
+                      <Dropdown trigger={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Opções de ${form.title}`}
+                          className="size-9 shrink-0 bg-[var(--configured-panel-highlight)]/10 text-[var(--configured-panel-highlight)] hover:bg-[var(--configured-panel-highlight)]/20 hover:text-[var(--configured-panel-highlight)]"
+                        >
+                          <svg className="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <circle cx="12" cy="5" r="1.7" />
+                            <circle cx="12" cy="12" r="1.7" />
+                            <circle cx="12" cy="19" r="1.7" />
+                          </svg>
+                        </Button>
+                      }>
+                        <DropdownItem icon={<Eye className="size-4" />} onClick={() => handleOpenPreview(form)}>
+                          Visualizar
+                        </DropdownItem>
+                        <DropdownItem icon={<Edit className="size-4" />} onClick={() => router.push(editHref)}>
+                          Editar
+                        </DropdownItem>
+                        <DropdownItem
+                          icon={<Copy className="size-4" />}
+                          onClick={() => handleDuplicate(form.id)}
+                          disabled={duplicatingId === form.id}
+                          className="disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Duplicar
+                        </DropdownItem>
+                        {!form.isSystem && (
+                          <DropdownItem
+                            icon={hasAssignments ? <Archive className="size-4" /> : <Trash2 className="size-4" />}
+                            onClick={() => setDeleteTarget(form)}
+                            destructive
+                          >
+                            {removeLabel}
+                          </DropdownItem>
+                        )}
+                      </Dropdown>
+                    </div>
                   </div>
 
                   {/* Ações Diretas e Compactas */}
-                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 w-full lg:w-auto pt-2.5 lg:pt-0 border-t lg:border-t-0 border-[#E5E5E5]/70 dark:border-[#242424]">
+                  <div className="hidden shrink-0 items-center gap-2 lg:flex">
                     <Button
                       size="sm"
                       variant="ghost"
@@ -432,7 +478,7 @@ export default function AdminFormsPage() {
                       <span>Visualizar</span>
                     </Button>
 
-                    <Link href={`/admin/formularios/${form.id}/editar`} className="flex-1 lg:flex-none">
+                    <Link href={editHref} className="flex-1 lg:flex-none">
                       <Button
                         size="sm"
                         variant="ghost"
@@ -471,10 +517,10 @@ export default function AdminFormsPage() {
                         variant="ghost"
                         onClick={() => setDeleteTarget(form)}
                         className="h-8 w-8 p-0 rounded-lg text-[#737373] dark:text-[#A6A6A6] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 shrink-0 cursor-pointer"
-                        title={form.assignmentsCount > 0 ? "Arquivar formulário" : "Excluir formulário"}
-                        aria-label={form.assignmentsCount > 0 ? "Arquivar formulário" : "Excluir formulário"}
+                        title={removeLabel}
+                        aria-label={removeLabel}
                       >
-                        {form.assignmentsCount > 0 ? (
+                        {hasAssignments ? (
                           <Archive className="w-3.5 h-3.5" />
                         ) : (
                           <Trash2 className="w-3.5 h-3.5" />

@@ -1,3 +1,4 @@
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -32,6 +33,9 @@ const confirmBookingSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    if (!(await isPatientPortalEnabled())) {
+      return NextResponse.json({ error: "Entre em contato com o consultório para atendimento." }, { status: 403 });
+    }
     const session = await requireAuth();
     if (session.role !== "PATIENT") {
       return NextResponse.json(
@@ -127,6 +131,7 @@ export async function POST(req: NextRequest) {
     const initialStatus = allowsAutomaticConfirmation(hold.service.confirmationPolicy) && (isFree || immediatelyPaid)
       ? "CONFIRMED" : "PENDING_CONFIRMATION";
     const { payment: initialPayment, ...appointment } = await createAtomicAppointment({
+      auditActor: session,
       patientId: session.userId,
       serviceId: hold.serviceId,
       startAt: hold.startAt,

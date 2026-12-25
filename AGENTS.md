@@ -4,6 +4,12 @@ Este documento estabelece as diretrizes permanentes de arquitetura, princípios 
 
 ---
 
+## Memória de manutenção
+- Antes de editar, leia `Início.md` e as notas relevantes do cofre em `../../Obsidian/Chamada PSI/`, quando estiver disponível nesta máquina. Em tarefas nos dois apps, consulte os dois cofres.
+- Ao terminar, registre a decisão, as verificações e o estado da publicação em `Histórico e decisões.md` e atualize a nota da área afetada.
+
+---
+
 ## 1. Modelo de Produto e Escopo
 - **Instalação Standalone Dedicada:** Cada profissional (psicólogo ou psiquiatra) possui sua própria instalação, banco de dados isolado e diretório privado de arquivos.
 - **Dois Papéis Estritos:** Apenas `ADMIN` (profissional titular) e `PATIENT` (paciente). Não criar perfis de secretária ou superadmin no V1.

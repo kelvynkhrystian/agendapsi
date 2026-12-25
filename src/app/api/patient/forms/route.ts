@@ -10,6 +10,7 @@ export async function GET() {
     const assignments = await prisma.patientFormAssignment.findMany({
       where: {
         patientId,
+        publicTokenHash: null,
         status: {
           not: "CANCELLED",
         },

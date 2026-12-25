@@ -35,14 +35,14 @@ export async function GET() {
 
     const intervalHours = sys.autoHealthCheckIntervalHours || 12;
     const nextRunAt =
-      sys.autoHealthMonitorEnabled && sys.autoHealthLastRunAt
+      sys.autoHealthLastRunAt
         ? new Date(sys.autoHealthLastRunAt.getTime() + intervalHours * 3600_000).toISOString()
         : null;
 
     return NextResponse.json({
       success: true,
       config: {
-        enabled: sys.autoHealthMonitorEnabled,
+        enabled: true,
         intervalHours,
         lastRunAt: sys.autoHealthLastRunAt ? sys.autoHealthLastRunAt.toISOString() : null,
         nextRunAt,
@@ -80,20 +80,18 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const updateData: Record<string, unknown> = {};
-    if (parsed.data.enabled !== undefined) {
-      updateData.autoHealthMonitorEnabled = parsed.data.enabled;
+    if (parsed.data.enabled === false) {
+      return NextResponse.json({ error: "O monitor automático permanece ativo." }, { status: 400 });
     }
-    if (parsed.data.intervalHours !== undefined) {
-      updateData.autoHealthCheckIntervalHours = parsed.data.intervalHours;
-    }
-
     const updated = await prisma.systemSettings.upsert({
       where: { id: "default" },
-      update: updateData,
+      update: {
+        autoHealthMonitorEnabled: true,
+        autoHealthCheckIntervalHours: parsed.data.intervalHours,
+      },
       create: {
         id: "default",
-        autoHealthMonitorEnabled: parsed.data.enabled ?? true,
+        autoHealthMonitorEnabled: true,
         autoHealthCheckIntervalHours: parsed.data.intervalHours ?? 12,
       },
     });
@@ -115,9 +113,7 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: updated.autoHealthMonitorEnabled
-        ? `Verificação automática ativada a cada ${updated.autoHealthCheckIntervalHours} hora(s).`
-        : "Verificação automática pausada.",
+      message: `Verificação automática ativa a cada ${updated.autoHealthCheckIntervalHours} hora(s).`,
       config: {
         enabled: updated.autoHealthMonitorEnabled,
         intervalHours: updated.autoHealthCheckIntervalHours,

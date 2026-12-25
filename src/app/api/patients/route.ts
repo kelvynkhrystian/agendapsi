@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
+import { INTERNAL_PATIENT_EMAIL_SUFFIX, patientContactEmail } from "@/lib/patient-contact";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, hashPassword } from "@/lib/auth";
@@ -10,7 +12,7 @@ import { resolvePublicOrigin } from "@/lib/public-origin";
 
 const createPatientAdminSchema = z.object({
   fullName: z.string().trim().min(3, "Nome completo é obrigatório"),
-  email: z.string().trim().email("E-mail inválido"),
+  email: z.string().trim().email("E-mail inválido").or(z.literal("")).optional(),
   phone: z.string().trim().min(8, "WhatsApp / Telefone é obrigatório"),
   password: z
     .string()
@@ -81,7 +83,7 @@ export async function GET(req: NextRequest) {
     filteredPatients.sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"));
 
     const safePatients = filteredPatients.map(({ passwordHash: _hash, ...safe }) => safe);
-    return NextResponse.json(safePatients);
+    return NextResponse.json(safePatients.map((patient) => ({ ...patient, email: patientContactEmail(patient.email) })));
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
       return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
@@ -108,7 +110,13 @@ export async function POST(req: NextRequest) {
     }
 
     const data = result.data;
-    const normalizedEmail = data.email.trim().toLowerCase();
+    const portalEnabled = await isPatientPortalEnabled();
+    const contactEmail = patientContactEmail(data.email).toLowerCase();
+    if ((data.email && !contactEmail) || (portalEnabled && !contactEmail)) {
+      return NextResponse.json({ error: "Informe um endereço de e-mail válido." }, { status: 400 });
+    }
+    const sendAccessEmail = portalEnabled && data.sendAccessEmail;
+    const normalizedEmail = contactEmail || crypto.randomUUID() + INTERNAL_PATIENT_EMAIL_SUFFIX;
 
     const existing = await prisma.patient.findUnique({
       where: { email: normalizedEmail },
@@ -122,11 +130,11 @@ export async function POST(req: NextRequest) {
     }
 
     const customPassword = data.password?.trim() || "";
-    const hasCustomPassword = customPassword.length >= 8;
+    const hasCustomPassword = portalEnabled && customPassword.length >= 8;
     const rawPasswordToHash = hasCustomPassword
       ? customPassword
       : crypto.randomBytes(24).toString("hex");
-    const passwordHash = await hashPassword(rawPasswordToHash);
+    const passwordHash = portalEnabled ? await hashPassword(rawPasswordToHash) : null;
 
     const normalizedCpf = data.cpf ? data.cpf.replace(/\D/g, "") || null : null;
     if (normalizedCpf) {
@@ -170,7 +178,7 @@ export async function POST(req: NextRequest) {
         fullName: data.fullName,
         email: normalizedEmail,
         passwordHash,
-        mustChangePassword: !hasCustomPassword,
+        mustChangePassword: portalEnabled && !hasCustomPassword,
         phone: data.phone,
         cpf: normalizedCpf,
         birthDate: birthDateObj,
@@ -202,7 +210,7 @@ export async function POST(req: NextRequest) {
     let emailError: string | null = null;
     let setupLink: string | null = null;
 
-    if (data.sendAccessEmail) {
+    if (sendAccessEmail) {
       const site = await prisma.siteSettings.findFirst({
         select: { clinicName: true },
       });
@@ -268,8 +276,7 @@ export async function POST(req: NextRequest) {
         resourceId: patient.id,
         details: JSON.stringify({
           fullName: patient.fullName,
-          email: patient.email,
-          sendAccessEmail: Boolean(data.sendAccessEmail),
+          sendAccessEmail,
           emailSent,
           passwordDefinedManually: hasCustomPassword,
         }),
@@ -281,11 +288,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(
       {
-        patient: safePatient,
+        patient: { ...safePatient, email: contactEmail },
         emailSent,
         emailError,
         setupLink,
-        message: data.sendAccessEmail
+        message: sendAccessEmail
           ? emailSent
             ? "Paciente cadastrado e e-mail de acesso com link para criar senha enviado!"
             : "Paciente cadastrado com sucesso (e-mail de acesso pendente)."

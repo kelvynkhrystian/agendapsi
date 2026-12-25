@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
+import { patientContactEmail } from "@/lib/patient-contact";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
@@ -12,6 +14,7 @@ export async function POST(
 ) {
   try {
     const adminSession = await requireAdmin();
+    if (!(await isPatientPortalEnabled())) return NextResponse.json({ error: "O painel do paciente está desativado." }, { status: 403 });
     if (await isRestoreInProgress()) {
       return NextResponse.json({ error: RESTORE_MAINTENANCE_MESSAGE }, { status: 503 });
     }
@@ -30,7 +33,8 @@ export async function POST(
       return NextResponse.json({ error: "Paciente não encontrado." }, { status: 404 });
     }
 
-    const normalizedEmail = patient.email.trim().toLowerCase();
+    const normalizedEmail = patientContactEmail(patient.email).toLowerCase();
+    if (!normalizedEmail) return NextResponse.json({ error: "Cadastre um e-mail de contato para este paciente." }, { status: 422 });
     const site = await prisma.siteSettings.findFirst({
       select: { clinicName: true },
     });

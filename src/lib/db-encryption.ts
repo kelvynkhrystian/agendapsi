@@ -606,6 +606,7 @@ export const MODEL_ENCRYPTION_MAP: Record<string, ModelEncryptionConfig> = {
     placeholder: "random",
     options: "json",
   },
+  FixedSchedule: {},
   PatientFormAssignment: {
     snapshot: "json",
     answers: "json",
@@ -627,6 +628,7 @@ export const MODEL_RELATIONS_MAP: Record<string, Record<string, string>> = {
     profileChanges: "PatientProfileChangeRequest",
     emailChangeTokens: "PatientEmailChangeToken",
     appointments: "Appointment",
+    fixedSchedules: "FixedSchedule",
     appointmentHolds: "AppointmentHold",
     packages: "AppointmentPackage",
     anamnesisSubmits: "AnamnesisSubmission",
@@ -654,15 +656,22 @@ export const MODEL_RELATIONS_MAP: Record<string, Record<string, string>> = {
   },
   Service: {
     appointments: "Appointment",
+    fixedSchedules: "FixedSchedule",
     holds: "AppointmentHold",
   },
   Appointment: {
     patient: "Patient",
     service: "Service",
     package: "AppointmentPackage",
+    fixedSchedule: "FixedSchedule",
     payment: "Payment",
     clinicalRecord: "ClinicalRecord",
     videoMeeting: "VideoMeeting",
+  },
+  FixedSchedule: {
+    patient: "Patient",
+    service: "Service",
+    appointments: "Appointment",
   },
   AppointmentHold: {
     patient: "Patient",

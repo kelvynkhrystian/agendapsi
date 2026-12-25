@@ -239,6 +239,7 @@ erDiagram
 - `appointments` (`Appointment[]`): 1:N — Consultas do paciente.
 - `appointmentHolds` (`AppointmentHold[]`): 1:N — Bloqueios provisórios de agenda.
 - `packages` (`AppointmentPackage[]`): 1:N — Propostas de pacotes de sessões.
+- `fixedSchedules` (`FixedSchedule[]`): 1:N — Horários semanais reservados para o paciente.
 - `anamnesisSubmits` (`AnamnesisSubmission[]`): 1:N — Fichas de anamnese preenchidas.
 - `clinicalRecords` (`ClinicalRecord[]`): 1:N — Prontuários e evoluções clínicas.
 - `fileShares` (`StoredFileShare[]`): 1:N — Documentos compartilhados.
@@ -627,6 +628,8 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 - `patient` (`Patient`): N:1 via `patientId`.
 - `service` (`Service`): N:1 via `serviceId`.
 - `package` (`AppointmentPackage`): N:1 opcional via `packageId` com `onDelete: SetNull`.
+- `fixedScheduleId` (`String?`): identificador da série semanal que gerou a sessão.
+- `fixedSchedule` (`FixedSchedule?`): N:1 opcional, com `onDelete: SetNull`.
 - `payment` (`Payment`): 1:1 opcional via `Payment.appointmentId`.
 - `clinicalRecord` (`ClinicalRecord`): 1:1 opcional via `ClinicalRecord.appointmentId`.
 - `videoMeeting` (`VideoMeeting`): 1:1 opcional via `VideoMeeting.appointmentId`.
@@ -637,6 +640,29 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 - Se a modalidade for `ONLINE`, o paciente só é autorizado a entrar no link 15 minutos antes do início.
 
 ---
+
+### Modelo: `FixedSchedule`
+
+| Campo | Tipo | Finalidade |
+| --- | --- | --- |
+| `id` | `String` | Identificador da regra semanal. |
+| `groupId` | `String?` | Identificador compartilhado pelas regras dos dias de um mesmo atendimento fixo. Horários individuais existentes podem ter valor nulo. |
+| `patientId`, `patient` | `String`, `Patient` | Paciente vinculado. |
+| `serviceId`, `service` | `String`, `Service` | Serviço que oferece o atendimento. |
+| `startsOn` | `String` | Primeira sessão no calendário local, no formato AAAA-MM-DD. |
+| `nextOn` | `String` | Próxima data semanal ainda não processada, no formato AAAA-MM-DD. |
+| `startTime` | `String` | Hora local no formato HH:mm. |
+| `timezone` | `String` | Fuso IANA usado para converter as sessões em instantes UTC. |
+| `durationMinutes` | `Int` | Duração capturada na criação da regra, em minutos. |
+| `modality` | `Modality` | Modalidade selecionada para a série. |
+| `billingFrequency` | `FixedBillingFrequency` | Combinado financeiro do paciente. |
+| `endedAt` | `DateTime?` | Instante UTC em que terminou a série. |
+| `createdAt`, `updatedAt` | `DateTime` | Timestamps UTC de criação e alteração. |
+| `appointments` | `Appointment[]` | Sessões materializadas na agenda. |
+
+O serviço tem a relação reversa `fixedSchedules` (`FixedSchedule[]`). A frequência `FixedBillingFrequency` admite `PER_SESSION`, `WEEKLY` e `MONTHLY`.
+
+No cadastro semanal pelo painel, uma regra só é gravada se o horário estiver disponível nas oito ocorrências iniciais. O horário selecionado é salvo em `startTime`, no fuso de `timezone`.
 
 ### 3.11 Modelo: `AppointmentHold`
 
@@ -659,7 +685,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `packageId` | `String?` | Não | `null` | Chave referenciando `AppointmentPackage.id` (se hold de pacote) | `null` |
 | `startAt` | `DateTime` | Sim | Nenhum | Início do slot bloqueado em UTC | `2026-11-10T14:00:00.000Z` |
 | `endAt` | `DateTime` | Sim | Nenhum | Término do slot bloqueado em UTC | `2026-11-10T14:50:00.000Z` |
-| `expiresAt` | `DateTime` | Sim | Nenhum | Timestamp UTC exato em que o bloqueio expira | `2026-11-04T12:15:00.000Z` |
+| `expiresAt` | `DateTime` | Sim | Nenhum | Timestamp UTC de expiração. Na pré-reserva pública, vence 15 minutos após a criação | `2026-11-04T12:15:00.000Z` |
 | `ownerSession`| `String?` | Não | `null` | Identificador de sessão anônima do navegador | `"sess_anon_91238"` |
 | `reason` | `String?` | Não | `null` | Motivo do bloqueio: `"BOOKING_DRAFT"`, `"PACKAGE_PROPOSAL"` | `"BOOKING_DRAFT"` |
 | `createdAt` | `DateTime` | Sim | `now()` | Criação do bloqueio | `2026-11-04T12:00:00.000Z` |
@@ -723,6 +749,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `status` | `PaymentStatus` | Sim | `PENDING` | `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `REFUNDED` | `PENDING` |
 | `method` | `PaymentMethod` | Sim | `ONLINE_SIMULATED`| Método: `ONLINE_SIMULATED`, `IN_PERSON`, `WHATSAPP_ARRANGED`, `MERCADO_PAGO`, `ASAAS`, `PAGBANK`, `PIX`, `CREDIT_CARD` | `MERCADO_PAGO` |
 | `isSimulated` | `Boolean` | Sim | `true` | Indica se o pagamento ocorreu via simulador interno ou gateway real | `false` |
+| `keepsAppointmentReserved` | `Boolean` | Sim | `false` | Preserva o horário quando a cobrança fica em aberto ou o checkout expira | `true` |
 | `gatewayProvider` | `String?` | Não | `null` | Identificador do provedor externo: `"MERCADO_PAGO"`, `"ASAAS"`, `"PAGBANK"`, `"IN_PERSON"` | `"MERCADO_PAGO"` |
 | `gatewayPaymentId` | `String?` | Não | `null` | Identificador da transação retornado pela API do gateway | `"pay_98120348"` |
 | `gatewayStatus` | `String?` | Não | `null` | Status bruto original retornado pelo provedor | `"approved"` |
@@ -938,6 +965,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `noteRichText` | `String` (MediumText)| Sim | Nenhum | Anotação clínica de evolução em formato rico/HTML | `"<p>Paciente relatou melhora nos episódios...</p>"` |
 | `summary` | `String?` (Text) | Não | `null` | Resumo executivo da sessão em uma ou duas frases | `"Evolução positiva; trabalhado manejo de crise."` |
 | `moodRating` | `Int?` | Não | `null` | Escala clínica de humor observada (ex: de 1 a 10) | `7` |
+| `archivedAt` | `DateTime?` | Não | `null` | Data UTC em que a evolução saiu da lista ativa. Restaurar limpa o campo | `2026-12-24T17:00:00.000Z` |
 | `createdAt` | `DateTime` | Sim | `now()` | Criação do prontuário | `2026-11-10T15:00:00.000Z` |
 | `updatedAt` | `DateTime` | Sim | Auto | Última modificação | `2026-11-10T15:00:00.000Z` |
 
@@ -1346,6 +1374,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `maxBookingHorizonDays`| `Int` | Sim | `30` | Quantidade máxima de dias futuros visíveis na agenda | `30` |
 | `holdExpiryMinutes` | `Int` | Sim | `60` | Minutos de validade do hold temporário padrão | `60` |
 | `defaultCancellationNoticeDays`| `Int`| Sim | `3` | Dias mínimos de antecedência para cancelar sem penalidade | `3` |
+| `patientPortalEnabled` | `Boolean` | Sim | `true` | Habilita acesso e agendamento autônomo pelo paciente | `true` |
 | `allowPatientReschedule`| `Boolean` | Sim | `true` | Autoriza que o próprio paciente remarque consulta | `true` |
 | `defaultBufferMinutes` | `Int` | Sim | `10` | Buffer/intervalo padrão em minutos entre atendimentos | `10` |
 | `defaultModality` | `Modality` | Sim | `BOTH` | Modalidade padrão de atendimento do consultório (`PRESENTIAL`, `ONLINE`, `BOTH`) | `BOTH` |
@@ -1419,7 +1448,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `peerJsTurnSecret` | `String?` | Não | `null` | Credencial/segredo do servidor TURN (criptografado/mascarado) | `"secret123"` |
 | `peerJsLastTestedAt`| `DateTime?`| Não | `null` | Data e hora do último teste de conectividade realizado | `2026-11-05T08:00:00.000Z` |
 | `peerJsTestStatus` | `String?` | Não | `null` | Status do teste: `"SUCCESS"`, `"FAILED"` | `"SUCCESS"` |
-| `autoHealthMonitorEnabled` | `Boolean` | Sim | `true` | Ativa a verificação periódica automática de pagamentos e chamadas de vídeo | `true` |
+| `autoHealthMonitorEnabled` | `Boolean` | Sim | `true` | Campo legado. O monitor periódico permanece ativo mesmo com valor antigo `false`. A API grava `true` ao atualizar o intervalo | `true` |
 | `autoHealthCheckIntervalHours` | `Int` | Sim | `12` | Intervalo em horas entre verificações automáticas (padrão 12h) | `12` |
 | `autoHealthLastRunAt` | `DateTime?` | Não | `null` | Timestamp UTC da última execução do monitor de disponibilidade | `2026-11-27T18:00:00.000Z` |
 | `autoHealthLastStatus` | `String?` | Não | `null` | Resultado consolidado da última verificação: `"OK"`, `"FALLBACK_APPLIED"`, `"DEGRADED"`, `"PAYMENT_OUTAGE"` | `"OK"` |
@@ -1441,6 +1470,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 - **Descrição sucinta:** Registro formal de trilha de auditoria e segurança de eventos críticos.
 - **Finalidade de negócio:** Atender às exigências da LGPD e garantir conformidade de segurança, registrando quem acessou, modificou ou cancelou dados no sistema, data, IP e recurso afetado.
 - **Módulo do PSI:** Auditoria e Segurança Administrativa (`/admin/auditoria`).
+- Criações de agendamentos, serviços e mudanças em modelos de formulário gravam seus eventos na mesma transação. Remarcações registram em `details` o paciente quando disponível, além dos horários anterior e novo. As interfaces exibem somente os campos permitidos para cada ação.
 - **Informações sensíveis:** Dados de IP e metadados de operações. Nunca grava senhas ou anotações clínicas brutas.
 
 #### B. Dicionário Completo de Campos
@@ -1578,6 +1608,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `id` | `String` (cuid) | Sim | `cuid()` | Identificador único da atribuição de formulário | `"cly78a37g003208l0h9z0g23"` |
 | `patientId` | `String` | Sim | Nenhum | ID do paciente destinatário | `"cly78a02x000108l0h8a9bc12"` |
 | `templateId` | `String` | Sim | Nenhum | ID do modelo de formulário | `"cly78a35e003008l0h9z8e01"` |
+| `publicTokenHash` | `String?` (VarChar 64, único) | Não | `null` | Digest SHA-256 do link público, pesquisável sem armazenar o token original | `null` |
 | `formVersion` | `Int` | Sim | `1` | Versão do modelo no momento do envio | `1` |
 | `status` | `FormAssignmentStatus` | Sim | `PENDING` | Status: `PENDING`, `IN_PROGRESS`, `COMPLETED`, `EXPIRED`, `CANCELLED` | `COMPLETED` |
 | `snapshot` | `Json` | Sim | Nenhum | Snapshot imutável do modelo e questões no envio | `{"title":"Triagem","questions":[...]}` |

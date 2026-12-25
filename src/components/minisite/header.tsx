@@ -37,6 +37,7 @@ export interface MiniSiteHeaderProps {
     comoFunciona?: boolean;
   };
   currentUser?: HeaderUser | null;
+  compact?: boolean;
   onBack?: () => void;
   backLink?: { href: string; transitionTypes: string[] };
 }
@@ -50,6 +51,7 @@ export function MiniSiteHeader({
   shouldShowLocation = false,
   visibleSections,
   currentUser = null,
+  compact = false,
   onBack,
   backLink,
 }: MiniSiteHeaderProps) {
@@ -240,7 +242,7 @@ export function MiniSiteHeader({
   };
 
   const sectionHref = (id: string) => isInnerPage ? `/#${id}` : `#${id}`;
-  const backClassName = "grid size-11 shrink-0 place-items-center rounded-full text-slate-800 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-[var(--primary)]";
+  const backClassName = `grid size-11 shrink-0 place-items-center rounded-full text-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${compact ? "border border-black/10 bg-white shadow-xs hover:bg-[var(--public-accent-soft)]" : "hover:bg-black/5"}`;
   const backButton = backLink ? (
     <Link
       href={backLink.href}
@@ -306,7 +308,7 @@ export function MiniSiteHeader({
       className="fixed top-0 left-0 right-0 z-50 w-full bg-transparent border-none shadow-none pointer-events-none transition-all duration-300"
     >
       {/* ================= 1. CABEÇALHO MOBILE ================= */}
-      <div
+      {!compact && <div
         id="hero-header-mobile"
         className={`pointer-events-none relative z-50 flex w-full bg-transparent px-[var(--minisite-mobile-gutter,5%)] md:hidden ${isMenuOpen ? "pb-0" : "pb-2"}`}
         style={{ paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))" }}
@@ -370,24 +372,27 @@ export function MiniSiteHeader({
             {isMenuOpen ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* ================= 2. CABEÇALHO DESKTOP ================= */}
-      <div id="hero-header-desktop" className="hidden w-full px-4 pt-3.5 md:block lg:pt-4">
+      <div
+        id="hero-header-desktop"
+        className={compact ? "w-full pt-[calc(0.5rem+env(safe-area-inset-top,0px))]" : "hidden w-full px-4 pt-3.5 md:block lg:pt-4"}
+      >
         <div
-          className={`pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-black/5 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
+          className={compact ? "mx-auto flex w-full max-w-4xl items-center justify-between px-[var(--minisite-mobile-gutter,5%)] sm:px-6" : `pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-black/5 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
             isInnerPage
               ? "grid-cols-[1fr_auto_1fr]"
               : "grid-cols-[minmax(7rem,1fr)_minmax(0,max-content)_minmax(5.25rem,1fr)] lg:grid-cols-[minmax(9rem,1fr)_minmax(0,max-content)_minmax(9rem,1fr)]"
           } ${
             isScrolled
-              ? "bg-[var(--public-accent-soft)]/75 shadow-[0_8px_25px_rgba(0,0,0,0.1)]"
-              : "bg-[var(--public-accent-soft)]/55 shadow-[0_4px_16px_rgba(0,0,0,0.07)]"
+              ? "bg-white/80 shadow-[0_8px_25px_rgba(0,0,0,0.1)]"
+              : "bg-white/65 shadow-[0_4px_16px_rgba(0,0,0,0.07)]"
           }`}
         >
-          {isInnerPage && <div className="justify-self-start">{backButton}</div>}
+          {isInnerPage && <div className="pointer-events-auto justify-self-start">{backButton}</div>}
 
-          <div id="hero-header-logo" ref={logoRef} className="flex min-w-0 items-center">
+          {!compact && <div id="hero-header-logo" ref={logoRef} className="flex min-w-0 items-center">
             <Link
               href="/"
               onClick={handleLogoClick}
@@ -405,7 +410,7 @@ export function MiniSiteHeader({
                 <span className="truncate text-sm">{neutralFallbackName}</span>
               )}
             </Link>
-          </div>
+          </div>}
 
           {!isInnerPage && (
             <nav
@@ -435,7 +440,7 @@ export function MiniSiteHeader({
             </nav>
           )}
 
-          <div id="hero-header-auth" ref={authRef} className="flex min-w-0 items-center justify-end">
+          <div id="hero-header-auth" ref={authRef} className="pointer-events-auto flex min-w-0 items-center justify-end">
             {user ? (
               <div data-testid="minisite-profile-pill" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--button-bg,var(--primary))] p-1 text-white">
                 {hasDashboardAccess ? (

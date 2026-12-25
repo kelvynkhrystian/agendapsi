@@ -61,6 +61,7 @@ function compileTsLibsToTempDir(tempDir) {
     "src/lib/integrations-sms.ts",
     "src/lib/integrations-whatsapp.ts",
     "src/lib/video-provider.ts",
+    "src/lib/appointment-payment.ts",
     "src/lib/schedule.ts",
     "src/lib/notifications.ts",
   ];

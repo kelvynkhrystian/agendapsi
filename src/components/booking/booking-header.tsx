@@ -27,6 +27,7 @@ export interface BookingHeaderUser {
 
 export interface BookingHeaderProps {
   siteLayout?: boolean;
+  compact?: boolean;
   onBack?: () => void;
   backLink?: MiniSiteHeaderProps["backLink"];
   logoHorizontalUrl?: string | null;

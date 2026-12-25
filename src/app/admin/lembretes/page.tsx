@@ -1,6 +1,5 @@
 "use client";
 
-import { RemindersNav } from "@/components/admin/reminders-nav";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -166,14 +165,13 @@ export default function AdminRemindersPage() {
       <div>
         <div className="flex items-center gap-2">
           <BellRing className="h-6 w-6 text-[var(--primary)]" />
-          <h1 className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">Lembretes & Mensagens</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">E-mails</h1>
         </div>
         <p className="text-sm text-[#737373] dark:text-[#A6A6A6] mt-1">
-          Configure as mensagens e os lembretes enviados pelo aplicativo e por e-mail.
+          Gerencie os modelos, os envios e o histórico de e-mails.
         </p>
       </div>
 
-      <RemindersNav active="templates" />
 
       {templateFeedback && <Alert variant="success">{templateFeedback}</Alert>}
 

@@ -38,25 +38,9 @@ test("Valida remoção da opção 'Serviço gratuito por padrão' e adição do 
     "O input de preço não deve ficar desabilitado por isFree"
   );
 
-  // 4. O botão da lixeira deve ter box visível por padrão e ativar cor e animação no hover
-  assert.equal(
-    content.includes("group/trash"),
-    true,
-    "Botão de lixeira deve ter group/trash para animação"
-  );
-  assert.equal(
-    content.includes("border-[#E5E5E5] dark:border-[#2E2E2E]"),
-    true,
-    "Botão de lixeira deve ter box/borda visível por padrão"
-  );
-  assert.equal(
-    content.includes("hover:text-red-600"),
-    true,
-    "Botão de lixeira deve ativar cor vermelha no hover"
-  );
-  assert.equal(
-    content.includes("group-hover/trash:-rotate-12"),
-    true,
-    "Ícone da lixeira deve ter animação de rotação/escala no hover"
+  assert.match(
+    content,
+    /<DropdownItem[^\n]*destructive onClick=\{\(\) => void handleDeleteService\(service\)\}>\s*Apagar serviço\s*<\/DropdownItem>/,
+    "O menu do card deve oferecer a ação destrutiva de apagar o serviço"
   );
 });

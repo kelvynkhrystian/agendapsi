@@ -74,6 +74,9 @@ export async function POST(
         { status: 400 }
       );
     }
+    if (payment.appointment && ["CANCELLED", "LATE_CANCELLED"].includes(payment.appointment.status)) {
+      return NextResponse.json({ error: "O agendamento foi cancelado." }, { status: 409 });
+    }
 
     const activeOptions = await getActivePaymentOptions();
     const onlineGateways = activeOptions.filter((opt) => opt.provider !== "IN_PERSON");
@@ -206,8 +209,8 @@ export async function POST(
     const safePixQrCodeBase64 =
       payResult.checkoutUrl || isFakeSandboxPix ? null : payResult.pixQrCodeBase64 || null;
 
-    const updatedPayment = await prisma.payment.update({
-      where: { id: payment.id },
+    const changed = await prisma.payment.updateMany({
+      where: { id: payment.id, status: { in: ["PENDING", "REJECTED"] } },
       data: {
         status: "PENDING",
         method: chosenProvider as any,
@@ -219,6 +222,10 @@ export async function POST(
         pixQrCodeBase64: safePixQrCodeBase64,
       },
     });
+    if (!changed.count) {
+      return NextResponse.json({ error: "A cobrança mudou enquanto o link era gerado. Atualize a página." }, { status: 409 });
+    }
+    const updatedPayment = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
 
     await prisma.auditLog.create({
       data: {

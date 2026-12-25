@@ -192,30 +192,31 @@ test("Faturas do Paciente (Modal Limpo + Logos Originais), Webhooks (Confirmado/
     assert.match(agendarPage, /!confirmedPayment\.pixQrCode\.includes\("00000000000"\)/);
   });
 
-  await t.test("5. Reserva temporária (draft hold) configurada para 30 minutos (meia hora) em API, motor e UI", () => {
+  await t.test("5. Pré-reserva de 15 minutos com vencimento informado pelo servidor", () => {
     const draftHoldRoute = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/api/booking/draft-hold/route.ts"),
       "utf-8"
     );
-    assert.match(draftHoldRoute, /holdExpiryMinutes:\s*30/);
+    assert.match(draftHoldRoute, /await createAtomicHold\(/);
+    assert.doesNotMatch(draftHoldRoute, /holdExpiryMinutes\s*:/);
 
     const scheduleLib = fs.readFileSync(
       path.resolve(process.cwd(), "src/lib/schedule.ts"),
       "utf-8"
     );
-    assert.match(scheduleLib, /holdExpiryMinutes\s*=\s*30/);
+    assert.match(scheduleLib, /holdExpiryMinutes\s*=\s*15/);
 
     const agendarPage = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/agendar/page.tsx"),
       "utf-8"
     );
-    assert.match(agendarPage, /30 \* 60 \* 1000/);
+    assert.match(agendarPage, /Date\.parse\(data\?\.expiresAt\)/);
 
     const businessRules = fs.readFileSync(
       path.resolve(process.cwd(), "docs/BUSINESS_RULES.md"),
       "utf-8"
     );
-    assert.match(businessRules, /validade de \*\*30 minutos\*\*/);
+    assert.match(businessRules, /validade de \*\*15 minutos\*\*/);
   });
 
   await t.test("6. Redirecionamento direto ao checkout após agendar, contagem regressiva 30min e mensagem Allowlist PagBank", () => {

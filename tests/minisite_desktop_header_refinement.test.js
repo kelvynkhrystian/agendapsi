@@ -99,7 +99,7 @@ test("5. Comportamento ao Rolar (Scroll Appearance): Sem Faixa Branca Mesmo em S
   // Durante o scroll, o container externo permanece transparente
   // e apenas as cápsulas ganham sutil reforço de desfoque/sombra
   assert.ok(
-    content.includes("isScrolled") && content.includes("bg-[var(--public-accent-soft)]/75"),
+    content.includes("isScrolled") && content.includes("bg-white/80"),
     "Cápsula de navegação reforça sutilmente o desfoque ao rolar"
   );
   assert.ok(

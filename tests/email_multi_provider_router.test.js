@@ -211,7 +211,7 @@ test("Roteador Multi-Provedor Gratuito de E-mails (Google, Brevo, Mailjet, Resen
     );
     assert.match(tabSrc, /Roteamento entre Múltiplos Provedores Gratuitos/);
     assert.match(tabSrc, /Adicionar Provedor/);
-    assert.match(tabSrc, /Verificar Conexão/);
+    assert.doesNotMatch(tabSrc, /Verificar Conexão|Canal ativo|Canal pausado/);
     assert.doesNotMatch(tabSrc, /Enviar E-mail de Teste/);
     assert.match(tabSrc, /enforceDailyLimit/);
     assert.match(tabSrc, /\/admin\/integracoes\/email\/\$\{provider\.slug\}/);

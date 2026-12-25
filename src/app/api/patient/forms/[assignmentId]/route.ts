@@ -25,7 +25,7 @@ export async function GET(
       },
     });
 
-    if (!assignment) {
+    if (!assignment || assignment.publicTokenHash) {
       return NextResponse.json({ error: "Formulário não encontrado." }, { status: 404 });
     }
 
@@ -82,7 +82,7 @@ export async function PUT(
       },
     });
 
-    if (!assignment) {
+    if (!assignment || assignment.publicTokenHash) {
       return NextResponse.json({ error: "Formulário não encontrado." }, { status: 404 });
     }
 

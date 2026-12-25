@@ -96,19 +96,10 @@ test("Módulo de Formulários — 1. Validação de Estrutura de Rotas, Componen
     path.join(process.cwd(), "src", "app", "admin", "pacientes", "[id]", "page.tsx"),
     "utf8"
   );
-  assert.ok(patientPage.includes('{ key: "documents"'), "Deve conter aba de documentos");
-  assert.ok(patientPage.includes('{ key: "forms", label: "Formulários"'), "Deve conter aba de formulários");
-  assert.ok(patientPage.includes('{ key: "payments"'), "Deve conter aba de financeiro");
-
-  // Verifica ordem estrita no array de abas: documents -> forms -> payments
-  const docIndex = patientPage.indexOf('{ key: "documents"');
-  const formsIndex = patientPage.indexOf('{ key: "forms"');
-  const payIndex = patientPage.indexOf('{ key: "payments"');
-  assert.ok(docIndex < formsIndex, "Aba 'documents' deve vir antes de 'forms'");
-  assert.ok(formsIndex < payIndex, "Aba 'forms' deve vir antes de 'payments' (EXATAMENTE ENTRE DOCUMENTOS E FINANCEIRO)");
-
-  // 9. Preservação do módulo de Anamnese (não deve ser removido ou alterado)
-  assert.ok(patientPage.includes('{ key: "anamnesis"'), "Módulo de Anamnese deve permanecer preservado");
+  const nav = fs.readFileSync(path.join(process.cwd(), "src/lib/admin-section-nav.ts"), "utf8");
+  assert.match(nav, /documents: "Documentos",\s*forms: "Formulários",\s*payments: "Financeiro"/);
+  assert.match(patientPage, /getAdminTab\(PATIENT_SECTIONS/);
+  assert.match(patientPage, /activeTab === "anamnesis"/);
 });
 
 test("Módulo de Formulários — 2. Ciclo de Vida no Banco de Dados (CRUD, Versionamento, Snapshot Imutável)", async () => {

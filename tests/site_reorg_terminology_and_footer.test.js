@@ -28,7 +28,6 @@ test("1. Terminologia UI: 'MiniSite' substituído por 'Site' preservando rotas e
   // Novos rótulos obrigatórios
   assert.ok(adminLayout.includes('label: "Site"') && adminLayout.includes('href: "/admin/minisite"'));
   assert.ok(adminLayout.includes("Ver Site") && adminLayout.includes("Abrir Site público em nova aba"));
-  assert.ok(adminHome.includes("Visualizar Site"));
   assert.ok(adminSitePage.includes("Site & Presença Digital"));
   assert.ok(adminSitePage.includes("Visualizar Site"));
   assert.ok(adminSitePage.includes("Salvar") || adminSitePage.includes("Salvar Alterações"));
@@ -77,11 +76,10 @@ test("2. Ordem exata das 9 seções em Admin → Site e no Site público (Iníci
     assert.ok(adminSitePage.includes(token), `Admin → Site deve conter '${token}'`);
   }
 
-  // Garante que Rodapé aparece nas seções e nos tabs independentes com seu botão de salvar
-  const navIdx = adminSitePage.indexOf("SECTION_NAV_ITEMS");
-  assert.ok(navIdx > -1, "Admin → Site deve conter SECTION_NAV_ITEMS");
-  const navBody = adminSitePage.slice(navIdx, adminSitePage.indexOf("];", navIdx));
-  assert.ok(navBody.includes("sec-9") && (navBody.includes("Rodapé") || navBody.includes("Rodapé / Footer")), "Rodapé deve constar como sec-9");
+  const nav = fs.readFileSync(path.join(process.cwd(), "src/lib/admin-section-nav.ts"), "utf8");
+  assert.match(nav, /"sec-9": "Rodapé"/);
+  assert.match(adminSitePage, /getAdminTab\(SITE_SECTIONS/);
+  assert.doesNotMatch(adminSitePage, /<HorizontalSubnav/);
 
   // Ordem idêntica no site público
   const publicSectionOrder = [
@@ -231,7 +229,7 @@ test("5. Rodapé Público: crédito oficial exato, link somente em 'KelvynK' e s
   assert.ok(attrSnippet.includes('target="_blank"'));
   assert.ok(attrSnippet.includes('rel="noopener noreferrer"'));
   assert.ok(attrSnippet.includes("{DEVELOPER_ATTRIBUTION.prefix}"));
-  assert.ok(attrSnippet.includes("{DEVELOPER_ATTRIBUTION.brandName}</a>") || attrSnippet.includes("{DEVELOPER_ATTRIBUTION.brandName}\n"));
+  assert.match(attrSnippet, />\s*\{DEVELOPER_ATTRIBUTION\.brandName\}\s*<\/a>/);
 
   // Separação clara entre copyright e crédito de desenvolvedor
   assert.ok(footerBlock.includes("{footerCopyrightText}"), "Copyright deve ficar em elemento separado do crédito da plataforma");

@@ -6,36 +6,37 @@ import path from "node:path";
 test("Validação estrutural: Consultas Virtuais em Integrações e Monitores de Disponibilidade Separados", () => {
   const integracoesPath = path.resolve(process.cwd(), "src/app/admin/integracoes/page.tsx");
   const integracoesCode = fs.readFileSync(integracoesPath, "utf-8");
+  const nav = fs.readFileSync(path.resolve(process.cwd(), "src/lib/admin-section-nav.ts"), "utf-8");
 
   // 1. Aba Consultas Virtuais adicionada antes de Pagamentos
   assert.match(
-    integracoesCode,
-    /<TabsTrigger[^>]*value="consultas"[^>]*>[\s\S]*?<TabsTrigger[^>]*value="pagamentos"/,
+    nav,
+    /consultas: "Consultas Virtuais",\s*pagamentos: "Pagamentos"/,
     "A aba Consultas Virtuais deve estar posicionada antes de Pagamentos em Integrações"
   );
   assert.match(
     integracoesCode,
-    /<TabsContent[^>]*value="consultas">[\s\S]*?<VideoProvidersTab[\s\S]*?<\/TabsContent>[\s\S]*?<TabsContent[^>]*value="pagamentos">/,
+    /activeTab === "consultas"[\s\S]*?<VideoProvidersTab[\s\S]*?activeTab === "pagamentos"/,
     "O conteúdo de Consultas Virtuais deve renderizar VideoProvidersTab antes do conteúdo de Pagamentos"
   );
 
-  // 2. VideoProvidersTab usa HealthMonitorCard com mode="video"
+  // 2. O monitor de vídeo roda em segundo plano.
   const videoTabPath = path.resolve(process.cwd(), "src/components/integrations/video-providers-tab.tsx");
   assert.ok(fs.existsSync(videoTabPath), "video-providers-tab.tsx deve existir em src/components/integrations/");
   const videoTabCode = fs.readFileSync(videoTabPath, "utf-8");
-  assert.match(
+  assert.doesNotMatch(
     videoTabCode,
     /<HealthMonitorCard[^>]*mode="video"/,
-    "VideoProvidersTab deve invocar HealthMonitorCard exclusivamente no modo video"
+    "VideoProvidersTab deve manter o monitor de vídeo fora da interface"
   );
 
-  // 3. PaymentsTab usa HealthMonitorCard com mode="payments"
+  // 3. A aba Pagamentos mantém o monitor fora da interface
   const paymentsTabPath = path.resolve(process.cwd(), "src/components/integrations/payments-tab.tsx");
   const paymentsTabCode = fs.readFileSync(paymentsTabPath, "utf-8");
-  assert.match(
+  assert.doesNotMatch(
     paymentsTabCode,
     /<HealthMonitorCard[^>]*mode="payments"/,
-    "PaymentsTab deve invocar HealthMonitorCard exclusivamente no modo payments"
+    "PaymentsTab deve ocultar o monitor de pagamentos"
   );
 
   // 4. HealthMonitorCard suporta modos específicos e renderiza condicionalmente

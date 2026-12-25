@@ -4,10 +4,9 @@ import React, { Suspense, useEffect, useState, useRef, useTransition } from "rea
 import Link from "next/link";
 import { BookingPageTransition } from "@/components/minisite/booking-page-transition";
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { cn, formatBRL, formatDate } from "@/lib/utils";
-import { getServicePortraits, orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
+import { orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import serviceCardStyles from "../atendimentos.module.css";
 import {
@@ -231,6 +230,7 @@ function BookingPageContent() {
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [autoSelectedNotice, setAutoSelectedNotice] = useState<string | null>(null);
   const autoAdvancedForServiceRef = useRef<string | null>(null);
+  const openedServiceLinkRef = useRef<string | null>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [holdToken, setHoldToken] = useState<string>("");
@@ -377,17 +377,27 @@ function BookingPageContent() {
     return () => clearInterval(interval);
   }, [holdExpiresAt, isConfirmed, step]);
 
-  // Pré-seleciona o serviço se fornecido via query param (?serviceId=...)
+  // Abre o link de um serviço diretamente na etapa de horários.
   useEffect(() => {
     const serviceIdQuery = searchParams.get("serviceId");
-    if (serviceIdQuery && services.length > 0) {
-      const match = services.find((s) => s.id === serviceIdQuery);
-      if (match) {
-        setSelectedService(match);
-        setSelectedModality(match.modality === "BOTH" ? "ONLINE" : match.modality);
-      }
+    if (!serviceIdQuery) {
+      openedServiceLinkRef.current = null;
+      return;
     }
-  }, [searchParams, services]);
+    if (openedServiceLinkRef.current === serviceIdQuery) return;
+    const match = services.find((service) => service.id === serviceIdQuery);
+    if (!match) return;
+
+    openedServiceLinkRef.current = serviceIdQuery;
+    if (selectedService?.id !== match.id) {
+      setSelectedDate("");
+      setSelectedSlot(null);
+      setSlots([]);
+      setSelectedModality(match.modality === "BOTH" ? "ONLINE" : match.modality);
+    }
+    setSelectedService(match);
+    setStep(2);
+  }, [searchParams, services, selectedService?.id]);
 
   // Ao trocar de etapa, volta ao topo para mostrar o indicador de progresso.
   useEffect(() => {
@@ -551,7 +561,7 @@ function BookingPageContent() {
         return;
       }
 
-      const expiresAtMs = Math.min(Date.parse(data?.expiresAt), Date.now() + 30 * 60 * 1000);
+      const expiresAtMs = Date.parse(data?.expiresAt);
       if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now() || data?.holdToken !== token) {
         setError("A reserva não foi confirmada. Tente reservar o horário novamente.");
         return;
@@ -684,20 +694,7 @@ function BookingPageContent() {
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
       <BookingHeader
         siteLayout
-        logoHorizontalUrl={site?.logoHorizontalUrl}
-        logoUrl={site?.logoUrl}
-        clinicName={site?.clinicName}
-        professionalName={profile?.displayName || profile?.fullName}
-        crpCrm={profile?.crpCrm}
-        shouldShowLocation={site?.showLocation}
-        visibleSections={{
-          atendimentos: sectionsConfig ? sectionsConfig.atendimentos?.isVisible !== false : true,
-          diferenciais: sectionsConfig
-            ? sectionsConfig.diferenciais?.isVisible !== false &&
-              (sectionsConfig.diferenciais?.items?.length ?? 1) > 0
-            : true,
-          comoFunciona: sectionsConfig ? sectionsConfig.comoFunciona?.isVisible !== false : true,
-        }}
+        compact
         currentUser={
           currentUser
             ? {
@@ -712,7 +709,7 @@ function BookingPageContent() {
 
       {/* 2. Container Principal de Agendamento (Mobile-First, expande para 2 colunas na etapa de serviços) */}
       <main
-        className={`pt-24 sm:pt-28 pb-28 sm:pb-16 px-3.5 sm:px-6 mx-auto w-full flex-1 relative z-10 flex flex-col justify-start transition-all ${
+        className={`pt-[calc(4.5rem+env(safe-area-inset-top,0px))] sm:pt-20 pb-28 sm:pb-16 px-3.5 sm:px-6 mx-auto w-full flex-1 relative z-10 flex flex-col justify-start transition-all ${
           !isConfirmed && step === 1 ? "max-w-4xl" : "max-w-xl"
         }`}
       >
@@ -1049,11 +1046,6 @@ function BookingPageContent() {
                 const showModalityFilter = services.length > 3 && hasOnline && hasPresential;
 
                 const orderedServices = orderSiteServices(services, sectionsConfig?.siteServiceOrder ?? []);
-                const servicePortraits = getServicePortraits(
-                  sectionsConfig?.diferenciais?.items ?? [],
-                  profile?.displayName || profile?.fullName || ""
-                );
-                const servicePositions = new Map(orderedServices.map((service, index) => [service.id, index]));
                 const filteredServices =
                   modalityFilter === "ALL"
                     ? orderedServices
@@ -1110,15 +1102,11 @@ function BookingPageContent() {
                     ) : (
                       /* Grade de Cards de Serviço (2 colunas no desktop) */
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {filteredServices.map((service, index) => {
+                        {filteredServices.map((service) => {
                           const isSelected = selectedService?.id === service.id;
                           const isFeatured = featuredServiceId === service.id;
                           const ServiceIcon = getServiceIcon(service);
                           const media = sectionsConfig?.atendimentos?.cardMedia?.[service.id];
-                          const position = servicePositions.get(service.id) ?? index;
-                          const portrait = media?.mediaMode === "icon"
-                            ? null
-                            : media?.portraitUrl ?? servicePortraits[position % servicePortraits.length];
                           const modality = service.modality === "ONLINE"
                             ? "Online"
                             : service.modality === "PRESENTIAL" ? "Presencial" : "Online ou presencial";
@@ -1133,15 +1121,9 @@ function BookingPageContent() {
                               className={`${serviceCardStyles.card} ${serviceCardStyles.bookingCard} flex h-full w-full cursor-pointer flex-col justify-between gap-3 px-5 py-5 text-left motion-safe:hover:brightness-105`}
                             >
                               <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-                                {portrait ? (
-                                  <span className="relative block h-24 w-12 shrink-0 sm:w-14">
-                                    <Image src={portrait} alt="" fill sizes="56px" className="object-contain" />
-                                  </span>
-                                ) : (
-                                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--service-icon-bg)] text-[var(--service-icon)]">
-                                    {media?.icon ? <ThemeIcon iconName={media.icon} className="size-6" alt="" /> : <ServiceIcon className="size-6" aria-hidden="true" />}
-                                  </span>
-                                )}
+                                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--service-icon-bg)] text-[var(--service-icon)]">
+                                  {media?.icon ? <ThemeIcon iconName={media.icon} className="size-6" alt="" /> : <ServiceIcon className="size-6" aria-hidden="true" />}
+                                </span>
                                 <span className="min-w-0 space-y-1.5 border-s border-[var(--service-line)] ps-3">
                                   <span className="flex items-start justify-between gap-2">
                                     <span className="min-w-0 font-heading text-base font-extrabold leading-tight [overflow-wrap:anywhere] sm:text-lg">

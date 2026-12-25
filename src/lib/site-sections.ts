@@ -53,15 +53,6 @@ export function getDiferencialPortrait(
   return filename ? `/images/helena-cardoso/${filename}` : null;
 }
 
-export function getServicePortraits(
-  items: readonly DiferencialItemConfig[],
-  professionalName: string
-): (string | null)[] {
-  return ["dif-1", "dif-2"].map((id) =>
-    getDiferencialPortrait(items.find((item) => item.id === id) ?? { id }, professionalName)
-  );
-}
-
 export interface ComoFuncionaStepConfig {
   id: string;
   number: string;

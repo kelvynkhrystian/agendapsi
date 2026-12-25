@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
     const patient = patientLookup?.patient ?? null;
     const admin = adminLookup?.admin ?? null;
 
-    const targetUser = patient || admin;
+    const targetUser = ((await isPatientPortalEnabled()) ? patient : null) || admin;
     const userName = patient ? patient.fullName : admin ? admin.name : null;
 
     if (targetUser && userName) {

@@ -175,15 +175,22 @@ export class FakePaymentProvider {
         throw new Error("PAGAMENTO_NAO_ENCONTRADO");
       }
 
-      const updated = await tx.payment.update({
-        where: { id: paymentId },
+      if (payment.status === "APPROVED") return payment;
+      const changed = await tx.payment.updateMany({
+        where: { id: paymentId, status: { in: ["PENDING", "REJECTED"] } },
         data: {
           status: "APPROVED",
+          method: payment.gatewayProvider ? "IN_PERSON" : payment.method,
           isSimulated: false, // pagamento real recebido e confirmado em mãos pelo profissional
           confirmedAt: new Date(),
           confirmedBy: adminUserId,
         },
       });
+      if (!changed.count) {
+        const current = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+        if (current.status === "APPROVED") return current;
+        throw new Error("COBRANCA_FORA_DE_ABERTO");
+      }
 
       if (payment.appointmentId) {
         await tx.appointment.updateMany({
@@ -192,7 +199,14 @@ export class FakePaymentProvider {
         });
       }
 
-      return updated;
+      await tx.auditLog.create({
+        data: {
+          userId: adminUserId, userRole: "ADMIN", action: "PAYMENT_CONFIRMED_MANUALLY",
+          resource: "Payment", resourceId: paymentId,
+          details: JSON.stringify({ amountCents: payment.amountCents, appointmentId: payment.appointmentId }),
+        },
+      });
+      return tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
     });
   }
 }

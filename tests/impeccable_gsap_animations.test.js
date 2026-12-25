@@ -83,7 +83,8 @@ test("5. Painel Interno (Admin e Paciente): Micro-interações sutis (120-240ms)
   // Admin Dashboard
   const adminDashPath = path.join(__dirname, "../src/app/admin/page.tsx");
   const adminDashSrc = fs.readFileSync(adminDashPath, "utf8");
-  assert.ok(adminDashSrc.includes("animatePageEnter") && adminDashSrc.includes("animateKpiEntrance"), "Admin Dashboard deve utilizar micro-animações de entrada");
+  assert.ok(adminDashSrc.includes("gsap.fromTo") && adminDashSrc.includes("stagger:"), "Painel Geral deve animar os blocos em sequência");
+  assert.match(adminDashSrc, /if \([^\n]*isReducedMotion\(\)\) return;/);
 
   // Patient Dashboard
   const patientDashPath = path.join(__dirname, "../src/app/paciente/page.tsx");

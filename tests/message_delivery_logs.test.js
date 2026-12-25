@@ -14,13 +14,13 @@ test("1. Subnavegação entre Lembretes e Registros", () => {
   const registrosContent = fs.readFileSync(registrosPagePath, "utf8");
 
   const bulkContent = fs.readFileSync(path.join(__dirname, "../src/app/admin/lembretes/envios/page.tsx"), "utf8");
-  const nav = fs.readFileSync(path.join(__dirname, "../src/components/admin/reminders-nav.tsx"), "utf8");
+  const nav = fs.readFileSync(path.join(__dirname, "../src/lib/admin-section-nav.ts"), "utf8");
+  const layout = fs.readFileSync(path.join(__dirname, "../src/app/admin/layout.tsx"), "utf8");
 
-  assert.match(lembretesContent, /<RemindersNav active="templates"/);
-  assert.match(bulkContent, /<RemindersNav active="bulk"/);
-  assert.match(registrosContent, /<RemindersNav active="logs"/);
-  assert.match(nav, /Modelos de lembretes[\s\S]*Envios em massa[\s\S]*Registros/);
-  assert.match(nav, /href: "\/admin\/lembretes\/envios", label: "Envios em massa", icon: Send/);
+  assert.doesNotMatch(lembretesContent + bulkContent + registrosContent, /<RemindersNav/);
+  assert.match(layout, /isEmail \? EMAIL_SECTIONS/);
+  assert.match(nav, /Modelos de e-mail[\s\S]*Envios em massa[\s\S]*Registros/);
+  assert.match(nav, /"\/admin\/lembretes\/envios": "Envios em massa"/);
   assert.ok(registrosContent.includes("Registros de Mensagens"), "Deve conter cabeçalho de registros");
 });
 

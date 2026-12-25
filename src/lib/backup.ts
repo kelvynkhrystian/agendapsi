@@ -49,6 +49,7 @@ export const PERSISTENT_BACKUP_TABLES = [
   "weeklyAvailability",
   "availabilityExceptions",
   "appointmentPackages",
+  "fixedSchedules",
   "appointments",
   "appointmentHolds",
   "payments",
@@ -906,6 +907,9 @@ export async function createFullBackupArchive({
         const appointmentPackages = await stepTable("pacotes de sessões", () =>
           tx.appointmentPackage.findMany({ orderBy: { createdAt: "asc" } })
         );
+        const fixedSchedules = await stepTable("horários fixos", () =>
+          tx.fixedSchedule.findMany({ orderBy: { createdAt: "asc" } })
+        );
         const appointments = await stepTable("consultas", () =>
           tx.appointment.findMany({ orderBy: { startAt: "asc" } })
         );
@@ -1010,6 +1014,7 @@ export async function createFullBackupArchive({
           weeklyAvailability,
           availabilityExceptions,
           appointmentPackages,
+          fixedSchedules,
           appointments,
           appointmentHolds,
           payments,
@@ -2245,6 +2250,7 @@ const TABLE_DATE_FIELDS: Record<PersistentTableKey, readonly string[]> = {
   weeklyAvailability: ["createdAt", "updatedAt"],
   availabilityExceptions: ["date", "endDate", "createdAt", "updatedAt"],
   appointmentPackages: ["expiresAt", "acceptedAt", "rejectedAt", "createdAt", "updatedAt"],
+  fixedSchedules: ["endedAt", "createdAt", "updatedAt"],
   appointments: ["startAt", "endAt", "cancelledAt", "noShowRecordedAt", "createdAt", "updatedAt"],
   appointmentHolds: ["startAt", "endAt", "expiresAt", "createdAt"],
   payments: ["confirmedAt", "createdAt", "updatedAt"],
@@ -2269,7 +2275,7 @@ const TABLE_DATE_FIELDS: Record<PersistentTableKey, readonly string[]> = {
   formTemplates: ["createdAt", "updatedAt"],
   formQuestions: ["createdAt", "updatedAt"],
   patientFormAssignments: ["expiresAt", "submittedAt", "createdAt", "updatedAt"],
-  clinicalRecords: ["sessionDate", "createdAt", "updatedAt"],
+  clinicalRecords: ["sessionDate", "createdAt", "updatedAt", "archivedAt"],
   clinicalRecordRevisions: ["revisedAt"],
   storedFiles: ["createdAt"],
   storedFileShares: ["expiresAt", "revokedAt", "sharedAt"],
@@ -3137,6 +3143,7 @@ async function applyValidatedDatabaseSnapshot(
       await tx.payment.deleteMany();
       await tx.appointmentHold.deleteMany();
       await tx.appointment.deleteMany();
+      await tx.fixedSchedule.deleteMany();
       await tx.appointmentPackage.deleteMany();
       await tx.anamnesisSubmission.deleteMany();
       await tx.anamnesisTemplate.deleteMany();
@@ -3303,6 +3310,9 @@ async function applyValidatedDatabaseSnapshot(
       );
       await insertChunks("appointmentPackages", (b) =>
         tx.appointmentPackage.createMany({ data: b as never[] })
+      );
+      await insertChunks("fixedSchedules", (b) =>
+        tx.fixedSchedule.createMany({ data: b as never[] })
       );
       await insertChunks(
         "appointments",

@@ -1,10 +1,15 @@
 "use client";
 
-import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
-import React, { useEffect, useState, use } from "react";
+import { usePatientPortalMode } from "@/components/admin/patient-portal-mode";
+import { SharePatientLink } from "@/components/admin/share-patient-link";
+import { patientContactEmail } from "@/lib/patient-contact";
+
+import { getAdminTab, PATIENT_SECTIONS } from "@/lib/admin-section-nav";
+import React, { useEffect, useRef, useState, use } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
+  cn,
   formatDate,
   formatTime,
   formatBRL,
@@ -20,6 +25,8 @@ import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { StepProgress } from "@/components/ui/step-progress";
+import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
+import { Dropdown, DropdownItem } from "@/components/ui/dropdown";
 import {
   ClinicalMoodFace,
   ClinicalMoodPicker,
@@ -65,6 +72,7 @@ interface ClinicalRecordItem {
   summary?: string;
   moodRating?: number;
   createdAt: string;
+  archivedAt?: string | null;
   appointment?: {
     id: string;
     startAt: string;
@@ -183,17 +191,48 @@ export default function AdminPatientDetailPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const activeTab = getAdminTab(PATIENT_SECTIONS, useSearchParams().get("tab"), "overview");
   const confirm = useConfirm();
   const { toast } = useToast();
   const [patient, setPatient] = useState<PatientDetail | null>(null);
-  const [activeTab, setActiveTab] = useState<
-    "overview" | "anamnesis" | "records" | "documents" | "forms" | "appointments" | "payments"
-  >("overview");
+  const [showArchivedRecords, setShowArchivedRecords] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [patientActionsOpen, setPatientActionsOpen] = useState(false);
+  const patientActionsRef = useRef<HTMLDivElement>(null);
+  const patientActionsTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!patientActionsOpen) return;
+
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !patientActionsRef.current?.contains(event.target)) {
+        setPatientActionsOpen(false);
+      }
+    };
+    const dismissWithEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      setPatientActionsOpen(false);
+      patientActionsTriggerRef.current?.focus();
+    };
+
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissWithEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissWithEscape);
+    };
+  }, [patientActionsOpen]);
+
+  useEffect(() => setPatientActionsOpen(false), [activeTab, id]);
 
   // Estados dos Formulários do Paciente
   const [formAssignments, setFormAssignments] = useState<any[]>([]);
   const [isLoadingForms, setIsLoadingForms] = useState(false);
+  const { enabled: portalEnabled } = usePatientPortalMode();
+  const [shareFormByLink, setShareFormByLink] = useState(false);
+  const [generatedLink, setGeneratedLink] = useState<{ publicLink: string; token: string } | null>(null);
+  const useFormLink = !portalEnabled || shareFormByLink;
   const [isAssignFormModalOpen, setIsAssignFormModalOpen] = useState(false);
   const [publishedTemplates, setPublishedTemplates] = useState<any[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
@@ -334,14 +373,6 @@ export default function AdminPatientDetailPage({
   useEffect(() => {
     fetchPatient();
     fetchFormAssignments();
-    // Ativa aba via parâmetro ?tab=records na URL se presente
-    if (typeof window !== "undefined") {
-      const urlParams = new URLSearchParams(window.location.search);
-      const tab = urlParams.get("tab");
-      if (tab && ["overview", "anamnesis", "records", "documents", "forms", "appointments", "payments"].includes(tab)) {
-        setActiveTab(tab as typeof activeTab);
-      }
-    }
   }, [id]);
 
   const handleOpenAssignModal = (preselectedTemplateId?: string) => {
@@ -350,11 +381,12 @@ export default function AdminPatientDetailPage({
       setSelectedTemplateId(preselectedTemplateId);
     }
     setAssignNotes("");
+    setShareFormByLink(false);
     setIsAssignFormModalOpen(true);
   };
 
-  const handleAssignForm = async () => {
-    if (!selectedTemplateId) {
+  const handleAssignForm = async (anamnesis = false) => {
+    if (!anamnesis && !selectedTemplateId) {
       toast.warning("Por favor, selecione um modelo de formulário publicado.");
       return;
     }
@@ -372,7 +404,8 @@ export default function AdminPatientDetailPage({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          templateId: selectedTemplateId,
+          ...(anamnesis ? { anamnesis: true } : { templateId: selectedTemplateId }),
+          shareByLink: useFormLink,
           expiresAt,
           notes: assignNotes.trim() || null,
         }),
@@ -384,12 +417,32 @@ export default function AdminPatientDetailPage({
       }
 
       setIsAssignFormModalOpen(false);
-      const okMsg = "Formulário atribuído e notificação gerada com sucesso!";
+      if (data.publicLink && data.token) setGeneratedLink({ publicLink: data.publicLink, token: data.token });
+      const okMsg = data.publicLink ? "Link gerado." : "Formulário atribuído e notificação gerada.";
       setStatusMessage(okMsg);
       toast.success(okMsg);
       fetchFormAssignments();
     } catch (err: any) {
       toast.error(err.message || "Erro ao atribuir formulário.");
+    } finally {
+      setIsAssigningForm(false);
+    }
+  };
+
+  const handleRenewFormLink = async (assignmentId: string) => {
+    setIsAssigningForm(true);
+    try {
+      const response = await fetch(`/api/patients/${id}/forms`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assignmentId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      setGeneratedLink(data);
+      fetchFormAssignments();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível gerar um novo link.");
     } finally {
       setIsAssigningForm(false);
     }
@@ -677,6 +730,34 @@ export default function AdminPatientDetailPage({
     setIsEditModalOpen(true);
   };
 
+  const setRecordArchived = async (record: ClinicalRecordItem, archived: boolean) => {
+    if (archived && !await confirm({
+      title: "Excluir evolução da lista?",
+      description: "A evolução fica disponível em Evoluções excluídas e pode ser restaurada.",
+      confirmLabel: "Excluir da lista",
+      variant: "warning",
+    })) return;
+
+    try {
+      const response = await fetch(`/api/clinical-records/${record.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived }),
+      });
+      if (!response.ok) throw new Error("Não foi possível atualizar a evolução.");
+      const result: { archivedAt: string | null } = await response.json();
+      setPatient((current) => current && ({
+        ...current,
+        clinicalRecords: current.clinicalRecords.map((item) =>
+          item.id === record.id ? { ...item, archivedAt: result.archivedAt } : item
+        ),
+      }));
+      toast.success(archived ? "Evolução excluída da lista." : "Evolução restaurada.");
+    } catch {
+      toast.error("Não foi possível atualizar a evolução.");
+    }
+  };
+
   // Atualização de Prontuário
   const handleUpdateRecord = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -881,52 +962,21 @@ export default function AdminPatientDetailPage({
   }
 
   const pendingChanges = patient.profileChanges.filter((c) => c.status === "PENDING");
+  const archivedRecordsCount = patient.clinicalRecords.filter((record) => record.archivedAt).length;
+  const visibleClinicalRecords = patient.clinicalRecords.filter((record) => Boolean(record.archivedAt) === showArchivedRecords);
   const hasActiveAnamnesis = patient.anamnesisSubmits.some((s) => s.status === "PENDING_REVIEW" || s.status === "APPROVED");
+  const patientSections = [
+    { key: "overview", icon: User },
+    { key: "records", icon: FileText, count: patient.clinicalRecords.length },
+    { key: "anamnesis", icon: ClipboardList, count: patient.anamnesisSubmits.length },
+    { key: "appointments", icon: Calendar, count: patient.appointments.length },
+    { key: "documents", icon: FolderLock, count: patient.fileShares.length },
+    { key: "forms", icon: ClipboardList, count: formAssignments.length },
+    { key: "payments", icon: DollarSign, count: patient.payments.length },
+  ] as const;
 
   return (
     <div className="space-y-6">
-      {/* Top Breadcrumb & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <Link
-          href="/admin/pacientes"
-          className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl bg-white border border-[var(--primary)]/25 text-xs font-semibold text-[var(--button-outline-fg,var(--primary))] hover:border-[var(--primary)]/60 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1A1A1A] dark:border-[#2C2C2C] dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5] transition-colors w-fit"
-        >
-          <ArrowLeft className="h-4 w-4 text-current shrink-0" />
-          <span>Voltar para Lista de Pacientes</span>
-        </Link>
-
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
-          <Link href={`/admin/pacientes/${patient.id}/editar`} className="w-full sm:w-auto">
-            <Button variant="outline" size="sm" className="w-full sm:w-auto gap-1.5">
-              <Pencil className="h-3.5 w-3.5" />
-              <span>Editar Cadastro</span>
-            </Button>
-          </Link>
-
-          {!patient.isActive && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full sm:w-auto gap-1.5 text-[var(--primary)] border-[var(--primary)]/30 hover:bg-[var(--primary)]/10 col-span-2 sm:col-span-1"
-              onClick={handleRestorePatient}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reativar Cadastro</span>
-            </Button>
-          )}
-
-          <Button
-            variant="destructive"
-            size="sm"
-            className="w-full sm:w-auto gap-1.5"
-            onClick={handleOpenDeletePatientModal}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>Excluir / Arquivar</span>
-          </Button>
-        </div>
-      </div>
-
       {statusMessage && (
         <Alert variant="success">
           {statusMessage}
@@ -939,27 +989,61 @@ export default function AdminPatientDetailPage({
       )}
 
       {/* Profile Header Card */}
-      <Card>
-        <CardContent className="p-4 sm:p-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] font-bold text-lg sm:text-xl shrink-0">
-                {patient.fullName.charAt(0)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg sm:text-xl font-bold break-words">{patient.fullName}</h1>
-
-                  <Badge variant={patient.isActive ? "success" : "destructive"}>{patient.isActive ? "Ativo" : "Inativo"}</Badge>
-                </div>
-                <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1 break-words">
-                  <span className="break-all">{patient.email}</span> • {patient.phone} • Cadastrado em {formatDate(patient.createdAt)}
-                </p>
-              </div>
+      <Card className="hover:border-[var(--primary)]/55">
+        <Link
+          href={`/admin/pacientes/${patient.id}?tab=overview`}
+          aria-label={`Visão Geral de ${patient.fullName}`}
+          className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+        >
+          <CardContent className="flex min-w-0 items-start gap-3.5 p-4 sm:items-center sm:gap-4 sm:p-6">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] font-bold text-lg sm:text-xl shrink-0">
+              {patient.fullName.charAt(0)}
             </div>
-          </div>
-        </CardContent>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-bold break-words">{patient.fullName}</h1>
+                <Badge variant={patient.isActive ? "success" : "destructive"}>{patient.isActive ? "Ativo" : "Inativo"}</Badge>
+              </div>
+              <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1 break-words">
+                <span className="break-all">{patient.email}</span> • {patient.phone} • Cadastrado em {formatDate(patient.createdAt)}
+              </p>
+            </div>
+          </CardContent>
+        </Link>
       </Card>
+
+      <HorizontalSubnav
+        role="navigation"
+        aria-label="Seções do paciente"
+        activeValue={activeTab}
+        className="font-medium sm:w-full lg:flex-wrap"
+      >
+        {patientSections.map(({ key, icon: Icon, ...section }) => (
+          <Link
+            key={key}
+            href={`/admin/pacientes/${patient.id}?tab=${key}`}
+            scroll={false}
+            aria-current={activeTab === key ? "page" : undefined}
+            className={cn(
+              "flex min-h-11 grow items-center justify-center gap-2 rounded-xl border px-3 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)] lg:min-h-9",
+              activeTab === key
+                ? "border-transparent bg-[var(--button-bg)] font-semibold text-[var(--button-fg)] shadow-xs"
+                : "border-[#E5E5E5] bg-white text-[#404040] hover:bg-[#F4F4F5] dark:border-[#333333] dark:bg-[#202020] dark:text-[#D0D0D0] dark:hover:bg-[#292929]"
+            )}
+          >
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            {PATIENT_SECTIONS[key]}
+            {"count" in section && (
+              <span className={cn(
+                "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                activeTab === key ? "bg-white/15" : "bg-[#F4F4F5] dark:bg-[#303030]"
+              )}>
+                {section.count}
+              </span>
+            )}
+          </Link>
+        ))}
+      </HorizontalSubnav>
 
       {/* Alerta de Alterações Pendentes de Aprovação */}
       {pendingChanges.length > 0 && (
@@ -1002,61 +1086,54 @@ export default function AdminPatientDetailPage({
         </Alert>
       )}
 
-      {/* Navegação por Abas Internas */}
-      <HorizontalSubnav aria-label="Seções do paciente" activeValue={activeTab} className="text-[11px] sm:text-xs font-medium">
-        {[
-          { key: "overview", label: "Visão Geral", icon: User },
-          { key: "records", label: "Prontuário Clínico", icon: FileText, count: patient.clinicalRecords.length },
-          { key: "anamnesis", label: "Anamnese", icon: ClipboardList, count: patient.anamnesisSubmits.length },
-          { key: "appointments", label: "Agendamentos", icon: Calendar, count: patient.appointments.length },
-          { key: "documents", label: "Documentos", icon: FolderLock, count: patient.fileShares.length },
-          { key: "forms", label: "Formulários", icon: ClipboardList, count: formAssignments.length },
-          { key: "payments", label: "Financeiro", icon: DollarSign, count: patient.payments.length },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key as typeof activeTab)}
-              aria-pressed={isActive}
-              className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer min-w-0 ${
-                isActive
-                  ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-                  : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-current shrink-0" />
-              <span className="truncate">{tab.label}</span>
-              {typeof tab.count === "number" && (
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 ${
-                    isActive
-                      ? "bg-white/20 text-white"
-                      : "bg-[var(--primary)]/10 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#292929] dark:text-[#D0D0D0]"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </HorizontalSubnav>
-
       {/* 1. VISÃO GERAL */}
       {activeTab === "overview" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-4">
               <CardTitle className="text-base">Dados Cadastrais do Paciente</CardTitle>
-              <Link href={`/admin/pacientes/${patient.id}/editar`} className="shrink-0">
-                <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>Editar</span>
+              <div ref={patientActionsRef} className="relative shrink-0">
+                <Button
+                  ref={patientActionsTriggerRef}
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Ações do cadastro"
+                  aria-expanded={patientActionsOpen}
+                  aria-controls="patient-detail-actions"
+                  onClick={() => setPatientActionsOpen(!patientActionsOpen)}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="12" cy="5" r="1.7" />
+                    <circle cx="12" cy="12" r="1.7" />
+                    <circle cx="12" cy="19" r="1.7" />
+                  </svg>
                 </Button>
-              </Link>
+                <div
+                  id="patient-detail-actions"
+                  hidden={!patientActionsOpen}
+                  className="absolute right-0 top-full z-30 mt-1.5 w-52 rounded-xl border border-[#E5E5E5] bg-white p-1 shadow-lg dark:border-[#333333] dark:bg-[#202020] [&>*]:flex [&>*]:min-h-10 [&>*]:w-full [&>*]:items-center [&>*]:gap-2 [&>*]:rounded-lg [&>*]:px-3 [&>*]:text-left [&>*]:text-sm [&>*]:font-medium [&>*:hover]:bg-[#F4F4F5] dark:[&>*:hover]:bg-[#2C2C2C]"
+                >
+                  <Link href={`/admin/pacientes/${patient.id}/editar`}>
+                    <Pencil className="size-4 shrink-0" aria-hidden="true" /> Editar Cadastro
+                  </Link>
+                  {!patient.isActive && (
+                    <button type="button" onClick={() => {
+                      setPatientActionsOpen(false);
+                      void handleRestorePatient();
+                    }}>
+                      <RotateCcw className="size-4 shrink-0" aria-hidden="true" /> Reativar Cadastro
+                    </button>
+                  )}
+                  <button type="button" className="text-red-700 dark:text-red-400" onClick={() => {
+                    setPatientActionsOpen(false);
+                    patientActionsTriggerRef.current?.focus();
+                    void handleOpenDeletePatientModal();
+                  }}>
+                    <Trash2 className="size-4 shrink-0" aria-hidden="true" /> Excluir / Arquivar
+                  </button>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="flex flex-col sm:grid sm:grid-cols-2 gap-0.5 sm:gap-2 pb-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
@@ -1124,9 +1201,21 @@ export default function AdminPatientDetailPage({
           </CardHeader>
 
           <CardContent className="pt-6">
-            {patient.clinicalRecords.length > 0 ? (
+            {(archivedRecordsCount > 0 || showArchivedRecords) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-pressed={showArchivedRecords}
+                onClick={() => setShowArchivedRecords(!showArchivedRecords)}
+                className="mb-4"
+              >
+                {showArchivedRecords ? "Ver evoluções ativas" : `Evoluções excluídas (${archivedRecordsCount})`}
+              </Button>
+            )}
+            {visibleClinicalRecords.length > 0 ? (
               <div className="space-y-4">
-                {patient.clinicalRecords.map((record) => {
+                {visibleClinicalRecords.map((record) => {
                   const moodInfo = getClinicalMoodInfo(record.moodRating);
 
                   return (
@@ -1153,10 +1242,10 @@ export default function AdminPatientDetailPage({
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <div className="flex w-full max-w-full items-center justify-between gap-2 sm:w-auto sm:shrink-0">
                           {moodInfo && (
                             <div
-                              className={`flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 border rounded-full text-xs ${moodInfo.toneBg} ${moodInfo.toneBorder}`}
+                              className={`flex min-w-0 items-center gap-1.5 pl-1.5 pr-2.5 py-1 border rounded-lg text-xs ${moodInfo.toneBg} ${moodInfo.toneBorder}`}
                             >
                               <ClinicalMoodFace value={moodInfo.val} size={20} />
                               <span className={`font-semibold ${moodInfo.toneText}`}>
@@ -1164,15 +1253,30 @@ export default function AdminPatientDetailPage({
                               </span>
                             </div>
                           )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 sm:h-7 text-xs gap-1 cursor-pointer"
-                            onClick={() => openEditRecordModal(record)}
-                          >
-                            <Pencil className="h-3 w-3" />
-                            <span>Editar</span>
-                          </Button>
+                          <Dropdown trigger={
+                            <Button type="button" variant="outline" size="icon" aria-label="Opções da evolução">
+                              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <circle cx="12" cy="5" r="1.7" />
+                                <circle cx="12" cy="12" r="1.7" />
+                                <circle cx="12" cy="19" r="1.7" />
+                              </svg>
+                            </Button>
+                          }>
+                            {record.archivedAt ? (
+                              <DropdownItem icon={<RotateCcw className="size-4" />} onClick={() => void setRecordArchived(record, false)}>
+                                Restaurar evolução
+                              </DropdownItem>
+                            ) : (
+                              <>
+                                <DropdownItem icon={<Pencil className="size-4" />} onClick={() => openEditRecordModal(record)}>
+                                  Editar
+                                </DropdownItem>
+                                <DropdownItem icon={<Trash2 className="size-4" />} destructive onClick={() => void setRecordArchived(record, true)}>
+                                  Excluir da lista
+                                </DropdownItem>
+                              </>
+                            )}
+                          </Dropdown>
                         </div>
                       </CardHeader>
 
@@ -1183,10 +1287,10 @@ export default function AdminPatientDetailPage({
                         />
 
                         {record.revisions && record.revisions.length > 0 && (
-                          <div className="flex items-center justify-between pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C] text-[11px] text-[#737373] dark:text-[#A6A6A6]">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C] text-xs text-[#737373] dark:text-[#A6A6A6]">
                             <div className="flex items-center gap-1.5">
                               <History className="h-3.5 w-3.5" />
-                              <span>{record.revisions.length} revisão(ões) anterior(es) registrada(s)</span>
+                              <span>{record.revisions.length} {record.revisions.length === 1 ? "versão anterior" : "versões anteriores"}</span>
                             </div>
                             <button
                               type="button"
@@ -1196,7 +1300,7 @@ export default function AdminPatientDetailPage({
                               }}
                               className="font-semibold text-[var(--button-outline-fg,var(--primary))] dark:text-[var(--dark-accent-vivid,var(--primary))] hover:underline cursor-pointer"
                             >
-                              Ver histórico completo
+                              Ver versões anteriores
                             </button>
                           </div>
                         )}
@@ -1212,7 +1316,7 @@ export default function AdminPatientDetailPage({
                 </div>
                 <div>
                   <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                    Nenhum prontuário registrado para este paciente.
+                    {showArchivedRecords ? "Nenhuma evolução excluída." : "Nenhuma evolução ativa neste prontuário."}
                   </p>
                   <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1">
                     Os apontamentos clínicos são confidenciais e cadastrados privadamente por aqui.
@@ -1242,7 +1346,11 @@ export default function AdminPatientDetailPage({
                 Histórico de questionários enviados e respostas submetidas pelo paciente
               </CardDescription>
             </div>
-            {hasActiveAnamnesis && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => handleAssignForm(true)} disabled={isAssigningForm}>
+                {isAssigningForm ? "Gerando…" : "Gerar link de anamnese"}
+              </Button>
+            {portalEnabled && hasActiveAnamnesis && (
               <Button
                 variant="outline"
                 size="sm"
@@ -1253,8 +1361,25 @@ export default function AdminPatientDetailPage({
                 <span>Solicitar novo preenchimento</span>
               </Button>
             )}
+            </div>
           </CardHeader>
           <CardContent className="pt-6">
+            {formAssignments.some((assignment) => assignment.isAnamnesis && assignment.sharedByLink) && (
+              <div className="mb-6 space-y-2">
+                <h3 className="text-sm font-semibold">Anamneses compartilhadas por link</h3>
+                {formAssignments.filter((assignment) => assignment.isAnamnesis && assignment.sharedByLink).map((assignment) => (
+                  <div key={assignment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
+                    <span>{assignment.status === "COMPLETED" ? "Respondida" : assignment.status === "CANCELLED" ? "Cancelada" : assignment.status === "EXPIRED" ? "Expirada" : "Aguardando resposta"} · {new Date(assignment.createdAt).toLocaleDateString("pt-BR")}</span>
+                    {assignment.status === "COMPLETED" && (
+                      <Button type="button" variant="outline" size="sm" disabled={isLoadingAnswers} onClick={() => handleOpenAnswersModal(assignment.id)}>Ver respostas</Button>
+                    )}
+                    {["PENDING", "IN_PROGRESS", "EXPIRED"].includes(assignment.status) && (
+                      <Button type="button" variant="outline" size="sm" disabled={isAssigningForm} onClick={() => handleRenewFormLink(assignment.id)}>Gerar novo link</Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             {patient.anamnesisSubmits.length > 0 ? (
               <div className="space-y-3">
                 {patient.anamnesisSubmits.map((sub) => (
@@ -1534,7 +1659,7 @@ export default function AdminPatientDetailPage({
               onClick={() => handleOpenAssignModal()}
             >
               <Plus className="h-4 w-4" />
-              <span>Atribuir Formulário</span>
+              <span>{portalEnabled ? "Atribuir formulário" : "Gerar link de formulário"}</span>
             </Button>
           </CardHeader>
 
@@ -1652,7 +1777,12 @@ export default function AdminPatientDetailPage({
                           </>
                         )}
 
-                        {(isPending || isInProgress || isExpired) && (
+                        {(isPending || isInProgress || isExpired) && (!portalEnabled || a.sharedByLink) && (
+                          <Button variant="outline" size="sm" disabled={isAssigningForm} onClick={() => handleRenewFormLink(a.id)}>
+                            {a.sharedByLink ? "Gerar novo link" : "Gerar link"}
+                          </Button>
+                        )}
+                        {(isPending || isInProgress || isExpired) && portalEnabled && !a.sharedByLink && (
                           <Button
                             variant="outline"
                             size="sm"
@@ -2143,8 +2273,8 @@ export default function AdminPatientDetailPage({
           setIsRevisionsModalOpen(false);
           setViewingRecord(null);
         }}
-        title="Histórico de Revisões Auditadas"
-        description="Cópias de versões anteriores preservadas para integridade do prontuário."
+        title="Versões anteriores da evolução"
+        description="A cada edição, o sistema guarda uma cópia de como estava esta evolução. A versão atual fica no prontuário."
         maxWidth="lg"
       >
         <div className="space-y-4">
@@ -2156,7 +2286,7 @@ export default function AdminPatientDetailPage({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-[#404040] dark:text-[#D0D0D0]">
                   <span>
-                    Versão #{viewingRecord.revisions!.length - idx} arquivada em {formatDate(rev.revisedAt)} às {formatTime(rev.revisedAt)}
+                    Versão {viewingRecord.revisions!.length - idx} · Cópia salva em {formatDate(rev.revisedAt)} às {formatTime(rev.revisedAt)}
                   </span>
                   {rev.moodRatingSnapshot && (
                     <Badge variant="outline">Humor: {rev.moodRatingSnapshot}/10</Badge>
@@ -2170,7 +2300,7 @@ export default function AdminPatientDetailPage({
             ))
           ) : (
             <p className="text-xs text-[#737373] dark:text-[#A6A6A6] py-4 text-center">
-              Nenhuma revisão anterior encontrada.
+              Esta evolução ainda não tem versões anteriores.
             </p>
           )}
 
@@ -2790,11 +2920,11 @@ export default function AdminPatientDetailPage({
       <Modal
         isOpen={isAssignFormModalOpen}
         onClose={() => setIsAssignFormModalOpen(false)}
-        title={`Atribuir Formulário a ${patient.fullName}`}
+        title={useFormLink ? "Gerar link de formulário" : `Atribuir formulário a ${patient.fullName}`}
       >
         <div className="space-y-4">
           <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-            Selecione um questionário publicado. O paciente receberá uma notificação na sua área e poderá responder diretamente pela plataforma.
+            {useFormLink ? "O link permite uma resposta e expira após sete dias." : "O paciente receberá uma notificação no painel."}
           </p>
 
           <div className="space-y-1.5">
@@ -2820,7 +2950,13 @@ export default function AdminPatientDetailPage({
             )}
           </div>
 
-          <div className="space-y-1.5">
+          {portalEnabled && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={shareFormByLink} onChange={(event) => setShareFormByLink(event.target.checked)} />
+              Compartilhar por link
+            </label>
+          )}
+          {!useFormLink && <div className="space-y-1.5">
             <label className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] uppercase tracking-wider">
               Prazo de Validade / Expiração
             </label>
@@ -2835,7 +2971,7 @@ export default function AdminPatientDetailPage({
               <option value="60">60 dias a partir de hoje</option>
               <option value="none">Sem data limite (permanente até resposta)</option>
             </select>
-          </div>
+          </div>}
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] uppercase tracking-wider">
@@ -2863,14 +2999,23 @@ export default function AdminPatientDetailPage({
             <Button
               type="button"
               size="sm"
-              onClick={handleAssignForm}
+              onClick={() => handleAssignForm()}
               disabled={isAssigningForm || publishedTemplates.length === 0}
               className="bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white"
             >
-              {isAssigningForm ? "Enviando..." : "Confirmar e Atribuir"}
+              {isAssigningForm ? "Processando…" : useFormLink ? "Gerar link" : "Confirmar atribuição"}
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal isOpen={Boolean(generatedLink)} onClose={() => setGeneratedLink(null)} title="Compartilhar formulário">
+        {generatedLink && (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">Uma resposta por link, com validade de sete dias.</p>
+            <SharePatientLink link={generatedLink.publicLink} canEmail={Boolean(patientContactEmail(patient.email))} target={{ kind: "form", token: generatedLink.token }} />
+          </div>
+        )}
       </Modal>
 
       {/* MODAL VISUALIZAR RESPOSTAS DO FORMULÁRIO */}

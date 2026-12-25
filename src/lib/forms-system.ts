@@ -15,40 +15,26 @@ export interface DefaultAnamnesisQuestion {
 
 export const DEFAULT_ANAMNESIS_QUESTIONS: DefaultAnamnesisQuestion[] = [
   {
-    type: "INFO_SECTION",
-    label: "1. Motivo da Consulta e Queixa Principal",
-    description: "Espaço para relatar o que motivou a busca pelo acompanhamento terapêutico no momento atual.",
-    isRequired: false,
-    orderIndex: 0,
-  },
-  {
     type: "LONG_TEXT",
     label: "Qual é o principal motivo ou queixa que o(a) trouxe para atendimento?",
     description: "Descreva com suas palavras o que está sentindo, desde quando isso ocorre e como tem afetado seu dia a dia.",
     placeholder: "Ex: Tenho sentido crises recorrentes de ansiedade e dificuldade para dormir há cerca de 3 meses...",
     isRequired: true,
-    orderIndex: 1,
-  },
-  {
-    type: "INFO_SECTION",
-    label: "2. Histórico Clínico e Psicoterapêutico",
-    description: "Informações sobre experiências prévias com profissionais de saúde mental.",
-    isRequired: false,
-    orderIndex: 2,
+    orderIndex: 0,
   },
   {
     type: "YES_NO",
     label: "Já realizou psicoterapia ou acompanhamento psicológico anteriormente?",
     description: "Indique se esta é sua primeira vez ou se já esteve em terapia antes.",
     isRequired: true,
-    orderIndex: 3,
+    orderIndex: 1,
   },
   {
     type: "YES_NO",
     label: "Faz uso regular de medicamentos psiquiátricos ou de uso contínuo?",
     description: "Antidepressivos, ansiolíticos, estabilizadores de humor, etc.",
     isRequired: true,
-    orderIndex: 4,
+    orderIndex: 2,
   },
   {
     type: "LONG_TEXT",
@@ -56,20 +42,13 @@ export const DEFAULT_ANAMNESIS_QUESTIONS: DefaultAnamnesisQuestion[] = [
     description: "Nome dos medicamentos, tempo de uso e médico prescritor (opcional).",
     placeholder: "Ex: Escitalopram 10mg pela manhã sob acompanhamento psiquiátrico.",
     isRequired: false,
-    orderIndex: 5,
-  },
-  {
-    type: "INFO_SECTION",
-    label: "3. Saúde Geral e Rotina",
-    description: "Aspectos do sono, hábitos e condições de saúde que possam influenciar seu bem-estar.",
-    isRequired: false,
-    orderIndex: 6,
+    orderIndex: 3,
   },
   {
     type: "SINGLE_CHOICE",
     label: "Como você avalia a qualidade geral do seu sono recentemente?",
     isRequired: true,
-    orderIndex: 7,
+    orderIndex: 4,
     options: [
       "Boa e reparadora",
       "Regular (acordo algumas vezes durante a noite)",
@@ -84,14 +63,7 @@ export const DEFAULT_ANAMNESIS_QUESTIONS: DefaultAnamnesisQuestion[] = [
     description: "Hipertensão, diabetes, enxaqueca, alterações da tireoide, etc.",
     placeholder: "Descreva caso se aplique, ou deixe em branco se não houver.",
     isRequired: false,
-    orderIndex: 8,
-  },
-  {
-    type: "INFO_SECTION",
-    label: "4. Expectativas e Objetivos",
-    description: "O que você espera alcançar com o processo terapêutico.",
-    isRequired: false,
-    orderIndex: 9,
+    orderIndex: 5,
   },
   {
     type: "LONG_TEXT",
@@ -99,16 +71,33 @@ export const DEFAULT_ANAMNESIS_QUESTIONS: DefaultAnamnesisQuestion[] = [
     description: "O que faria você considerar que as sessões foram positivas e transformadoras para sua vida?",
     placeholder: "Ex: Aprender a lidar com pensamentos intrusivos, melhorar minha comunicação e reduzir o estresse...",
     isRequired: true,
-    orderIndex: 10,
+    orderIndex: 6,
   },
   {
     type: "LONG_TEXT",
     label: "Há mais alguma informação relevante que considera importante compartilhar antes da sessão?",
     placeholder: "Espaço livre para observações adicionais...",
     isRequired: false,
-    orderIndex: 11,
+    orderIndex: 7,
   },
 ];
+
+const legacyAnamnesisSections = new Map<string, string>([
+  ["1. Motivo da Consulta e Queixa Principal", "Espaço para relatar o que motivou a busca pelo acompanhamento terapêutico no momento atual."],
+  ["2. Histórico Clínico e Psicoterapêutico", "Informações sobre experiências prévias com profissionais de saúde mental."],
+  ["3. Saúde Geral e Rotina", "Aspectos do sono, hábitos e condições de saúde que possam influenciar seu bem-estar."],
+  ["4. Expectativas e Objetivos", "O que você espera alcançar com o processo terapêutico."],
+]);
+
+export function anamnesisQuestions<T extends { type: string; label: string; description?: string | null }>(
+  templateId: string | undefined,
+  questions: T[],
+): T[] {
+  if (templateId !== SYSTEM_ANAMNESIS_FORM_ID) return questions;
+  return questions.filter((question) => question.type !== "INFO_SECTION"
+    || !legacyAnamnesisSections.has(question.label)
+    || legacyAnamnesisSections.get(question.label) !== question.description);
+}
 
 /**
  * Determina se o formulário informado é a Anamnese padrão do sistema.
@@ -136,11 +125,12 @@ export async function ensureSystemAnamnesisFormTemplate(
   try {
     const existing = await prismaClient.formTemplate.findUnique({
       where: { id: SYSTEM_ANAMNESIS_FORM_ID },
-      include: { _count: { select: { questions: true } } },
+      include: { questions: { select: { type: true, label: true, description: true } } },
     });
 
     if (existing) {
-      return existing;
+      const { questions, ...template } = existing;
+      return { ...template, _count: { questions: anamnesisQuestions(template.id, questions).length } };
     }
 
     // Se ainda não existe, cria com id fixo e perguntas padrão

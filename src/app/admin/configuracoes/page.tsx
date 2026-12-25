@@ -1,9 +1,11 @@
 "use client";
 
-import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
+import { PatientPortalSettingsCard } from "@/components/admin/patient-portal-mode";
+
+import { getAdminTab, SETTINGS_SECTIONS } from "@/lib/admin-section-nav";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,7 +20,6 @@ import {
   resolveAccessibleButtonBg,
 } from "@/lib/theme-presets";
 import { TwoFactorSecurityCard } from "@/components/admin/settings/TwoFactorSecurityCard";
-import { HealthMonitorCard } from "@/components/admin/health-monitor-card";
 import { KagendaLogo } from "@/components/ui/kagenda-logo";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import {
@@ -81,12 +82,15 @@ function isValidHex6(value: string): boolean {
 }
 
 export default function AdminSettingsPage() {
+  return <React.Suspense><AdminSettingsContent /></React.Suspense>;
+}
+
+function AdminSettingsContent() {
   const router = useRouter();
   const confirm = useConfirm();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<
-    "profile" | "appearance" | "video" | "security" | "info"
-  >("profile");
+  const searchParams = useSearchParams();
+  const activeTab = getAdminTab(SETTINGS_SECTIONS, searchParams.get("tab"), "profile");
 
   // Profile State — Conta do Profissional & Metadados da Instalação (isolado do Site público)
   const [appVersion, setAppVersion] = useState("1.0.0");
@@ -260,7 +264,7 @@ export default function AdminSettingsPage() {
   // Monitora parâmetros ?tab= e ?google_connected= na URL para navegação e redirecionamento
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
+      const params = searchParams;
       const tabParam = params.get("tab");
       const googleConnectedParam = params.get("google_connected");
 
@@ -272,14 +276,8 @@ export default function AdminSettingsPage() {
         return;
       }
 
-      if (
-        tabParam &&
-        ["profile", "appearance", "security", "info"].includes(tabParam)
-      ) {
-        setActiveTab(tabParam as any);
-      }
     }
-  }, [router]);
+  }, [router, searchParams]);
 
   const buildVideoSnapshot = (params: {
     activeVideoKey: string;
@@ -1403,65 +1401,6 @@ export default function AdminSettingsPage() {
         </p>
       </div>
 
-      {/* Tabs Principais — Brancas com letra tema quando inativas; preenchidas com letra branca quando ativas */}
-      <HorizontalSubnav aria-label="Seções de configurações" activeValue={activeTab} className="font-medium">
-        <button
-          type="button"
-          onClick={() => setActiveTab("profile")}
-          aria-pressed={activeTab === "profile"}
-          className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
-            activeTab === "profile"
-              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-              : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
-          }`}
-        >
-          <UserCircle className="h-4 w-4 text-current shrink-0" />
-          <span className="truncate">Perfil</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("appearance")}
-          aria-pressed={activeTab === "appearance"}
-          className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
-            activeTab === "appearance"
-              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-              : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
-          }`}
-        >
-          <Palette className="h-4 w-4 text-current shrink-0" />
-          <span className="truncate">Aparência</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("security")}
-          aria-pressed={activeTab === "security"}
-          className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
-            activeTab === "security"
-              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-              : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
-          }`}
-        >
-          <ShieldCheck className="h-4 w-4 text-current shrink-0" />
-          <span className="truncate">Segurança & Monitoramento</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("info")}
-          aria-pressed={activeTab === "info"}
-          className={`flex items-center justify-center sm:justify-start gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all sm:shrink-0 cursor-pointer min-w-0 ${
-            activeTab === "info"
-              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-              : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
-          }`}
-        >
-          <Info className="h-4 w-4 text-current shrink-0" />
-          <span className="truncate">Info</span>
-        </button>
-      </HorizontalSubnav>
-
       {/* ================= ABA 0: PERFIL DO PROFISSIONAL & CONTA (ISOLADO DO SITE PÚBLICO) ================= */}
       {activeTab === "profile" && (
         <div className="space-y-6">
@@ -1496,7 +1435,7 @@ export default function AdminSettingsPage() {
                   </div>
                   <div className="space-y-0.5">
                     <CardTitle className="text-base font-semibold">
-                      Dados do Administrador / Profissional
+                      Dados do administrador
                     </CardTitle>
                     <CardDescription className="text-xs">
                       Titularidade, telefone interno de suporte e credenciais de acesso administrativo.
@@ -1891,6 +1830,8 @@ export default function AdminSettingsPage() {
               </CardContent>
             </Card>
           </form>
+
+          <PatientPortalSettingsCard />
 
           {/* METADADOS DA INSTALAÇÃO */}
           <Card className="rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] shadow-2xs dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]">

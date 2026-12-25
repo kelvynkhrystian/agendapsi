@@ -1,3 +1,4 @@
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createAtomicHold } from "@/lib/schedule";
@@ -14,6 +15,9 @@ const draftHoldSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    if (!(await isPatientPortalEnabled())) {
+      return NextResponse.json({ error: "Entre em contato com o consultório para atendimento." }, { status: 403 });
+    }
     const clientIp = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "127.0.0.1";
 
     // Rate Limiting anti-slot-hoarding: máximo de 15 reservas preliminares por 10 minutos por IP
@@ -47,7 +51,6 @@ export async function POST(req: NextRequest) {
       endAt: new Date(endAt),
       patientId: session?.role === "PATIENT" ? session.userId : undefined,
       holdToken,
-      holdExpiryMinutes: 30,
       reason: "BOOKING_DRAFT",
     });
 

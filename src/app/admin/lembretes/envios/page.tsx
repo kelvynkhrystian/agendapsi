@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Mail, Search, Send } from "pulsoicon-react";
-import { RemindersNav } from "@/components/admin/reminders-nav";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -99,7 +98,6 @@ export default function BulkEmailPage() {
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight"><Send className="h-6 w-6 text-[var(--primary)]" aria-hidden="true" />Envios em massa</h1>
         <p className="mt-1 text-sm text-[#666] dark:text-[#AAA]">Envie avisos por e-mail para um ou mais pacientes.</p>
       </div>
-      <RemindersNav active="bulk" />
       {error && <Alert variant="destructive">{error}</Alert>}
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card className="min-w-0">

@@ -1,3 +1,4 @@
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -173,7 +174,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Tenta autenticar como PACIENTE (com fallback automático para registros legados/chave alternativa)
-    const patientLookup = await findPatientByEmailResilient(normalizedEmail);
+    const patientLookup = (await isPatientPortalEnabled()) ? await findPatientByEmailResilient(normalizedEmail) : null;
     const patient = patientLookup?.patient ?? null;
 
     if (patient) {

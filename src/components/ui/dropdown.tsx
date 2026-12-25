@@ -4,7 +4,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 interface DropdownProps {
-  trigger: React.ReactNode;
+  trigger: React.ReactElement<React.ButtonHTMLAttributes<HTMLButtonElement>>;
   children: React.ReactNode;
   align?: "left" | "right";
   className?: string;
@@ -18,6 +18,7 @@ export function Dropdown({
 }: DropdownProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
+  const menuId = React.useId();
 
   React.useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -26,7 +27,10 @@ export function Dropdown({
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsOpen(false);
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        setIsOpen(false);
+        dropdownRef.current?.querySelector("button")?.focus();
+      }
     };
 
     if (isOpen) {
@@ -41,7 +45,13 @@ export function Dropdown({
 
   return (
     <div className="relative inline-block text-left" ref={dropdownRef}>
-      <div onClick={() => setIsOpen((prev) => !prev)}>{trigger}</div>
+      <div onClick={() => setIsOpen((prev) => !prev)}>
+        {React.cloneElement(trigger, {
+          "aria-haspopup": "menu",
+          "aria-expanded": isOpen,
+          "aria-controls": isOpen ? menuId : undefined,
+        })}
+      </div>
       {isOpen && (
         <div
           className={cn(
@@ -50,6 +60,7 @@ export function Dropdown({
             className
           )}
           role="menu"
+          id={menuId}
           onClick={() => setIsOpen(false)}
         >
           {children}

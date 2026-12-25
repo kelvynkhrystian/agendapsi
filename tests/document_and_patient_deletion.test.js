@@ -7,6 +7,14 @@ const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 
 test("Document & Patient Deletion Automated Tests", async (t) => {
+  let createdAdminId;
+  t.after(async () => {
+    try {
+      if (createdAdminId) await prisma.adminAccount.delete({ where: { id: createdAdminId } });
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
   // Setup: Certifica que existe um Admin no banco para auditoria e contexto
   let admin = await prisma.adminAccount.findFirst();
   if (!admin) {
@@ -14,9 +22,11 @@ test("Document & Patient Deletion Automated Tests", async (t) => {
       data: {
         email: "admin_test_deletion@psi.com",
         passwordHash: "fakehash_for_test",
-        fullName: "Dr. Admin Teste",
+        name: "Dr. Admin Teste",
+        phone: "11988880000",
       },
     });
+    createdAdminId = admin.id;
   }
 
   const storageDir = path.resolve(process.cwd(), process.env.STORAGE_DIR || "storage/uploads");
@@ -315,5 +325,4 @@ test("Document & Patient Deletion Automated Tests", async (t) => {
     await prisma.patient.delete({ where: { id: archivedP.id } });
   });
 
-  await prisma.$disconnect();
 });

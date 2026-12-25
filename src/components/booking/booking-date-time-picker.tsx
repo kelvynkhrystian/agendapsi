@@ -305,7 +305,7 @@ export function BookingDateTimePicker({
                 onClick={() => onSelectDate(day.dateStr)}
                 className={`flex flex-col items-center justify-center py-2.5 px-1 rounded-xl transition-all duration-150 select-none ${
                   isSelected
-                    ? "bg-[var(--primary)] text-white shadow-sm ring-2 ring-[var(--primary)]/30 font-bold cursor-pointer"
+                    ? "bg-[var(--panel-highlight,var(--primary))] text-white shadow-sm ring-2 ring-[var(--panel-highlight,var(--primary))]/30 font-bold cursor-pointer"
                     : isClickable
                     ? "bg-slate-50/70 dark:bg-[#1B1B1B] border border-slate-200/80 dark:border-[#2C2C2C] hover:border-[var(--primary)]/50 hover:bg-white dark:hover:bg-[#242424] text-slate-800 dark:text-[#F5F5F5] cursor-pointer"
                     : "opacity-35 bg-slate-50 dark:bg-[#121212] border border-transparent text-slate-400 dark:text-[#666666] cursor-not-allowed"
@@ -429,7 +429,7 @@ export function BookingDateTimePicker({
                           isAlreadyPicked
                             ? "bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 cursor-not-allowed"
                             : isSelected
-                            ? "bg-[var(--primary)] border-2 border-[var(--primary)] text-white shadow-sm ring-2 ring-[var(--primary)]/25 cursor-pointer"
+                            ? "bg-[var(--panel-highlight,var(--primary))] border-2 border-[var(--panel-highlight,var(--primary))] text-white shadow-sm ring-2 ring-[var(--panel-highlight,var(--primary))]/25 cursor-pointer"
                             : "bg-white dark:bg-[#1A1A1A] border border-slate-200 dark:border-[#303030] text-slate-900 dark:text-[#F5F5F5] hover:border-[var(--primary)] hover:text-[var(--primary)] hover:bg-[var(--primary)]/[0.04] dark:hover:bg-[var(--primary)]/10 active:scale-[0.98] cursor-pointer"
                         }`}
                       >

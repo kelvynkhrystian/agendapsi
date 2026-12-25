@@ -9,7 +9,7 @@ Este documento especifica o modelo relacional de dados do **PSI — Sistema de G
 1. **Separação de Ciclos de Vida:**
    - O status do agendamento (`AppointmentStatus`: `PENDING_CONFIRMATION`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `LATE_CANCELLED`, `NO_SHOW`) **não** é sobrecarregado com status financeiro ou de teleconsulta.
    - A cobrança individual de valor positivo precisa estar aprovada para a consulta passar a `CONFIRMED`. A migração de conciliação registra os agendamentos legados corrigidos em `AuditLog` com a ação `APPOINTMENT_PAYMENT_STATUS_RECONCILED`.
-   - `AppointmentHold` usa uma transação serializável para gravar a reserva pública. Novas tentativas com o mesmo token e intervalo recuperam o registro ativo com a expiração original.
+   - `AppointmentHold` usa uma transação serializável para gravar a pré-reserva pública de 15 minutos. Novas tentativas com o mesmo token e intervalo recuperam o registro ativo com a expiração original.
    - O status do pagamento (`PaymentStatus`: `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `REFUNDED`) possui seu próprio ciclo de vida e histórico de tentativas (`PaymentAttempt`) e estornos (`Refund`).
    - A aceitação de pacotes (`PackageAcceptanceStatus`: `PROPOSED`, `ACCEPTED`, `REJECTED`, `EXPIRED`) e a presença do paciente são entidades distintas.
 
@@ -87,9 +87,11 @@ O token e o cookie de acesso do profissional e do paciente têm validade de sete
 
 ### 3.5 Pacotes e Recorrências
 - `AppointmentPackage`: Pacotes fechados de consultas (`id`, `patientId`, `title`, `description`, `totalPriceCents`, `status` [PROPOSED/ACCEPTED/REJECTED/EXPIRED], `expiresAt`, `acceptedAt`, `createdAt`).
+- `FixedSchedule`: Horário semanal de um paciente em um serviço, com data inicial, horário local, fuso e frequência de pagamento. `groupId` reúne vários dias da mesma rotina semanal. O cursor `nextOn` indica a próxima ocorrência a processar. As sessões em `Appointment` podem referenciar a regra por `fixedScheduleId`.
+  O cadastro semanal no painel revalida cada vaga da série inicial na mesma transação que grava as regras e suas primeiras sessões.
 
 ### 3.6 Financeiro e Pagamentos
-- `Payment`: Registro da cobrança (`id`, `appointmentId`, `packageId`, `patientId`, `amountCents`, `status` [PENDING/APPROVED/REJECTED/CANCELLED/REFUNDED], `method` [ONLINE_SIMULATED/IN_PERSON/WHATSAPP_ARRANGED/MERCADO_PAGO/ASAAS/PAGBANK/INFINITEPAY/PIX_DIRECT], `isSimulated`, `externalReference`, `gatewayProvider`, `gatewayPaymentId`, `gatewayStatus`, `pixQrCode`, `pixQrCodeBase64`, `checkoutUrl`, `confirmedAt`, `confirmedBy`).
+- `Payment`: Registro da cobrança (`id`, `appointmentId`, `packageId`, `patientId`, `amountCents`, `status` [PENDING/APPROVED/REJECTED/CANCELLED/REFUNDED], `method` [ONLINE_SIMULATED/IN_PERSON/WHATSAPP_ARRANGED/MERCADO_PAGO/ASAAS/PAGBANK/INFINITEPAY/PIX_DIRECT], `isSimulated`, `keepsAppointmentReserved`, `externalReference`, `gatewayProvider`, `gatewayPaymentId`, `gatewayStatus`, `pixQrCode`, `pixQrCodeBase64`, `checkoutUrl`, `confirmedAt`, `confirmedBy`). `keepsAppointmentReserved` exclui a cobrança da rotina que libera reservas temporárias após 30 minutos. A migração marca cobranças de fixos já existentes e cria lançamentos pendentes para as sessões futuras elegíveis com cobrança por sessão.
 - `PaymentAttempt`: Histórico de tentativas do gateway simulado ou real (`id`, `paymentId`, `amountCents`, `rawStatus`, `rawResponse`, `createdAt`).
 - `Refund`: Registro de estornos totais ou parciais (`id`, `paymentId`, `amountCents`, `reason`, `refundedAt`, `refundedBy`).
 - `GatewayConfiguration`: Configurações independentes de provedores de pagamento criptografadas em repouso (`MERCADO_PAGO`, `ASAAS`, `PAGBANK` / PagSeguro, `INFINITEPAY`, `PIX_DIRECT` Taxa 0% via BR Code EMVCo e `IN_PERSON`).
@@ -98,7 +100,7 @@ O token e o cookie de acesso do profissional e do paciente têm validade de sete
 ### 3.7 Módulo Clínico
 - `AnamnesisTemplate`: Formulários de anamnese configuráveis (`id`, `title`, `description`, `version`, `fieldsJson`, `isActive`).
 - `AnamnesisSubmission`: Respostas preenchidas pelo paciente (`id`, `templateId`, `patientId`, `answersJson`, `status` [PENDING_REVIEW/APPROVED/REVISION_REQUESTED], `reviewedAt`, `notes`).
-- `ClinicalRecord`: Prontuário eletrônico da sessão (`id`, `appointmentId`, `patientId`, `sessionDate`, `noteRichText`, `moodRating` [1-10], `createdAt`, `updatedAt`).
+- `ClinicalRecord`: Prontuário eletrônico da sessão. `archivedAt` retira a evolução da lista ativa de forma reversível. A nota, os anexos e as revisões continuam armazenados e entram no backup.
 - `ClinicalRecordRevision`: Histórico de revisões e auditoria do prontuário (`id`, `recordId`, `contentSnapshot`, `revisedAt`, `revisedBy`).
 - `StoredFile`: Arquivos privados armazenados em disco (`id`, `title`, `description`, `originalName`, `storedFileName`, `mimeType`, `sizeBytes`, `category`, `uploadedBy`, `createdAt`).
 - `StoredFileShare`: Permissões de visualização/download pelo paciente com expiração e revogação (`id`, `fileId`, `patientId`, `canDownload`, `expiresAt`, `revokedAt`, `sharedAt`).
@@ -118,6 +120,7 @@ As referências de mídia pública guardam o caminho da versão publicada. Salva
 - `ProfessionalProfile`: Dados do profissional (nome, biografia, foto, CRP/CRM).
 - `LegalPage`: Conteúdo dos termos legais (Privacidade, Termos, Cookies, LGPD).
 - `SystemSettings`: Preferências globais (fuso horário, prazos, provedor de vídeo ativo [Jitsi/PeerJS/Meet], sinalização PeerJS WebRTC com suporte STUN/TURN, integração Google Meet OAuth com Google Calendar API, monitor automático de disponibilidade a cada 12h com failover em cascata de vídeo `GOOGLE_MEET -> JITSI -> PEERJS` e desativação automática de gateways de pagamento offline, agendamento automático de backups [`autoBackupEnabled`, `autoBackupFrequency` (`DAILY`/`WEEKLY`/`MONTHLY`), `maxBackupsRetained`, `autoBackupLastRunAt`], canais independentes de E-mail [Padrão `.env` ou SMTP Personalizado com health status real e estratégia de fallback], SMS via TextBee [Cloud/Self-Hosted, dispositivo Android, API Key criptografada AES-256-GCM], WhatsApp exclusivo [Meta Official Cloud API ou OpenWA com saúde real], flags de pagamento).
+- O monitor de disponibilidade fica ativo mesmo com `SystemSettings.autoHealthMonitorEnabled = false` em registros antigos. A API conserva `autoHealthCheckIntervalHours` e grava o indicador como ativo ao atualizar o intervalo.
 - `EmailProviderConfig`: Configuração individual de múltiplos provedores de e-mail para roteamento gratuito (`GMAIL`, `BREVO`, `MAILJET`, `RESEND`, `MAILGUN`, `CUSTOM_SMTP`) com toggle de ativação, toggle de limite diário (`enforceDailyLimit`), cota configurável (`dailyLimit`), contador diário com reset automático em `America/Sao_Paulo` (`sentTodayCount`, `sentTodayDate`), credenciais SMTP criptografadas em repouso (`smtpPassEncrypted`) e failover automático entre provedores ativos.
 - `SupportMonitoringConfig`: Tabela dedicada de suporte técnico (`id`, `contactName`, `contactPhone`, `contactEmail` em texto puro e `apiPasswordHash` criptografado/hasheado via `bcrypt` como único campo protegido) utilizada para autenticar e alimentar o contato de suporte no endpoint `GET /api/technical/status`.
 - `AuditLog`: Log de segurança de operações sensíveis (`id`, `userId`, `userRole`, `action`, `resource`, `resourceId`, `details`, `ipAddress`, `createdAt`).
@@ -132,3 +135,11 @@ As referências de mídia pública guardam o caminho da versão publicada. Salva
 
 ## 4. Criptografia Transparente em Repouso (`AES-256-GCM`)
 - Todos os campos de dados textuais e JSON de todas as tabelas (exceto os 3 campos de contato de `SupportMonitoringConfig`) são criptografados automaticamente em repouso pela extensão Prisma em `src/lib/db-encryption.ts` (`enc:v1:...` aleatório, `enc:d1:...` determinístico para chaves únicas/índices e wrapper `{"__psi_enc__":"enc:v1:..."}` para colunas `Json`).
+
+A criação de agendamentos e serviços e as alterações de modelos de formulário inserem eventos em `AuditLog` na mesma transação da operação. O Painel Geral e o histórico administrativo usam uma projeção dos campos permitidos. Nomes atuais podem completar registros antigos quando o vínculo ainda existe. Senhas, IP, motivos livres e conteúdo clínico não são enviados nessa projeção.
+
+### Modo interno e formulários por link
+
+`SystemSettings.patientPortalEnabled` tem padrão `true` para manter as instalações existentes. Pacientes sem e-mail de contato no modo interno usam um identificador reservado em `Patient.email` com domínio `paciente.invalid`, sem senha e sem envio a esse domínio.
+
+`PatientFormAssignment.publicTokenHash` é opcional e único. O registro reaproveita o snapshot, a data de expiração e o status. A resposta é gravada junto com a conclusão e a auditoria em uma transação. As respostas continuam na coluna JSON protegida pela camada de dados.

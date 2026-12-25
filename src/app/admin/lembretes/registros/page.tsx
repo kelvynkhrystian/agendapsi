@@ -1,6 +1,5 @@
 "use client";
 
-import { RemindersNav } from "@/components/admin/reminders-nav";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -255,7 +254,6 @@ export default function AdminMessageLogsPage() {
       </div>
 
       {/* Subnavegação de Lembretes & Registros */}
-      <RemindersNav active="logs" />
 
       {feedback && (
         <Alert variant={feedback.type === "success" ? "success" : "destructive"}>

@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IntegrationStatusBadge } from "@/components/integrations/integration-status-badge";
 import { VideoProvidersTab } from "@/components/integrations/video-providers-tab";
 import { PaymentsTab } from "@/components/integrations/payments-tab";
@@ -16,7 +16,6 @@ import { animateTabContent } from "@/lib/animation/gsap";
 import type { HealthStatusMeta, IntegrationHealthStatus } from "@/lib/integrations-health";
 import {
   AlertTriangle,
-  CreditCard,
   Eye,
   EyeOff,
   Lock,
@@ -25,7 +24,6 @@ import {
   Save,
   ShieldCheck,
   Unlock,
-  Video,
 } from "pulsoicon-react";
 import { cn } from "@/lib/utils";
 
@@ -63,47 +61,6 @@ interface FeedbackState {
   text: string;
 }
 
-function IntegrationToggle({
-  checked,
-  onChange,
-  label,
-  disabled,
-}: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  label: string;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-3 shrink-0">
-      <span className="text-xs font-medium text-[#525252] dark:text-[#D0D0D0]">
-        {checked ? "Ativado" : "Desativado"}
-      </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={cn(
-          "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#202020] disabled:opacity-50 disabled:cursor-not-allowed",
-          checked
-            ? "bg-[var(--button-bg,var(--primary))] border-[var(--button-bg,var(--primary))] dark:bg-[var(--dark-accent,var(--button-bg,var(--primary)))] dark:border-[var(--dark-accent,var(--button-bg,var(--primary)))]"
-            : "bg-[#D4D4D8] border-[#C4C4CC] dark:bg-[#2C2C2C] dark:border-[#393939]"
-        )}
-      >
-        <span
-          className={cn(
-            "pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform",
-            checked ? "translate-x-5" : "translate-x-1"
-          )}
-        />
-      </button>
-    </div>
-  );
-}
-
 type IntegrationTab = "email" | "consultas" | "pagamentos";
 
 function isIntegrationTab(value: string | null): value is IntegrationTab {
@@ -111,7 +68,12 @@ function isIntegrationTab(value: string | null): value is IntegrationTab {
 }
 
 export default function AdminIntegrationsPage() {
-  const [activeTab, setActiveTab] = useState<IntegrationTab>("email");
+  return <Suspense><AdminIntegrationsContent /></Suspense>;
+}
+
+function AdminIntegrationsContent() {
+  const tab = useSearchParams().get("tab");
+  const activeTab = isIntegrationTab(tab) ? tab : tab === "video" ? "consultas" : "email";
   const tabContentRef = useRef<HTMLDivElement>(null);
   const hasMountedTabRef = useRef(false);
 
@@ -134,13 +96,12 @@ export default function AdminIntegrationsPage() {
   const [replyTo, setReplyTo] = useState("");
   const [emailDirty, setEmailDirty] = useState(false);
   const [isSavingEmail, setIsSavingEmail] = useState(false);
-  const [isVerifyingEmail, setIsVerifyingEmail] = useState(false);
   const [emailRouterRefreshKey, setEmailRouterRefreshKey] = useState(0);
   const [emailFeedback, setEmailFeedback] = useState<FeedbackState | null>(null);
   const [selectedSmtpPreset, setSelectedSmtpPreset] = useState<"GMAIL" | "HOSTINGER" | "BREVO" | null>(null);
 
   const isBusyRef = useRef(false);
-  isBusyRef.current = isSavingEmail || isVerifyingEmail;
+  isBusyRef.current = isSavingEmail;
 
   const syncEmailForm = useCallback((email: EmailIntegrationSnapshot) => {
     setEmailEnabled(email.enabled);
@@ -190,19 +151,6 @@ export default function AdminIntegrationsPage() {
     void fetchSnapshot({ refreshProbes: false, hydrateForms: true });
   }, [fetchSnapshot]);
 
-  // Mantém os links antigos de teleconsulta e volta ao e-mail para abas ocultas.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const param = new URLSearchParams(window.location.search).get("tab");
-    if (isIntegrationTab(param)) setActiveTab(param);
-    else if (param === "video") setActiveTab("consultas");
-    else if (param === "sms" || param === "whatsapp") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", "email");
-      window.history.replaceState(null, "", url.toString());
-    }
-  }, []);
-
   // Animação suave ao alternar entre as abas sem recarregar a página
   useEffect(() => {
     if (!hasMountedTabRef.current) {
@@ -211,16 +159,6 @@ export default function AdminIntegrationsPage() {
     }
     animateTabContent(tabContentRef.current);
   }, [activeTab]);
-
-  const handleTabChange = (nextTab: string) => {
-    if (!isIntegrationTab(nextTab)) return;
-    setActiveTab(nextTab);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", nextTab);
-      window.history.replaceState(null, "", url.toString());
-    }
-  };
 
   // Atualização inteligente ao voltar para a aba do navegador
   useEffect(() => {
@@ -241,58 +179,6 @@ export default function AdminIntegrationsPage() {
   };
 
   // ==================== AÇÕES: E-MAIL ====================
-  const handleToggleGlobalEmail = async (nextEnabled: boolean) => {
-    setEmailEnabled(nextEnabled);
-    setEmailFeedback(null);
-    setIsSavingEmail(true);
-    try {
-      const res = await fetch("/api/admin/integrations/email", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          enabled: nextEnabled,
-          mode: emailMode,
-          host: smtpHost,
-          port: smtpPort ? Number(smtpPort) : undefined,
-          encryption: smtpEncryption,
-          user: smtpUser,
-          clearPassword: false,
-          senderEmail,
-          replyTo,
-          recoveryStrategy: "ADMIN_ASSISTED",
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setEmailEnabled(!nextEnabled);
-        setEmailFeedback({
-          type: "error",
-          text: data.error || "Não foi possível atualizar o status do canal de e-mail.",
-        });
-        return;
-      }
-      if (data.integration) {
-        const nextEmail = data.integration as EmailIntegrationSnapshot;
-        setSnapshot((prev) => (prev ? { ...prev, email: nextEmail } : prev));
-        syncEmailForm(nextEmail);
-      }
-      setEmailFeedback({
-        type: "success",
-        text: nextEnabled
-          ? "Canal de e-mail ativado com sucesso."
-          : "Canal de e-mail pausado.",
-      });
-    } catch {
-      setEmailEnabled(!nextEnabled);
-      setEmailFeedback({
-        type: "error",
-        text: "Erro de comunicação ao atualizar o canal de e-mail.",
-      });
-    } finally {
-      setIsSavingEmail(false);
-    }
-  };
-
   const handleSaveEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSavingEmail(true);
@@ -344,52 +230,6 @@ export default function AdminIntegrationsPage() {
     }
   };
 
-  const handleVerifyEmail = async () => {
-    setIsVerifyingEmail(true);
-    setEmailFeedback(null);
-    try {
-      const res = await fetch("/api/admin/integrations/email/verify", {
-        method: "POST",
-      });
-      const data = await res.json();
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              email: {
-                ...prev.email,
-                status: data.healthStatus || prev.email.status,
-                healthMeta: data.healthMeta || prev.email.healthMeta,
-                healthMessage: data.message || prev.email.healthMessage,
-                lastCheckedAt: data.checkedAt || new Date().toISOString(),
-                canSend: Boolean(data.ok),
-              },
-            }
-          : prev
-      );
-      if (!res.ok) {
-        setEmailFeedback({
-          type: "error",
-          text: data.message || data.error || "Falha ao verificar a conexão SMTP.",
-        });
-      } else {
-        setEmailFeedback({
-          type: "success",
-          text: data.message || "Conexão SMTP validada com sucesso.",
-        });
-      }
-      setEmailRouterRefreshKey((k) => k + 1);
-    } catch {
-      setEmailFeedback({
-        type: "error",
-        text: "Erro ao comunicar com o servidor durante a verificação SMTP.",
-      });
-    } finally {
-      setIsVerifyingEmail(false);
-    }
-  };
-
-
   return (
     <div className="space-y-6 w-full pb-12">
       {/* Cabeçalho */}
@@ -418,22 +258,7 @@ export default function AdminIntegrationsPage() {
 
       {globalError && <Alert variant="destructive">{globalError}</Alert>}
 
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-5 sm:space-y-6">
-        <TabsList aria-label="Seções de integrações">
-          <TabsTrigger value="email">
-            <Mail className="h-4 w-4 shrink-0" />
-            <span>E-mail</span>
-          </TabsTrigger>
-          <TabsTrigger value="consultas">
-            <Video className="h-4 w-4 shrink-0" />
-            <span>Consultas Virtuais</span>
-          </TabsTrigger>
-          <TabsTrigger value="pagamentos">
-            <CreditCard className="h-4 w-4 shrink-0" />
-            <span>Pagamentos</span>
-          </TabsTrigger>
-        </TabsList>
-
+      <div className="space-y-5 sm:space-y-6">
         <div className="rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#202020] p-4 flex items-start gap-3 text-xs text-[#525252] dark:text-[#D0D0D0]">
           <ShieldCheck className="h-4 w-4 text-[var(--primary)] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
@@ -446,18 +271,9 @@ export default function AdminIntegrationsPage() {
         )}
         {snapshot && <div ref={tabContentRef}>
           {/* ==================== ABA 1 — E-MAIL ==================== */}
-          <TabsContent value="email">
+          {activeTab === "email" && <section aria-label="E-mail">
             <div className="space-y-5">
-              <EmailProvidersTab
-                refreshSignal={emailRouterRefreshKey}
-                emailEnabled={emailEnabled}
-                onToggleEmailEnabled={handleToggleGlobalEmail}
-                onVerifyEmail={handleVerifyEmail}
-                isVerifyingEmail={isVerifyingEmail}
-                isSavingEmail={isSavingEmail}
-                emailDirty={emailDirty}
-                emailFeedback={emailFeedback}
-              />
+              <EmailProvidersTab refreshSignal={emailRouterRefreshKey} />
 
               <details className="group rounded-2xl border border-[#E5E5E5] dark:border-[#262626] bg-white dark:bg-[#141414] overflow-hidden">
                 <summary className="list-none cursor-pointer px-5 py-4 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] dark:hover:bg-[#191919] transition-colors select-none">
@@ -488,18 +304,10 @@ export default function AdminIntegrationsPage() {
                   <div>
                     <CardTitle className="text-sm">Fallback Padrão &amp; Recuperação de Senha</CardTitle>
                     <CardDescription className="text-xs">
-                      Configure o endereço de envio e o comportamento do canal quando estiver pausado.
+                      Configure o endereço de envio e a recuperação de acesso.
                     </CardDescription>
                   </div>
 
-                  <IntegrationToggle
-                    label="Ativar E-mail"
-                    checked={emailEnabled}
-                    onChange={(next) => {
-                      setEmailEnabled(next);
-                      setEmailDirty(true);
-                    }}
-                  />
                 </div>
               </CardHeader>
 
@@ -925,13 +733,13 @@ export default function AdminIntegrationsPage() {
 
             {emailDirty && (
               <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-                Há alterações não salvas na seção de E-mail. Salve antes de verificar a conexão.
+                Há alterações não salvas na seção de E-mail.
               </p>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
               <p className="text-xs text-[#737373] dark:text-[#888888]">
-                Use <strong>Verificar Conexão</strong> no topo da página para conferir as alterações salvas.
+                Salve as alterações para atualizar a configuração de envio.
               </p>
               <Button
                 type="submit"
@@ -948,19 +756,19 @@ export default function AdminIntegrationsPage() {
       </Card>
               </details>
             </div>
-          </TabsContent>
+          </section>}
 
           {/* ==================== ABA 4 — CONSULTAS VIRTUAIS ==================== */}
-          <TabsContent value="consultas">
+          {activeTab === "consultas" && <section aria-label="Consultas Virtuais">
             <VideoProvidersTab />
-          </TabsContent>
+          </section>}
 
           {/* ==================== ABA 5 — PAGAMENTOS ==================== */}
-          <TabsContent value="pagamentos">
+          {activeTab === "pagamentos" && <section aria-label="Pagamentos">
             <PaymentsTab />
-          </TabsContent>
+          </section>}
         </div>}
-      </Tabs>
+      </div>
     </div>
   );
 }

@@ -57,9 +57,9 @@ export function StepProgress({
             "rounded-full flex items-center justify-center font-bold transition-all duration-200 shrink-0 tabular-nums",
             isCompact ? "w-7 h-7 text-[11px]" : "w-8 h-8 text-xs",
             isCompleted
-              ? "bg-[var(--primary)] text-white shadow-xs"
+              ? "bg-[var(--panel-highlight,var(--primary))] text-white shadow-xs"
               : isCurrent
-              ? "bg-[var(--primary)] text-white shadow-sm ring-4 ring-[var(--primary)]/20"
+              ? "bg-[var(--panel-highlight,var(--primary))] text-white shadow-sm ring-4 ring-[var(--panel-highlight,var(--primary))]/20"
               : isLightOnly
               ? "bg-slate-100 text-slate-500 border border-slate-200"
               : "bg-[#F3F3F3] dark:bg-[#222222] text-[#737373] dark:text-[#8E8E8E] border border-[#E5E5E5] dark:border-[#333333]"
@@ -69,7 +69,7 @@ export function StepProgress({
             "leading-tight text-center transition-colors duration-200 max-w-[92px] sm:max-w-[130px]",
             isCompact ? "text-[10px] sm:text-[11px]" : "text-[11px] sm:text-xs",
             isCurrent
-              ? "font-semibold text-[var(--primary)]"
+              ? "font-semibold text-[var(--panel-highlight,var(--primary))] dark:text-[#D0D0D0]"
               : isCompleted
               ? isLightOnly
                 ? "font-medium text-slate-700"
@@ -125,7 +125,7 @@ export function StepProgress({
                     className={cn(
                       "h-0.5 w-full rounded-full transition-colors duration-300",
                       currentStep > step.id
-                        ? "bg-[var(--primary)]"
+                        ? "bg-[var(--panel-highlight,var(--primary))]"
                         : isLightOnly
                         ? "bg-slate-200"
                         : "bg-[#E5E5E5] dark:bg-[#2F2F2F]"

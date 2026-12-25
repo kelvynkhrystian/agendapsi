@@ -1,0 +1,28 @@
+.metric {
+  --metric-gradient: linear-gradient(
+    var(--metric-gradient-angle, 125deg),
+    var(--panel-highlight),
+    color-mix(in srgb, var(--panel-highlight) 87%, black)
+  );
+  --metric-highlight-fg: var(--button-fg, #fff);
+  --metric-highlight-icon-bg: rgb(255 255 255 / 18%);
+  --metric-highlight-line: rgb(255 255 255 / 75%);
+}
+
+@media (width < 64rem) {
+  .metric:is([data-highlight="always"], [data-highlight="mobile"]) {
+    background-image: var(--metric-gradient);
+    --metric-fg: var(--metric-highlight-fg);
+    --metric-icon-bg: var(--metric-highlight-icon-bg);
+    --metric-line: var(--metric-highlight-line);
+  }
+}
+
+@media (width >= 64rem) {
+  .metric:is([data-highlight="always"], [data-highlight="desktop"]) {
+    background-image: var(--metric-gradient);
+    --metric-fg: var(--metric-highlight-fg);
+    --metric-icon-bg: var(--metric-highlight-icon-bg);
+    --metric-line: var(--metric-highlight-line);
+  }
+}

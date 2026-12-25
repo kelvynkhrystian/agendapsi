@@ -6,6 +6,13 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { FeedbackProvider } from "@/components/ui/feedback-provider";
 import { prisma } from "@/lib/prisma";
 import { calculateContrastRatio, resolveAccessibleButtonBg } from "@/lib/theme-presets";
+import {
+  PRELOADER_COMPLETE_EVENT,
+  PRELOADER_MEDIA_PLAY_EVENT,
+  PRELOADER_REVEAL_EVENT,
+  PRELOADER_TRANSITION_MS,
+  startSitePreloader,
+} from "@/lib/site-preloader";
 import "./globals.css";
 
 const headingFont = Plus_Jakarta_Sans({
@@ -172,13 +179,19 @@ export default async function RootLayout({
               (function() {
                 try {
                   if (window.location.pathname !== '/' && window.location.pathname !== '/site') return;
-                  document.documentElement.setAttribute('data-home-preload', '');
+                  document.documentElement.setAttribute('data-home-preload', 'pending');
                   if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                     document.documentElement.classList.add('hero-anim-pending');
                     window.__psiHeroPendingTimer = setTimeout(function() {
                       document.documentElement.classList.remove('hero-anim-pending');
                     }, 1500);
                   }
+                  (${startSitePreloader.toString()})(${JSON.stringify({
+                    revealEvent: PRELOADER_REVEAL_EVENT,
+                    mediaPlayEvent: PRELOADER_MEDIA_PLAY_EVENT,
+                    completeEvent: PRELOADER_COMPLETE_EVENT,
+                    transitionMs: PRELOADER_TRANSITION_MS,
+                  })});
                 } catch(e) {}
               })();
             `,

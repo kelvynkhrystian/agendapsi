@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const body = await req.json();
     const result = serviceSchema.safeParse(body);
 
@@ -55,19 +55,30 @@ export async function POST(req: NextRequest) {
       where: { id: "default" },
     });
 
-    const service = await prisma.service.create({
-      data: {
-        name: data.name,
-        description: data.description,
-        priceCents: data.priceCents,
-        isFree: data.isFree,
-        durationMinutes: data.durationMinutes,
-        bufferMinutes: data.bufferMinutes ?? settings?.defaultBufferMinutes ?? 10,
-        modality: data.modality ?? settings?.defaultModality ?? "BOTH",
-        confirmationPolicy: data.confirmationPolicy ?? settings?.defaultConfirmationPolicy ?? "AUTOMATIC",
-        cancellationNoticeDays: data.cancellationNoticeDays ?? settings?.defaultCancellationNoticeDays ?? 3,
-        isActive: data.isActive,
-      },
+    const service = await prisma.$transaction(async (tx) => {
+      const record = await tx.service.create({
+        data: {
+          name: data.name,
+          description: data.description,
+          priceCents: data.priceCents,
+          isFree: data.isFree,
+          durationMinutes: data.durationMinutes,
+          bufferMinutes: data.bufferMinutes ?? settings?.defaultBufferMinutes ?? 10,
+          modality: data.modality ?? settings?.defaultModality ?? "BOTH",
+          confirmationPolicy: data.confirmationPolicy ?? settings?.defaultConfirmationPolicy ?? "AUTOMATIC",
+          cancellationNoticeDays: data.cancellationNoticeDays ?? settings?.defaultCancellationNoticeDays ?? 3,
+          isActive: data.isActive,
+        },
+      });
+      await tx.auditLog.create({ data: {
+        userId: admin.userId,
+        userRole: admin.role,
+        action: "SERVICE_CREATED",
+        resource: "Service",
+        resourceId: record.id,
+        details: JSON.stringify({ name: record.name }),
+      } });
+      return record;
     });
 
     return NextResponse.json(service, { status: 201 });

@@ -1,3 +1,4 @@
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -51,6 +52,9 @@ const registerSchema = z
 
 export async function POST(req: NextRequest) {
   try {
+    if (!(await isPatientPortalEnabled())) {
+      return NextResponse.json({ error: "Entre em contato com o consultório para atendimento." }, { status: 403 });
+    }
     const clientIp = registrationClientIp(req.headers);
 
     // Limite de requisições de confirmação antes da verificação persistente por e-mail

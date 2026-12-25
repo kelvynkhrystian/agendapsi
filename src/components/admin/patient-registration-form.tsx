@@ -1,5 +1,7 @@
 "use client";
 
+import { usePatientPortalMode } from "@/components/admin/patient-portal-mode";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -32,6 +34,7 @@ export function AdminPatientRegistrationForm({
 }: AdminPatientRegistrationFormProps) {
   const submitting = useRef(false);
   // Campos essenciais no cadastro rápido dentro da plataforma
+  const { enabled: portalEnabled, loading: loadingPortalMode } = usePatientPortalMode();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -63,7 +66,7 @@ export function AdminPatientRegistrationForm({
       setErrorMessage("Informe o nome completo do paciente.");
       return;
     }
-    if (!email.trim() || !email.includes("@")) {
+    if ((portalEnabled || email.trim()) && !email.includes("@")) {
       setErrorMessage("Informe um endereço de e-mail válido.");
       return;
     }
@@ -71,13 +74,13 @@ export function AdminPatientRegistrationForm({
       setErrorMessage("Informe o WhatsApp / telefone do paciente.");
       return;
     }
-    if (!sendAccessEmail && password.trim().length < 8) {
+    if (portalEnabled && !sendAccessEmail && password.trim().length < 8) {
       setErrorMessage(
         "Crie uma senha de no mínimo 8 caracteres ou ative o envio de e-mail com link para o paciente criar a senha."
       );
       return;
     }
-    if (password.trim().length > 0 && password.trim().length < 8) {
+    if (portalEnabled && password.trim().length > 0 && password.trim().length < 8) {
       setErrorMessage("A senha deve ter no mínimo 8 caracteres.");
       return;
     }
@@ -100,8 +103,8 @@ export function AdminPatientRegistrationForm({
           fullName: fullName.trim(),
           email: email.trim(),
           phone: phone.trim(),
-          password: password.trim() || undefined,
-          sendAccessEmail,
+          password: portalEnabled ? password.trim() || undefined : undefined,
+          sendAccessEmail: portalEnabled && sendAccessEmail,
           isMinor,
           guardianFullName: isMinor ? guardianFullName.trim() : undefined,
           guardianCpf: isMinor ? guardianCpf : undefined,
@@ -134,7 +137,7 @@ export function AdminPatientRegistrationForm({
   };
 
   const fields = (
-    <fieldset disabled={isSubmitting} className="space-y-4">
+    <fieldset disabled={isSubmitting || loadingPortalMode} className="space-y-4">
       {/* Nome Completo */}
       <Input
         label="Nome Completo *"
@@ -148,13 +151,13 @@ export function AdminPatientRegistrationForm({
       {/* E-mail e WhatsApp */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
-          label="E-mail *"
+          label={portalEnabled ? "E-mail *" : "E-mail para contato (opcional)"}
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="paciente@email.com"
           leftIcon={<Mail className="h-4 w-4" />}
-          required
+          required={portalEnabled}
         />
 
         <Input
@@ -168,6 +171,7 @@ export function AdminPatientRegistrationForm({
         />
       </div>
 
+      {portalEnabled && <>
       {/* Toggle: Enviar e-mail de cadastro com acesso e link para criar senha */}
       <div className="rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#191919] p-4 flex items-center justify-between gap-4">
         <div className="space-y-0.5 min-w-0">
@@ -223,6 +227,7 @@ export function AdminPatientRegistrationForm({
         </p>
       </div>
 
+      </>}
       {/* Proteção ao Menor de Idade (LGPD) */}
       <div className="pt-3 border-t border-[#E5E5E5] dark:border-[#2C2C2C] space-y-3">
         <label className="flex items-center gap-2.5 cursor-pointer text-xs text-[#404040] dark:text-[#D0D0D0]">

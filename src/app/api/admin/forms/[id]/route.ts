@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
-import { isSystemAnamnesisForm } from "@/lib/forms-system";
+import { anamnesisQuestions, isSystemAnamnesisForm } from "@/lib/forms-system";
 
 const updateQuestionSchema = z.object({
   id: z.string().optional(),
@@ -69,7 +69,7 @@ export async function GET(
         createdAt: form.createdAt.toISOString(),
         updatedAt: form.updatedAt.toISOString(),
         assignmentsCount: form._count.assignments,
-        questions: form.questions.map((q) => ({
+        questions: anamnesisQuestions(form.id, form.questions).map((q) => ({
           id: q.id,
           type: q.type,
           label: q.label,
@@ -95,7 +95,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { id } = await params;
 
     const body = await req.json().catch(() => ({}));
@@ -140,7 +140,7 @@ export async function PUT(
       });
 
       // 2. Atualiza os dados do modelo e insere o novo conjunto ordenado de perguntas
-      return await tx.formTemplate.update({
+      const form = await tx.formTemplate.update({
         where: { id },
         data: {
           title,
@@ -166,6 +166,15 @@ export async function PUT(
           },
         },
       });
+      await tx.auditLog.create({ data: {
+        userId: admin.userId,
+        userRole: admin.role,
+        action: status !== existing.status && status === "PUBLISHED" ? "FORM_PUBLISHED" : status !== existing.status && status === "ARCHIVED" ? "FORM_ARCHIVED" : "FORM_UPDATED",
+        resource: "FormTemplate",
+        resourceId: id,
+        details: JSON.stringify({ title }),
+      } });
+      return form;
     });
 
     return NextResponse.json({ form: updated });
@@ -183,7 +192,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { id } = await params;
 
     const existing = await prisma.formTemplate.findUnique({
@@ -209,22 +218,29 @@ export async function DELETE(
     }
 
     // Se possui atribuições a pacientes, não permite exclusão física destrutiva para preservar dados clínicos
-    if (existing._count.assignments > 0) {
-      // Arquiva o formulário com segurança
-      await prisma.formTemplate.update({
-        where: { id },
-        data: { status: "ARCHIVED" },
-      });
+    const archived = existing._count.assignments > 0;
+    await prisma.$transaction(async (tx) => {
+      if (archived) {
+        await tx.formTemplate.update({ where: { id }, data: { status: "ARCHIVED" } });
+      } else {
+        await tx.formTemplate.delete({ where: { id } });
+      }
+      await tx.auditLog.create({ data: {
+        userId: admin.userId,
+        userRole: admin.role,
+        action: archived ? "FORM_ARCHIVED" : "FORM_DELETED",
+        resource: "FormTemplate",
+        resourceId: id,
+        details: JSON.stringify({ title: existing.title }),
+      } });
+    });
+
+    if (archived) {
       return NextResponse.json({
         archived: true,
         message: "O formulário possui respostas ou atribuições de pacientes e foi arquivado com segurança.",
       });
     }
-
-    // Se não possui nenhum vínculo com pacientes, exclui permanentemente
-    await prisma.formTemplate.delete({
-      where: { id },
-    });
 
     return NextResponse.json({ success: true, message: "Formulário excluído com sucesso." });
   } catch (err: any) {

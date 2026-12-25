@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -11,7 +11,6 @@ import {
   ChevronUp,
   ChevronDown,
   Eye,
-  Save,
   CheckCircle2,
   Copy,
   Info,
@@ -32,6 +31,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
 import { StepProgress } from "@/components/ui/step-progress";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { cn } from "@/lib/utils";
 
 export type QuestionType =
   | "SHORT_TEXT"
@@ -132,6 +133,8 @@ const QUESTION_TYPES_CONFIG: {
   },
 ];
 
+const questionTextareaClass = "block w-full resize-y rounded-xl border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--panel-highlight)]/40 dark:border-[#393939] dark:bg-[#1E1E1E]";
+
 export default function FormBuilder({ initialData, isEditing = false }: FormBuilderProps) {
   const router = useRouter();
 
@@ -151,7 +154,26 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isTypePickerOpen, setIsTypePickerOpen] = useState(false);
-  const [builderStep, setBuilderStep] = useState<1 | 2 | 3>(1);
+  const [builderStep, setBuilderStep] = useState<1 | 2 | 3>(initialData?.id === "system-anamnesis" ? 2 : 1);
+  const [isQuestionActionsOpen, setIsQuestionActionsOpen] = useState(false);
+  const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+  const questionListRef = useRef<HTMLOListElement>(null);
+  const activeIndex = Math.max(0, questions.findIndex((question) => question.id === activeQuestionId));
+  const activeQuestion = questions[activeIndex];
+  const isInformative = activeQuestion?.type === "INFO_SECTION";
+  const hasOptions = activeQuestion && ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "DROPDOWN"].includes(activeQuestion.type);
+  const hasPlaceholder = activeQuestion && ["SHORT_TEXT", "LONG_TEXT", "NUMBER"].includes(activeQuestion.type);
+
+  useEffect(() => {
+    const list = questionListRef.current;
+    const row = list?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if (!list || !row) return;
+
+    const bounds = list.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+  }, [activeIndex, builderStep]);
 
   const handleGoToStep = (targetStep: 1 | 2 | 3) => {
     setErrorMessage(null);
@@ -169,6 +191,7 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
       for (let i = 0; i < questions.length; i++) {
         if (!questions[i].label.trim()) {
           setErrorMessage(`A questão nº ${i + 1} precisa ter um enunciado antes de avançar.`);
+          setActiveQuestionId(questions[i].id);
           setBuilderStep(2);
           return;
         }
@@ -197,6 +220,7 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
     };
 
     setQuestions([...questions, newQuestion]);
+    setActiveQuestionId(newId);
     setIsTypePickerOpen(false);
   };
 
@@ -209,6 +233,9 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
 
   // Remover pergunta
   const handleRemoveQuestion = (id: string) => {
+    if (activeQuestion?.id === id) {
+      setActiveQuestionId((questions[activeIndex + 1] ?? questions[activeIndex - 1])?.id ?? null);
+    }
     setQuestions((prev) => prev.filter((q) => q.id !== id));
   };
 
@@ -225,6 +252,7 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
     const next = [...questions];
     next.splice(index + 1, 0, duplicated);
     setQuestions(next);
+    setActiveQuestionId(duplicated.id);
   };
 
   // Mover para cima
@@ -353,45 +381,20 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
   };
 
   return (
-    <div className="space-y-5 w-full pb-16">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-12 sm:gap-6">
       {/* CABEÇALHO SUPERIOR RESPONSIVO */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#2A2A2A]">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link href="/admin/formularios" className="shrink-0">
-            <Button variant="ghost" size="icon" className="h-9 w-9 text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5]">
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-          </Link>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-              {isEditing ? "Editar Formulário" : "Novo Formulário"}
-            </h1>
-            <p className="text-xs text-[#737373] dark:text-[#A6A6A6] truncate">
-              {isEditing
-                ? `Versão v${initialData?.version || 1} • Configuração e perguntas`
-                : "Construa o questionário em 3 etapas guiadas"}
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
-          <Link href="/admin/formularios" className="w-full sm:w-auto">
-            <Button variant="outline" size="sm" className="text-xs w-full sm:w-auto justify-center">
-              Cancelar
-            </Button>
-          </Link>
-
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => handleSave("PUBLISHED")}
-            disabled={isSaving || !title.trim() || questions.length === 0}
-            className="gap-1.5 text-xs font-medium shadow-xs w-full sm:w-auto justify-center"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>{isSaving ? "Salvando..." : "Salvar"}</span>
-          </Button>
-        </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+        <h1 className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+          {isEditing ? "Editar Formulário" : "Novo Formulário"}
+        </h1>
+        <Link href="/admin/formularios" className="inline-flex min-h-9 items-center rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-xs font-semibold transition-colors hover:bg-[#F5F5F5] focus-visible:ring-2 focus-visible:ring-[var(--primary)] dark:border-[#333333] dark:bg-[#1E1E1E] dark:hover:bg-[#262626]">
+          Cancelar
+        </Link>
+        <p className="col-span-2 text-sm text-[#666666] dark:text-[#A6A6A6]">
+          {isEditing
+            ? `Versão ${initialData?.version || 1}`
+            : "Defina os dados, adicione perguntas e revise antes de publicar."}
+        </p>
       </div>
 
       {/* LEI DA CONECTIVIDADE UNIFORME: 3 ETAPAS CONECTADAS */}
@@ -399,16 +402,17 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
         steps={[
           { id: 1, label: "Identificação", shortLabel: "Dados" },
           { id: 2, label: "Perguntas", shortLabel: "Perguntas" },
-          { id: 3, label: "Revisão e Salvar", shortLabel: "Revisão" },
+          { id: 3, label: "Revisão", shortLabel: "Revisão" },
         ]}
         currentStep={builderStep}
         allowForwardClick={isEditing || (title.trim().length > 0 && questions.length > 0)}
         onStepClick={(stepId) => handleGoToStep(stepId as 1 | 2 | 3)}
-        className="max-w-lg mx-auto"
+        variant="compact"
+        className="mx-auto !mb-0 rounded-2xl border border-[#E5E5E5] bg-white px-4 py-3 dark:border-[#2A2A2A] dark:bg-[#191919] sm:px-6"
       />
 
       {errorMessage && (
-        <div className="p-4 rounded-xl border border-red-300 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-sm flex items-center gap-3">
+        <div role="alert" className="p-4 rounded-xl border border-red-300 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-sm flex items-center gap-3">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{errorMessage}</span>
         </div>
@@ -482,285 +486,219 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
         </Card>
       )}
 
-      {/* ETAPA 2: LISTA DE QUESTÕES */}
       {builderStep === 2 && (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
-            <span>Perguntas e Estrutura</span>
-            <Badge variant="outline" className="text-xs font-normal">
-              {questions.length} {questions.length === 1 ? "item" : "itens"}
-            </Badge>
-          </h2>
+        <section aria-labelledby="builder-questions-title" className="space-y-4">
+          {activeQuestion ? (
+            <div className="grid min-w-0 overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white lg:grid-cols-[minmax(14rem,0.85fr)_minmax(0,2fr)] dark:border-[#333333] dark:bg-[#191919]">
+              <div className="min-w-0 border-b border-[#E5E5E5] bg-[#F8F8F8] lg:border-r lg:border-b-0 dark:border-[#333333] dark:bg-[#171717]">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5">
+                  <h2 id="builder-questions-title" className="text-sm font-semibold">
+                    Perguntas <span className="ml-1 text-xs font-normal tabular-nums text-[#666666] dark:text-[#A6A6A6]">{questions.length}</span>
+                  </h2>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsTypePickerOpen(true)}
+                    className="gap-1.5"
+                    aria-label="Adicionar pergunta"
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    Adicionar
+                  </Button>
+                </div>
 
-          <Button
-            size="sm"
-            onClick={() => setIsTypePickerOpen(true)}
-            className="gap-1.5 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Adicionar Questão</span>
-          </Button>
-        </div>
+                <ol ref={questionListRef} aria-label="Lista de perguntas" className="max-h-44 space-y-1 overflow-y-auto px-2 pb-2 scroll-py-2 lg:max-h-[28rem] lg:px-3 lg:pb-3">
+                  {questions.map((question, index) => {
+                    const type = QUESTION_TYPES_CONFIG.find((item) => item.type === question.type);
+                    const TypeIcon = type?.icon || HelpCircle;
+                    const selected = question.id === activeQuestion.id;
 
-        {questions.length === 0 ? (
-          <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-border/80 bg-card/40 flex flex-col items-center">
-            <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
-              <Plus className="w-6 h-6" />
-            </div>
-            <h3 className="font-semibold text-foreground text-sm">Nenhuma pergunta adicionada</h3>
-            <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
-              Comece adicionando a primeira pergunta ou seção explicativa do formulário.
-            </p>
-            <Button
-              size="sm"
-              onClick={() => setIsTypePickerOpen(true)}
-              className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground text-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Escolher Tipo de Pergunta</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {questions.map((q, idx) => {
-              const typeCfg = QUESTION_TYPES_CONFIG.find((t) => t.type === q.type);
-              const TypeIcon = typeCfg?.icon || HelpCircle;
-
-              return (
-                <Card
-                  key={q.id}
-                  className={`border transition-all ${
-                    q.type === "INFO_SECTION"
-                      ? "border-primary/30 bg-primary/5"
-                      : "border-border/60 bg-card/80"
-                  }`}
-                >
-                  <CardContent className="p-4 sm:p-5 space-y-4">
-                    {/* CABEÇALHO DO CARD DA QUESTÃO */}
-                    <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-3">
-                      <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-md bg-muted flex items-center justify-center text-xs font-bold text-foreground">
-                          {idx + 1}
-                        </span>
-                        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-muted/60 text-xs font-medium text-foreground">
-                          <TypeIcon className="w-3.5 h-3.5 text-primary" />
-                          <span>{typeCfg?.label || q.type}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        <Button
+                    return (
+                      <li key={question.id}>
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="icon"
-                          disabled={idx === 0}
-                          onClick={() => handleMoveUp(idx)}
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                          title="Mover para cima"
+                          aria-pressed={selected}
+                          aria-controls="builder-active-question"
+                          onClick={() => {
+                            setActiveQuestionId(question.id);
+                            setErrorMessage(null);
+                          }}
+                          className={cn(
+                            "grid w-full min-w-0 cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-2 rounded-xl border px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--panel-highlight)]",
+                            selected
+                              ? "border-[#D4D4D4] bg-white dark:border-[#4A4A4A] dark:bg-[#292929]"
+                              : "border-transparent hover:bg-[#EFEFEF] dark:hover:bg-[#222222]"
+                          )}
                         >
-                          <ChevronUp className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          disabled={idx === questions.length - 1}
-                          onClick={() => handleMoveDown(idx)}
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                          title="Mover para baixo"
-                        >
-                          <ChevronDown className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDuplicateQuestion(idx)}
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                          title="Duplicar questão"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleRemoveQuestion(q.id)}
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                          title="Excluir questão"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </div>
+                          <span className={cn(
+                            "text-center text-xs font-semibold tabular-nums",
+                            selected ? "text-[var(--panel-highlight)] dark:text-[#F5F5F5]" : "text-[#737373] dark:text-[#A6A6A6]"
+                          )}>{index + 1}</span>
+                          <span className="min-w-0">
+                            <span className="line-clamp-2 break-words text-sm font-medium" title={question.label}>{question.label.trim() || "Sem enunciado"}</span>
+                            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[#666666] dark:text-[#A6A6A6]">
+                              <TypeIcon className="size-3 shrink-0" aria-hidden="true" />
+                              {type?.label || question.type}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
 
-                    {/* CORPO DA QUESTÃO */}
-                    <div className="space-y-3">
-                      <div className="space-y-1">
-                        <label className="text-xs font-medium text-foreground">
-                          {q.type === "INFO_SECTION" ? "Título do Informativo / Seção" : "Enunciado da Pergunta"}{" "}
-                          <span className="text-destructive">*</span>
-                        </label>
-                        <Input
-                          placeholder={
-                            q.type === "INFO_SECTION"
-                              ? "Ex: Orientações Gerais..."
-                              : "Digite o enunciado da pergunta..."
-                          }
-                          value={q.label}
-                          onChange={(e) => handleUpdateQuestion(q.id, { label: e.target.value })}
-                          className="bg-background text-sm font-medium"
-                        />
-                      </div>
+              <section id="builder-active-question" aria-labelledby="builder-active-question-title" className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E5] px-4 py-3 dark:border-[#333333] sm:px-6">
+                  <div className="min-w-0">
+                    <h3 id="builder-active-question-title" className="text-base font-semibold">
+                      {isInformative ? "Seção" : "Pergunta"} {activeIndex + 1}
+                    </h3>
+                    <p className="text-xs text-[#666666] dark:text-[#A6A6A6]">
+                      {QUESTION_TYPES_CONFIG.find((item) => item.type === activeQuestion.type)?.label || activeQuestion.type}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Ações da pergunta"
+                    aria-haspopup="dialog"
+                    aria-expanded={isQuestionActionsOpen}
+                    onClick={() => setIsQuestionActionsOpen(true)}
+                    className="text-[var(--configured-panel-highlight)] dark:text-[var(--configured-panel-highlight)]"
+                  >
+                    <span aria-hidden="true" className="flex flex-col gap-0.5">
+                      <span className="size-0.5 rounded-full bg-current" />
+                      <span className="size-0.5 rounded-full bg-current" />
+                      <span className="size-0.5 rounded-full bg-current" />
+                    </span>
+                  </Button>
+                </div>
 
-                      <div className="space-y-1">
-                        <label className="text-xs font-medium text-muted-foreground">
-                          {q.type === "INFO_SECTION" ? "Texto Explicativo Detalhado" : "Descrição ou Dica de Apoio (Opcional)"}
-                        </label>
-                        <textarea
-                          placeholder={
-                            q.type === "INFO_SECTION"
-                              ? "Texto orientativo completo..."
-                              : "Explicação ou instrução complementar para o paciente..."
-                          }
-                          rows={2}
-                          value={q.description || ""}
-                          onChange={(e) =>
-                            handleUpdateQuestion(q.id, { description: e.target.value })
-                          }
-                          className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        />
-                      </div>
+                <div key={activeQuestion.id} className="space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+                  <div className="space-y-1.5">
+                    <label htmlFor="builder-question-label" className="block text-sm font-semibold">
+                      {isInformative ? "Título da seção" : "Enunciado"}
+                    </label>
+                    <Input
+                      id="builder-question-label"
+                      required
+                      placeholder={isInformative ? "Digite o título da seção" : "Digite a pergunta"}
+                      value={activeQuestion.label}
+                      onChange={(event) => {
+                        handleUpdateQuestion(activeQuestion.id, { label: event.target.value });
+                        setErrorMessage(null);
+                      }}
+                    />
+                  </div>
 
-                      {/* PLACEHOLDER PARA CAMPOS DE TEXTO E NÚMERO */}
-                      {(q.type === "SHORT_TEXT" || q.type === "LONG_TEXT" || q.type === "NUMBER") && (
-                        <div className="space-y-1">
-                          <label className="text-xs font-medium text-muted-foreground">
-                            Placeholder / Texto Guia (Opcional)
-                          </label>
+                  {hasOptions && (
+                    <fieldset className="min-w-0 space-y-2.5">
+                      <legend className="mb-1.5 text-sm font-semibold">Alternativas</legend>
+                      {(activeQuestion.options || []).map((option, index) => (
+                        <div key={index} className="flex items-center gap-2">
+                          <span aria-hidden="true" className="w-5 shrink-0 text-center text-xs tabular-nums text-[#737373] dark:text-[#A6A6A6]">{index + 1}.</span>
                           <Input
-                            placeholder="Texto cinza de exemplo exibido antes do paciente digitar..."
-                            value={q.placeholder || ""}
-                            onChange={(e) =>
-                              handleUpdateQuestion(q.id, { placeholder: e.target.value })
-                            }
-                            className="bg-background text-xs"
+                            aria-label={"Alternativa " + (index + 1)}
+                            value={option}
+                            className="min-w-0"
+                            onChange={(event) => handleUpdateOption(activeQuestion.id, index, event.target.value)}
                           />
+                          {(activeQuestion.options?.length || 0) > 1 && (
+                            <Button type="button" variant="ghost" size="icon" aria-label={"Excluir alternativa " + (index + 1)} onClick={() => handleRemoveOption(activeQuestion.id, index)} className="size-9 shrink-0 hover:text-red-600 dark:hover:text-red-400">
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          )}
                         </div>
-                      )}
+                      ))}
+                      <Button type="button" variant="outline" size="sm" onClick={() => handleAddOption(activeQuestion.id)} className="gap-1.5">
+                        <Plus className="size-4" aria-hidden="true" />
+                        Adicionar alternativa
+                      </Button>
+                    </fieldset>
+                  )}
 
-                      {/* GESTÃO DE ALTERNATIVAS PARA ESCOLHA ÚNICA, MÚLTIPLA ESCOLHA E DROPDOWN */}
-                      {(q.type === "SINGLE_CHOICE" ||
-                        q.type === "MULTIPLE_CHOICE" ||
-                        q.type === "DROPDOWN") && (
-                        <div className="space-y-2 pt-2 border-t border-border/40">
-                          <label className="text-xs font-semibold text-foreground uppercase tracking-wider block">
-                            Alternativas de Resposta
-                          </label>
-                          <div className="space-y-2">
-                            {(q.options || []).map((opt, optIdx) => (
-                              <div key={optIdx} className="flex items-center gap-2">
-                                <span className="text-xs text-muted-foreground w-4 text-center">
-                                  {optIdx + 1}.
-                                </span>
-                                <Input
-                                  value={opt}
-                                  onChange={(e) =>
-                                    handleUpdateOption(q.id, optIdx, e.target.value)
-                                  }
-                                  className="h-8 text-xs bg-background flex-1"
-                                />
-                                {(q.options?.length || 0) > 1 && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleRemoveOption(q.id, optIdx)}
-                                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </Button>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleAddOption(q.id)}
-                            className="text-xs gap-1.5 mt-2 h-7"
-                          >
-                            <Plus className="w-3 h-3" />
-                            <span>Adicionar Alternativa</span>
-                          </Button>
-                        </div>
-                      )}
-
-                      {/* TOGGLE DE OBRIGATÓRIA (EXCETO SEÇÃO INFORMATIVA) */}
-                      {q.type !== "INFO_SECTION" && (
-                        <div className="pt-2 border-t border-border/40 flex items-center justify-between">
-                          <label className="text-xs font-medium text-foreground cursor-pointer flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={q.isRequired}
-                              onChange={(e) =>
-                                handleUpdateQuestion(q.id, { isRequired: e.target.checked })
-                              }
-                              className="rounded border-input text-primary focus:ring-primary h-4 w-4"
-                            />
-                            <span>Resposta obrigatória</span>
-                          </label>
-                        </div>
-                      )}
+                  {isInformative ? (
+                    <div className="space-y-1.5">
+                      <label htmlFor="builder-question-description" className="block text-sm font-semibold">Texto informativo</label>
+                      <textarea
+                        id="builder-question-description"
+                        rows={4}
+                        value={activeQuestion.description || ""}
+                        onChange={(event) => handleUpdateQuestion(activeQuestion.id, { description: event.target.value })}
+                        className={questionTextareaClass}
+                      />
                     </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )}
+                  ) : (
+                    <>
+                      <details className="group rounded-xl border border-[#E5E5E5] dark:border-[#333333]">
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-medium marker:content-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--panel-highlight)] [&::-webkit-details-marker]:hidden">
+                          Textos de apoio
+                          <ChevronDown className="size-4 text-[#737373] group-open:rotate-180 dark:text-[#A6A6A6]" aria-hidden="true" />
+                        </summary>
+                        <div className="space-y-3 px-3.5 pb-3.5 pt-1">
+                          <div className="space-y-1.5">
+                            <label htmlFor="builder-question-description" className="block text-xs font-medium">Orientação para o paciente</label>
+                            <textarea
+                              id="builder-question-description"
+                              rows={2}
+                              value={activeQuestion.description || ""}
+                              onChange={(event) => handleUpdateQuestion(activeQuestion.id, { description: event.target.value })}
+                              className={questionTextareaClass}
+                            />
+                          </div>
+                          {hasPlaceholder && (
+                            <div className="space-y-1.5">
+                              <label htmlFor="builder-question-placeholder" className="block text-xs font-medium">Exemplo no campo de resposta</label>
+                              <Input
+                                id="builder-question-placeholder"
+                                value={activeQuestion.placeholder || ""}
+                                onChange={(event) => handleUpdateQuestion(activeQuestion.id, { placeholder: event.target.value })}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                      <div className="flex items-center justify-between gap-3">
+                        <label htmlFor="builder-question-required" className="cursor-pointer text-sm font-medium">Resposta obrigatória</label>
+                        <ToggleSwitch
+                          id="builder-question-required"
+                          label="Resposta obrigatória"
+                          checked={activeQuestion.isRequired}
+                          onChange={(checked) => handleUpdateQuestion(activeQuestion.id, { isRequired: checked })}
+                          className="focus-visible:ring-2 focus-visible:ring-[var(--panel-highlight)] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#191919]"
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center rounded-2xl border border-[#E5E5E5] bg-white px-4 py-8 text-center dark:border-[#333333] dark:bg-[#191919] sm:py-11">
+              <h2 id="builder-questions-title" className="text-base font-semibold">Nenhuma pergunta adicionada</h2>
+              <p className="mt-1 text-sm text-[#666666] dark:text-[#A6A6A6]">Adicione uma pergunta ou uma seção de texto.</p>
+              <Button type="button" size="sm" onClick={() => setIsTypePickerOpen(true)} className="mt-4 gap-1.5">
+                <Plus className="size-4" aria-hidden="true" />
+                Adicionar pergunta
+              </Button>
+            </div>
+          )}
 
-        {/* BOTÃO ADICIONAR NO FIM */}
-        {questions.length > 0 && (
-          <div className="flex justify-center pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsTypePickerOpen(true)}
-              className="gap-2 border-dashed border-border/80 hover:border-primary/50 text-xs py-5 px-6"
-            >
-              <Plus className="w-4 h-4 text-primary" />
-              <span>Adicionar Mais uma Pergunta</span>
+          <div className="grid grid-cols-1 gap-2.5 sm:flex sm:justify-between">
+            <Button type="button" variant="outline" onClick={() => handleGoToStep(1)} className="gap-1.5 sm:w-auto">
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Voltar para identificação
+            </Button>
+            <Button type="button" onClick={() => handleGoToStep(3)} disabled={questions.length === 0} className="gap-1.5 sm:w-auto">
+              Revisar formulário
+              <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
           </div>
-        )}
-
-        {/* Navegação da Etapa 2 */}
-        <div className="pt-4 border-t border-border/40 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => handleGoToStep(1)}
-            className="gap-1.5 text-xs w-full sm:w-auto justify-center"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Voltar para Identificação</span>
-          </Button>
-          <Button
-            type="button"
-            onClick={() => handleGoToStep(3)}
-            className="gap-1.5 text-xs w-full sm:w-auto justify-center"
-          >
-            <span>Revisar e Publicar</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Button>
-        </div>
-      </div>
+        </section>
       )}
-
       {/* ETAPA 3: REVISÃO, PRÉVIA E PUBLICAÇÃO */}
       {builderStep === 3 && (
         <Card className="border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] shadow-xs">
@@ -866,6 +804,39 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {isQuestionActionsOpen && activeQuestion && (
+        <Modal
+          isOpen={isQuestionActionsOpen}
+          onClose={() => setIsQuestionActionsOpen(false)}
+          title={isInformative ? "Ações da seção" : "Ações da pergunta"}
+          description={activeQuestion.label}
+          maxWidth="sm"
+        >
+          <div className="grid gap-2">
+            {[
+              { label: "Mover para cima", icon: ChevronUp, disabled: activeIndex === 0, run: () => handleMoveUp(activeIndex) },
+              { label: "Mover para baixo", icon: ChevronDown, disabled: activeIndex === questions.length - 1, run: () => handleMoveDown(activeIndex) },
+              { label: "Duplicar", icon: Copy, run: () => handleDuplicateQuestion(activeIndex) },
+              { label: "Excluir", icon: Trash2, destructive: true, run: () => handleRemoveQuestion(activeQuestion.id) },
+            ].map(({ label, icon: Icon, disabled, destructive, run }) => (
+              <Button
+                key={label}
+                variant={destructive ? "destructive" : "outline"}
+                disabled={disabled}
+                onClick={() => {
+                  setIsQuestionActionsOpen(false);
+                  run();
+                }}
+                className="justify-start"
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {label}
+              </Button>
+            ))}
+          </div>
+        </Modal>
       )}
 
       {/* MODAL SELETOR DE TIPO DE PERGUNTA */}

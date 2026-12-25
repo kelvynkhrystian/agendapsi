@@ -1,8 +1,8 @@
 "use client";
 
-import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
-import Image from "next/image";
-import React, { useEffect, useState, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect, useState, useRef } from "react";
+import { getServiceTab } from "@/lib/admin-service-tabs";
 import { animateTabContent } from "@/lib/animation/gsap";
 import { cn, formatBRL, formatModality, formatConfirmationPolicy, parseBrlToCents } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -13,9 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { StepProgress } from "@/components/ui/step-progress";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
+import { Dropdown, DropdownItem } from "@/components/ui/dropdown";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import {
   Briefcase,
-  Settings,
   Plus,
   Edit,
   Trash2,
@@ -29,17 +30,17 @@ import {
   MapPin,
   ArrowLeft,
   ArrowRight,
-  Boxes,
   Eye,
   EyeOff,
-  Image as ImageIcon,
+  Palette,
 } from "pulsoicon-react";
 import { HorariosSettingsSection } from "@/components/admin/settings/HorariosSettingsSection";
 import { ServiceSiteOrder } from "@/components/admin/settings/service-site-order";
 import { ServiceCardMediaEditor } from "@/components/admin/settings/service-card-media-editor";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
-import { getServicePortraits, orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
+import { orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
 import AdminPackagesPage from "../pacotes/page";
+import { AdminFixedSchedules } from "@/components/admin/fixed-schedules";
 
 interface Service {
   id: string;
@@ -72,38 +73,20 @@ function renderModalityIcon(modality: Service["modality"], className = "h-5 w-5"
   return <Layers className={className} />;
 }
 
-type ServiceTab = "services" | "packages" | "horarios" | "general";
-
 export default function AdminServicesPage() {
+  return (
+    <Suspense>
+      <AdminServicesContent />
+    </Suspense>
+  );
+}
+
+function AdminServicesContent() {
   const confirm = useConfirm();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<ServiceTab>("services");
+  const searchParams = useSearchParams();
+  const activeTab = getServiceTab(searchParams.get("tab"));
   const tabContentRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get("tab");
-      if (tabParam === "packages" || tabParam === "pacotes") {
-        setActiveTab("packages");
-      } else if (tabParam === "horarios" || tabParam === "horario") {
-        setActiveTab("horarios");
-      } else if (tabParam === "general" || tabParam === "configuracoes") {
-        setActiveTab("general");
-      } else if (tabParam === "services" || tabParam === "servicos") {
-        setActiveTab("services");
-      }
-    }
-  }, []);
-
-  const handleTabChange = (tab: ServiceTab) => {
-    setActiveTab(tab);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", tab);
-      window.history.replaceState({}, "", url.toString());
-    }
-  };
 
   useEffect(() => {
     animateTabContent(tabContentRef.current);
@@ -114,7 +97,6 @@ export default function AdminServicesPage() {
   const [isLoadingServices, setIsLoadingServices] = useState(true);
   const [isSiteOrderOpen, setIsSiteOrderOpen] = useState(false);
   const [siteSections, setSiteSections] = useState<SiteSectionsConfig | null>(null);
-  const [professionalName, setProfessionalName] = useState("");
   const [editingMedia, setEditingMedia] = useState<Service | null>(null);
   const [loadingMediaId, setLoadingMediaId] = useState<string | null>(null);
 
@@ -162,7 +144,6 @@ export default function AdminServicesPage() {
     if (!response.ok) throw new Error();
     const data = await response.json();
     setSiteSections(data.sectionsConfig);
-    setProfessionalName(data.profile?.displayName || data.profile?.fullName || "");
   }
 
   async function openMediaEditor(service: Service) {
@@ -444,13 +425,11 @@ export default function AdminServicesPage() {
     orderSiteServices(services.filter(({ isActive }) => isActive), siteSections?.siteServiceOrder ?? [])
       .map((service, index) => [service.id, index])
   );
-  const fallbackPortraits = getServicePortraits(siteSections?.diferenciais.items ?? [], professionalName);
   const fallbackIcons = ["Brain", "Heart", "Compass", "Sparkles", "User"];
   function getCardAppearance(serviceId: string) {
     const index = sitePositions.get(serviceId);
     return {
       current: siteSections?.atendimentos.cardMedia[serviceId],
-      defaultPortrait: index === undefined ? null : fallbackPortraits[index % fallbackPortraits.length],
       defaultIcon: fallbackIcons[(index ?? 0) % fallbackIcons.length],
     };
   }
@@ -464,7 +443,7 @@ export default function AdminServicesPage() {
             Serviços & Políticas
           </h1>
           <p className="text-sm text-[#737373] dark:text-[#A6A6A6] mt-0.5">
-            Gerencie o catálogo de atendimentos clínicos, pacotes de sessões, horários de atendimento e políticas operacionais.
+            Gerencie atendimentos avulsos, pacotes, fixos e a disponibilidade da agenda.
           </p>
         </div>
 
@@ -477,73 +456,7 @@ export default function AdminServicesPage() {
       </div>
 
       {/* ================= NAVEGAÇÃO INTERNA EM ABAS (SEGMENTADA) ================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <HorizontalSubnav fitMobile aria-label="Seções de serviços" activeValue={activeTab}>
-          <button
-            type="button"
-            onClick={() => handleTabChange("services")}
-            aria-pressed={activeTab === "services"}
-            className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === "services"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-                : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
-            }`}
-          >
-            <Briefcase className="h-4 w-4 shrink-0" />
-            <span>Serviços</span>
-            <span
-              className={`text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums ${
-                activeTab === "services"
-                  ? "bg-white/20 text-white"
-                  : "bg-[#E5E5E5] text-[#525252] dark:bg-[#242424] dark:text-[#CCCCCC]"
-              }`}
-            >
-              {services.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange("packages")}
-            aria-pressed={activeTab === "packages"}
-            className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === "packages"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-                : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
-            }`}
-          >
-            <Boxes className="h-4 w-4 shrink-0" />
-            <span>Pacotes</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange("horarios")}
-            aria-pressed={activeTab === "horarios"}
-            className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === "horarios"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-                : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
-            }`}
-          >
-            <Calendar className="h-4 w-4 shrink-0" />
-            <span>Horários</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange("general")}
-            aria-pressed={activeTab === "general"}
-            className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === "general"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-                : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
-            }`}
-          >
-            <Settings className="h-4 w-4 shrink-0" />
-            <span className="truncate">Configurações Gerais</span>
-          </button>
-        </HorizontalSubnav>
+      <div className="flex min-w-0 flex-col sm:flex-row sm:items-center justify-between gap-3">
 
         {activeTab === "services" && !isLoadingServices && services.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#737373] dark:text-[#A6A6A6] tabular-nums">
@@ -598,171 +511,84 @@ export default function AdminServicesPage() {
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-60 rounded-2xl bg-[#E5E5E5]/70 dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#2A2A2A] animate-pulse"
+                    className="h-36 rounded-2xl bg-[#E5E5E5]/70 dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#2A2A2A] animate-pulse"
                   />
                 ))}
               </div>
             ) : services.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {services.map((service) => {
-                  const { current, defaultPortrait, defaultIcon } = getCardAppearance(service.id);
-                  const portrait = current?.mediaMode === "icon" ? null : current?.portraitUrl ?? defaultPortrait;
+                  const { current, defaultIcon } = getCardAppearance(service.id);
                   return (
                   <Card
                     key={service.id}
-                    className={`group rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] transition-all duration-200 flex flex-col justify-between overflow-hidden ${
+                    className={`group rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] transition-all duration-200 ${
                       !service.isActive
-                        ? "opacity-70 bg-[#FAFAFA] dark:bg-[#151515]"
+                        ? "bg-[#FAFAFA] dark:bg-[#151515]"
                         : "hover:border-[var(--primary)]/50 hover:shadow-md"
                     }`}
                   >
-                    <CardContent className="p-5 flex-1 flex flex-col justify-between gap-4">
-                      {/* Topo fixo: ícone de modalidade + badge de status à esquerda | preço tabular à direita */}
-                      <div className="space-y-3.5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-2.5">
-                            <div className="relative size-10 overflow-hidden rounded-xl bg-[var(--primary)]/12 border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center shrink-0">
-                              {portrait ? (
-                                <Image src={portrait} alt="" fill sizes="40px" className="object-contain" />
-                              ) : (
-                                <ThemeIcon iconName={current?.icon || defaultIcon} className="size-5" alt="" />
-                              )}
-                            </div>
-                            {!service.isActive ? (
-                              <Badge variant="destructive" className="text-[11px] px-2.5 py-0.5">
-                                Inativo
-                              </Badge>
-                            ) : (
-                              <Badge variant="success" className="text-[11px] px-2.5 py-0.5">
-                                Ativo
-                              </Badge>
-                            )}
-                          </div>
-
-                          <div className="text-right shrink-0">
-                            <div className="text-lg sm:text-xl font-bold tabular-nums tracking-tight text-[var(--primary)] leading-none whitespace-nowrap">
-                              {service.isFree ? "Gratuito" : formatBRL(service.priceCents)}
-                            </div>
-                            <div className="text-[11px] text-[#737373] dark:text-[#8E8E8E] mt-1">
-                              {service.isFree ? "Sem custo" : "por sessão"}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Título & Descrição (largura total — nunca quebra badge órfão) */}
-                        <div className="space-y-1.5">
-                          <h3 className="text-base font-semibold text-[#171717] dark:text-[#F5F5F5] leading-snug group-hover:text-[var(--primary)] transition-colors">
-                            {service.name}
-                          </h3>
-                          <p className="text-xs text-[#737373] dark:text-[#A6A6A6] leading-relaxed line-clamp-2 min-h-[2.25rem]">
-                            {service.description || "Sem descrição informada."}
-                          </p>
-                        </div>
-
-                        {/* Painel Embutido de Especificações Clínicas */}
-                        <div className="p-3 rounded-xl bg-[#F8F8F8] dark:bg-[#121212] border border-[#E5E5E5]/80 dark:border-[#242424] space-y-2.5">
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="min-w-0">
-                              <span className="block text-[10px] font-medium uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">
-                                Duração
-                              </span>
-                              <div className="flex items-center gap-1.5 mt-0.5 text-xs font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
-                                <Clock className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
-                                <span>{service.durationMinutes} minutos</span>
-                              </div>
-                            </div>
-
-                            <div className="min-w-0">
-                              <span className="block text-[10px] font-medium uppercase tracking-wider text-[#737373] dark:text-[#8E8E8E]">
-                                Modalidade
-                              </span>
-                              <div className="flex items-center gap-1.5 mt-0.5 text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                                <span className="text-[var(--primary)] shrink-0">
-                                  {renderModalityIcon(service.modality, "h-3.5 w-3.5")}
-                                </span>
-                                <span className="truncate">{formatModality(service.modality)}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="pt-2 border-t border-[#E5E5E5]/70 dark:border-[#222222] flex items-center justify-between gap-2 text-[11px]">
-                            <span className="inline-flex items-center gap-1.5 text-[#737373] dark:text-[#8E8E8E]">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
-                              <span>Confirmação</span>
-                            </span>
-                            <span className="font-medium text-[#171717] dark:text-[#E5E5E5] text-right">
-                              {formatConfirmationPolicy(service.confirmationPolicy)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Rodapé de Status e Ações */}
-                      <div className="pt-3 border-t border-[#E5E5E5] dark:border-[#262626] flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] text-[#737373] dark:text-[#A6A6A6] min-w-0">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                              service.isActive ? "bg-emerald-500" : "bg-[#737373]"
-                            }`}
-                          />
-                          <span className="truncate">
-                            {service.isActive ? "Visível no agendamento público" : "Oculto na agenda pública"}
+                    <CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/10 text-[var(--primary)]">
+                            <ThemeIcon iconName={current?.icon || defaultIcon} className="size-4" alt="" />
                           </span>
-                        </span>
+                          <Badge variant={service.isActive ? "success" : "destructive"} size="sm">
+                            {service.isActive ? "Ativo" : "Inativo"}
+                          </Badge>
+                        </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleToggleServiceActive(service)}
-                            className="h-8 px-2.5 text-xs gap-1.5 rounded-lg bg-[#F8F8F8] dark:bg-[#222222] border border-[#E5E5E5] dark:border-[#2E2E2E] text-[#525252] dark:text-[#CCCCCC] hover:border-[var(--primary)]/50 hover:text-[var(--primary)]"
-                            title={service.isActive ? "Ocultar do catálogo" : "Reativar serviço"}
-                          >
-                            {service.isActive ? (
-                              <>
-                                <EyeOff className="h-3.5 w-3.5" />
-                                <span className="hidden sm:inline">Desativar</span>
-                              </>
-                            ) : (
-                              <>
-                                <Eye className="h-3.5 w-3.5" />
-                                <span className="hidden sm:inline">Reativar</span>
-                              </>
-                            )}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleOpenEdit(service)}
-                            className="h-8 px-3 text-xs gap-1.5 rounded-lg bg-[#F8F8F8] dark:bg-[#222222] border border-[#E5E5E5] dark:border-[#2E2E2E] text-[#404040] dark:text-[#E5E5E5] hover:border-[var(--primary)]/50 hover:text-[var(--primary)]"
-                          >
-                            <Edit className="h-3.5 w-3.5" />
-                            <span>Editar</span>
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteService(service)}
-                            className="group/trash h-8 w-8 p-0 rounded-lg bg-[#F8F8F8] dark:bg-[#222222] border border-[#E5E5E5] dark:border-[#2E2E2E] text-[#737373] dark:text-[#A6A6A6] hover:text-red-600 dark:hover:text-red-400 hover:border-red-500/40 dark:hover:border-red-500/40 hover:bg-red-500/10 dark:hover:bg-red-500/10 transition-all duration-200 hover:scale-105 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs"
-                            title="Apagar serviço"
-                            aria-label="Apagar serviço"
-                          >
-                            <Trash2 className="h-3.5 w-3.5 transition-transform duration-200 group-hover/trash:-rotate-12 group-hover/trash:scale-110" />
-                          </Button>
+                        <div className="flex items-center gap-2">
+                          <span className="whitespace-nowrap text-sm font-bold tabular-nums sm:text-base">
+                            {service.isFree ? "Gratuito" : formatBRL(service.priceCents)}
+                          </span>
+                          <Dropdown trigger={
+                            <Button type="button" variant="outline" size="icon" aria-label={`Opções de ${service.name}`}>
+                              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <circle cx="12" cy="5" r="1.7" />
+                                <circle cx="12" cy="12" r="1.7" />
+                                <circle cx="12" cy="19" r="1.7" />
+                              </svg>
+                            </Button>
+                          }>
+                            <DropdownItem icon={<Edit className="size-4" />} onClick={() => handleOpenEdit(service)}>
+                              Editar serviço
+                            </DropdownItem>
+                            <DropdownItem icon={<Palette className="size-4" />} disabled={loadingMediaId !== null} onClick={() => void openMediaEditor(service)}>
+                              Ícone do serviço
+                            </DropdownItem>
+                            <DropdownItem icon={service.isActive ? <EyeOff className="size-4" /> : <Eye className="size-4" />} onClick={() => void handleToggleServiceActive(service)}>
+                              {service.isActive ? "Desativar serviço" : "Reativar serviço"}
+                            </DropdownItem>
+                            <DropdownItem icon={<Trash2 className="size-4" />} destructive onClick={() => void handleDeleteService(service)}>
+                              Apagar serviço
+                            </DropdownItem>
+                          </Dropdown>
                         </div>
                       </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={loadingMediaId !== null}
-                        isLoading={loadingMediaId === service.id}
-                        onClick={() => void openMediaEditor(service)}
-                        className="self-start gap-2"
-                      >
-                        <ImageIcon className="size-4" aria-hidden="true" />
-                        Foto ou ícone
-                      </Button>
+
+                      <div className="space-y-0.5">
+                        <h3 className="text-sm font-semibold leading-snug sm:text-base">{service.name}</h3>
+                        {service.description && (
+                          <p className="line-clamp-2 text-xs leading-relaxed text-[#737373] dark:text-[#A6A6A6]">{service.description}</p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#E5E5E5] pt-2.5 text-[11px] text-[#525252] dark:border-[#333333] dark:text-[#A6A6A6]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                          {service.durationMinutes} min
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          {renderModalityIcon(service.modality, "size-3.5 shrink-0")}
+                          {formatModality(service.modality)}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                          Confirmação: {formatConfirmationPolicy(service.confirmationPolicy)}
+                        </span>
+                      </div>
                     </CardContent>
                   </Card>
                   );
@@ -972,6 +798,8 @@ export default function AdminServicesPage() {
           </div>
         )}
 
+        {activeTab === "fixed" && <AdminFixedSchedules services={services} />}
+
         {/* ================= ABA 3: HORÁRIOS DE ATENDIMENTO ================= */}
         {activeTab === "horarios" && (
           <div className="space-y-4">
@@ -1131,23 +959,36 @@ export default function AdminServicesPage() {
                     </p>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-[#171717] dark:text-[#F5F5F5]">
+                  <fieldset className="min-w-0 space-y-2">
+                    <legend className="text-sm font-medium text-[#171717] dark:text-[#F5F5F5]">
                       Modalidade Padrão do Consultório
-                    </label>
-                    <select
-                      value={defaultModality}
-                      onChange={(e) => setDefaultModality(e.target.value as "PRESENTIAL" | "ONLINE" | "BOTH")}
-                      className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#2E2E2E] bg-white dark:bg-[#121212] px-3.5 py-2 text-sm text-[#171717] dark:text-[#F5F5F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 focus-visible:border-[var(--primary)] transition-all shadow-2xs cursor-pointer"
-                    >
-                      <option value="BOTH">Ambas (Presencial e Online)</option>
-                      <option value="ONLINE">Apenas Online (Teleconsulta)</option>
-                      <option value="PRESENTIAL">Apenas Presencial no Consultório</option>
-                    </select>
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
+                      <label className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] px-3 py-2 text-xs dark:border-[#333333]">
+                        <span>Presencial</span>
+                        <ToggleSwitch
+                          label="Aceitar atendimento presencial"
+                          checked={defaultModality !== "ONLINE"}
+                          disabled={defaultModality === "PRESENTIAL"}
+                          onChange={(enabled) => setDefaultModality(enabled ? "BOTH" : "ONLINE")}
+                          className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] px-3 py-2 text-xs dark:border-[#333333]">
+                        <span>Online</span>
+                        <ToggleSwitch
+                          label="Aceitar atendimento online"
+                          checked={defaultModality !== "PRESENTIAL"}
+                          disabled={defaultModality === "ONLINE"}
+                          onChange={(enabled) => setDefaultModality(enabled ? "BOTH" : "PRESENTIAL")}
+                          className="focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                        />
+                      </label>
+                    </div>
                     <p className="text-[11px] text-[#737373] dark:text-[#8E8E8E]">
-                      Formato de atendimento padrão oferecido nos serviços do consultório.
+                      Aplica aos serviços ativos ao salvar. Mantenha pelo menos uma modalidade habilitada.
                     </p>
-                  </div>
+                  </fieldset>
 
                   <div className="sm:col-span-2 space-y-1.5">
                     <label className="block text-sm font-medium text-[#171717] dark:text-[#F5F5F5]">

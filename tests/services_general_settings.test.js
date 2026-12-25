@@ -9,14 +9,10 @@ test("1. Módulo de Serviços: Estrutura de subnavegação em abas (Serviços e 
 
   const content = fs.readFileSync(filePath, "utf8");
 
-  // Subnavegação em abas
-  assert.ok(
-    content.includes('setActiveTab("services")') && content.includes('setActiveTab("general")'),
-    "Deve possuir alternância entre abas de Serviços e Configurações Gerais"
-  );
-  assert.ok(content.includes("Serviços"), "Aba Serviços deve estar visível");
-  assert.ok(content.includes("Configurações Gerais"), "Aba Configurações Gerais deve estar visível");
-  assert.ok(content.includes("Briefcase") && content.includes("Settings"), "Abas devem conter ícones de navegação");
+  const layout = fs.readFileSync(path.join(__dirname, "../src/app/admin/layout.tsx"), "utf8");
+  assert.match(content, /getServiceTab\(searchParams.get\("tab"\)\)/);
+  assert.match(layout, /href=\{serviceTabHref\(tab\)\}/);
+  assert.doesNotMatch(content, /<HorizontalSubnav/);
 });
 
 test("2. Modal Criar/Editar Serviço: Mantém estritamente campos específicos do atendimento", () => {
@@ -113,16 +109,17 @@ test("7. Remoção de redundância: Configurações Gerais preservadas exclusiva
   const settingsContent = fs.readFileSync(settingsPagePath, "utf8");
   const servicesPagePath = path.join(__dirname, "../src/app/admin/servicos/page.tsx");
   const servicesContent = fs.readFileSync(servicesPagePath, "utf8");
+  const nav = fs.readFileSync(path.join(__dirname, "../src/lib/admin-section-nav.ts"), "utf8");
 
   assert.ok(
     !settingsContent.includes("Agenda & Políticas") && !settingsContent.includes('setActiveTab("general")'),
     "A aba redundante 'Agenda & Políticas' deve estar ausente de /admin/configuracoes"
   );
   assert.ok(
-    settingsContent.includes("Perfil") &&
-      settingsContent.includes("Aparência") &&
-      settingsContent.includes("Segurança & Monitoramento"),
-    "Perfil, Aparência e Segurança & Monitoramento devem estar em Configurações"
+    nav.includes('profile: "Geral"') &&
+      nav.includes('appearance: "Aparência"') &&
+      nav.includes('security: "Segurança & Monitoramento"') && settingsContent.includes("getAdminTab(SETTINGS_SECTIONS"),
+    "Geral, Aparência e Segurança & Monitoramento devem estar em Configurações"
   );
   assert.ok(
     servicesContent.includes("/api/admin/services/settings") &&

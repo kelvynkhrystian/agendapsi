@@ -651,19 +651,14 @@ export async function ensureFreshHealthMonitor(
     const sys = await prisma.systemSettings.findUnique({
       where: { id: "default" },
       select: {
-        autoHealthMonitorEnabled: true,
         autoHealthCheckIntervalHours: true,
         autoHealthLastRunAt: true,
       },
     });
 
-    if (!sys || !sys.autoHealthMonitorEnabled) {
-      return false;
-    }
-
-    const intervalHours = Math.max(1, sys.autoHealthCheckIntervalHours || 12);
+    const intervalHours = Math.max(1, sys?.autoHealthCheckIntervalHours || 12);
     const intervalMs = intervalHours * 60 * 60 * 1000;
-    const lastRunMs = sys.autoHealthLastRunAt ? sys.autoHealthLastRunAt.getTime() : 0;
+    const lastRunMs = sys?.autoHealthLastRunAt?.getTime() ?? 0;
 
     if (!lastRunMs || nowMs - lastRunMs >= intervalMs) {
       void runHealthMonitorCheck({ trigger }).catch((err) => {

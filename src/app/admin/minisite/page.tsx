@@ -1,6 +1,7 @@
 "use client";
 
-import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
+import { useRouter, useSearchParams } from "next/navigation";
+import { getAdminTab, SITE_SECTIONS, SITE_SECTION_NAVIGATION } from "@/lib/admin-section-nav";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -25,7 +26,6 @@ import {
   cloneDefaultSiteSectionsConfig,
   diferencialPortraitUrlSchema,
   getDiferencialPortrait,
-  getServicePortraits,
   orderSiteServices,
   parseSiteSectionsConfig,
 } from "@/lib/site-sections";
@@ -86,19 +86,13 @@ type IconTarget =
   | { type: "comoFunciona"; index: number }
   | null;
 
-const SECTION_NAV_ITEMS = [
-  { id: "sec-1", number: "1", label: "Início / Hero" },
-  { id: "sec-2", number: "2", label: "Atendimentos" },
-  { id: "sec-3", number: "3", label: "Sobre Mim" },
-  { id: "sec-4", number: "4", label: "Diferenciais" },
-  { id: "sec-5", number: "5", label: "Como Funciona" },
-  { id: "sec-6", number: "6", label: "Depoimentos" },
-  { id: "sec-7", number: "7", label: "Localização & Contato" },
-  { id: "sec-8", number: "8", label: "Chamada Final" },
-  { id: "sec-9", number: "9", label: "Rodapé" },
-];
-
 export default function AdminMiniSitePage() {
+  return <React.Suspense><AdminMiniSiteContent /></React.Suspense>;
+}
+
+function AdminMiniSiteContent() {
+  const router = useRouter();
+  const activeSectionTab = getAdminTab(SITE_SECTIONS, useSearchParams().get("tab"), "sec-1");
   const { toast } = useToast();
   // Seção 1 & Dados Gerais
   const [clinicName, setClinicName] = useState("");
@@ -162,7 +156,6 @@ export default function AdminMiniSitePage() {
   const [showFloatingWhatsApp, setShowFloatingWhatsApp] = useState(true);
 
   // Navegação por Abas Independentes do Site & Proteção de Alterações Não Salvas
-  const [activeSectionTab, setActiveSectionTab] = useState<string>("sec-1");
   const [pendingTabTarget, setPendingTabTarget] = useState<string | null>(null);
   const [isSavingSection, setIsSavingSection] = useState<string | null>(null);
   const [sectionSaveFeedback, setSectionSaveFeedback] = useState<{
@@ -410,7 +403,7 @@ export default function AdminMiniSitePage() {
   };
 
   const handleUploadCardPortrait = async (
-    target: { section: "sec-2" | "sec-4"; id: string; previousUrl?: string | null },
+    target: { id: string; previousUrl?: string | null },
     file: File
   ) => {
     setUploadingPortraitId(target.id);
@@ -418,26 +411,24 @@ export default function AdminMiniSitePage() {
     try {
       const form = new FormData();
       form.set("file", file);
-      form.set("section", target.section);
+      form.set("section", "sec-4");
       form.set("id", target.id);
       const response = await fetch("/api/admin/minisite/diferenciais/upload", { method: "POST", body: form });
       const data = await response.json();
       const url = diferencialPortraitUrlSchema.safeParse(data.url);
       if (!response.ok || !url.success) {
         setSectionSaveFeedback({
-          secId: target.section,
+          secId: "sec-4",
           type: "error",
           message: data.error || "Não foi possível enviar a foto.",
         });
         return;
       }
       trackAbandonedMediaUrl(target.previousUrl);
-      const media = { mediaMode: "photo" as const, portraitUrl: url.data };
-      if (target.section === "sec-2") updateServiceCardMedia(target.id, media);
-      else updateDiferencial(target.id, media);
+      updateDiferencial(target.id, { mediaMode: "photo", portraitUrl: url.data });
     } catch {
       setSectionSaveFeedback({
-        secId: target.section,
+        secId: "sec-4",
         type: "error",
         message: "Não foi possível enviar a foto. Tente novamente.",
       });
@@ -695,20 +686,25 @@ export default function AdminMiniSitePage() {
     }
   };
 
-  const handleTabClick = (targetTab: string) => {
-    if (targetTab === activeSectionTab) return;
-    if (isSectionDirty(activeSectionTab)) {
-      setPendingTabTarget(targetTab);
-    } else {
-      setActiveSectionTab(targetTab);
-      setSectionSaveFeedback(null);
-    }
-  };
+
+  useEffect(() => {
+    const handleSectionLink = (event: Event) => {
+      const target = (event as CustomEvent<string>).detail;
+      if (target !== activeSectionTab && isSectionDirty(activeSectionTab)) {
+        event.preventDefault();
+        setPendingTabTarget(target);
+      }
+    };
+    window.addEventListener(SITE_SECTION_NAVIGATION, handleSectionLink);
+    return () => window.removeEventListener(SITE_SECTION_NAVIGATION, handleSectionLink);
+  });
+
+  useEffect(() => setSectionSaveFeedback(null), [activeSectionTab]);
 
   const handleDiscardAndSwitchTab = () => {
     if (pendingTabTarget) {
       discardChanges(activeSectionTab);
-      setActiveSectionTab(pendingTabTarget);
+      router.push(`/admin/minisite?tab=${pendingTabTarget}`);
       setPendingTabTarget(null);
       setSectionSaveFeedback(null);
     }
@@ -1143,46 +1139,6 @@ export default function AdminMiniSitePage() {
           </Button>
         </Link>
       </div>
-
-      {/* Mapa rápido da ordem das 9 seções do Site */}
-      <HorizontalSubnav role="navigation" aria-label="Seções do site" activeValue={activeSectionTab} className="sm:w-full font-medium">
-        {SECTION_NAV_ITEMS.map((item) => {
-          const isActive = activeSectionTab === item.id;
-          const isDirty = isSectionDirty(item.id);
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={isActive ? "true" : undefined}
-              onClick={() => handleTabClick(item.id)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-                isActive
-                  ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-                  : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-transparent dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
-              }`}
-            >
-              <span
-                className={`w-4 h-4 rounded-full font-bold text-[10px] inline-flex items-center justify-center tabular-nums ${
-                  isActive
-                    ? "bg-white/25 text-white"
-                    : "bg-[var(--primary)]/15 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#292929] dark:text-[#F5F5F5]"
-                }`}
-              >
-                {item.number}
-              </span>
-              <span>{item.label}</span>
-              {isDirty && (
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isActive ? "bg-white" : "bg-[var(--primary)] animate-pulse"
-                  }`}
-                  title="Alterações não salvas"
-                />
-              )}
-            </button>
-          );
-        })}
-      </HorizontalSubnav>
 
       {sectionSaveFeedback && (
         <Alert variant={sectionSaveFeedback.type === "success" ? "success" : "destructive"}>
@@ -1665,46 +1621,16 @@ export default function AdminMiniSitePage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {orderSiteServices(activeServices, sectionsConfig.siteServiceOrder).map((service, index) => {
                   const media = sectionsConfig.atendimentos.cardMedia[service.id];
-                  const defaults = getServicePortraits(sectionsConfig.diferenciais.items, professionalDisplayName || professionalName);
-                  const availablePhoto = media?.portraitUrl ?? defaults[index % defaults.length];
-                  const portrait = media?.mediaMode === "icon" ? null : availablePhoto;
-                  const busy = uploadingPortraitId !== null || isSavingSection === "sec-2";
                   return (
                     <div key={service.id} className="flex items-start gap-3 rounded-xl border border-[#E5E5E5] p-3 dark:border-[#333333]">
-                      <div className="relative flex h-16 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/10 text-[var(--primary)]">
-                        {portrait ? (
-                          <Image src={portrait} alt="" fill sizes="48px" className="object-contain" />
-                        ) : (
-                          <ThemeIcon iconName={media?.icon ?? ["Brain", "Heart", "Compass", "Sparkles", "User"][index % 5]} className="size-5" alt="" />
-                        )}
+                      <div className="grid size-11 shrink-0 place-items-center rounded-lg bg-[var(--primary)]/10 text-[var(--primary)]">
+                        <ThemeIcon iconName={media?.icon ?? ["Brain", "Heart", "Compass", "Sparkles", "User"][index % 5]} className="size-5" alt="" />
                       </div>
                       <div className="min-w-0 space-y-2">
                         <h3 className="text-sm font-semibold">{service.name}</h3>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <label className="cursor-pointer rounded-md border border-[#D4D4D4] px-2.5 py-2 text-xs font-semibold focus-within:outline-2 focus-within:outline-[var(--primary)] dark:border-[#494949]">
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              className="sr-only"
-                              disabled={busy}
-                              aria-label={`Foto de ${service.name}`}
-                              onChange={(event) => {
-                                const file = event.currentTarget.files?.[0];
-                                event.currentTarget.value = "";
-                                if (file) void handleUploadCardPortrait({ section: "sec-2", id: service.id, previousUrl: media?.portraitUrl }, file);
-                              }}
-                            />
-                            {uploadingPortraitId === service.id ? "Enviando foto…" : portrait ? "Trocar foto" : "Adicionar foto"}
-                          </label>
-                          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setIconPickerTarget({ type: "service", id: service.id })}>
-                            Escolher ícone
-                          </Button>
-                          {!portrait && availablePhoto && (
-                            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => updateServiceCardMedia(service.id, { mediaMode: "photo" })}>
-                              Usar foto
-                            </Button>
-                          )}
-                        </div>
+                        <Button type="button" variant="outline" size="sm" disabled={isSavingSection === "sec-2"} onClick={() => setIconPickerTarget({ type: "service", id: service.id })}>
+                          Escolher ícone
+                        </Button>
                       </div>
                     </div>
                   );
@@ -2012,7 +1938,7 @@ export default function AdminMiniSitePage() {
                             onChange={(event) => {
                               const file = event.currentTarget.files?.[0];
                               event.currentTarget.value = "";
-                              if (file) void handleUploadCardPortrait({ section: "sec-4", id: item.id, previousUrl: item.portraitUrl }, file);
+                              if (file) void handleUploadCardPortrait({ id: item.id, previousUrl: item.portraitUrl }, file);
                             }}
                           />
                           {uploadingPortraitId === item.id ? "Enviando foto…" : portrait ? "Trocar foto" : "Adicionar foto"}
@@ -3021,24 +2947,8 @@ export default function AdminMiniSitePage() {
                   {instagram ? ` • ${instagram}` : ""}
                 </p>
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  Nome do Site e nome público ficam em <strong>1. Início / Hero</strong>; contatos públicos e Instagram em <strong>7. Localização</strong>.
+                  No menu lateral, edite os nomes em <strong>Início / Hero</strong> e os contatos públicos em <strong>Localização &amp; Contato</strong>.
                 </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleTabClick("sec-1")}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1F1F1F] border border-[#E5E5E5] dark:border-[#333333] font-semibold text-[#171717] dark:text-[#F5F5F5] hover:border-[var(--primary)]/50 hover:text-[var(--primary)] transition-colors cursor-pointer text-xs"
-                >
-                  <span>Identidade</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleTabClick("sec-7")}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1F1F1F] border border-[#E5E5E5] dark:border-[#333333] font-semibold text-[#171717] dark:text-[#F5F5F5] hover:border-[var(--primary)]/50 hover:text-[var(--primary)] transition-colors cursor-pointer text-xs"
-                >
-                  <span>Contatos</span>
-                </button>
               </div>
             </div>
 

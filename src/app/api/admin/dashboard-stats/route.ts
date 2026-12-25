@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { buildRevenueSeries, resolveSafeTz } from "@/lib/analytics-series";
+import { getAvatarSources } from "@/lib/minisite-media";
+import { readAuditActivities } from "@/lib/audit-activity";
 
 const PT_MONTHS_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
@@ -82,6 +84,8 @@ export async function GET() {
       totalFileBytes,
       recentNotifications,
       adminAccount,
+      professionalProfile,
+      siteMedia,
     ] = await Promise.all([
       prisma.appointment.findMany({
         where: {
@@ -158,10 +162,7 @@ export async function GET() {
         select: { createdAt: true },
       }),
 
-      prisma.auditLog.findMany({
-        take: 8,
-        orderBy: { createdAt: "desc" },
-      }),
+      readAuditActivities({ take: 8 }),
 
       prisma.storedFile.count(),
       prisma.storedFile.aggregate({
@@ -175,6 +176,14 @@ export async function GET() {
 
       prisma.adminAccount.findFirst({
         select: { name: true },
+      }),
+      prisma.professionalProfile.findUnique({
+        where: { id: "default" },
+        select: { displayName: true, fullName: true, avatarUrl: true },
+      }),
+      prisma.siteSettings.findUnique({
+        where: { id: "default" },
+        select: { aboutMediaType: true, aboutMediaUrl: true, aboutPosterUrl: true, aboutFramesJson: true },
       }),
     ]);
 
@@ -210,6 +219,7 @@ export async function GET() {
           packageCents: 0,
           simulatedCents: 0,
           sessionsCount: 0,
+          cancelledCount: 0,
           pendingCents: 0,
         },
       ])
@@ -231,6 +241,7 @@ export async function GET() {
           packageCents: 0,
           simulatedCents: 0,
           sessionsCount: 0,
+          cancelledCount: 0,
         },
       ])
     );
@@ -295,13 +306,11 @@ export async function GET() {
     for (const appt of appointments6Months) {
       const aDateKey = toTzDateKey(appt.startAt, tz);
       const aMonthKey = toTzMonthKey(appt.startAt, tz);
-      const isCancelled =
-        appt.status === "CANCELLED" ||
-        appt.status === "LATE_CANCELLED" ||
-        appt.status === "NO_SHOW";
+      const isCancelled = appt.status === "CANCELLED" || appt.status === "LATE_CANCELLED";
+      const countsAsAppointment = !isCancelled && appt.status !== "NO_SHOW";
 
       if (aMonthKey === currentMonthKey) {
-        if (isCancelled) {
+        if (!countsAsAppointment) {
           monthCancelledCount++;
         } else {
           monthAppointmentsTotal++;
@@ -313,12 +322,11 @@ export async function GET() {
         }
       }
 
-      if (!isCancelled) {
-        const dBucket = dayBucketMap.get(aDateKey);
-        if (dBucket) dBucket.sessionsCount += 1;
-
-        const mBucket = monthBucketMap.get(aMonthKey);
-        if (mBucket) mBucket.sessionsCount += 1;
+      if (aDateKey > todayKey) continue;
+      for (const bucket of [dayBucketMap.get(aDateKey), monthBucketMap.get(aMonthKey)]) {
+        if (!bucket) continue;
+        if (countsAsAppointment) bucket.sessionsCount += 1;
+        if (isCancelled) bucket.cancelledCount += 1;
       }
     }
 
@@ -418,9 +426,21 @@ export async function GET() {
       hasFailures: msgFailed > 0,
     };
 
+    const profileName = professionalProfile?.displayName?.trim()
+      || professionalProfile?.fullName?.trim()
+      || adminAccount?.name?.trim()
+      || "Profissional";
+
     return NextResponse.json({
       timezone: systemSettings?.timezone || "America/Sao_Paulo",
       adminDisplayName: adminAccount?.name || "Profissional",
+      adminProfile: {
+        name: profileName,
+        avatarUrl: professionalProfile?.avatarUrl?.trim() || null,
+        avatarSources: siteMedia
+          ? getAvatarSources(siteMedia.aboutMediaType, siteMedia.aboutMediaUrl, siteMedia.aboutPosterUrl, siteMedia.aboutFramesJson)
+          : [],
+      },
       todayAppointments,
       nextAppointments,
       activePatientsCount,

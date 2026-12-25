@@ -1,9 +1,9 @@
 .card {
   --service-line: color-mix(in srgb, var(--primary) 32%, transparent);
   --service-icon-bg: var(--public-accent-tint);
-  --service-icon: var(--primary-text, var(--primary));
+  --service-icon: var(--public-accent, var(--primary-text, var(--primary)));
   --service-inset: var(--public-accent-border);
-  --service-free-text: var(--primary-text, var(--primary));
+  --service-free-text: var(--public-accent, var(--primary-text, var(--primary)));
   --service-check-text: #fff;
   position: relative;
   border: 1px solid var(--public-accent-border);
@@ -28,7 +28,7 @@
   --service-icon: white;
   --service-inset: color-mix(in srgb, var(--primary) 30%, white);
   --service-free-text: #fff;
-  --service-check-text: var(--primary-text, var(--primary));
+  --service-check-text: var(--public-accent, var(--primary-text, var(--primary)));
   border-color: var(--public-accent-border);
   background: linear-gradient(
     150deg,

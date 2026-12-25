@@ -120,9 +120,10 @@ test("Localização pt-BR — 3. Mapeamento de Status de Consultas, Modalidades 
 
 test("Localização pt-BR — 4. Integração das Telas de Admin e Paciente com Formatadores", () => {
   const adminPage = fs.readFileSync(path.join(process.cwd(), "src", "app", "admin", "page.tsx"), "utf-8");
+  const activitySource = fs.readFileSync(path.join(process.cwd(), "src", "lib", "audit-activity.ts"), "utf-8");
   assert.ok(
-    adminPage.includes("formatActivityAction(act.action)"),
-    "Admin Dashboard deve formatar as ações de atividade recente em pt-BR"
+    adminPage.includes("act.label") && activitySource.includes("formatActivityAction(action)"),
+    "Admin Dashboard deve exibir as ações de atividade recente em pt-BR"
   );
   assert.ok(
     adminPage.includes("formatAppointmentStatus(appt.status)"),

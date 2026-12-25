@@ -1,5 +1,7 @@
 "use client";
 
+import { usePatientPortalMode } from "@/components/admin/patient-portal-mode";
+
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -52,6 +54,7 @@ export default function AdminEditarPacientePage({
   const [isActive, setIsActive] = useState(true);
 
   // Acesso & Senha (Admin pode criar nova senha sem ver a antiga, ou enviar e-mail de redefinição)
+  const { enabled: portalEnabled, loading: loadingPortalMode } = usePatientPortalMode();
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -344,11 +347,11 @@ export default function AdminEditarPacientePage({
               </div>
 
               <Input
-                label="E-mail de Acesso *"
+                label={portalEnabled ? "E-mail de acesso" : "E-mail para contato (opcional)"}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                required
+                required={portalEnabled && Boolean(patient?.email)}
               />
               <Input
                 label="Telefone / WhatsApp *"
@@ -415,6 +418,7 @@ export default function AdminEditarPacientePage({
       </form>
 
       {/* SEÇÃO 4: ACESSO E SENHA DO PACIENTE (NUNCA EXIBE A SENHA ANTIGA) */}
+      {portalEnabled && !loadingPortalMode && (
       <Card className="shadow-xs">
         <CardHeader className="p-5 pb-3 border-b border-[#E5E5E5] dark:border-[#333333]">
           <CardTitle className="text-base font-bold flex items-center gap-2">
@@ -510,6 +514,7 @@ export default function AdminEditarPacientePage({
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* MODAL DE CONFIRMAÇÃO AO SAIR COM DADOS NÃO SALVOS */}
       <Modal

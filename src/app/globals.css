@@ -419,6 +419,15 @@ html:not([data-home-preload]) #psi-site-preloader {
   display: none;
 }
 
+html[data-home-preload="running"],
+html[data-home-preload="running"] body {
+  overflow: hidden;
+}
+
+.psi-preloader[data-preloader-state="opening"] {
+  pointer-events: none;
+}
+
 html:is(:active-view-transition-type(booking-forward), :active-view-transition-type(booking-back))::view-transition-old(root),
 html:is(:active-view-transition-type(booking-forward), :active-view-transition-type(booking-back))::view-transition-new(root) {
   animation: none;
@@ -574,20 +583,13 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   overflow-clip-margin: 3px;
 }
 
-/* A mesma cor do botão produz as tonalidades do preloader. */
 .psi-preloader {
   --preloader-base: var(--button-bg, var(--primary, #c34700));
-  color: var(--button-fg, #ffffff);
+  color: var(--button-fg, #fff);
   background: var(--preloader-base);
 }
 
-@property --preloader-wave-radius {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-.psi-preloader-wave {
+.psi-preloader-columns {
   display: none;
 }
 
@@ -596,33 +598,33 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
     background: transparent;
   }
 
-  .psi-preloader[data-preloader-state="opening"]::before {
-    content: "";
+  .psi-preloader[data-preloader-state="opening"] .psi-preloader-columns {
+    --column-delay: 330ms;
+    --column-reserve: 720ms;
     position: absolute;
     inset: 0;
-    background: var(--preloader-base);
-    animation: psiPreloaderWaterDissolve var(--preloader-transition-time) ease-in-out both;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .psi-preloader-wave {
-    --wave: var(--preloader-wave-radius);
-    --band: clamp(12px, 5vmin, 40px);
-    display: block;
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    backdrop-filter: blur(1px);
-    backdrop-filter: url(#psi-water-refraction);
-    background: rgb(255 255 255 / .12);
-    mask-image: radial-gradient(
-      circle at center,
-      transparent var(--wave),
-      rgb(0 0 0 / .45) calc(var(--wave) + var(--band) * .22),
-      #000 calc(var(--wave) + var(--band) * .44),
-      rgb(0 0 0 / .36) calc(var(--wave) + var(--band) * .72),
-      transparent calc(var(--wave) + var(--band))
-    );
-    animation: psiPreloaderWave calc(var(--preloader-transition-time) - 340ms) cubic-bezier(.35, .05, .35, 1) both;
+  .psi-preloader-columns span {
+    background: var(--preloader-base);
+    animation: psiPreloaderColumnUp calc(var(--preloader-transition-time) - var(--column-reserve)) cubic-bezier(.45, 0, .25, 1) both;
+    animation-delay: calc(var(--column-index) * var(--column-delay));
+  }
+
+  @media (width < 64rem) {
+    .psi-preloader-columns span:nth-child(n + 4) {
+      display: none;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .psi-preloader[data-preloader-state="opening"] .psi-preloader-columns {
+      --column-delay: 190ms;
+      --column-reserve: 1010ms;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
   }
 
   .psi-preloader[data-preloader-state="opening"] .psi-preloader-track {
@@ -631,16 +633,8 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   }
 }
 
-@keyframes psiPreloaderWave {
-  0% { --preloader-wave-radius: 0px; opacity: 0; }
-  24%, 63% { opacity: .9; }
-  100% { --preloader-wave-radius: 76vmax; opacity: 0; }
-}
-
-@keyframes psiPreloaderWaterDissolve {
-  0% { opacity: 1; }
-  31% { opacity: .28; }
-  67%, 100% { opacity: 0; }
+@keyframes psiPreloaderColumnUp {
+  to { transform: translateY(-101%); }
 }
 
 .psi-preloader-brand,
@@ -667,7 +661,11 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .psi-preloader-brand [data-preloader-letter] {
+  html[data-home-preload="pending"] .psi-preloader-brand {
+    visibility: hidden;
+  }
+
+  html[data-home-preload="running"] .psi-preloader-brand [data-preloader-letter] {
     stroke: currentColor;
     stroke-width: .009em;
     stroke-dasharray: 5em;
@@ -679,6 +677,22 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   from { stroke-dashoffset: 5em; fill-opacity: 0; stroke-opacity: 1; }
   65% { fill-opacity: 0; stroke-opacity: 1; }
   to { stroke-dashoffset: 0; fill-opacity: 1; stroke-opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .psi-hero-still {
+    animation: psiHeroStillReveal 2500ms cubic-bezier(.3, .15, .25, 1) both;
+  }
+
+  html:is([data-home-preload="pending"], [data-home-preload="running"]) .psi-hero-still {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes psiHeroStillReveal {
+  from { opacity: 0; clip-path: ellipse(0% 0% at 50% 24%); }
+  24% { opacity: 1; }
+  to { opacity: 1; clip-path: ellipse(90% 115% at 50% 24%); }
 }
 
 .psi-preloader-track {
@@ -716,7 +730,7 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   line-height: .88;
 }
 
-.psi-preloader-percent > span {
+.psi-preloader-percent-sign {
   font-family: var(--font-heading), sans-serif;
   font-size: .35em;
   font-weight: 600;
@@ -765,6 +779,12 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   --public-accent-shadow: color-mix(in srgb, var(--primary-text, var(--primary)) 22%, transparent);
 }
 
+.minisite-root {
+  --public-accent: var(--button-bg);
+  --primary: var(--public-accent);
+  --public-accent-soft: color-mix(in srgb, var(--public-accent) 8%, white);
+}
+
 /* A divisória dos cards privados mantém o espaçamento escolhido para o conteúdo. */
 [data-card-content]:not(:first-child):not(:where(
   [data-portal-menu-open] [data-card-header].border-b + [data-card-content],
@@ -775,6 +795,25 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
 
 .portal-mobile-chevron {
   display: none;
+}
+
+#admin-portal-menu {
+  --admin-menu-icon-color: #525252;
+  --admin-sidebar-gradient: linear-gradient(135deg, var(--panel-highlight), color-mix(in srgb, var(--panel-highlight) 87%, black));
+}
+
+:is(.dark, [data-theme="dark"]) #admin-portal-menu {
+  --admin-menu-icon-color: #A6A6A6;
+}
+
+#admin-portal-menu svg {
+  color: var(--admin-menu-icon-color);
+}
+
+@media (width >= 64rem) {
+  #admin-portal-menu a:has(> .portal-nav-highlight) svg {
+    color: #FFFFFF;
+  }
 }
 
 @media (width < 64rem) {
@@ -830,13 +869,19 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
     padding-inline: 0.25rem;
   }
 
-  .portal-mobile-menu nav a {
+  .portal-mobile-menu nav :is(a, .admin-menu-disclosure) {
     min-height: 3.25rem;
     padding-inline: 1rem;
     font-size: 1rem;
   }
 
-  .portal-mobile-menu nav a svg {
+  .portal-mobile-menu nav .admin-subnav-link {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .portal-mobile-menu nav :is(a svg, .admin-menu-disclosure > svg:first-child) {
     width: 1.25rem;
     height: 1.25rem;
   }
@@ -854,7 +899,7 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
 
   .portal-mobile-menu nav a[aria-current="page"] {
     color: var(--primary-text, var(--primary));
-    background: color-mix(in srgb, var(--primary) 12%, transparent);
+    background: color-mix(in srgb, var(--panel-highlight, var(--primary)) 12%, transparent);
     box-shadow: none;
   }
 
@@ -865,6 +910,27 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   :is(.dark, [data-theme="dark"]) .portal-mobile-menu nav a[href^="/"] svg,
   :is(.dark, [data-theme="dark"]) .portal-mobile-menu nav a[aria-current="page"] {
     color: var(--primary-foreground);
+  }
+
+  #admin-portal-menu {
+    --admin-sidebar-gradient: var(--configured-panel-gradient);
+  }
+
+  #admin-portal-menu .portal-nav-highlight {
+    display: block;
+  }
+
+  #admin-portal-menu nav :is(a:has(> .portal-nav-highlight), .admin-menu-disclosure[data-current]) {
+    color: #fff;
+  }
+
+  #admin-portal-menu nav .admin-menu-disclosure[data-current] {
+    background: var(--admin-sidebar-gradient);
+  }
+
+  #admin-portal-menu nav :is(a:has(> .portal-nav-highlight), .admin-menu-disclosure[data-current]) svg {
+    color: #fff;
+    opacity: 1;
   }
 
   .portal-mobile-menu a > div.h-9,
@@ -922,6 +988,56 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   color: var(--primary-text, var(--foreground));
 }
 
+:root {
+  --configured-panel-highlight: var(--button-bg);
+  --configured-panel-gradient: linear-gradient(135deg, var(--configured-panel-highlight), color-mix(in srgb, var(--configured-panel-highlight) 87%, black));
+}
+
+/* A cor configurada fica nos destaques do tema claro. */
+body:has(.psi-private-shell) {
+  --panel-highlight: var(--configured-panel-highlight);
+  --foreground: #171717;
+  --primary: #525252;
+  --primary-text: var(--foreground);
+  --primary-tint: #f5f5f5;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f5;
+  --accent: #e5e5e5;
+  --button-bg: #262626;
+  --button-hover: #404040;
+  --button-secondary-fg: var(--foreground);
+  --button-outline-fg: var(--foreground);
+  --button-ghost-fg: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--button-hover);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-background: #f8f8f8;
+  --color-text: var(--foreground);
+}
+
+:is(.dark, [data-theme="dark"]) body:has(.psi-private-shell) {
+  --panel-highlight: var(--button-bg);
+  --foreground: #f5f5f5;
+  --primary: #737373;
+  --primary-tint: #262626;
+  --secondary: #242424;
+  --accent: #333333;
+  --button-bg: #404040;
+  --button-hover: #525252;
+  --button-secondary-fg: #f5f5f5;
+  --button-outline-fg: #f5f5f5;
+  --button-ghost-fg: #d0d0d0;
+  --dark-accent: var(--button-bg);
+  --dark-accent-vivid: #a6a6a6;
+  --dark-accent-glow: color-mix(in srgb, var(--primary) 35%, transparent);
+  --color-background: #0c0c0c;
+}
+
+.minisite-root [class~="text-[var(--primary)]"] {
+  color: var(--public-accent);
+}
+
 /* Visible checkboxes use the app's switch visuals and keep native form behavior. */
 input[type="checkbox"]:not(.sr-only, [hidden]) {
   appearance: none;
@@ -969,6 +1085,10 @@ input[type="checkbox"]:not(.sr-only, [hidden]):indeterminate::before {
 input[type="checkbox"]:not(.sr-only, [hidden]):focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+.psi-private-shell input[type="checkbox"]:not(.sr-only, [hidden]):focus-visible {
+  outline-color: var(--ring);
 }
 
 input[type="checkbox"]:not(.sr-only, [hidden]):disabled {

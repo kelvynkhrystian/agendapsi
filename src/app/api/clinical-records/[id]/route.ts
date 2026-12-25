@@ -2,12 +2,59 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 
 const updateSchema = z.object({
   noteRichText: z.string().min(1),
   summary: z.string().nullable().optional(),
   moodRating: z.number().int().min(1).max(10).nullable().optional(),
 });
+const archiveSchema = z.object({ archived: z.boolean() });
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const admin = await requireAdmin();
+    if (await isRestoreInProgress()) {
+      return NextResponse.json({ error: RESTORE_MAINTENANCE_MESSAGE }, { status: 503 });
+    }
+
+    const result = archiveSchema.safeParse(await req.json().catch(() => null));
+    if (!result.success) {
+      return NextResponse.json({ error: "Ação inválida para a evolução clínica." }, { status: 400 });
+    }
+
+    const { id } = await params;
+    const { archived } = result.data;
+    const record = await prisma.$transaction(async (tx) => {
+      const change = await tx.clinicalRecord.updateMany({
+        where: { id, archivedAt: archived ? null : { not: null } },
+        data: { archivedAt: archived ? new Date() : null },
+      });
+      if (change.count) {
+        await tx.auditLog.create({
+          data: {
+            userId: admin.userId,
+            userRole: "ADMIN",
+            action: archived ? "CLINICAL_RECORD_ARCHIVED" : "CLINICAL_RECORD_RESTORED",
+            resource: "ClinicalRecord",
+            resourceId: id,
+          },
+        });
+      }
+      return tx.clinicalRecord.findUnique({ where: { id }, select: { id: true, archivedAt: true } });
+    });
+
+    return record
+      ? NextResponse.json(record)
+      : NextResponse.json({ error: "Evolução clínica não encontrada." }, { status: 404 });
+  } catch (error: unknown) {
+    if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
+      return NextResponse.json({ error: "Acesso restrito ao profissional." }, { status: 403 });
+    }
+    console.error("Erro ao alterar a visibilidade da evolução clínica:", error);
+    return NextResponse.json({ error: "Não foi possível atualizar a evolução clínica." }, { status: 500 });
+  }
+}
 
 export async function GET(
   _req: NextRequest,

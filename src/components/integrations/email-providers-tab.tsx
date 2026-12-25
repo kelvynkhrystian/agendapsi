@@ -24,7 +24,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  Wifi,
 } from "pulsoicon-react";
 import { cn } from "@/lib/utils";
 
@@ -122,25 +121,9 @@ function getHealthPill(provider: EmailProviderDTO) {
 
 export interface EmailProvidersTabProps {
   refreshSignal?: number;
-  emailEnabled?: boolean;
-  onToggleEmailEnabled?: (next: boolean) => void;
-  onVerifyEmail?: () => void;
-  isVerifyingEmail?: boolean;
-  isSavingEmail?: boolean;
-  emailDirty?: boolean;
-  emailFeedback?: { type: "success" | "error" | "info"; text: string } | null;
 }
 
-export function EmailProvidersTab({
-  refreshSignal = 0,
-  emailEnabled = true,
-  onToggleEmailEnabled,
-  onVerifyEmail,
-  isVerifyingEmail = false,
-  isSavingEmail = false,
-  emailDirty = false,
-  emailFeedback = null,
-}: EmailProvidersTabProps) {
+export function EmailProvidersTab({ refreshSignal = 0 }: EmailProvidersTabProps) {
   const router = useRouter();
   const [providers, setProviders] = useState<EmailProviderDTO[]>([]);
   const [summary, setSummary] = useState<EmailRouterSummaryDTO | null>(null);
@@ -272,20 +255,7 @@ export function EmailProvidersTab({
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-              {onToggleEmailEnabled && (
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#1A1A1A]">
-                  <span className="text-xs font-medium text-[#525252] dark:text-[#CCCCCC]">
-                    {emailEnabled ? "Canal ativo" : "Canal pausado"}
-                  </span>
-                  <ToggleSwitch
-                    checked={emailEnabled}
-                    onChange={onToggleEmailEnabled}
-                    label="Ativar ou pausar envios de e-mail"
-                  />
-                </div>
-              )}
-
+            <div className="grid grid-cols-2 items-center gap-2.5 lg:flex lg:shrink-0 lg:flex-wrap">
               <Link
                 href="/admin/lembretes/registros?channel=EMAIL"
                 className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1A1A1A] text-[#171717] dark:text-[#F5F5F5] hover:border-[var(--primary)] hover:text-[var(--primary)] transition-colors"
@@ -312,62 +282,13 @@ export function EmailProvidersTab({
                 variant="primary"
                 size="sm"
                 onClick={() => setIsAddModalOpen(true)}
-                className="h-9 px-3.5 text-xs gap-1.5 rounded-xl shadow-xs"
+                className="col-span-2 h-9 w-full px-3.5 text-xs gap-1.5 rounded-xl shadow-xs lg:w-auto"
               >
                 <Plus className="h-4 w-4" />
                 <span>Adicionar Provedor</span>
               </Button>
             </div>
           </div>
-
-          {/* ==================== 2. VERIFICAR CONEXÃO ==================== */}
-          {onVerifyEmail && (
-            <div className="rounded-xl border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#191919] p-3.5 sm:p-4 space-y-3">
-              <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                {onVerifyEmail && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={onVerifyEmail}
-                    disabled={isVerifyingEmail || isSavingEmail || !emailEnabled || emailDirty}
-                    className="h-10 text-xs gap-2 rounded-xl bg-white dark:bg-[#141414] shrink-0"
-                  >
-                    {isVerifyingEmail ? (
-                      <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                    ) : (
-                      <Wifi className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-                    )}
-                    <span>{isVerifyingEmail ? "Verificando..." : "Verificar Conexão"}</span>
-                  </Button>
-                )}
-
-              </div>
-
-              {!emailEnabled && (
-                <p className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    O canal de e-mail está pausado. Ative o canal acima para verificar a conexão.
-                  </span>
-                </p>
-              )}
-
-              {emailFeedback && (
-                <Alert
-                  variant={
-                    emailFeedback.type === "error"
-                      ? "destructive"
-                      : emailFeedback.type === "info"
-                      ? "info"
-                      : "success"
-                  }
-                  className="text-xs"
-                >
-                  {emailFeedback.text}
-                </Alert>
-              )}
-            </div>
-          )}
 
           {/* ==================== 3. MÉTRICAS CONSOLIDADAS DO POOL ==================== */}
           {summary && (

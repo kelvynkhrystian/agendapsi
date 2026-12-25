@@ -3,24 +3,20 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 
-test("1. Admin Configurações: Aba Perfil isolada para conta/profissional e posicionada antes de Aparência", () => {
+test("1. Admin Configurações: Aba Geral isolada para conta/profissional e posicionada antes de Aparência", () => {
   const filePath = path.join(__dirname, "../src/app/admin/configuracoes/page.tsx");
   assert.ok(fs.existsSync(filePath), "A página /admin/configuracoes deve existir");
 
   const content = fs.readFileSync(filePath, "utf8");
 
-  // A aba 'profile' deve estar presente no estado e tipo
-  assert.ok(content.includes('"profile" | "appearance"'), "Aba profile deve constar no tipo de activeTab");
+  const nav = fs.readFileSync(path.join(__dirname, "../src/lib/admin-section-nav.ts"), "utf8");
+  assert.match(nav, /profile: "Geral",\s*appearance: "Aparência"/);
+  assert.match(content, /getAdminTab\(SETTINGS_SECTIONS, searchParams.get\("tab"\), "profile"\)/);
 
-  // Ordem visual das abas: Perfil antes de Aparência
-  const profileIndex = content.indexOf('setActiveTab("profile")');
-  const appearanceIndex = content.indexOf('setActiveTab("appearance")');
-  assert.ok(profileIndex !== -1, "Botão da aba Perfil deve existir");
-  assert.ok(appearanceIndex !== -1, "Botão da aba Aparência deve existir");
-  assert.ok(profileIndex < appearanceIndex, "A aba Perfil deve ser posicionada ANTES de Aparência");
+  assert.match(content, /<PatientPortalSettingsCard \/>/);
 
   // Dados internos do profissional & conta (sem campos públicos do Site)
-  assert.ok(content.includes("Dados do Administrador / Profissional"), "Deve conter bloco Dados do Administrador / Profissional");
+  assert.ok(content.includes("Dados do administrador"), "Deve conter o bloco Dados do administrador");
   assert.ok(content.includes("Nome Completo do Profissional"), "Deve conter campo Nome Completo");
   assert.ok(!content.includes('label="Registro Profissional (CRP / CRM) *"'), "Registro Profissional (CRP/CRM) deve ficar em Admin → Site");
   assert.ok(!content.includes('label="Especialidade / Título Profissional"'), "Especialidade deve ficar em Admin → Site");
@@ -32,7 +28,7 @@ test("1. Admin Configurações: Aba Perfil isolada para conta/profissional e pos
   assert.ok(content.includes("Versão da Aplicação"), "Deve conter campo Versão da Aplicação");
   assert.ok(content.includes("Metadado do Projeto"), "Versão deve indicar que é metadado do projeto");
 
-  // Campos exclusivos do Site público foram removidos de Configurações → Perfil e Aparência
+  // Campos exclusivos do Site público foram removidos de Configurações → Geral e Aparência
   assert.ok(!content.includes('label="E-mail Público de Contato"'), "E-mail público do Site deve ficar isolado no menu Site");
   assert.ok(!content.includes('label="Instagram"'), "Instagram do Site deve ficar isolado no menu Site");
   assert.ok(!content.includes("MiniSiteMediaSlotCard"), "Mídias do Hero e Sobre Mim devem ficar isoladas no menu Site");

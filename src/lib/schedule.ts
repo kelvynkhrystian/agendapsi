@@ -1,8 +1,9 @@
 import { prisma } from "./prisma";
-import type { Prisma } from "@prisma/client";
+import type { FixedSchedule, Prisma } from "@prisma/client";
 import { expireStaleOnlinePayments } from "./payments/expiration";
 import { provisionVideoMeeting } from "./video-provider";
 import { toLocalDateString, zonedTimeToUtc, formatTime } from "./utils";
+import { appointmentInvoice } from "./appointment-payment";
 
 export interface TimeSlot {
   startAt: string; // ISO string
@@ -44,6 +45,159 @@ export function resolveBufferMinutes(
     : defaultBufferMinutes;
 }
 
+export function shiftCalendarDate(date: string, days: number): string {
+  const value = new Date(`${date}T12:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+export function firstFixedDate(
+  startsOn: string,
+  weekday: number,
+  time: string,
+  timezone: string,
+  now: Date,
+): string {
+  const startWeekday = new Date(`${startsOn}T12:00:00Z`).getUTCDay();
+  const first = shiftCalendarDate(startsOn, (weekday - startWeekday + 7) % 7);
+  return zonedTimeToUtc(first, time, timezone) <= now ? shiftCalendarDate(first, 7) : first;
+}
+
+type FixedScheduleWithBuffer = FixedSchedule & { service: { bufferMinutes: number; priceCents: number; isFree: boolean } };
+
+export class FixedScheduleConflict extends Error {
+  constructor(readonly date: string) {
+    super("HORARIO_FIXO_OCUPADO");
+  }
+}
+
+export const FIXED_APPOINTMENT_WINDOW_DAYS = 49;
+
+export async function assertWeeklyFixedScheduleAvailable(
+  tx: Prisma.TransactionClient,
+  rule: Pick<FixedScheduleWithBuffer, "startsOn" | "startTime" | "timezone" | "durationMinutes" | "service">,
+) {
+  const isFree = await getWeeklyFixedScheduleCheck(tx, rule.timezone);
+  if (!isFree(rule)) throw new FixedScheduleConflict(rule.startsOn);
+}
+
+export async function getWeeklyFixedScheduleCheck(tx: Prisma.TransactionClient, timezone: string) {
+  const [settings, rules] = await Promise.all([
+    tx.systemSettings.findUnique({ where: { id: "default" }, select: { defaultBufferMinutes: true } }),
+    tx.fixedSchedule.findMany({
+      where: { endedAt: null, timezone, patient: { isActive: true }, service: { isActive: true } },
+      include: { service: { select: { bufferMinutes: true } } },
+    }),
+  ]);
+  const defaultBuffer = settings?.defaultBufferMinutes ?? 10;
+  const minutesInWeek = 7 * 24 * 60;
+  const anchor = (entry: Pick<FixedSchedule, "startsOn" | "startTime">) => {
+    const weekday = new Date(`${entry.startsOn}T12:00:00Z`).getUTCDay();
+    const [hour, minute] = entry.startTime.split(":").map(Number);
+    return new Date((weekday * 1440 + hour * 60 + minute) * 60000);
+  };
+  const intervals = rules.flatMap((existing) => {
+    const otherStart = anchor(existing);
+    const otherDuration = existing.durationMinutes + resolveBufferMinutes(existing.service.bufferMinutes, defaultBuffer);
+    return [-minutesInWeek, 0, minutesInWeek].map((weekOffset) => {
+      const start = addMinutes(otherStart, weekOffset);
+      return { start, end: addMinutes(start, otherDuration) };
+    });
+  });
+  return (rule: Pick<FixedScheduleWithBuffer, "startsOn" | "startTime" | "durationMinutes" | "service">) => {
+    const start = anchor(rule);
+    const end = addMinutes(start, rule.durationMinutes + resolveBufferMinutes(rule.service.bufferMinutes, defaultBuffer));
+    return !intervals.some((other) => intervalsOverlap(start, end, other.start, other.end));
+  };
+}
+
+export async function generateFixedAppointments(
+  tx: Prisma.TransactionClient,
+  rule: FixedScheduleWithBuffer,
+  through: string,
+  now: Date,
+  rejectConflicts = false,
+) {
+  const today = toLocalDateString(now, rule.timezone);
+  let nextOn = rule.nextOn;
+  if (nextOn < today) {
+    const elapsedDays = (Date.parse(today) - Date.parse(nextOn)) / 86400000;
+    nextOn = shiftCalendarDate(nextOn, Math.ceil(elapsedDays / 7) * 7);
+  }
+
+  const [settings, serviceBuffers] = await Promise.all([
+    tx.systemSettings.findUnique({ where: { id: "default" }, select: { defaultBufferMinutes: true } }),
+    tx.service.aggregate({ _max: { bufferMinutes: true } }),
+  ]);
+  const defaultBuffer = settings?.defaultBufferMinutes ?? 10;
+  const maxBuffer = Math.max(serviceBuffers._max.bufferMinutes ?? 0, defaultBuffer);
+  const ruleBuffer = resolveBufferMinutes(rule.service.bufferMinutes, defaultBuffer);
+
+  for (; nextOn <= through; nextOn = shiftCalendarDate(nextOn, 7)) {
+    const startAt = zonedTimeToUtc(nextOn, rule.startTime, rule.timezone);
+    if (startAt <= now) continue;
+    const endAt = addMinutes(startAt, rule.durationMinutes);
+    const bufferedEnd = addMinutes(endAt, ruleBuffer);
+    const window = { startAt: { lt: bufferedEnd }, endAt: { gt: addMinutes(startAt, -maxBuffer) } };
+    const fields = { startAt: true, endAt: true, service: { select: { bufferMinutes: true } } } as const;
+    const [appointments, holds] = await Promise.all([
+      tx.appointment.findMany({ where: { ...window, status: { notIn: ["CANCELLED", "LATE_CANCELLED"] } }, select: fields }),
+      tx.appointmentHold.findMany({ where: { ...window, expiresAt: { gt: now } }, select: fields }),
+    ]);
+    const occupied = [...appointments, ...holds].some((entry) => intervalsOverlap(
+      startAt, bufferedEnd, entry.startAt,
+      addMinutes(entry.endAt, resolveBufferMinutes(entry.service.bufferMinutes, defaultBuffer)),
+    ));
+    if (occupied) {
+      if (rejectConflicts) throw new FixedScheduleConflict(nextOn);
+      await tx.auditLog.create({ data: {
+        action: "FIXED_APPOINTMENT_SKIPPED",
+        resource: "FixedSchedule",
+        resourceId: rule.id,
+        details: JSON.stringify({ date: nextOn, reason: "HORARIO_OCUPADO" }),
+      } });
+      continue;
+    }
+
+    await tx.appointment.create({ data: {
+      fixedScheduleId: rule.id,
+      patientId: rule.patientId,
+      serviceId: rule.serviceId,
+      startAt,
+      endAt,
+      modality: rule.modality,
+      status: "CONFIRMED",
+      ...(rule.billingFrequency === "PER_SESSION" && !rule.service.isFree && rule.service.priceCents > 0
+        ? { payment: { create: appointmentInvoice(rule.patientId, rule.service.priceCents) } }
+        : {}),
+    } });
+  }
+
+  await tx.fixedSchedule.update({ where: { id: rule.id }, data: { nextOn } });
+}
+
+/** Preenche as ocorrências até a data consultada, com transações concorrentes serializadas. */
+export async function ensureFixedAppointmentsThrough(through: string) {
+  const now = new Date();
+  const maxDate = shiftCalendarDate(now.toISOString().slice(0, 10), 366);
+  if (through > maxDate) return;
+  const where = { endedAt: null, nextOn: { lte: through }, patient: { isActive: true }, service: { isActive: true } };
+  const pending = await prisma.fixedSchedule.findMany({ where, select: { id: true } });
+  for (const { id } of pending) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await prisma.$transaction(async (tx) => {
+          const rule = await tx.fixedSchedule.findFirst({ where: { id, ...where }, include: { service: { select: { bufferMinutes: true, priceCents: true, isFree: true } } } });
+          if (rule) await generateFixedAppointments(tx, rule, through, now);
+        }, { isolationLevel: "Serializable", timeout: 20000 });
+        break;
+      } catch (error) {
+        if ((error as { code?: string }).code !== "P2034" || attempt >= 2) throw error;
+      }
+    }
+  }
+}
+
 /**
  * Calcula os horários disponíveis em uma determinada data para um determinado serviço
  */
@@ -53,18 +207,21 @@ export async function getAvailableSlotsForDate({
   timezone = "America/Sao_Paulo",
   excludeAppointmentId,
   respectMinNotice = true,
+  fixedSchedule,
 }: {
   dateStr: string;
   serviceId: string;
   timezone?: string;
   excludeAppointmentId?: string;
   respectMinNotice?: boolean;
+  fixedSchedule?: { db: Prisma.TransactionClient; now: Date };
 }): Promise<TimeSlot[]> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
     throw new Error("DATA_INVALIDA");
   }
 
-  const service = await prisma.service.findUnique({
+  const db = fixedSchedule?.db ?? prisma;
+  const service = await db.service.findUnique({
     where: { id: serviceId },
   });
 
@@ -72,12 +229,13 @@ export async function getAvailableSlotsForDate({
     throw new Error("SERVICO_INATIVO_OU_INEXISTENTE");
   }
 
-  const settings = await prisma.systemSettings.findUnique({
+  const settings = await db.systemSettings.findUnique({
     where: { id: "default" },
   });
 
-  const now = new Date();
+  const now = fixedSchedule?.now ?? new Date();
   const safeTz = timezone || settings?.timezone || "America/Sao_Paulo";
+  if (!fixedSchedule) await ensureFixedAppointmentsThrough(dateStr);
   const minNoticeHours =
     typeof settings?.minBookingNoticeHours === "number"
       ? settings.minBookingNoticeHours
@@ -103,7 +261,7 @@ export async function getAvailableSlotsForDate({
   const dayOfWeek = new Date(Date.UTC(year, month - 1, day, 12, 0, 0)).getUTCDay();
 
   // 1. Busca disponibilidade semanal configurada e ordena horários em memória após descriptografia
-  const weeklyRules = await prisma.weeklyAvailability.findMany({
+  const weeklyRules = await db.weeklyAvailability.findMany({
     where: {
       dayOfWeek,
       isActive: true,
@@ -120,7 +278,7 @@ export async function getAvailableSlotsForDate({
   const queryStart = new Date(targetDayStart.getTime() - 86400000);
   const queryEnd = new Date(targetDayEnd.getTime() + 86400000);
 
-  const candidateExceptions = await prisma.availabilityException.findMany({
+  const candidateExceptions = await db.availabilityException.findMany({
     where: {
       isBlocked: true,
       OR: [
@@ -179,10 +337,10 @@ export async function getAvailableSlotsForDate({
   }
 
   // Libera horários de pagamentos online expirados (> 30 min) antes de calcular slots livres
-  await expireStaleOnlinePayments().catch(() => {});
+  if (!fixedSchedule) await expireStaleOnlinePayments().catch(() => {});
 
   // 3. Busca agendamentos existentes no entorno do dia que não estejam cancelados
-  const existingAppointments = await prisma.appointment.findMany({
+  const existingAppointments = await db.appointment.findMany({
     where: {
       startAt: { lt: new Date(targetDayEnd.getTime() + 86400000) },
       endAt: { gt: new Date(targetDayStart.getTime() - 86400000) },
@@ -199,12 +357,13 @@ export async function getAvailableSlotsForDate({
   });
 
   // 4. Busca holds (reservas temporárias não expiradas)
-  const activeHolds = await prisma.appointmentHold.findMany({
+  const activeHolds = await db.appointmentHold.findMany({
     where: {
       expiresAt: { gt: now },
-      startAt: { lt: targetDayEnd },
-      endAt: { gt: targetDayStart },
+      startAt: { lt: fixedSchedule ? queryEnd : targetDayEnd },
+      endAt: { gt: fixedSchedule ? queryStart : targetDayStart },
     },
+    include: { service: { select: { bufferMinutes: true } } },
   });
 
   const slots: TimeSlot[] = [];
@@ -249,7 +408,7 @@ export async function getAvailableSlotsForDate({
       }
 
       // Valida horizonte máximo
-      if (isAvailable && maxBookingTime && slotStart > maxBookingTime) {
+      if (isAvailable && !fixedSchedule && maxBookingTime && slotStart > maxBookingTime) {
         isAvailable = false;
         reason = "Data além do horizonte máximo de agendamento";
       }
@@ -287,7 +446,10 @@ export async function getAvailableSlotsForDate({
       // Valida colisão com reservas temporárias ativas (Holds)
       if (isAvailable) {
         for (const hold of activeHolds) {
-          if (intervalsOverlap(slotStart, slotEndWithBuffer, hold.startAt, hold.endAt)) {
+          const heldEnd = fixedSchedule
+            ? addMinutes(hold.endAt, resolveBufferMinutes(hold.service.bufferMinutes, defaultBuffer))
+            : hold.endAt;
+          if (intervalsOverlap(slotStart, slotEndWithBuffer, hold.startAt, heldEnd)) {
             isAvailable = false;
             reason = "Horário em processo de reserva por outro paciente";
             break;
@@ -316,6 +478,32 @@ export async function getAvailableSlotsForDate({
   return slots;
 }
 
+export async function getFixedScheduleTimes({
+  db, startsOn, serviceId, timezone, now, requiredTime,
+}: {
+  db: Prisma.TransactionClient;
+  startsOn: string;
+  serviceId: string;
+  timezone: string;
+  now: Date;
+  requiredTime?: string;
+}): Promise<{ times: string[]; blockedOn?: string }> {
+  let times: string[] | undefined = requiredTime ? [requiredTime] : undefined;
+  const through = shiftCalendarDate(startsOn, FIXED_APPOINTMENT_WINDOW_DAYS);
+  for (let date = startsOn; date <= through; date = shiftCalendarDate(date, 7)) {
+    const slots = await getAvailableSlotsForDate({
+      dateStr: date, serviceId, timezone, respectMinNotice: false, fixedSchedule: { db, now },
+    });
+    const free = new Set(slots.filter((slot) => slot.available).map((slot) => slot.formattedTime));
+    times = times ? times.filter((time) => free.has(time)) : [...free];
+    if (!times.length) {
+      if (requiredTime) throw new FixedScheduleConflict(date);
+      return { times: [], blockedOn: date };
+    }
+  }
+  return { times: times ?? [] };
+}
+
 function minNoticeHoursDate(d: Date): Date {
   return d;
 }
@@ -331,7 +519,7 @@ export async function createAtomicHold({
   patientId,
   packageId,
   holdToken,
-  holdExpiryMinutes = 30,
+  holdExpiryMinutes = 15,
   reason = "BOOKING_DRAFT",
 }: {
   serviceId: string;
@@ -345,6 +533,9 @@ export async function createAtomicHold({
 }) {
   await expireStaleOnlinePayments().catch(() => {});
   await prisma.appointmentHold.deleteMany({ where: { expiresAt: { lte: new Date() } } }).catch(() => {});
+  if (!Number.isNaN(startAt.getTime())) {
+    await ensureFixedAppointmentsThrough(shiftCalendarDate(startAt.toISOString().slice(0, 10), 1));
+  }
 
   for (let attempt = 0; ; attempt++) {
     try {
@@ -409,6 +600,7 @@ export async function createAtomicAppointment({
   isAdminOverride = false,
   holdToken,
   payment,
+  auditActor,
 }: {
   patientId: string;
   serviceId: string;
@@ -420,9 +612,13 @@ export async function createAtomicAppointment({
   isAdminOverride?: boolean;
   holdToken?: string;
   payment?: Omit<Prisma.PaymentUncheckedCreateWithoutAppointmentInput, "patientId">;
+  auditActor?: { userId: string; role: "ADMIN" | "PATIENT" };
 }) {
   // Libera horários de pagamentos online expirados (> 30 min) antes de reservar
   await expireStaleOnlinePayments().catch(() => {});
+  if (!Number.isNaN(startAt.getTime())) {
+    await ensureFixedAppointmentsThrough(shiftCalendarDate(startAt.toISOString().slice(0, 10), 1));
+  }
 
   return prisma.$transaction(async (tx) => {
     // Nunca permite agendar em cima de um horário já ocupado (mesmo para solicitações administrativas)
@@ -437,6 +633,26 @@ export async function createAtomicAppointment({
     if (conflicting) {
       throw new Error("HORARIO_JA_OCUPADO");
     }
+
+    const [bookingService, settings, fixedAppointments] = await Promise.all([
+      tx.service.findUnique({ where: { id: serviceId }, select: { bufferMinutes: true } }),
+      tx.systemSettings.findUnique({ where: { id: "default" }, select: { defaultBufferMinutes: true } }),
+      tx.appointment.findMany({
+        where: {
+          fixedScheduleId: { not: null },
+          status: { notIn: ["CANCELLED", "LATE_CANCELLED"] },
+          startAt: { lt: addMinutes(endAt, 1440) },
+          endAt: { gt: addMinutes(startAt, -1440) },
+        },
+        select: { startAt: true, endAt: true, service: { select: { bufferMinutes: true } } },
+      }),
+    ]);
+    const defaultBuffer = settings?.defaultBufferMinutes ?? 10;
+    const bufferedEnd = addMinutes(endAt, resolveBufferMinutes(bookingService?.bufferMinutes, defaultBuffer));
+    if (fixedAppointments.some((entry) => intervalsOverlap(
+      startAt, bufferedEnd, entry.startAt,
+      addMinutes(entry.endAt, resolveBufferMinutes(entry.service.bufferMinutes, defaultBuffer)),
+    ))) throw new Error("HORARIO_JA_OCUPADO");
 
     // Verifica também reservas temporárias ativas (Holds) de outros fluxos/pacotes
     const conflictingHold = await tx.appointmentHold.findFirst({
@@ -491,8 +707,19 @@ export async function createAtomicAppointment({
       });
     }
 
+    if (auditActor) {
+      await tx.auditLog.create({ data: {
+        userId: auditActor.userId,
+        userRole: auditActor.role,
+        action: "APPOINTMENT_CREATED",
+        resource: "Appointment",
+        resourceId: appointment.id,
+        details: JSON.stringify({ patientId, patientName: appointment.patient.fullName, serviceName: appointment.service.name, startAt, status }),
+      } });
+    }
+
     return appointment;
-  });
+  }, { isolationLevel: "Serializable" });
 }
 
 /**
@@ -751,6 +978,7 @@ export async function rescheduleAppointmentAtomic({
         resource: "Appointment",
         resourceId: appointmentId,
         details: JSON.stringify({
+          patientId: current.patientId,
           previousStartAt: current.startAt.toISOString(),
           previousEndAt: current.endAt.toISOString(),
           newStartAt: newStartAt.toISOString(),

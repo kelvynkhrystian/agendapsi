@@ -21,10 +21,10 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 - **Políticas Globais de Agendamento:** Fuso horário padrão do consultório (`timezone`), antecedência mínima para reserva (`minBookingNoticeHours`), horizonte máximo de abertura da agenda (`maxBookingHorizonDays`), prazo de cancelamento sem penalidade (`defaultCancellationNoticeDays`), buffer padrão entre sessões (`defaultBufferMinutes`), modalidade padrão (`defaultModality`) e política de confirmação (`defaultConfirmationPolicy`) são centralizados na aba **Configurações Gerais** (`/admin/servicos` -> aba Configurações Gerais) e persistidos na tabela `SystemSettings`. Novos serviços herdam automaticamente esses padrões.
 
 ### 1.3 Reserva Temporária (*Draft Hold*)
-- Ao selecionar um horário na etapa 2 do agendamento público, o sistema cria um registro `AppointmentHold` com validade de **30 minutos** (meia hora), garantindo tempo hábil para o paciente concluir o pagamento no checkout do gateway escolhido.
+- Ao selecionar um horário na etapa 2 do agendamento público, o sistema cria um registro `AppointmentHold` com validade de **15 minutos**. A janela de pagamento online, iniciada depois da confirmação do agendamento, continua em 30 minutos.
 - Enquanto o hold estiver ativo, o slot é considerado ocupado para outros usuários.
 - Repetir a mesma reserva com o mesmo token recupera a reserva ativa e mantém seu prazo original. Em caso de conflito entre visitantes, somente uma reserva ocupa o intervalo.
-- Se a confirmação não for concluída em 30 minutos, o hold expira automaticamente e o horário volta a ficar visível.
+- Se a confirmação não for concluída em 15 minutos, a pré-reserva expira e o horário volta a ficar visível.
 
 ### 1.3 Contato via WhatsApp
 - O botão "Dúvidas / Agendar via WhatsApp" disponível no MiniSite público gera um link formatado com mensagem descritiva para o aplicativo do WhatsApp.
@@ -95,6 +95,7 @@ O acesso do profissional e do paciente expira sete dias após a emissão da sess
 ### 4.3 Inativação e Retenção de Prontuários
 - O profissional pode inativar um paciente para impedir novos agendamentos.
 - **Sigilo e Retenção Ética:** O prontuário clínico (`ClinicalRecord`) e as evoluções **nunca são deletados em cascata**, preservando o histórico para atendimento a exigências legais e resoluções dos conselhos de classe (CFP/CFM).
+- **Evoluções excluídas da lista:** A ação registra `archivedAt` e move a evolução para a área administrativa de excluídas. Restaurar limpa o campo. As duas ações são auditadas e preservam nota, revisões e anexos.
 
 ---
 
@@ -111,7 +112,7 @@ O acesso do profissional e do paciente expira sete dias após a emissão da sess
 - **Bloqueio de Simulador em Produção:** O método `ONLINE_SIMULATED` é bloqueado em `NODE_ENV=production` para impedir confirmações artificiais.
 - **Estorno (*Refund*):** Transiciona o pagamento para `REFUNDED` e cancela a consulta vinculada, registrando data, valor estornado e identificador no log de auditoria.
 - **Conciliação Manual:** O profissional pode confirmar pagamentos realizados por meios externos (`IN_PERSON`, `PIX_DIRECT`, `WHATSAPP_ARRANGED`).
-- **Monitor Automático de Disponibilidade (12h) e Contingência:** Quando `SystemSettings.autoHealthMonitorEnabled` está ativo (padrão: a cada 12 horas, via `src/lib/health-monitor.ts`, `src/instrumentation.ts` e `/api/cron/health-monitor`), o sistema verifica todos os meios de pagamento habilitados e o provedor de vídeo ativo:
+- **Monitor Automático de Disponibilidade (12h) e Contingência:** O agendador verifica os meios de pagamento habilitados e o provedor de vídeo ativo em segundo plano (intervalo padrão de 12 horas, via `src/lib/health-monitor.ts`, `src/instrumentation.ts` e `/api/cron/health-monitor`). O monitor permanece ativo em instalações com qualquer valor legado de `SystemSettings.autoHealthMonitorEnabled`.
   - **Pagamentos:** qualquer gateway habilitado que falhar na verificação ao vivo é desativado automaticamente (`isEnabled = false`, `healthStatus = "ERROR"`), promovendo outro gateway saudável para padrão se necessário, com alerta ao administrador. Se **todos** os meios de pagamento (inclusive `IN_PERSON`) estiverem desativados/indisponíveis, o agendamento público (`/agendar`) exibe aviso claro de indisponibilidade de pagamento com direcionamento direto ao **WhatsApp** do consultório, e `/api/booking/confirm` rejeita cobranças pagas com HTTP `503`.
   - **Chamadas de Vídeo (Failover em Cascata):** se o provedor de vídeo ativo falhar na verificação ao vivo, aplica-se failover automático exclusivo para consultas futuras seguindo a cascata `GOOGLE_MEET -> JITSI -> PEERJS` (sala integrada nativa do PSI), preservando intactas todas as consultas históricas e notificando o administrador.
 - **Agendamento Automático e Retenção de Backups:** O administrador pode configurar em `/admin/arquivos` (`PUT /api/admin/backup/settings`) a execução automática de backups completos (`.zip`) com frequência **Diária** (`DAILY`), **Semanal** (`WEEKLY`) ou **Mensal** (`MONTHLY`), além da quantidade máxima de backups mantidos no servidor (`maxBackupsRetained`, de `1` a `100`). Ao ultrapassar o limite configurado, os backups mais antigos são removidos automaticamente tanto do diretório privado `storage/backups/` quanto da tabela `BackupJob` (sem remover backups em restauração ativa), com auditoria em `AuditLog` (`BACKUP_RETENTION_PRUNED`).
@@ -289,5 +290,22 @@ A ação de reenvio de mensagens (`POST /api/admin/message-logs/[id]/resend`) po
 - O segredo `twoFactorSecret` e os hashes bcrypt de `twoFactorRecoveryCodes` ficam criptografados em repouso (AES-256-GCM).
 - Quando `twoFactorEnabled === true`, o login em `/api/auth/login` emite apenas um desafio assinado de curta duração (5 minutos) sem criar sessão, exigindo validação do código TOTP ou código de recuperação em `/api/auth/login/2fa` (com rate-limit e trava contra força bruta). A desativação do 2FA exige confirmação de senha atual + código 2FA válido.
 
+## Atendimentos avulsos, pacotes e horários fixos
 
+- Atendimentos avulsos são agendados para uma única sessão. Pacotes agrupam uma quantidade definida de sessões com datas combinadas e aceite atômico.
+- Os fixos reservam um ou mais dias por semana, cada um com seu horário local, para o mesmo paciente e serviço. O combinado vale para o grupo inteiro. Em serviços pagos com cobrança por sessão, cada consulta criada já tem uma cobrança a pagar. Os combinados semanais e mensais podem receber cobrança por consulta sob demanda.
+- O administrador pode registrar manualmente o recebimento. Administrador e paciente titular podem gerar o link de pagamento de uma consulta elegível. A cobrança de uma consulta já reservada pode ficar em aberto sem liberar o horário.
+- Depois de escolher os dias da semana, o profissional seleciona uma vaga por dia. A lista cruza os horários da agenda nas oito primeiras ocorrências de cada dia, considerando expediente, bloqueios, reservas temporárias, duração e intervalos.
+- A criação verifica as oito primeiras datas de cada dia selecionado em uma única transação. Um conflito impede a criação de todo o grupo. A agenda e a disponibilidade projetam as ocorrências seguintes conforme as datas consultadas. Sessões e reservas temporárias têm seus intervalos e buffers respeitados. Uma data futura ocupada é registrada na auditoria se a projeção não puder criá-la.
+- Encerrar o fixo interrompe todos os dias do grupo e cancela sessões futuras confirmadas sem cobrança ou prontuário. Sessões já realizadas e registros financeiros permanecem disponíveis.
 
+### Auditoria de agendamentos e alterações administrativas
+
+O cadastro de um agendamento individual pelo painel ou pelo site registra seu autor, paciente, serviço e horário na mesma transação da reserva. A criação de serviços e a criação, edição, duplicação, publicação, exclusão ou arquivamento de modelos de formulário também registram o autor e o item afetado. A auditoria mantém os horários anterior e novo de cada remarcação. Apenas o profissional consulta os detalhes de atividades.
+
+### Modo interno e compartilhamento por link
+
+- O profissional controla o painel em **Configurações → Geral**. O modo interno bloqueia login, recuperação de senha do paciente e agendamento público. O cadastro administrativo aceita contato sem e-mail, sem exigir senha nem enviar acesso.
+- Formulários publicados e a ficha de anamnese padrão podem ser compartilhados por link. O link vence após sete dias. Se já foi respondido, o acesso informa a conclusão até o vencimento. A partir do vencimento, retorna página não encontrada.
+- Gerar outro link para o mesmo envio pendente invalida o anterior. A primeira submissão válida conclui o envio e impede outra resposta, inclusive em requisições concorrentes. O admin consulta as respostas na ficha do paciente.
+- Na agenda, o profissional pode copiar ou enviar o link de participação do Google Meet. O envio de qualquer link por e-mail exige que o cadastro tenha endereço de contato.

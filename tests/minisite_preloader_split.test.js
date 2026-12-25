@@ -2,43 +2,78 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
+const ts = require("typescript");
 
 const root = process.cwd();
 
-test("1. Componente MiniSitePreloader exibe nome em duas linhas e contador no canto com transição em degradê", () => {
+test("A página inicial é liberada se o carregamento não iniciar", () => {
+  const source = fs.readFileSync(path.join(root, "src", "lib", "site-preloader.ts"), "utf-8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  const exports = {};
+  vm.runInNewContext(outputText, { exports });
+  const attributes = new Map([["data-home-preload", "pending"]]);
+  const timers = [];
+  let disconnected = false;
+  vm.runInNewContext(`(${exports.startSitePreloader.toString()})({})`, {
+    MutationObserver: class {
+      observe() {}
+      disconnect() { disconnected = true; }
+    },
+    window: { setTimeout: (callback, delay) => timers.push({ callback, delay }) },
+    document: {
+      getElementById: () => null,
+      documentElement: {
+        getAttribute: (name) => attributes.get(name),
+        removeAttribute: (name) => attributes.delete(name),
+      },
+    },
+  });
+
+  assert.equal(attributes.get("data-home-preload"), "pending");
+  assert.equal(timers[0].delay, 5000);
+  timers[0].callback();
+  assert.ok(disconnected);
+  assert.ok(!attributes.has("data-home-preload"));
+});
+
+test("1. Componente MiniSitePreloader escreve o nome e mantém o contador antes da abertura em colunas", () => {
   const preloaderPath = path.join(root, "src", "components", "minisite", "site-preloader.tsx");
   assert.ok(fs.existsSync(preloaderPath), "Arquivo src/components/minisite/site-preloader.tsx deve existir");
 
   const src = fs.readFileSync(preloaderPath, "utf-8");
+  const runtime = fs.readFileSync(path.join(root, "src", "lib", "site-preloader.ts"), "utf-8");
 
   assert.ok(src.includes('id="psi-site-preloader"'), "Deve expor container #psi-site-preloader");
-  assert.ok(src.includes("durationMs = 2000"), "Duração padrão do carregamento deve ser de 2 segundos (2000ms)");
+  assert.ok(src.includes("durationMs = 2000"), "Duração padrão do carregamento deve ser de dois segundos");
   assert.match(src, /\[firstName, \.\.\.remainingNames\]/);
-  assert.ok(src.includes("[firstLine, secondLine]") && src.includes("data-preloader-letter"));
-  assert.ok(src.includes("remainingNames.join"));
+  assert.ok(src.includes("data-preloader-letter"));
   assert.ok(src.includes("Carregando") && src.includes("data-preloader-percent"));
   assert.ok(src.includes("psi-preloader-counter") && src.includes("tabular-nums"));
-  assert.ok(src.includes("[0, 170, 340]") && src.includes('className="psi-preloader-wave"'));
-  assert.ok(src.includes('className="psi-preloader-track"') && src.includes('scaleX(${progress / 100})'));
+  assert.ok(src.includes("length: 6") && src.includes('className="psi-preloader-columns"'));
+  assert.ok(src.includes('className="psi-preloader-track"') && runtime.includes('scaleX(${value / 100})'));
 
   // Evento de conclusão para liberar reprodução de vídeos somente após o carregamento
   assert.ok(
-    src.includes('export const PRELOADER_COMPLETE_EVENT = "psi:preloader-complete"'),
+    runtime.includes('export const PRELOADER_COMPLETE_EVENT = "psi:preloader-complete"'),
     "Preloader deve exportar e disparar PRELOADER_COMPLETE_EVENT após finalizar a abertura"
   );
 
   // Acessibilidade, noscript, reduced-motion e liberação de interação
   assert.ok(src.includes("<noscript>"), "Deve conter fallback <noscript> para não bloquear sem JavaScript");
   assert.ok(
-    src.includes("(prefers-reduced-motion: reduce)"),
+    runtime.includes("(prefers-reduced-motion: reduce)"),
     "Deve respeitar prefers-reduced-motion com transição suave reduzida"
   );
   assert.ok(
-    src.includes("pointer-events-none") && src.includes('if (phase === "done")'),
-    "Deve liberar cliques durante a abertura e desmontar completamente ao concluir"
+    runtime.includes('overlay.dataset.preloaderState = "opening"') &&
+    runtime.includes('root.removeAttribute("data-home-preload")'),
+    "Deve liberar cliques durante a abertura e ocultar a sobreposição ao concluir"
   );
   assert.ok(
-    src.includes("waitForHeroAssets") && src.includes("document.fonts?.ready"),
+    runtime.includes("assetsReady") && runtime.includes("document.fonts?.ready"),
     "Deve aguardar carregamento de fontes e mídia principal do Hero dentro do teto seguro"
   );
 });
@@ -61,7 +96,7 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
   );
   assert.ok(
     pageSrc.includes("<MiniSitePreloader brandLabel={professionalName} durationMs={2000} />"),
-    "page.tsx deve passar professionalName e 2000ms ao MiniSitePreloader"
+    "page.tsx deve passar o nome do profissional e a duração original"
   );
 
   // Todos os players públicos na home aguardam o preloader antes de iniciar o vídeo
@@ -87,12 +122,14 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
     "MiniSiteMotionController deve possuir failsafe caso o evento do preloader não dispare"
   );
 
-  assert.match(cssSrc, /--preloader-base: var\(--button-bg, var\(--primary/);
+  assert.ok(cssSrc.includes("background: var(--preloader-base)"));
   assert.match(cssSrc, /\.psi-preloader-counter \{[^}]*right:[^}]*bottom:/s);
-  assert.ok(cssSrc.includes("@keyframes psiPreloaderWave") && cssSrc.includes("--preloader-wave-radius: 76vmax") && cssSrc.includes("circle at center"));
-  assert.ok(cssSrc.includes("backdrop-filter: url(#psi-water-refraction)") && cssSrc.includes("@keyframes psiPreloaderWaterDissolve"));
+  assert.match(cssSrc, /\.psi-preloader-columns \{[^}]*repeat\(3,/s);
+  assert.match(cssSrc, /\.psi-preloader-columns \{[^}]*repeat\(6,/s);
+  assert.match(cssSrc, /\.psi-preloader-columns span:nth-child\(n \+ 4\) \{\s*display: none/);
+  assert.match(cssSrc, /@keyframes psiPreloaderColumnUp \{\s*to \{ transform: translateY\(-101%\)/);
+  assert.match(cssSrc, /animation-delay: calc\(var\(--column-index\) \* var\(--column-delay\)\)/);
   assert.ok(cssSrc.includes("@keyframes psiPreloaderFade"));
   assert.ok(cssSrc.includes('@keyframes psiPreloaderWriteLetter'));
-  assert.match(cssSrc, /\.psi-preloader\[data-preloader-state="opening"\]::before \{[^}]*background: var\(--preloader-base\)/s);
   assert.ok(pageSrc.includes("MiniSitePreloader"));
 });
