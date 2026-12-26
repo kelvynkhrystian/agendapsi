@@ -785,6 +785,42 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   --public-accent-soft: color-mix(in srgb, var(--public-accent) 8%, white);
 }
 
+.public-flow-root,
+.public-flow-root > #contato,
+.minisite-root :is(#main-content > section:not(#atendimentos), #contato) {
+  --floral-base: var(--public-page-bg);
+  --floral-overlay: color-mix(in srgb, var(--floral-base) 95.5%, transparent);
+  background-image: linear-gradient(to bottom, var(--floral-top, var(--floral-overlay)), var(--floral-overlay) 3rem), url("/floral.png");
+  background-origin: border-box;
+  background-position: center top;
+  background-size: 100% 100%, 310px auto;
+  background-repeat: no-repeat, repeat;
+}
+
+.minisite-root :is(#diferenciais, #depoimentos, #cta-final) {
+  --floral-base: white;
+}
+
+.public-flow-root > #contato,
+.minisite-root :is(#sobre, #como-funciona, #localizacao, #contato) {
+  --floral-base: #f8f5ee;
+}
+
+.minisite-root #atendimentos + #sobre {
+  --floral-top: white;
+  border-top-color: transparent;
+}
+
+.minisite-root #inicio {
+  --floral-base: var(--hero-background-color);
+}
+
+@media (width >= 64rem) {
+  .minisite-root #hero-media-container {
+    mask-image: linear-gradient(to right, transparent 28%, black 58%);
+  }
+}
+
 /* A divisória dos cards privados mantém o espaçamento escolhido para o conteúdo. */
 [data-card-content]:not(:first-child):not(:where(
   [data-portal-menu-open] [data-card-header].border-b + [data-card-content],
@@ -808,6 +844,16 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
 
 #admin-portal-menu svg {
   color: var(--admin-menu-icon-color);
+}
+
+#admin-portal-menu nav :is(.admin-menu-section[data-current], .admin-services-menu-button[data-current], .admin-subnav-link[aria-current="page"]) {
+  background: var(--admin-sidebar-gradient);
+  color: #fff;
+}
+
+#admin-portal-menu nav :is(.admin-menu-section[data-current], .admin-services-menu-button[data-current]) svg {
+  color: #fff;
+  opacity: 1;
 }
 
 @media (width >= 64rem) {
@@ -924,10 +970,6 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
     color: #fff;
   }
 
-  #admin-portal-menu nav .admin-menu-disclosure[data-current] {
-    background: var(--admin-sidebar-gradient);
-  }
-
   #admin-portal-menu nav :is(a:has(> .portal-nav-highlight), .admin-menu-disclosure[data-current]) svg {
     color: #fff;
     opacity: 1;
@@ -988,6 +1030,19 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   color: var(--primary-text, var(--foreground));
 }
 
+.public-flow-root {
+  --button-bg: var(--public-flow-button-bg);
+  --primary-text: var(--public-flow-accent-text);
+  --button-secondary-fg: var(--public-flow-accent-text);
+  --button-outline-fg: var(--public-flow-accent-text);
+  --button-ghost-fg: var(--public-flow-accent-text);
+  color: #171717;
+}
+
+.public-flow-root :is(.text-slate-900, .text-neutral-900, .text-black) {
+  color: #171717;
+}
+
 :root {
   --configured-panel-highlight: var(--button-bg);
   --configured-panel-gradient: linear-gradient(135deg, var(--configured-panel-highlight), color-mix(in srgb, var(--configured-panel-highlight) 87%, black));
@@ -1036,6 +1091,25 @@ body:has(.psi-private-shell) {
 
 .minisite-root [class~="text-[var(--primary)]"] {
   color: var(--public-accent);
+}
+
+.app-notice {
+  --notice-accent: var(--configured-panel-highlight, var(--primary));
+  --notice-icon: color-mix(in srgb, var(--notice-accent) 70%, #171717);
+  background-color: color-mix(in srgb, var(--notice-accent) 8%, #fff);
+  border-color: color-mix(in srgb, var(--notice-accent) 26%, #fff);
+  color: #262626;
+}
+
+:where(.dark, [data-theme="dark"]) .app-notice:not(:where([data-theme="light"] *)) {
+  --notice-icon: #ccc;
+  background-color: #242424;
+  border-color: #404040;
+  color: #f5f5f5;
+}
+
+.app-notice-icon {
+  color: var(--notice-icon);
 }
 
 /* Visible checkboxes use the app's switch visuals and keep native form behavior. */

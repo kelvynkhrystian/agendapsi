@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseSiteSectionsConfig } from "@/lib/site-sections";
+import { isPatientPortalEnabled } from "@/lib/patient-portal";
 
 export async function GET() {
   try {
-    const [site, profile, services, publishedLegalPages] = await Promise.all([
+    const [site, profile, services, publishedLegalPages, patientPortalEnabled] = await Promise.all([
       prisma.siteSettings.findUnique({ where: { id: "default" } }),
       prisma.professionalProfile.findUnique({ where: { id: "default" } }),
       prisma.service.findMany({
@@ -15,12 +16,14 @@ export async function GET() {
         where: { isPublished: true },
         select: { id: true },
       }),
+      isPatientPortalEnabled(),
     ]);
 
     return NextResponse.json({
       site,
       profile,
       services,
+      patientPortalEnabled,
       sectionsConfig: parseSiteSectionsConfig(site?.sectionsConfigJson),
       publishedLegalPageIds: publishedLegalPages.map((p) => p.id),
     });

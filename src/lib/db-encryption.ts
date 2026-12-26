@@ -308,6 +308,7 @@ export const MODEL_ENCRYPTION_MAP: Record<string, ModelEncryptionConfig> = {
   BookingRequest: {
     fullName: "random",
     phone: "random",
+    email: "random",
     serviceName: "random",
   },
   Appointment: {

@@ -81,11 +81,8 @@ test("Modal Progresso Backup & Limpeza Mídias — 1. Contratos UI/API pt-BR, To
     "Backup concluído com sucesso!",
     "Concluído",
     "Baixar Backup",
-    "Limpar Mídias Não Utilizadas",
-    "Confirmar Limpeza",
     "/api/admin/backup/progress",
     "/api/admin/backup/cancel",
-    "/api/admin/storage/cleanup-media",
     "animate-backup-indeterminate",
     "bg-[var(--button-bg,var(--primary))]",
     "dark:bg-[#E5E5E5]",
@@ -96,15 +93,13 @@ test("Modal Progresso Backup & Limpeza Mídias — 1. Contratos UI/API pt-BR, To
     assert.ok(page.includes(requiredText), `admin/arquivos/page.tsx deve conter '${requiredText}'`);
   }
 
-  // Ordem e posicionamento dos 4 botões abaixo da descrição do cabeçalho
-  const descIdx = page.indexOf("mídias do Site.");
-  const idxAtualizar = page.indexOf("Atualizar</span>", descIdx);
-  const idxLimpar = page.indexOf("Limpar Mídias Não Utilizadas</span>", descIdx);
-  const idxImportar = page.indexOf("Importar Backup</span>", descIdx);
-  const idxGerar = page.indexOf("Gerar Novo Backup</span>", descIdx);
-  assert.ok(descIdx > -1 && idxAtualizar > descIdx);
-  assert.ok(idxAtualizar < idxLimpar && idxLimpar < idxImportar && idxImportar < idxGerar);
-  assert.ok(page.includes('role="toolbar"'));
+  const toolbar = page.match(/role="toolbar"[\s\S]*?<\/div>/)?.[0];
+  assert.ok(toolbar);
+  assert.deepEqual([...toolbar.matchAll(/<span>([^<]+)<\/span>/g)].map((match) => match[1]), [
+    "Importar Backup",
+    "Gerar Novo Backup",
+  ]);
+  assert.ok(!page.includes("/api/admin/storage/cleanup-media"));
 
   // Tema Check: sem classes teal estáticas ou tons slate proibidos
   assert.equal(/\bteal-[0-9]+/.test(page), false);

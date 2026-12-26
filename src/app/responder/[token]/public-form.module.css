@@ -308,9 +308,8 @@
 
 .error {
   align-self: stretch;
-  border: 1px solid var(--field-line);
+  border-width: 1px;
+  border-style: solid;
   border-radius: 0.625rem;
-  background: var(--surface);
   padding: 0.75rem;
-  color: var(--ink);
 }

@@ -73,41 +73,6 @@ interface BackupProgressJob {
   } | null;
 }
 
-interface OrphanedMediaFileItem {
-  relativeKey: string;
-  area: "minisite" | "public-uploads";
-  categoryLabel: string;
-  sizeBytes: number;
-  mtimeMs: number;
-}
-
-interface OrphanedMediaCategoryItem {
-  categoryLabel: string;
-  count: number;
-  bytes: number;
-}
-
-interface OrphanedMediaPreview {
-  files: OrphanedMediaFileItem[];
-  categorySummary: OrphanedMediaCategoryItem[];
-  totalCount: number;
-  totalBytes: number;
-  graceProtectedCount: number;
-  gracePeriodMs: number;
-  blockedByLock: boolean;
-  blockReason: string | null;
-}
-
-interface OrphanedMediaExecuteResult {
-  deletedCount: number;
-  deletedBytes: number;
-  deletedFiles: string[];
-  skippedSharedCount: number;
-  deferredByLock: boolean;
-  blockReason: string | null;
-  categorySummary: OrphanedMediaCategoryItem[];
-}
-
 interface BackupJobItem {
   id: string;
   filename: string;
@@ -288,14 +253,6 @@ export default function AdminStoragePage() {
   const [backupCancelWarning, setBackupCancelWarning] = useState<string | null>(null);
   const terminalJobSyncedRef = useRef<string | null>(null);
   const pollingInFlightRef = useRef(false);
-
-  // Estado do modal de limpeza manual de mídias não utilizadas do Site
-  const [isCleanupModalOpen, setIsCleanupModalOpen] = useState(false);
-  const [isScanningOrphanMedia, setIsScanningOrphanMedia] = useState(false);
-  const [cleanupPreview, setCleanupPreview] = useState<OrphanedMediaPreview | null>(null);
-  const [cleanupPreviewError, setCleanupPreviewError] = useState<string | null>(null);
-  const [isExecutingCleanup, setIsExecutingCleanup] = useState(false);
-  const [cleanupResult, setCleanupResult] = useState<OrphanedMediaExecuteResult | null>(null);
 
   // Estado do modal de exclusão segura
   const [deleteTarget, setDeleteTarget] = useState<BackupJobItem | null>(null);
@@ -628,80 +585,6 @@ export default function AdminStoragePage() {
     setBackupProgressJob(null);
   };
 
-  const openCleanupMediaModal = async () => {
-    if (restoreInProgress || isBackupProcessActive || isExecutingRestore) return;
-    setIsCleanupModalOpen(true);
-    setIsScanningOrphanMedia(true);
-    setCleanupPreview(null);
-    setCleanupPreviewError(null);
-    setCleanupResult(null);
-
-    try {
-      const res = await fetch("/api/admin/storage/cleanup-media", { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) {
-        setCleanupPreviewError(
-          data?.error || "Não foi possível analisar as mídias não utilizadas do Site."
-        );
-        return;
-      }
-      setCleanupPreview(data.preview);
-      if (data.storageStats) {
-        setStorageStats(data.storageStats);
-      }
-    } catch {
-      setCleanupPreviewError("Erro de comunicação ao verificar mídias não utilizadas.");
-    } finally {
-      setIsScanningOrphanMedia(false);
-    }
-  };
-
-  const closeCleanupMediaModal = () => {
-    if (isExecutingCleanup) return;
-    setIsCleanupModalOpen(false);
-    setCleanupPreview(null);
-    setCleanupPreviewError(null);
-    setCleanupResult(null);
-  };
-
-  const handleConfirmCleanupMedia = async () => {
-    if (!cleanupPreview || cleanupPreview.totalCount === 0 || isExecutingCleanup) return;
-    setIsExecutingCleanup(true);
-    setCleanupPreviewError(null);
-
-    try {
-      const res = await fetch("/api/admin/storage/cleanup-media", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          confirm: true,
-          targetRelativeKeys: cleanupPreview.files.map((f) => f.relativeKey),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setCleanupPreviewError(data?.error || "Não foi possível concluir a limpeza de mídias.");
-        return;
-      }
-
-      setCleanupResult(data.result);
-      if (data.storageStats) {
-        setStorageStats(data.storageStats);
-      }
-      setFeedback({
-        type: "success",
-        message:
-          data.message ||
-          `Limpeza concluída: ${data.result?.deletedCount ?? 0} arquivo(s) não utilizado(s) removido(s).`,
-      });
-      await fetchData({ silent: true });
-    } catch {
-      setCleanupPreviewError("Erro de comunicação durante a exclusão das mídias não utilizadas.");
-    } finally {
-      setIsExecutingCleanup(false);
-    }
-  };
-
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setIsDeletingBackup(true);
@@ -967,6 +850,9 @@ export default function AdminStoragePage() {
   const mediaCount =
     (storageStats.breakdown?.minisiteMedia.count ?? 0) +
     (storageStats.breakdown?.publicUploads.count ?? 0);
+  const lowerRetentionPresets = RETENTION_PRESETS.filter((preset) => preset < maxBackupsRetained).slice(-2).reverse();
+  const upperRetentionPresets = RETENTION_PRESETS.filter((preset) => preset > maxBackupsRetained).slice(0, 2);
+  const retentionOptions = [...new Set([...RETENTION_PRESETS, maxBackupsRetained])].sort((a, b) => a - b);
 
   return (
     <div className="space-y-6 w-full">
@@ -981,44 +867,16 @@ export default function AdminStoragePage() {
         </div>
 
         <div
-          className="flex flex-wrap lg:flex-nowrap items-center gap-2 sm:gap-2.5"
+          className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5"
           role="toolbar"
           aria-label="Ações de backup e armazenamento"
         >
           <Button
             variant="outline"
             size="sm"
-            onClick={() => fetchData()}
-            disabled={isLoading || isBackupProcessActive || isExecutingRestore || isExecutingCleanup}
-            className="gap-1.5 text-xs flex-1 sm:flex-none whitespace-nowrap shrink-0"
-            title="Atualizar listagem de backups e armazenamento"
-          >
-            <RefreshCw className="h-3.5 w-3.5 shrink-0" />
-            <span>Atualizar</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={openCleanupMediaModal}
-            disabled={
-              restoreInProgress ||
-              isBackupProcessActive ||
-              isExecutingRestore ||
-              mediaCleanupInProgress ||
-              isExecutingCleanup
-            }
-            className="gap-1.5 text-xs flex-1 sm:flex-none whitespace-nowrap shrink-0"
-            title="Analisar e remover mídias antigas do Site que não estão mais em uso"
-          >
-            <Trash2 className="h-3.5 w-3.5 shrink-0" />
-            <span>Limpar Mídias Não Utilizadas</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
             onClick={openImportModal}
-            disabled={restoreInProgress || isBackupProcessActive || isExecutingRestore || isExecutingCleanup}
-            className="gap-1.5 text-xs flex-1 sm:flex-none whitespace-nowrap shrink-0"
+            disabled={restoreInProgress || isBackupProcessActive || isExecutingRestore}
+            className="min-w-0 gap-1.5 px-2 text-xs leading-tight sm:px-3.5"
           >
             <Upload className="h-3.5 w-3.5 shrink-0" />
             <span>Importar Backup</span>
@@ -1032,10 +890,9 @@ export default function AdminStoragePage() {
               restoreInProgress ||
               isBackupProcessActive ||
               isExecutingRestore ||
-              mediaCleanupInProgress ||
-              isExecutingCleanup
+              mediaCleanupInProgress
             }
-            className="gap-1.5 text-xs flex-1 sm:flex-none whitespace-nowrap shrink-0"
+            className="min-w-0 gap-1.5 px-2 text-xs leading-tight sm:px-3.5"
           >
             {!isBackupProcessActive && <Database className="h-3.5 w-3.5 shrink-0" />}
             <span>Gerar Novo Backup</span>
@@ -1102,7 +959,7 @@ export default function AdminStoragePage() {
             <CardTitle className="text-xs sm:text-sm font-medium text-[#737373] dark:text-[#A6A6A6]">
               Backups Registrados
             </CardTitle>
-            <Archive className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <Archive className="size-4 shrink-0 text-[#737373] dark:text-[#A6A6A6]" aria-hidden="true" />
           </CardHeader>
           <CardContent className="p-3.5 sm:p-6 pt-0 sm:pt-0">
             <div className="flex items-baseline gap-1.5">
@@ -1130,40 +987,39 @@ export default function AdminStoragePage() {
 
       {/* Agendamento Automático e Política de Retenção */}
       <Card>
-        <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
-                <Calendar className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <CardTitle className="text-base">Agendamento Automático &amp; Retenção</CardTitle>
-                  <Badge variant={autoBackupEnabled ? "success" : "secondary"} size="sm">
-                    {autoBackupEnabled ? "Automático Ativo" : "Somente Manual"}
-                  </Badge>
-                </div>
-                <CardDescription className="text-xs mt-0.5">
-                  Defina a frequência dos backups automáticos e o número máximo de arquivos mantidos no servidor.
-                </CardDescription>
-              </div>
+        <CardHeader className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 space-y-0 pb-4">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]">
+              <Calendar className="size-4" aria-hidden="true" />
             </div>
-
-            <div className="flex items-center gap-2.5 self-start sm:self-center">
-              <span className="text-xs font-medium text-[#525252] dark:text-[#CCCCCC]">
-                {autoBackupEnabled ? "Ativado" : "Desativado"}
-              </span>
-              <ToggleSwitch
-                checked={autoBackupEnabled}
-                disabled={isSavingSchedule || restoreInProgress}
-                onChange={(checked) => {
-                  setAutoBackupEnabled(checked);
-                  setScheduleFeedback(null);
-                }}
-                label="Ativar ou desativar backup automático"
-              />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+              <CardTitle className="text-base">Agendamento Automático</CardTitle>
+              <Badge variant={autoBackupEnabled ? "success" : "secondary"} size="sm" className="hidden sm:inline-flex">
+                {autoBackupEnabled ? "Automático Ativo" : "Somente Manual"}
+              </Badge>
             </div>
           </div>
+
+          <div className="flex items-center justify-self-end gap-2.5 pt-1">
+            <span className="hidden text-xs font-medium text-[#525252] dark:text-[#CCCCCC] sm:inline">
+              {autoBackupEnabled ? "Ativado" : "Desativado"}
+            </span>
+            <ToggleSwitch
+              checked={autoBackupEnabled}
+              disabled={isSavingSchedule || restoreInProgress}
+              onChange={(checked) => {
+                setAutoBackupEnabled(checked);
+                setScheduleFeedback(null);
+              }}
+              label="Ativar ou desativar backup automático"
+              activeColor="var(--configured-panel-highlight, #c34700)"
+              className="focus-visible:ring-2 focus-visible:ring-[var(--configured-panel-highlight,var(--primary))] focus-visible:ring-offset-2"
+            />
+          </div>
+
+          <CardDescription className="col-span-2 text-xs sm:pl-[2.625rem]">
+            Defina a frequência dos backups automáticos e o número máximo de arquivos mantidos no servidor.
+          </CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-5 pt-0">
@@ -1201,7 +1057,7 @@ export default function AdminStoragePage() {
                         if (!autoBackupEnabled) setAutoBackupEnabled(true);
                         setScheduleFeedback(null);
                       }}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      className={`rounded-xl border p-2 text-left transition-all cursor-pointer sm:p-3 ${
                         isSelected && autoBackupEnabled
                           ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[#171717] dark:text-[#F5F5F5] shadow-2xs"
                           : isSelected
@@ -1220,33 +1076,39 @@ export default function AdminStoragePage() {
             {/* Quantidade Máxima de Backups Guardados */}
             <div className="p-4 rounded-xl border border-[#E5E5E5] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="max-backups-retained-input"
-                  className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-1.5"
-                >
+                <div className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-1.5">
                   <Archive className="h-3.5 w-3.5 text-[var(--primary)]" />
                   <span>Quantidade Máxima de Backups Guardados</span>
-                </label>
+                </div>
                 <span className="text-[10px] font-semibold text-[var(--primary)]">
                   Até {maxBackupsRetained} arquivo(s)
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {RETENTION_PRESETS.map((preset) => {
+              <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+                {retentionOptions.map((preset) => {
                   const isActive = maxBackupsRetained === preset;
+                  const isPreset = RETENTION_PRESETS.some((value) => value === preset);
+                  const isNearest = preset === lowerRetentionPresets[0] || preset === upperRetentionPresets[0];
+                  const isNextNearest = preset === lowerRetentionPresets[1] || preset === upperRetentionPresets[1];
+                  const visibility = !isPreset
+                    ? "sm:hidden"
+                    : isActive || isNearest
+                      ? ""
+                      : isNextNearest ? "hidden min-[375px]:inline-flex justify-center" : "hidden sm:inline-flex justify-center";
                   return (
                     <button
                       key={preset}
                       type="button"
+                      aria-pressed={isActive}
                       disabled={isSavingSchedule || restoreInProgress}
                       onClick={() => {
                         setMaxBackupsRetained(preset);
                         setScheduleFeedback(null);
                       }}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                      className={`min-w-8 rounded-lg border px-1.5 py-1.5 text-xs font-semibold transition-all cursor-pointer sm:px-2.5 ${visibility} ${
                         isActive
-                          ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                          ? "border-[var(--configured-panel-highlight,var(--primary))] bg-[var(--configured-panel-highlight,var(--primary))] text-white"
                           : "border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#1B1B1B] text-[#525252] dark:text-[#CCCCCC] hover:border-[var(--primary)]/50"
                       }`}
                     >
@@ -1255,8 +1117,8 @@ export default function AdminStoragePage() {
                   );
                 })}
 
-                <div className="flex items-center gap-1.5 ml-auto">
-                  <span className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">Outro:</span>
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                  <label htmlFor="max-backups-retained-input" className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">Outro</label>
                   <Input
                     id="max-backups-retained-input"
                     type="number"
@@ -1269,7 +1131,7 @@ export default function AdminStoragePage() {
                       setMaxBackupsRetained(Number.isNaN(val) ? 1 : Math.max(1, Math.min(100, val)));
                       setScheduleFeedback(null);
                     }}
-                    className="w-20 h-8 text-xs text-center font-semibold"
+                    className="h-8 w-12 px-1 text-center text-xs font-semibold sm:w-20"
                     aria-label="Quantidade máxima de backups guardados"
                   />
                 </div>
@@ -1282,8 +1144,8 @@ export default function AdminStoragePage() {
           </div>
 
           {/* Rodapé de status e botão Salvar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-[#E5E5E5] dark:border-[#262626]">
-            <div className="text-[11px] text-[#737373] dark:text-[#A6A6A6] flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#E5E5E5] dark:border-[#262626]">
+            <div className="text-[11px] text-[#737373] dark:text-[#A6A6A6] grid gap-y-1 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3">
               <span>
                 Último automático:{" "}
                 <strong className="text-[#171717] dark:text-[#E5E5E5]">
@@ -1292,7 +1154,7 @@ export default function AdminStoragePage() {
               </span>
               {autoBackupEnabled && nextBackupAt && (
                 <>
-                  <span>•</span>
+                  <span className="hidden sm:inline" aria-hidden="true">•</span>
                   <span>
                     Próximo previsto:{" "}
                     <strong className="text-[#171717] dark:text-[#E5E5E5]">
@@ -1310,7 +1172,7 @@ export default function AdminStoragePage() {
               onClick={handleSaveSchedule}
               isLoading={isSavingSchedule}
               disabled={isSavingSchedule || restoreInProgress}
-              className="gap-1.5 text-xs shrink-0 self-start sm:self-auto"
+              className="w-full gap-1.5 text-xs shrink-0 sm:w-auto"
             >
               {!isSavingSchedule && <Save className="h-3.5 w-3.5 shrink-0" />}
               <span>{isScheduleDirty ? "Salvar Alterações" : "Salvar Configuração"}</span>
@@ -2203,194 +2065,6 @@ export default function AdminStoragePage() {
             </div>
           </div>
         )}
-      </Modal>
-
-      {/* Modal: Limpar Mídias Não Utilizadas (Preview em 2 etapas -> Confirmação) */}
-      <Modal
-        isOpen={isCleanupModalOpen}
-        onClose={closeCleanupMediaModal}
-        preventClose={isExecutingCleanup}
-        title="Limpar Mídias Não Utilizadas"
-        description="Remove apenas imagens, vídeos, ZIPs e ícones antigos do Site que não possuem nenhuma referência ativa."
-        maxWidth="lg"
-      >
-        <div className="space-y-4 text-xs">
-          {isScanningOrphanMedia ? (
-            <div className="p-6 text-center space-y-2.5 text-[#737373] dark:text-[#A6A6A6]">
-              <Loader2 className="h-5 w-5 animate-spin mx-auto text-[var(--primary)] dark:text-[#F5F5F5]" />
-              <p>Analisando mídias do Site e conferindo referências ativas no banco de dados...</p>
-            </div>
-          ) : cleanupPreviewError ? (
-            <div className="space-y-4">
-              <Alert variant="destructive">{cleanupPreviewError}</Alert>
-              <div className="flex justify-end">
-                <Button variant="outline" onClick={closeCleanupMediaModal}>
-                  Fechar
-                </Button>
-              </div>
-            </div>
-          ) : cleanupResult ? (
-            <div className="space-y-4">
-              <Alert variant="success">
-                {cleanupResult.deletedCount > 0
-                  ? `Limpeza concluída! ${cleanupResult.deletedCount} arquivo(s) obsoleto(s) do Site foram removidos com segurança.`
-                  : "Nenhuma mídia não utilizada elegível para remoção foi encontrada."}
-              </Alert>
-
-              <div className="rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-[#F8F8F8] dark:bg-[#191919] p-4 grid grid-cols-2 gap-3">
-                <div>
-                  <span className="block text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                    Arquivos removidos
-                  </span>
-                  <strong className="text-base tabular-nums text-[#171717] dark:text-[#F5F5F5]">
-                    {cleanupResult.deletedCount}
-                  </strong>
-                </div>
-                <div>
-                  <span className="block text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                    Espaço recuperado
-                  </span>
-                  <strong className="text-base tabular-nums text-[#171717] dark:text-[#F5F5F5]">
-                    {formatBytesHuman(cleanupResult.deletedBytes)}
-                  </strong>
-                </div>
-              </div>
-
-              <div className="flex justify-end pt-1">
-                <Button onClick={closeCleanupMediaModal}>Fechar</Button>
-              </div>
-            </div>
-          ) : cleanupPreview ? (
-            <div className="space-y-4">
-              {cleanupPreview.blockedByLock && (
-                <Alert variant="warning">
-                  {cleanupPreview.blockReason ||
-                    "Existe um backup ou restauração em andamento. Aguarde a conclusão para confirmar a limpeza."}
-                </Alert>
-              )}
-
-              <div className="rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-[#F8F8F8] dark:bg-[#191919] p-4 grid grid-cols-2 gap-3">
-                <div>
-                  <span className="block text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                    Arquivos não utilizados encontrados
-                  </span>
-                  <strong className="text-lg tabular-nums text-[#171717] dark:text-[#F5F5F5]">
-                    {cleanupPreview.totalCount}
-                  </strong>
-                </div>
-                <div>
-                  <span className="block text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                    Espaço estimado a recuperar
-                  </span>
-                  <strong className="text-lg tabular-nums text-[#171717] dark:text-[#F5F5F5]">
-                    {formatBytesHuman(cleanupPreview.totalBytes)}
-                  </strong>
-                </div>
-              </div>
-
-              {cleanupPreview.totalCount === 0 ? (
-                <Alert variant="info">
-                  Todas as mídias do Site armazenadas em disco estão em uso ativo ou protegidas pela janela de segurança. Nenhum arquivo precisa ser removido agora.
-                </Alert>
-              ) : (
-                <>
-                  {cleanupPreview.categorySummary.length > 0 && (
-                    <div className="space-y-2">
-                      <span className="block font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                        Distribuição por área
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {cleanupPreview.categorySummary.map((cat) => (
-                          <div
-                            key={cat.categoryLabel}
-                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#141414]"
-                          >
-                            <span className="text-[#404040] dark:text-[#D0D0D0] truncate">
-                              {cat.categoryLabel}
-                            </span>
-                            <span className="font-mono text-[11px] tabular-nums text-[#737373] dark:text-[#A6A6A6] shrink-0">
-                              {cat.count} ({formatBytesHuman(cat.bytes)})
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <span className="block font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                      Arquivos elegíveis para remoção ({cleanupPreview.files.length})
-                    </span>
-                    <div className="max-h-40 overflow-y-auto rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#141414] divide-y divide-[#E5E5E5] dark:divide-[#2C2C2C]">
-                      {cleanupPreview.files.slice(0, 25).map((file) => (
-                        <div
-                          key={file.relativeKey}
-                          className="px-3 py-1.5 flex items-center justify-between gap-3 text-[11px]"
-                        >
-                          <span className="font-mono text-[#404040] dark:text-[#D0D0D0] truncate">
-                            {file.relativeKey}
-                          </span>
-                          <span className="font-mono tabular-nums text-[#737373] dark:text-[#A6A6A6] shrink-0">
-                            {formatBytesHuman(file.sizeBytes)}
-                          </span>
-                        </div>
-                      ))}
-                      {cleanupPreview.files.length > 25 && (
-                        <div className="px-3 py-1.5 text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                          E mais {cleanupPreview.files.length - 25} arquivo(s) listado(s) na verificação.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {cleanupPreview.graceProtectedCount > 0 && (
-                <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  {cleanupPreview.graceProtectedCount} arquivo(s) recém-enviado(s) (menos de 2 minutos) permaneceram preservados temporariamente para proteger rascunhos não salvos.
-                </p>
-              )}
-
-              <div className="rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-[#F8F8F8] dark:bg-[#191919] p-3 flex items-start gap-2 text-[11px] text-[#525252] dark:text-[#A6A6A6]">
-                <ShieldCheck className="h-4 w-4 text-[var(--primary)] dark:text-[#F5F5F5] shrink-0 mt-0.5" />
-                <span>
-                  Documentos privados de pacientes, prontuários clínicos, mídias atualmente publicadas no Site e pacotes de backup concluídos nunca são alterados por esta ação.
-                </span>
-              </div>
-
-              <div
-                className={
-                  cleanupPreview.totalCount > 0
-                    ? "grid grid-cols-2 sm:flex sm:flex-wrap items-center sm:justify-end gap-2.5 pt-2 w-full"
-                    : "flex justify-end pt-2 w-full"
-                }
-              >
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={closeCleanupMediaModal}
-                  disabled={isExecutingCleanup}
-                  className="w-full sm:w-auto"
-                >
-                  {cleanupPreview.totalCount === 0 ? "Fechar" : "Cancelar"}
-                </Button>
-                {cleanupPreview.totalCount > 0 && (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    onClick={handleConfirmCleanupMedia}
-                    disabled={cleanupPreview.blockedByLock || isExecutingCleanup}
-                    isLoading={isExecutingCleanup}
-                    className="gap-1.5 w-full sm:w-auto"
-                  >
-                    <Trash2 className="h-4 w-4 shrink-0" />
-                    <span>Confirmar Limpeza</span>
-                  </Button>
-                )}
-              </div>
-            </div>
-          ) : null}
-        </div>
       </Modal>
 
       {/* Modal de Confirmação de Exclusão Segura */}

@@ -26,6 +26,8 @@ export interface BookingDateTimePickerProps {
   alreadySelectedStartAts?: string[];
   compact?: boolean;
   availabilityServiceId?: string;
+  lastDate?: string;
+  forAdmin?: boolean;
 }
 
 function parseDateYMD(ymd: string): Date {
@@ -66,6 +68,8 @@ export function BookingDateTimePicker({
   alreadySelectedStartAts = [],
   compact = false,
   availabilityServiceId,
+  lastDate,
+  forAdmin = false,
 }: BookingDateTimePickerProps) {
   const todayStr = useMemo(() => toLocalDateString(new Date(), timezone), [timezone]);
   const baseMonday = useMemo(() => getMonday(parseDateYMD(todayStr)), [todayStr]);
@@ -106,7 +110,7 @@ export function BookingDateTimePicker({
     return addDays(baseMonday, weekOffset * 7);
   }, [baseMonday, weekOffset]);
 
-  const weekAvailabilityKey = `${availabilityServiceId}:${timezone}:${todayStr}:${weekOffset}:${availabilityAttempt}`;
+  const weekAvailabilityKey = `${availabilityServiceId}:${timezone}:${todayStr}:${lastDate}:${forAdmin}:${weekOffset}:${availabilityAttempt}`;
   const checkedDates = checkedWeek?.key === weekAvailabilityKey ? checkedWeek.dates : undefined;
   const isCheckingWeek = Boolean(availabilityServiceId && !checkedDates);
   const hasWeekCheckError = checkedDates && Object.values(checkedDates).includes(null);
@@ -117,11 +121,11 @@ export function BookingDateTimePicker({
     const controller = new AbortController();
     const dates = Array.from({ length: 7 }, (_, index) =>
       formatCalendarDate(addDays(currentMonday, index))
-    ).filter((date) => date >= todayStr);
+    ).filter((date) => date >= todayStr && (!lastDate || date <= lastDate));
 
     void Promise.all(dates.map(async (date) => {
       try {
-        const params = new URLSearchParams({ date, serviceId: availabilityServiceId });
+        const params = new URLSearchParams({ date, serviceId: availabilityServiceId, ...(forAdmin ? { forAdmin: "true" } : {}) });
         const response = await fetch(`/api/availability/slots?${params}`, { signal: controller.signal });
         const result: unknown = response.ok ? await response.json() : null;
         return [date, Array.isArray(result) ? result.some((slot: Slot) => slot.available) : null] as const;
@@ -135,7 +139,7 @@ export function BookingDateTimePicker({
     });
 
     return () => controller.abort();
-  }, [availabilityServiceId, currentMonday, todayStr, weekAvailabilityKey]);
+  }, [availabilityServiceId, currentMonday, forAdmin, lastDate, todayStr, weekAvailabilityKey]);
 
   // Gera os 7 dias da semana exibida
   const weekDays = useMemo(() => {
@@ -206,12 +210,12 @@ export function BookingDateTimePicker({
   // Se nenhuma data foi selecionada ainda, seleciona a primeira data válida da semana
   useEffect(() => {
     if (!selectedDate) {
-      const firstValid = weekDays.find((d) => !d.isPast);
+      const firstValid = weekDays.find((d) => !d.isPast && (!lastDate || d.dateStr <= lastDate));
       if (firstValid) {
         onSelectDate(firstValid.dateStr);
       }
     }
-  }, [selectedDate, weekDays, onSelectDate]);
+  }, [selectedDate, weekDays, onSelectDate, lastDate]);
 
   const handlePrevWeek = () => {
     if (weekOffset > 0) {
@@ -287,7 +291,7 @@ export function BookingDateTimePicker({
             const hasSlots = checkedDates?.[day.dateStr] === true && day.isSelected && !isLoadingSlots && !slotError
               ? slots.some((slot) => slot.available)
               : checkedDates?.[day.dateStr];
-            const isClickable = !day.isPast && (!availabilityServiceId || hasSlots === true);
+            const isClickable = !day.isPast && (!lastDate || day.dateStr <= lastDate) && (!availabilityServiceId || hasSlots === true);
             const isSelected = day.isSelected && isClickable;
             const title = day.isPast
               ? "Data no passado"

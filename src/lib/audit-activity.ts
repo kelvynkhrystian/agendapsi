@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { EMAIL_PROVIDERS_META, type EmailProviderKey } from "@/lib/email/types";
 import { formatActivityAction, formatDate, formatTime } from "@/lib/utils";
+import { bookingRequestSummaryDetails } from "@/lib/booking-request";
 
 export interface AuditActivity {
   id: string;
@@ -66,28 +67,35 @@ export async function readAuditActivities({ skip = 0, take }: { skip?: number; t
   const adminIds = new Set<string>();
   const patientIds = new Set<string>();
   const appointmentIds = new Set<string>();
+  const bookingRequestIds = new Set<string>();
 
   for (const entry of entries) {
     if (entry.userId && entry.userRole === "ADMIN") adminIds.add(entry.userId);
     if (entry.userId && entry.userRole === "PATIENT") patientIds.add(entry.userId);
     if (entry.resourceId && entry.resource === "Patient") patientIds.add(entry.resourceId);
     if (entry.resourceId && entry.resource === "Appointment") appointmentIds.add(entry.resourceId);
+    if (entry.resourceId && entry.resource === "BookingRequest") bookingRequestIds.add(entry.resourceId);
     if (["Appointment", "StoredFileShare", "PatientFormAssignment"].includes(entry.resource) && typeof entry.metadata.patientId === "string") {
       patientIds.add(entry.metadata.patientId);
     }
   }
 
-  const [admins, patients, appointments] = await Promise.all([
+  const [admins, patients, appointments, bookingRequests] = await Promise.all([
     adminIds.size ? prisma.adminAccount.findMany({ where: { id: { in: [...adminIds] } }, select: { id: true, name: true } }) : [],
     patientIds.size ? prisma.patient.findMany({ where: { id: { in: [...patientIds] } }, select: { id: true, fullName: true } }) : [],
     appointmentIds.size ? prisma.appointment.findMany({
       where: { id: { in: [...appointmentIds] } },
       select: { id: true, patient: { select: { fullName: true } }, service: { select: { name: true } } },
     }) : [],
+    bookingRequestIds.size ? prisma.bookingRequest.findMany({
+      where: { id: { in: [...bookingRequestIds] } },
+      select: { id: true, fullName: true, serviceName: true, modality: true, durationMinutes: true, priceCents: true, requestedStartAt: true },
+    }) : [],
   ]);
   const adminNames = new Map(admins.map((admin) => [admin.id, admin.name]));
   const patientNames = new Map(patients.map((patient) => [patient.id, patient.fullName]));
   const appointmentInfo = new Map(appointments.map((appointment) => [appointment.id, appointment]));
+  const bookingRequestInfo = new Map(bookingRequests.map((request) => [request.id, request]));
 
   return entries.map(({ id, action, createdAt, userId, userRole, resource, resourceId, metadata }) => {
     const actorName = userRole === "ADMIN" ? adminNames.get(userId ?? "") : patientNames.get(userId ?? "");
@@ -113,6 +121,16 @@ export async function readAuditActivities({ skip = 0, take }: { skip?: number; t
       case "Patient":
         activity.subject = shortText(metadata.fullName) ?? patientNames.get(resourceId ?? "");
         break;
+      case "BookingRequest": {
+        const request = bookingRequestInfo.get(resourceId ?? "");
+        const service = shortText(metadata.serviceName) ?? shortText(request?.serviceName);
+        const previous = auditDate(metadata.previousStartAt);
+        activity.subject = shortText(request?.fullName);
+        activity.context = [service, request && bookingRequestSummaryDetails(request)].filter(Boolean).join(" · ") || undefined;
+        activity.newStartAt = auditDate(metadata.newStartAt) ?? previous ?? auditDate(metadata.startAt) ?? request?.requestedStartAt.toISOString();
+        activity.previousStartAt = previous !== activity.newStartAt ? previous : undefined;
+        break;
+      }
       case "StoredFile":
         activity.subject = shortText(metadata.title);
         break;

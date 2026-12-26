@@ -20,7 +20,8 @@ const groups = [
   { label: "Pagamentos", includes: (key: string) => key.startsWith("PAYMENT_") },
   { label: "Pacotes", includes: (key: string) => key.startsWith("PACKAGE_") },
   { label: "Documentos e formulários", includes: (key: string) => /^(ANAMNESIS|DOCUMENT)_/.test(key) },
-  { label: "Avisos ao profissional", includes: (key: string) => key.startsWith("ADMIN_") },
+  { label: "Solicitações de agendamento", includes: (key: string) => key.startsWith("ADMIN_BOOKING_REQUEST_") },
+  { label: "Avisos ao profissional", includes: (key: string) => key.startsWith("ADMIN_") && !key.startsWith("ADMIN_BOOKING_REQUEST_") },
 ];
 
 export default function AdminRemindersPage() {

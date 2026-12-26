@@ -328,7 +328,7 @@ function ServiceSectionLinks({ current, onNavigate }: { current: boolean; onNavi
             className={cn(
               "admin-service-subnav-link admin-subnav-link flex items-center rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
               tab === activeTab
-                ? "bg-[var(--panel-highlight)]/12 font-semibold text-[var(--primary-text,var(--primary))] dark:text-[var(--primary-foreground)]"
+                ? "font-semibold"
                 : "text-[#525252] hover:bg-[#F4F4F5] dark:text-[#B8B8B8] dark:hover:bg-[#1E1E1E]"
             )}
           >
@@ -352,7 +352,7 @@ function ServicesMenu({ current, onNavigate }: { current: boolean; onNavigate: (
   const rowClassName = cn(
     "flex items-center rounded-xl font-heading text-sm font-medium transition-colors",
     current
-      ? "bg-[var(--panel-highlight)]/12 font-semibold text-[var(--primary-text,var(--primary))] dark:text-[var(--primary-foreground)]"
+      ? "font-semibold"
       : "text-[#525252] hover:bg-[#F4F4F5] dark:text-[#B8B8B8] dark:hover:bg-[#1E1E1E]"
   );
   const chevronClassName = cn(
@@ -362,7 +362,7 @@ function ServicesMenu({ current, onNavigate }: { current: boolean; onNavigate: (
 
   return (
     <div>
-      <div className={cn(rowClassName, "hidden lg:flex")}>
+      <div className={cn(rowClassName, "admin-menu-section hidden lg:flex")} data-current={current || undefined}>
         <Link
           href={generalHref}
           onNavigate={() => setExpanded(true)}
@@ -461,10 +461,10 @@ function AdminSecondaryMenu({ item, pathname, current, onNavigate }: {
   return (
     <div>
       <div className={cn(
-        "flex items-center rounded-xl font-heading text-sm font-medium",
-        current ? "bg-[var(--panel-highlight)]/12 font-semibold text-[var(--primary-text,var(--primary))] dark:text-[var(--primary-foreground)]"
+        "admin-menu-section flex items-center rounded-xl font-heading text-sm font-medium",
+        current ? "font-semibold"
           : "text-[#525252] hover:bg-[#F4F4F5] dark:text-[#B8B8B8] dark:hover:bg-[#1E1E1E]"
-      )}>
+      )} data-current={current || undefined}>
         <Link href={item.href} onNavigate={(event) => navigateToSection(event, fallback)} className={cn("hidden min-w-0 flex-1 items-center gap-3 rounded-l-xl py-2 pl-3.5 focus-visible:ring-2 focus-visible:ring-[var(--primary)] lg:flex", isPatient && "rounded-r-xl")}>
           <Icon aria-hidden="true" className="size-4 shrink-0" />
           {item.label}
@@ -496,7 +496,7 @@ function AdminSecondaryMenu({ item, pathname, current, onNavigate }: {
               onNavigate={(event) => navigateToSection(event, key)}
               className={cn(
                 "admin-subnav-link flex items-center rounded-lg px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
-                key === active ? "bg-[var(--panel-highlight)]/12 font-semibold text-[var(--primary-text,var(--primary))] dark:text-[var(--primary-foreground)]"
+                key === active ? "font-semibold"
                   : "text-[#525252] hover:bg-[#F4F4F5] dark:text-[#B8B8B8] dark:hover:bg-[#1E1E1E]"
               )}
             >
@@ -521,7 +521,37 @@ export default function AdminLayout({
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [commandActiveIdx, setCommandActiveIdx] = useState(0);
+  const [pendingRequestCount, setPendingRequestCount] = useState(0);
   const commandInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let request: AbortController | undefined;
+    const refreshPendingRequests = async () => {
+      if (document.visibilityState !== "visible") return;
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      try {
+        const response = await fetch("/api/admin/booking-requests/count", { signal: controller.signal });
+        if (!response.ok) return;
+        const { count } = await response.json();
+        if (!controller.signal.aborted && Number.isSafeInteger(count) && count >= 0) setPendingRequestCount(count);
+      } catch {
+        // Preserve the last count until the next refresh.
+      }
+    };
+
+    void refreshPendingRequests();
+    const interval = window.setInterval(refreshPendingRequests, 30_000);
+    document.addEventListener("visibilitychange", refreshPendingRequests);
+    window.addEventListener("psi:booking-requests-changed", refreshPendingRequests);
+    return () => {
+      request?.abort();
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshPendingRequests);
+      window.removeEventListener("psi:booking-requests-changed", refreshPendingRequests);
+    };
+  }, []);
 
   useEffect(() => {
     if (commandOpen) commandInputRef.current?.focus();
@@ -699,6 +729,7 @@ export default function AdminLayout({
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = item.href === activeNavHref;
+                  const showPendingCount = item.href === "/admin/solicitacoes" && pendingRequestCount > 0;
 
                   if (item.href === ADMIN_SERVICES_PATH) {
                     return (
@@ -764,7 +795,16 @@ export default function AdminLayout({
                         />
                       </span>
                       <span className="relative z-10 truncate">{item.label}</span>
-                      <ChevronRight aria-hidden="true" className="portal-mobile-chevron relative z-10 ml-auto size-4 shrink-0" />
+                      {showPendingCount && (
+                        <span className={cn(
+                          "relative z-10 ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-bold tabular-nums",
+                          isActive ? "bg-white/20 text-white" : "bg-[var(--configured-panel-highlight,var(--primary))] text-[var(--button-fg,#fff)]"
+                        )}>
+                          <span aria-hidden="true">{pendingRequestCount}</span>
+                          <span className="sr-only">{pendingRequestCount} {pendingRequestCount === 1 ? "solicitação pendente" : "solicitações pendentes"}</span>
+                        </span>
+                      )}
+                      <ChevronRight aria-hidden="true" className={cn("portal-mobile-chevron relative z-10 size-4 shrink-0", !showPendingCount && "ml-auto")} />
                     </Link>
                   );
                 })}

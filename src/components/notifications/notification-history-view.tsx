@@ -163,7 +163,7 @@ export function NotificationHistoryView({
                       {formatDate(n.createdAt)} às {formatTime(n.createdAt)}
                     </span>
                   </div>
-                  <p className="text-xs text-[#525252] dark:text-[#D0D0D0] leading-relaxed break-words">
+                  <p className="text-xs text-[#525252] dark:text-[#D0D0D0] leading-relaxed whitespace-pre-line break-words">
                     {n.message}
                   </p>
                 </div>

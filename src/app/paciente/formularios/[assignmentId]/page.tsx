@@ -373,15 +373,15 @@ export default function PatientFillFormPage({
 
       {/* FEEDBACKS */}
       {successMessage && (
-        <div className="p-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-sm flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 shrink-0" />
+        <div role="status" className="app-notice flex items-center gap-2.5 rounded-xl border p-3.5 text-sm">
+          <CheckCircle2 className="app-notice-icon size-4 shrink-0" aria-hidden="true" />
           <span className="font-medium">{successMessage}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="p-4 rounded-2xl border border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300 text-sm flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
+        <div role="alert" className="app-notice flex items-center gap-2.5 rounded-xl border p-3.5 text-sm">
+          <AlertCircle className="app-notice-icon size-4 shrink-0" aria-hidden="true" />
           <span>{errorMessage}</span>
         </div>
       )}

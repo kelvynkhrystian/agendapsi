@@ -123,7 +123,7 @@ test("Horários fixos exibem apenas vagas livres em todas as semanas, com bloque
     systemSettings: { findUnique: async () => ({ defaultBufferMinutes: 10, maxBookingHorizonDays: 7 }) },
     weeklyAvailability: { findMany: async () => [{ startTime: "09:00", endTime: "12:00" }] },
     availabilityException: { findMany: async () => [{
-      date: new Date("2027-03-24T00:00:00Z"), endDate: null, startTime: "11:00", endTime: "12:00",
+      date: new Date("2027-03-24T00:00:00Z"), endDate: null, startTime: "11:00", endTime: "12:00", isBlocked: true,
     }] },
     appointment: { findMany: async ({ where }) => {
       const appointment = {

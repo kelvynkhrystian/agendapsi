@@ -149,8 +149,8 @@ test("3. Contingência de Pagamento no Fluxo /agendar e API de Confirmação", (
     "Deve exibir título de alerta de manutenção de pagamento no passo 4"
   );
   assert.ok(
-    agendarPage.includes("Revise seu horário") && agendarPage.includes("Continuar online") && agendarPage.includes("Continuar via WhatsApp"),
-    "Deve oferecer os canais após a revisão do horário, antes da identificação"
+    agendarPage.includes("proceedToIdentification") && agendarPage.includes("BookingRequestSteps") && agendarPage.includes("Continuar via WhatsApp"),
+    "Deve abrir a identificação antes do resumo e manter a opção de seguir pelo WhatsApp"
   );
   assert.ok(
     agendarPage.includes("allPaymentsOffline"),

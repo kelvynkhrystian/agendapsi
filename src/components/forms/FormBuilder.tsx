@@ -412,7 +412,7 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
       />
 
       {errorMessage && (
-        <div role="alert" className="p-4 rounded-xl border border-red-300 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-sm flex items-center gap-3">
+        <div role="alert" className="app-notice flex items-center gap-2.5 rounded-xl border p-3.5 text-sm">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{errorMessage}</span>
         </div>

@@ -45,7 +45,11 @@ export function NotificationBell({ role, mobileHeader = false }: { role: "ADMIN"
 
     // Polling leve a cada 30 segundos
     const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
+    window.addEventListener("psi:notifications-changed", fetchNotifications);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("psi:notifications-changed", fetchNotifications);
+    };
   }, []);
 
   // Fecha o dropdown se clicar fora
@@ -172,7 +176,7 @@ export function NotificationBell({ role, mobileHeader = false }: { role: "ADMIN"
                   <div className="pt-1 shrink-0">
                     <span
                       className={`block h-2 w-2 rounded-full ${
-                        !n.isRead ? "bg-[var(--primary)] dark:bg-[#FFFFFF]" : "bg-transparent"
+                        !n.isRead ? "bg-[var(--configured-panel-highlight,var(--primary))]" : "bg-transparent"
                       }`}
                     />
                   </div>
@@ -187,7 +191,10 @@ export function NotificationBell({ role, mobileHeader = false }: { role: "ADMIN"
                     >
                       {n.title}
                     </p>
-                    <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] line-clamp-2 leading-relaxed">
+                    <p className={cn(
+                      "text-[11px] text-[#737373] dark:text-[#A6A6A6] leading-relaxed",
+                      n.eventType.startsWith("ADMIN_BOOKING_REQUEST_") ? "whitespace-pre-line wrap-anywhere" : "line-clamp-2"
+                    )}>
                       {n.message}
                     </p>
                     <div className="flex items-center gap-2 pt-0.5 text-[10px] text-[#737373] dark:text-[#A6A6A6]">

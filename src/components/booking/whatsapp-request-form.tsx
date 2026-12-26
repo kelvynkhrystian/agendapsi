@@ -23,6 +23,7 @@ export function WhatsAppRequestForm({ services, today, lastDay, contactReady }: 
   const [startAt, setStartAt] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,7 +57,7 @@ export function WhatsAppRequestForm({ services, today, lastDay, contactReady }: 
     setBusy(true);
     setError("");
     try {
-      const values = { serviceId, modality, date, startAt, fullName: fullName.trim(), phone: phone.trim() };
+      const values = { serviceId, modality, date, startAt, fullName: fullName.trim(), phone: phone.trim(), email: email.trim() || undefined };
       const key = JSON.stringify(values);
       if (lastSubmission.current?.key !== key) lastSubmission.current = { key, id: crypto.randomUUID() };
       const response = await fetch("/api/public/booking-requests", {
@@ -142,6 +143,7 @@ export function WhatsAppRequestForm({ services, today, lastDay, contactReady }: 
                   <Input label="Nome completo" autoComplete="name" value={fullName} required minLength={3} maxLength={120} onChange={(event) => setFullName(event.target.value)} />
                   <Input label="Seu WhatsApp com DDD" type="tel" autoComplete="tel" value={phone} required maxLength={35} onChange={(event) => setPhone(event.target.value)} />
                 </div>
+                <Input label="E-mail (opcional)" type="email" autoComplete="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} />
                 {error && <Alert variant="destructive">{error}</Alert>}
                 <Button type="submit" className="min-h-11 w-full" disabled={!slotAvailable || !modality} isLoading={busy}>Solicitar horário</Button>
               </fieldset>

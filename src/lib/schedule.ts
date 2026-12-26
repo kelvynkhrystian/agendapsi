@@ -267,20 +267,13 @@ export async function getAvailableSlotsForDate({
       isActive: true,
     },
   });
-  weeklyRules.sort((a, b) => a.startTime.localeCompare(b.startTime));
-
-  if (weeklyRules.length === 0) {
-    return [];
-  }
-
-  // 2. Busca exceções ou bloqueios no dia (pontuais, faixas de datas e recorrência anual)
+  // 2. Busca aberturas e bloqueios (pontuais, faixas de datas e recorrência anual)
   // Utiliza margem de 24h para contemplar datas salvas em UTC puro (00:00Z) ou no timezone do sistema
   const queryStart = new Date(targetDayStart.getTime() - 86400000);
   const queryEnd = new Date(targetDayEnd.getTime() + 86400000);
 
   const candidateExceptions = await db.availabilityException.findMany({
     where: {
-      isBlocked: true,
       OR: [
         {
           endDate: null,
@@ -330,11 +323,14 @@ export async function getAvailableSlotsForDate({
     return dateStr >= excStartDateStr && dateStr <= excEndDateStr;
   });
 
-  // Se houver bloqueio total do dia sem horário especificado
-  const hasFullDayBlock = exceptions.some((e) => !e.startTime && !e.endTime);
-  if (hasFullDayBlock) {
-    return [];
+  const blockedPeriods = exceptions.filter((exception) => exception.isBlocked);
+  if (blockedPeriods.some((exception) => !exception.startTime && !exception.endTime)) return [];
+
+  const workingPeriods = weeklyRules.map(({ startTime, endTime }) => ({ startTime, endTime }));
+  for (const { isBlocked, startTime, endTime } of exceptions) {
+    if (!isBlocked && startTime && endTime) workingPeriods.push({ startTime, endTime });
   }
+  if (workingPeriods.length === 0) return [];
 
   // Libera horários de pagamentos online expirados (> 30 min) antes de calcular slots livres
   if (!fixedSchedule) await expireStaleOnlinePayments().catch(() => {});
@@ -366,17 +362,14 @@ export async function getAvailableSlotsForDate({
     include: { service: { select: { bufferMinutes: true } } },
   });
 
-  const slots: TimeSlot[] = [];
+  const slots = new Map<string, TimeSlot>();
   const duration = service.durationMinutes;
   const defaultBuffer = settings?.defaultBufferMinutes ?? 10;
   const buffer = resolveBufferMinutes(service.bufferMinutes, defaultBuffer);
   const totalSlotDuration = duration + buffer;
 
   // Itera sobre as faixas de horário de trabalho do dia
-  for (const rule of weeklyRules) {
-    const [startH, startM] = rule.startTime.split(":").map(Number);
-    const [endH, endM] = rule.endTime.split(":").map(Number);
-
+  for (const rule of workingPeriods) {
     // Constrói objeto Date em UTC convertendo a hora local no timezone da clínica
     const periodStart = zonedTimeToUtc(dateStr, rule.startTime, safeTz);
     const periodEnd =
@@ -415,7 +408,7 @@ export async function getAvailableSlotsForDate({
 
       // Valida colisão com exceções parciais
       if (isAvailable) {
-        for (const exc of exceptions) {
+        for (const exc of blockedPeriods) {
           if (exc.startTime && exc.endTime) {
             const excStart = zonedTimeToUtc(dateStr, exc.startTime, safeTz);
             const excEnd = zonedTimeToUtc(dateStr, exc.endTime, safeTz);
@@ -459,8 +452,9 @@ export async function getAvailableSlotsForDate({
 
       const formattedTime = formatTime(slotStart, safeTz);
 
-      slots.push({
-        startAt: slotStart.toISOString(),
+      const startAt = slotStart.toISOString();
+      slots.set(startAt, {
+        startAt,
         endAt: slotEnd.toISOString(),
         formattedTime,
         available: isAvailable,
@@ -473,9 +467,7 @@ export async function getAvailableSlotsForDate({
   }
 
   // Ordena os slots cronologicamente
-  slots.sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
-
-  return slots;
+  return [...slots.values()].sort((a, b) => a.startAt.localeCompare(b.startAt));
 }
 
 export async function getFixedScheduleTimes({

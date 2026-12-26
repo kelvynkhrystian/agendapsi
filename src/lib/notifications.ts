@@ -109,6 +109,30 @@ export const DEFAULT_NOTIFICATION_TEMPLATES: DefaultTemplateDefinition[] = [
   },
   // Eventos para o Administrador (Profissional)
   {
+    eventType: "ADMIN_BOOKING_REQUEST_RECEIVED",
+    title: "Nova solicitação de agendamento",
+    body: "{nome_paciente} solicitou {servico} em {data} às {hora}. Abra Solicitações para analisar o pedido.",
+    deliveryMode: "APP_EMAIL",
+  },
+  {
+    eventType: "ADMIN_BOOKING_REQUEST_ACCEPTED",
+    title: "Solicitação de agendamento aceita",
+    body: "A solicitação de {nome_paciente} para {servico} em {data} às {hora} foi aceita e incluída na agenda.",
+    deliveryMode: "APP_ONLY",
+  },
+  {
+    eventType: "ADMIN_BOOKING_REQUEST_DECLINED",
+    title: "Solicitação de agendamento recusada",
+    body: "A solicitação de {nome_paciente} para {servico} em {data} às {hora} foi recusada.",
+    deliveryMode: "APP_ONLY",
+  },
+  {
+    eventType: "ADMIN_BOOKING_REQUEST_RESCHEDULED",
+    title: "Novo horário proposto",
+    body: "Foi proposto um novo horário para {nome_paciente} em {servico}: {data} às {hora}. A solicitação segue pendente.",
+    deliveryMode: "APP_ONLY",
+  },
+  {
     eventType: "ADMIN_NEW_APPOINTMENT",
     title: "Novo agendamento recebido",
     body: "O paciente {nome_paciente} solicitou agendamento para {servico} em {data} às {hora}.",
@@ -210,14 +234,12 @@ export async function getOrCreateTemplate(eventType: string) {
     deliveryMode: "APP_ONLY" as DeliveryMode,
   };
 
-  return prisma.sharedNotificationTemplate.create({
-    data: {
-      eventType: data.eventType,
-      title: data.title,
-      body: data.body,
-      deliveryMode: data.deliveryMode,
-    },
-  });
+  try {
+    return await prisma.sharedNotificationTemplate.create({ data });
+  } catch (error) {
+    if ((error as { code?: string })?.code !== "P2002") throw error;
+    return prisma.sharedNotificationTemplate.findUniqueOrThrow({ where: { eventType } });
+  }
 }
 
 export interface DispatchNotificationParams {
@@ -228,6 +250,7 @@ export interface DispatchNotificationParams {
   relatedEntityType?: string;
   relatedEntityId?: string;
   vars: NotificationVariables;
+  appDetails?: string;
   idempotencyKey?: string;
 }
 
@@ -290,12 +313,14 @@ function resolveNotificationTemplateType(eventType: string): NotificationType {
   switch (eventType) {
     case "APPOINTMENT_REGISTERED":
     case "ADMIN_NEW_APPOINTMENT":
+    case "ADMIN_BOOKING_REQUEST_RECEIVED":
       return "APPOINTMENT_CREATED";
     case "APPOINTMENT_CANCELLED":
     case "ADMIN_APPOINTMENT_CANCELLED":
     case "ADMIN_LATE_CANCELLATION":
       return "APPOINTMENT_CANCELLED";
     case "APPOINTMENT_RESCHEDULED":
+    case "ADMIN_BOOKING_REQUEST_RESCHEDULED":
       return "APPOINTMENT_RESCHEDULED";
     case "PAYMENT_APPROVED":
     case "PAYMENT_PENDING":
@@ -374,7 +399,7 @@ export async function dispatchNotification(params: DispatchNotificationParams) {
         recipientRole: params.recipientRole,
         eventType: params.eventType,
         title,
-        message,
+        message: params.appDetails ? `${message}\n${params.appDetails}` : message,
         targetUrl: params.targetUrl,
         relatedEntityType: params.relatedEntityType,
         relatedEntityId: params.relatedEntityId,
@@ -386,10 +411,8 @@ export async function dispatchNotification(params: DispatchNotificationParams) {
       return notification;
     }
 
-    const sys = await prisma.systemSettings.findFirst();
-
     // Resolve dados de contato reais do destinatário
-    let recipientEmail = params.recipientId.includes("@") ? params.recipientId : "";
+    let recipientEmail = "";
     if (params.recipientRole === "ADMIN") {
       const admin = await prisma.adminAccount.findUnique({
         where: { id: params.recipientId },
@@ -403,13 +426,16 @@ export async function dispatchNotification(params: DispatchNotificationParams) {
       });
       if (patient?.email) recipientEmail = patientContactEmail(patient.email);
     }
+    if (!recipientEmail) return notification;
+
+    const sys = await prisma.systemSettings.findFirst();
 
     // 3. E-mail se APP_EMAIL ou ALL_CHANNELS
     if (deliveryMode === "APP_EMAIL" || deliveryMode === "ALL_CHANNELS") {
       try {
         const emailCap = getEmailCapability(sys);
         const now = new Date();
-        const targetEmail = recipientEmail || params.recipientId;
+        const targetEmail = recipientEmail;
         const masked = maskRecipient(targetEmail, "EMAIL");
 
         if (!emailCap.canSendRealEmails) {

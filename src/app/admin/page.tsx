@@ -406,7 +406,7 @@ export default function AdminDashboardPage() {
                   <span className="text-[#737373] dark:text-[#8C8C8C] block text-[11px]">
                     Aceitos (SMTP)
                   </span>
-                  <span className="font-heading font-bold text-base tabular-nums text-blue-600 dark:text-[#D0D0D0]">
+                  <span className="font-heading font-bold text-base tabular-nums text-emerald-600 dark:text-emerald-400">
                     {data?.messageDeliveryStats?.accepted ?? 0}
                   </span>
                 </div>
@@ -492,12 +492,23 @@ export default function AdminDashboardPage() {
               <div className="space-y-3 text-xs">
                 {(liveActivity ?? data.recentActivity).map((act) => (
                   <div key={act.id} className="flex items-start gap-2.5">
-                    <div className="h-2 w-2 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
+                    <div className="h-2 w-2 rounded-full bg-[var(--configured-panel-highlight,var(--primary))] mt-1.5 shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-[#000000] dark:text-[#F5F5F5] truncate">
                         {act.label}
                       </p>
-                      {(act.subject || act.context) && (
+                      {act.action.startsWith("BOOKING_REQUEST_") ? (
+                        <>
+                          {act.subject && <p className="wrap-anywhere text-[#525252] dark:text-[#B8B8B8]">{act.subject}</p>}
+                          {act.context && <p className="wrap-anywhere text-[#525252] dark:text-[#B8B8B8]">{act.context}</p>}
+                          {act.newStartAt && (
+                            <p className="text-[#525252] dark:text-[#B8B8B8]">
+                              {act.previousStartAt && <>{formatDate(act.previousStartAt, data.timezone)} às {formatTime(act.previousStartAt, data.timezone)} → </>}
+                              {formatDate(act.newStartAt, data.timezone)} às {formatTime(act.newStartAt, data.timezone)}
+                            </p>
+                          )}
+                        </>
+                      ) : (act.subject || act.context) && (
                         <p className="truncate text-[#525252] dark:text-[#B8B8B8]">{act.subject || act.context}</p>
                       )}
                       <p className="text-[#737373] dark:text-[#8C8C8C] text-[10px]">

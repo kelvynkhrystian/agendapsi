@@ -4,6 +4,9 @@ import { requireAdmin } from "@/lib/auth";
 import { getEmailCapability, sendEmailMessage } from "@/lib/integrations-email";
 import { getSmsCapability, sendSmsMessage } from "@/lib/integrations-sms";
 import { getWhatsAppCapability, sendWhatsAppMessage } from "@/lib/integrations-whatsapp";
+import { patientContactEmail } from "@/lib/patient-contact";
+import { maskRecipient } from "@/lib/notifications";
+import { z } from "zod";
 
 export async function POST(
   req: NextRequest,
@@ -86,13 +89,20 @@ export async function POST(
     }
 
     if (log.channel === "EMAIL") {
+      const patient = log.recipientReference ? await prisma.patient.findUnique({
+        where: { id: log.recipientReference }, select: { email: true },
+      }) : null;
+      const recipient = patientContactEmail(patient ? patient.email : log.recipient);
+      if (!z.string().email().safeParse(recipient).success) {
+        return NextResponse.json({ error: "O destinatário não tem um e-mail cadastrado." }, { status: 422 });
+      }
       const cap = getEmailCapability(sys);
       if (!cap.canSendRealEmails) {
         return NextResponse.json({ error: cap.reason || "Configure um provedor de e-mail para reenviar a mensagem." }, { status: 409 });
       }
 
       const sendRes = await sendEmailMessage(sys, {
-        to: log.recipient,
+        to: recipient,
         subject: title,
         text: bodyText,
         allowSandbox: false,
@@ -102,6 +112,8 @@ export async function POST(
       const updated = await prisma.notificationDelivery.update({
         where: { id },
         data: {
+          recipient,
+          maskedRecipient: maskRecipient(recipient, "EMAIL"),
           status: sendRes.ok ? "ACCEPTED" : "FAILED",
           simulated: false,
           provider: sendRes.provider,

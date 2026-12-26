@@ -170,8 +170,10 @@ test("7. Componentes Compartilhados: Card, Button, Input, Badge, Alert e Modal h
   // Badge: default usa token de tema primário
   assert.ok(badgeCode.includes("var(--primary)") || badgeCode.includes("dark:bg-[#292929]"), "Badge default deve refletir o token primário ou cinza neutro");
 
-  // Alert: info usa token de tema sem teal fixo
-  assert.ok(alertCode.includes("var(--primary)") || alertCode.includes("dark:bg-[#202020]"), "Alert info deve harmonizar com paleta neutra");
+  const noticeCss = fs.readFileSync(path.join(__dirname, "../src/app/globals.css"), "utf8");
+  assert.ok(alertCode.includes("app-notice"), "Alert deve usar a superfície compartilhada de avisos");
+  assert.match(noticeCss, /\.app-notice \{\s*--notice-accent: var\(--configured-panel-highlight, var\(--primary\)\)/);
+  assert.match(noticeCss, /\.app-notice:not\([^\n]+\) \{\s*--notice-icon: #ccc;\s*background-color: #242424;/);
 
   // Modal: rounded-2xl e superfície escura neutra (#202020 ou #191919)
   assert.ok(modalCode.includes("rounded-2xl"), "Modal deve ter cantos rounded-2xl");

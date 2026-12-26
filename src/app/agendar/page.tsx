@@ -4,8 +4,8 @@ import React, { Suspense, useEffect, useState, useRef, useTransition } from "rea
 import Link from "next/link";
 import { BookingPageTransition } from "@/components/minisite/booking-page-transition";
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
-import { useRouter, useSearchParams } from "next/navigation";
-import { cn, formatBRL, formatDate, formatModality } from "@/lib/utils";
+import { useSearchParams } from "next/navigation";
+import { cn, formatBRL, formatDate } from "@/lib/utils";
 import { orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import serviceCardStyles from "../atendimentos.module.css";
@@ -22,6 +22,9 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { BookingHeader } from "@/components/booking/booking-header";
 import { BookingStepper } from "@/components/booking/booking-stepper";
+import { BookingRequestSteps } from "@/components/booking/booking-request-steps";
+import { BookingSummaryCard } from "@/components/booking/booking-summary-card";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { SiteFooter } from "@/components/minisite/site-footer";
 import { PatientRegisterForm } from "@/components/auth/patient-register-form";
 import {
@@ -224,8 +227,9 @@ function BookingPageContent() {
   // Estados de seleção do agendamento
   const [services, setServices] = useState<Service[]>([]);
   const [isLoadingServices, setIsLoadingServices] = useState(true);
-  const [reviewing, setReviewing] = useState(false);
-  const router = useRouter();
+  const [whatsappFlow, setWhatsappFlow] = useState(false);
+  const [whatsappUrl, setWhatsappUrl] = useState("");
+  const [patientPortalEnabled, setPatientPortalEnabled] = useState<boolean | null>(null);
   const [modalityFilter, setModalityFilter] = useState<"ALL" | "ONLINE" | "PRESENTIAL">("ALL");
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedModality, setSelectedModality] = useState<"PRESENTIAL" | "ONLINE" | "BOTH">("ONLINE");
@@ -258,7 +262,8 @@ function BookingPageContent() {
   const allPaymentsOffline = isPaidService && (isPaymentUnavailable || availableGateways.length === 0);
 
   // Sessão do paciente
-  const [currentUser, setCurrentUser] = useState<{ id: string; fullName?: string; name?: string; email?: string } | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ id: string; fullName?: string; name?: string; email?: string; phone?: string | null } | null>(null);
+  const [adminHeaderUser, setAdminHeaderUser] = useState<{ name: string; role: "ADMIN" } | null>(null);
 
   // Formulário de Identificação (Etapa 3)
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
@@ -282,6 +287,7 @@ function BookingPageContent() {
       .then((r) => r.json())
       .then((data) => {
         if (data.site) setSite(data.site);
+        if (typeof data.patientPortalEnabled === "boolean") setPatientPortalEnabled(data.patientPortalEnabled);
         if (data.profile) setProfile(data.profile);
         if (data.sectionsConfig) setSectionsConfig(data.sectionsConfig);
         if (Array.isArray(data.publishedLegalPageIds)) {
@@ -306,8 +312,10 @@ function BookingPageContent() {
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((data) => {
-        if (data.authenticated && data.user) {
+        if (data.authenticated && data.role === "PATIENT" && data.user) {
           setCurrentUser(data.user);
+        } else if (data.authenticated && data.role === "ADMIN" && data.user) {
+          setAdminHeaderUser({ name: data.user.name || data.user.fullName || "Administrador", role: "ADMIN" });
         }
       })
       .catch(() => {});
@@ -425,7 +433,6 @@ function BookingPageContent() {
     // Apenas consulta e atualiza horários enquanto estiver na etapa 2 (Data e Horário)
     if (step !== 2) return;
 
-    if (step !== 2 || reviewing) return;
     if (selectedService && selectedDate) {
       const controller = new AbortController();
       setIsLoadingSlots(true);
@@ -504,16 +511,11 @@ function BookingPageContent() {
       setSlots([]);
       setSlotError(null);
     }
-  }, [selectedService?.id, selectedDate, step, reviewing, slotsReload]);
+  }, [selectedService?.id, selectedDate, step, slotsReload]);
 
   // Comportamento do botão Voltar do cabeçalho
   const handleBack = () => {
     setError(null);
-    if (step === 2 && reviewing) {
-      setReviewing(false);
-      return;
-    }
-    if (step === 3) setReviewing(true);
     setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4);
   };
 
@@ -535,15 +537,9 @@ function BookingPageContent() {
     setStep(2);
   };
 
-  const openReview = () => {
-    if (!selectedSlot || !selectedDate) return;
-    setError(null);
-    setReviewing(true);
-  };
-
   // Cria Hold seguro e avança para a Etapa 3 (Identificação)
   const handleProceedToStep3 = async () => {
-    if (!selectedService || !selectedSlot || !selectedDate || isReservingSlot.current || allPaymentsOffline || (isPaidService && loadingPaymentOptions)) return;
+    if (!patientPortalEnabled || !selectedService || !selectedSlot || !selectedDate || isReservingSlot.current || allPaymentsOffline || (isPaidService && loadingPaymentOptions)) return;
     isReservingSlot.current = true;
     setError(null);
     setIsLoading(true);
@@ -593,7 +589,7 @@ function BookingPageContent() {
       } catch {
         // A reserva continua disponível nesta página se o navegador bloquear o armazenamento.
       }
-      setReviewing(false);
+      setWhatsappFlow(false);
       setStep(3);
     } catch {
       setError("Não foi possível conectar para reservar o horário. Tente de novo.");
@@ -621,7 +617,13 @@ function BookingPageContent() {
         setIsLoading(false);
         return;
       }
+      if (data.user?.role !== "PATIENT") {
+        setError("Use uma conta de paciente para concluir pelo site.");
+        setIsLoading(false);
+        return;
+      }
       setCurrentUser(data.user);
+      setAdminHeaderUser(null);
       setIsLoading(false);
       setStep(4);
     } catch {
@@ -704,10 +706,11 @@ function BookingPageContent() {
         if (!response.ok) throw new Error("Não foi possível liberar a reserva para continuar pelo WhatsApp.");
       }
       try { sessionStorage.removeItem("psi_booking_draft"); } catch {}
-      const params = new URLSearchParams({
-        serviceId: selectedService.id, modality: selectedModality, date: selectedDate, startAt: selectedSlot.startAt,
-      });
-      router.push(`/agendar/whatsapp?${params}`);
+      setHoldToken("");
+      setHoldExpiresAt(null);
+      holdAttemptToken.current = "";
+      setWhatsappFlow(true);
+      setStep(3);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Não foi possível continuar pelo WhatsApp. Tente novamente.");
     } finally {
@@ -716,42 +719,62 @@ function BookingPageContent() {
     }
   };
 
+  const proceedToIdentification = () => {
+    if (patientPortalEnabled === null || (patientPortalEnabled && isPaidService && loadingPaymentOptions)) return;
+    if (!patientPortalEnabled || allPaymentsOffline) void continueWithWhatsApp();
+    else void handleProceedToStep3();
+  };
+
+  const whatsappIdentificationAction = (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={continueWithWhatsApp}
+      disabled={isLoading}
+      className="min-h-11 w-full"
+    >
+        <WhatsAppIcon className="size-4" variant="monochrome" /> Continuar via WhatsApp
+    </Button>
+  );
+
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className={`public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden ${
+        !isConfirmed && step === 1 ? "[--booking-content-width:56rem]" : "[--booking-content-width:36rem]"
+      }`}
     >
       <PublicFlowMotion />
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
       <BookingHeader
         siteLayout
         compact
+        logoHorizontalUrl={site?.logoHorizontalUrl}
+        logoUrl={site?.logoUrl}
+        clinicName={site?.clinicName}
+        professionalName={profile?.displayName || profile?.fullName}
         currentUser={
           currentUser
             ? {
                 name: currentUser.fullName || currentUser.name || "Paciente",
                 role: "PATIENT",
               }
-            : null
+            : adminHeaderUser
         }
         onBack={handleBack}
-        backLink={isConfirmed || step === 1 ? { href: "/", transitionTypes: ["booking-back"] } : undefined}
+        backLink={isConfirmed || whatsappUrl || step === 1 ? { href: "/", transitionTypes: ["booking-back"] } : undefined}
       />
 
       {/* 2. Container Principal de Agendamento (Mobile-First, expande para 2 colunas na etapa de serviços) */}
       <main
-        className={`pt-[calc(4.5rem+env(safe-area-inset-top,0px))] sm:pt-20 pb-28 sm:pb-16 px-3.5 sm:px-6 mx-auto w-full flex-1 relative z-10 flex flex-col justify-start transition-all ${
-          !isConfirmed && step === 1 ? "max-w-4xl" : "max-w-xl"
-        }`}
+        className="pt-[calc(4.5rem+env(safe-area-inset-top,0px))] sm:pt-20 pb-28 sm:pb-16 px-3.5 sm:px-6 mx-auto w-full md:max-w-(--booking-content-width) flex-1 relative z-10 flex flex-col justify-start transition-all"
       >
-        {!isConfirmed && (
+        {!isConfirmed && !whatsappUrl && (
           <BookingStepper
             currentStep={step}
-            reviewing={reviewing}
             onStepClick={(target) => {
               if (target < step) {
                 setError(null);
-                setReviewing(false);
                 setStep(target);
               }
             }}
@@ -815,9 +838,15 @@ function BookingPageContent() {
         )}
 
         {/* Conteúdo Dinâmico do Passo com Animação GSAP */}
-        <div className="w-full">
+        <div className="w-full rounded-3xl border border-slate-200/90 bg-white px-3 py-5 shadow-xs sm:p-6">
           {/* ================= TELA DE SUCESSO ================= */}
-          {bookingResult ? (
+          {whatsappUrl ? (
+            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center">
+              <h1 className="text-xl font-heading font-semibold">Solicitação recebida</h1>
+              <p className="text-sm text-slate-600">Continue pelo WhatsApp e aguarde a confirmação do consultório.</p>
+              <a href={whatsappUrl} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--button-bg)] px-4 text-sm font-semibold text-[var(--button-fg)]">Continuar no WhatsApp</a>
+            </section>
+          ) : bookingResult ? (
             <div className="text-center py-6 px-4 bg-white border border-slate-200/90 rounded-3xl shadow-sm space-y-6">
               <div className={cn("w-16 h-16 rounded-full flex items-center justify-center mx-auto shadow-xs", bookingResult.confirmed ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-amber-700")}>
                 {bookingResult.confirmed ? <CheckCircle2 className="w-9 h-9 stroke-[2.2]" /> : <Clock className="w-9 h-9" />}
@@ -942,7 +971,7 @@ function BookingPageContent() {
                       )}
                       <a
                         href={confirmedPayment.checkoutUrl}
-                        className="w-full inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wide text-white bg-[var(--button-bg,var(--primary))] hover:opacity-95 px-5 py-3.5 rounded-2xl shadow-xs transition-opacity"
+                        className="w-full inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wide text-[var(--button-fg)] bg-[var(--button-bg,var(--primary))] hover:opacity-95 px-5 py-3.5 rounded-2xl shadow-xs transition-opacity"
                       >
                         Pagar <ArrowRight className="w-4 h-4" />
                       </a>
@@ -1213,44 +1242,6 @@ function BookingPageContent() {
                 </Button>
               </div>
             </div>
-          ) : step === 2 && reviewing && selectedService && selectedSlot ? (
-            <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-              <div>
-                <h1 className="text-xl font-heading font-semibold">Revise seu horário</h1>
-                <p className="mt-1 text-sm text-slate-600">Confira os dados antes de escolher como continuar.</p>
-              </div>
-              <dl className="grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
-                <div className="min-w-0">
-                  <dt className="text-slate-600">Serviço</dt>
-                  <dd className="wrap-anywhere font-semibold">{selectedService.name}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-600">Data e horário</dt>
-                  <dd className="font-semibold">{formatBookingDate(selectedDate)} às {selectedSlot.formattedTime}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-600">Modalidade</dt>
-                  <dd className="font-semibold">{formatModality(selectedModality)}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-600">Valor da sessão</dt>
-                  <dd className="font-semibold">{isPaidService ? formatBRL(selectedService.priceCents) : "Gratuito"}</dd>
-                </div>
-              </dl>
-              {isPaidService && loadingPaymentOptions && <p role="status" className="text-sm text-slate-600">Conferindo as opções de pagamento…</p>}
-              {allPaymentsOffline && !loadingPaymentOptions && <p className="text-sm text-slate-600">O agendamento online está indisponível. Você pode solicitar o horário pelo WhatsApp.</p>}
-              <div className="grid gap-2">
-                {!allPaymentsOffline && (!isPaidService || !loadingPaymentOptions) && (
-                  <Button onClick={handleProceedToStep3} disabled={isLoading} className="min-h-11 w-full">
-                    Continuar online <ArrowRight className="size-4" aria-hidden="true" />
-                  </Button>
-                )}
-                <Button variant="outline" onClick={continueWithWhatsApp} disabled={isLoading} className="min-h-11 w-full">
-                  <MessageSquare className="size-4" aria-hidden="true" /> Continuar via WhatsApp
-                </Button>
-                <Button variant="link" disabled={isLoading} onClick={() => { setReviewing(false); setError(null); }}>Alterar horário</Button>
-              </div>
-            </section>
           ) : step === 2 && selectedService ? (
             /* ================= ETAPA 2: DATA E HORÁRIO ================= */
             <div className="space-y-6">
@@ -1320,16 +1311,30 @@ function BookingPageContent() {
               {/* Botão de Avanço */}
               <div className="pt-2">
                 <Button
-                  onClick={openReview}
-                  disabled={!selectedDate || !selectedSlot}
+                  onClick={proceedToIdentification}
+                  disabled={!selectedDate || !selectedSlot || patientPortalEnabled === null || Boolean(patientPortalEnabled && isPaidService && loadingPaymentOptions)}
                   isLoading={isLoading}
                   className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs gap-2"
                 >
-                  <span>Revisar horário</span>
+                  <span>Continuar</span>
                   <ArrowRight className="w-4 h-4" />
                 </Button>
               </div>
             </div>
+          ) : (step === 3 || step === 4) && whatsappFlow && selectedService && selectedSlot ? (
+            <BookingRequestSteps
+              step={step}
+              selection={{
+                serviceId: selectedService.id, serviceName: selectedService.name, priceCents: selectedService.isFree ? 0 : selectedService.priceCents,
+                modality: selectedModality, date: selectedDate, startAt: selectedSlot.startAt,
+              }}
+              dateTime={`${formatDateLong(selectedDate)} às ${selectedSlot.formattedTime}`}
+              durationMinutes={selectedService.durationMinutes}
+              initialContact={currentUser}
+              onReview={() => setStep(4)}
+              onEdit={() => setStep(3)}
+              onSubmitted={setWhatsappUrl}
+            />
           ) : step === 3 ? (
             /* ================= ETAPA 3: IDENTIFICAÇÃO ================= */
             !selectedService || !selectedSlot ? (
@@ -1360,7 +1365,7 @@ function BookingPageContent() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => { setReviewing(false); setStep(2); }}
+                  onClick={() => setStep(2)}
                   className="public-action text-[var(--primary)] font-semibold hover:underline shrink-0"
                 >
                   Alterar
@@ -1388,7 +1393,7 @@ function BookingPageContent() {
                     onClick={() => setStep(4)}
                     className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs gap-2"
                   >
-                    <span>Continuar para Pagamento</span>
+                    <span>Revisar agendamento</span>
                     <ArrowRight className="w-4 h-4" />
                   </Button>
 
@@ -1399,6 +1404,7 @@ function BookingPageContent() {
                   >
                     Não é você? Trocar de conta
                   </button>
+                  {whatsappIdentificationAction}
                 </div>
               ) : (
                 /* Formulário Alternável: Já sou paciente vs Novo paciente */
@@ -1513,11 +1519,13 @@ function BookingPageContent() {
                     <PatientRegisterForm
                       onSuccess={(user) => {
                         setCurrentUser(user);
+                        setAdminHeaderUser(null);
                         setStep(4);
                       }}
                       submitLabel="Criar Conta e Continuar"
                     />
                   )}
+                  {whatsappIdentificationAction}
                 </div>
               )}
             </div>
@@ -1535,69 +1543,26 @@ function BookingPageContent() {
             <div className="space-y-6">
               <div className="text-center space-y-1">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-                  Pagamento e Conclusão
+                  Resumo do agendamento
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-500">
                   Revise os dados do agendamento, escolha a forma de pagamento e finalize.
                 </p>
               </div>
 
-              {/* Card Resumo do Agendamento */}
-              <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider block">
-                  Resumo do Agendamento
-                </span>
-
-                <div className="space-y-2.5 text-xs text-slate-600">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Atendimento:</span>
-                    <span className="font-semibold text-slate-900">{selectedService.name}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Data e Horário:</span>
-                    <span className="font-semibold text-slate-900 capitalize">
-                      {formatDateLong(selectedDate)} às {selectedSlot.formattedTime}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Duração:</span>
-                    <span className="font-medium text-slate-900">{selectedService.durationMinutes} minutos</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Formato:</span>
-                    <span className="font-medium text-slate-900">
-                      {selectedModality === "ONLINE" ? "Online (Vídeo)" : "Presencial (Consultório)"}
-                    </span>
-                  </div>
-
-                  {currentUser && (
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                      <span className="text-slate-500">Paciente:</span>
-                      <span className="font-semibold text-slate-900 truncate max-w-[200px]">
-                        {currentUser.fullName || currentUser.name}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Valor Total */}
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-slate-700">Valor da Sessão:</span>
-                  <span className="text-lg font-bold text-[var(--primary)]">
-                    {selectedService.isFree || selectedService.priceCents === 0
-                      ? "Gratuito"
-                      : formatBRL(selectedService.priceCents)}
-                  </span>
-                </div>
-              </div>
+              <BookingSummaryCard
+                serviceName={selectedService.name}
+                dateTime={`${formatDateLong(selectedDate)} às ${selectedSlot.formattedTime}`}
+                durationMinutes={selectedService.durationMinutes}
+                modality={selectedModality}
+                patientName={currentUser?.fullName || currentUser?.name}
+                priceCents={selectedService.isFree ? 0 : selectedService.priceCents}
+              />
 
               {/* Formas de Pagamento Habilitadas */}
               {selectedService.isFree || selectedService.priceCents === 0 ? (
-                <div className="p-4 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl flex items-center gap-3 text-xs text-emerald-800">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div className="app-notice flex items-center gap-2.5 rounded-xl border p-3.5 text-xs">
+                  <CheckCircle2 className="app-notice-icon size-4 shrink-0" aria-hidden="true" />
                   <span>
                     Este atendimento é <strong>100% gratuito</strong>. Nenhuma cobrança financeira será realizada.
                   </span>
@@ -1829,7 +1794,7 @@ function BookingPageContent() {
       </main>
 
       {/* Barra Sticky Mobile no Polegar (Lei de Fitts — 02/18) */}
-      {!isConfirmed && (step === 1 || (step === 2 && !reviewing) || step === 4) && (
+      {!isConfirmed && !whatsappUrl && (step === 1 || step === 2 || (step === 4 && !whatsappFlow)) && (
         <div className="booking-mobile-actions sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg">
           {step === 1 && (
             <div className="flex items-center gap-3">
@@ -1871,12 +1836,12 @@ function BookingPageContent() {
                 )}
               </div>
               <Button
-                onClick={openReview}
-                disabled={!selectedDate || !selectedSlot}
+                onClick={proceedToIdentification}
+                disabled={!selectedDate || !selectedSlot || patientPortalEnabled === null || Boolean(patientPortalEnabled && isPaidService && loadingPaymentOptions)}
                 isLoading={isLoading}
                 className="h-11 px-5 rounded-xl text-xs font-semibold shrink-0 gap-1.5"
               >
-                <span>Revisar horário</span>
+                <span>Continuar</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </div>

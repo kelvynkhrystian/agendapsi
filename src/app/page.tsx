@@ -414,14 +414,6 @@ export default async function HomePage() {
           </svg>
         </div>
 
-        {/* Camada de fundo sólido no desktop (abaixo da mídia) para garantir que o lado direito nunca fique transparente.
-            Nenhuma sobreposição, gradiente ou filtro é aplicado SOBRE a mídia: ela é exibida com cores, brilho e opacidade originais. */}
-        <div
-          className="hidden lg:block absolute inset-0 z-0 pointer-events-none transition-colors duration-300"
-          style={{ backgroundColor: effectiveHeroBgColor }}
-          aria-hidden="true"
-        />
-
         {/* Topo do Hero: No mobile (< md) o CRP fica dentro do menu aberto;
             no tablet (md..lg) acima da mídia; no desktop (lg+) alinhado à esquerda acima do nome */}
         <div

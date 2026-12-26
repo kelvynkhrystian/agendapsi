@@ -13,7 +13,7 @@ Este guia prático foi criado para permitir que desenvolvedores, operadores e pr
 | **Confirmação de e-mail no cadastro público** | `PatientRegistrationChallenge`, `PatientRegistrationQuota` | `PatientRegistrationChallenge`, `PatientRegistrationQuota` | Tabelas temporárias sem vínculo com o paciente até a confirmação | `src/lib/patient-registration-code.ts`, `src/app/api/auth/register-patient/` |
 | **Sessões e Login Ativo** | `Session` | `Session` | `AdminAccount`, `Patient` | `src/lib/auth.ts`, `src/app/api/auth/login/route.ts` |
 | **Catálogo de Serviços** | `Service` | `Service` | `Appointment` (1:N), `AppointmentHold` (1:N) | `src/app/api/services/route.ts`, `src/app/admin/servicos/page.tsx` |
-| **Grade de Horários / Folgas** | `WeeklyAvailability`, `AvailabilityException` | `WeeklyAvailability`, `AvailabilityException` | Isoladas por configuração | `src/lib/availability.ts`, `src/app/admin/agenda/configuracoes/page.tsx` |
+| **Grade de Horários / Folgas** | `WeeklyAvailability`, `AvailabilityException` | `WeeklyAvailability`, `AvailabilityException` | Exceções com início e fim podem acrescentar horários por data. Bloqueios permanecem aplicáveis. | `src/lib/schedule.ts`, `src/app/api/availability/` |
 | **Consultas Agendadas** | `Appointment` | `Appointment` | `Patient` (N:1), `Service` (N:1), `VideoMeeting` (1:1) | `src/lib/appointments.ts`, `src/app/admin/agenda/page.tsx` |
 | **Pré-reservas (Hold 15 min)** | `AppointmentHold` | `AppointmentHold` | `Service` (N:1), `Patient` (N:1) | `src/lib/schedule.ts`, `src/app/api/booking/draft-hold/route.ts` |
 | **Pacotes de Sessões** | `AppointmentPackage` | `AppointmentPackage` | `Patient` (N:1), `Appointment` (1:N), `Payment` (1:1) | `src/app/admin/pacotes/page.tsx`, `src/app/paciente/pacotes/page.tsx` |
@@ -175,3 +175,11 @@ Em `/admin/auditoria`, confira o autor e a data do evento. Remarcações mostram
 ### Solicitações de agendamento por WhatsApp
 
 Na tabela `BookingRequest`, consulte o horário original, a proposta do admin e o estado. Pedidos pendentes não aparecem na tabela `Appointment`. Depois de confirmar, `appointmentId` dá acesso à consulta gravada na mesma transação. A tabela `bookingRequests` integra o backup completo e é opcional para backups anteriores à migração.
+
+O contato da solicitação fica separado do cadastro clínico. `BookingRequest.email` é opcional. Na criação do paciente pelo pedido, nome e telefone podem ser revisados antes da confirmação. Se o e-mail for omitido, o cadastro recebe um endereço interno em `@paciente.invalid`. O cadastro é criado sem senha, com uma notificação administrativa para revisar o perfil.
+
+Os pedidos novos guardam os valores de `durationMinutes` e `priceCents` vigentes no serviço no momento do envio. Esses campos são opcionais para preservar a compatibilidade com pedidos e backups antigos.
+
+Recebimento, proposta de horário, aceite e recusa geram atividades e avisos no app. O histórico busca o resumo em `BookingRequest` pelo identificador referenciado em `AuditLog`. Os canais continuam configuráveis em E-mails → Modelos.
+
+Acompanhe os eventos BOOKING_REQUEST_RECEIVED, BOOKING_REQUEST_ACCEPTED e BOOKING_REQUEST_DECLINED em AuditLog. Para a entrega ao profissional, consulte Notification e NotificationDelivery.

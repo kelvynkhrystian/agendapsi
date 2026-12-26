@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 
-type AvailableSlot = { startAt: string; formattedTime: string };
+import type { Slot } from "./booking-date-time-picker";
 
 export function useRequestSlots(serviceId: string, date: string, forAdmin = false, revision = 0) {
-  const [state, setState] = useState<{ key: string; slots: AvailableSlot[]; error: string }>({ key: "", slots: [], error: "" });
+  const [state, setState] = useState<{ key: string; slots: Slot[]; error: string }>({ key: "", slots: [], error: "" });
   const key = serviceId && date ? `${serviceId}:${date}:${forAdmin}:${revision}` : "";
   useEffect(() => {
     if (!key) return;
@@ -17,7 +17,7 @@ export function useRequestSlots(serviceId: string, date: string, forAdmin = fals
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Não foi possível consultar os horários.");
         if (!controller.signal.aborted) {
-          setState({ key, slots: data.filter((slot: AvailableSlot & { available: boolean }) => slot.available), error: "" });
+          setState({ key, slots: data.filter((slot: Slot) => slot.available), error: "" });
         }
       } catch (error) {
         if (!controller.signal.aborted) setState({ key, slots: [], error: error instanceof Error ? error.message : "Não foi possível consultar os horários." });

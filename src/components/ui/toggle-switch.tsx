@@ -9,6 +9,7 @@ interface ToggleSwitchProps {
   label?: string;
   id?: string;
   className?: string;
+  activeColor?: string;
 }
 
 /**
@@ -21,6 +22,7 @@ export function ToggleSwitch({
   label,
   id,
   className = "",
+  activeColor,
 }: ToggleSwitchProps) {
   return (
     <button
@@ -41,6 +43,7 @@ export function ToggleSwitch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      style={checked && activeColor ? { backgroundColor: activeColor } : undefined}
     >
       <span
         className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${

@@ -79,7 +79,7 @@ O token e o cookie de acesso do profissional e do paciente têm validade de sete
 ### 3.3 Serviços e Disponibilidade
 - `Service`: Catálogo de procedimentos (`id`, `name`, `description`, `priceCents`, `isFree`, `durationMinutes`, `bufferMinutes`, `modality` [PRESENTIAL/ONLINE/BOTH], `confirmationPolicy`, `cancellationNoticeDays`, `isActive`).
 - `WeeklyAvailability`: Grade padrão de funcionamento (`id`, `dayOfWeek` [0-6], `startTime` [HH:mm], `endTime` [HH:mm], `isActive`).
-- `AvailabilityException`: Exceções de horários e dias bloqueados (`id`, `date`, `startTime`, `endTime`, `isBlocked`, `reason`).
+- `AvailabilityException`: Bloqueios e aberturas de horário por data (`id`, `date`, `startTime`, `endTime`, `isBlocked`, `reason`). Aberturas exigem início e fim e respeitam bloqueios existentes.
 
 ### 3.4 Agendamentos e Reservas
 - `Appointment`: Consultas registradas (`id`, `patientId`, `serviceId`, `packageId`, `startAt`, `endAt`, `modality`, `status`, `isAdminOverride`, `cancellationReason`, `cancelledAt`, `cancelledBy`, `isLateCancellation`, `noShowRecordedAt`, `meetingUrlSnapshot`, `createdAt`, `updatedAt`).
@@ -146,4 +146,8 @@ A criação de agendamentos e serviços e as alterações de modelos de formulá
 
 ### Solicitações pelo WhatsApp
 
-`BookingRequest` é criada pela migração `20261226120000_booking_requests`. Nome e telefone ficam protegidos pela camada de dados. A confirmação revalida o horário e os intervalos em uma transação serializável, grava a consulta e fecha o pedido. A relação única com `Appointment` evita vincular uma consulta a mais de um pedido. O backup completo inclui `bookingRequests`; backups anteriores podem ser restaurados com essa tabela vazia.
+`BookingRequest` é criada pela migração `20261226120000_booking_requests`. A migração `20261226200000_booking_request_contact_email` acrescenta o e-mail opcional. Nome, telefone e e-mail ficam protegidos pela camada de dados. A confirmação revalida o horário em uma transação serializável, grava a consulta e fecha o pedido. Quando há cadastro novo, a transação grava o paciente com os dados revisados pelo profissional e o lembrete administrativo. O backup completo inclui `bookingRequests` e preserva pedidos sem e-mail.
+
+A migração `20261226210000_booking_request_summary` acrescenta a duração em minutos e o valor em centavos do pedido. Ambos são carregados a partir do serviço na gravação do pedido e ficam nulos em registros anteriores. O backup completo inclui os campos quando preenchidos.
+
+Os eventos `BOOKING_REQUEST_RECEIVED`, `BOOKING_REQUEST_ACCEPTED`, `BOOKING_REQUEST_DECLINED` e `BOOKING_REQUEST_RESCHEDULED` mantêm a referência ao pedido em `AuditLog`. O histórico consulta o pedido para compor o resumo. Os textos e canais dos avisos ao profissional usam `SharedNotificationTemplate`. A notificação interna inclui modalidade, duração, valor e código quando disponíveis.

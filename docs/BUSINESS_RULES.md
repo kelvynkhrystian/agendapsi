@@ -8,7 +8,7 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 
 ### 1.1 Cálculo de Disponibilidade
 - A grade de atendimento é gerada a partir dos registros de `WeeklyAvailability` (dia da semana, horário de início e fim).
-- Exceções e bloqueios (`AvailabilityException`) têm precedência sobre a grade semanal, removendo horários bloqueados ou adicionando horários extras.
+- Aberturas pontuais (`AvailabilityException` com `isBlocked: false` e início e fim) acrescentam horários à grade semanal, inclusive em dias sem expediente semanal. Bloqueios, colisões, antecedência e horizonte continuam aplicáveis nesses horários.
 - O cálculo de conflitos utiliza comparação de intervalos semiabertos:
   $$\text{Conflito} \iff (\text{slotStart} < \text{apptEnd}) \land (\text{slotEnd} > \text{apptStart})$$
 - **Buffer de Atendimento:** O intervalo operacional entre atendimentos (`defaultBufferMinutes`) é centralizado nas Configurações Gerais do módulo de Serviços (`SystemSettings`). O motor de agenda garante que o término da consulta mais o buffer não invada o início da próxima sessão.
@@ -312,6 +312,8 @@ O cadastro de um agendamento individual pelo painel ou pelo site registra seu au
 
 ### Solicitações de agendamento por WhatsApp
 
-- A opção de solicitar pelo WhatsApp funciona com ou sem o painel do paciente. Sem painel, a rota de agendamento público abre o formulário de solicitação. Com painel, após revisar serviço e horário, a pessoa escolhe continuar online, quando disponível, ou via WhatsApp. O login e o pagamento ficam no fluxo online.
-- O pedido é gravado antes de oferecer o link do WhatsApp. A mensagem depende do envio do visitante. Solicitações pendentes e propostas não bloqueiam a vaga.
-- Em **Solicitações**, o profissional pode propor outro horário, recusar ou confirmar. A confirmação exige um cadastro ativo, revalida a agenda e cria a consulta. Um contato novo pode ser cadastrado sem criar acesso ao portal, observadas as regras para menores de idade.
+- A opção de solicitar pelo WhatsApp funciona com ou sem o painel do paciente. Depois de escolher o serviço e revisar o horário, a pessoa informa nome e WhatsApp. O e-mail é opcional. Login e pagamento ficam no fluxo online quando disponível.
+- O pedido é gravado antes de oferecer o link do WhatsApp. A mensagem preenchida traz nome do paciente, serviço, data e hora, modalidade, duração, valor e código. A duração e o valor registrados refletem os dados do serviço no envio. O visitante envia a mensagem pelo WhatsApp. Solicitações pendentes e propostas não bloqueiam a vaga.
+- Em **Solicitações**, o profissional primeiro aceita o horário pedido, escolhe outro na grade ou recusa. Na segunda etapa, pode vincular um paciente ativo ou criar um cadastro com nome e telefone preenchidos pelo pedido e e-mail opcional. Pode também salvar uma proposta sem vincular paciente. Se confirmar, a transação revalida a agenda, cria a consulta e, se necessário, registra o novo paciente e o lembrete interno para completar o perfil. Para menores, use um cadastro com responsável legal.
+
+Pedidos novos, propostas de horário, aceites e recusas aparecem em Últimas Atividades e nas notificações do profissional. O resumo inclui nome, serviço, horário, modalidade, duração, valor e código conforme disponíveis. O pedido novo usa app e e-mail por padrão. Propostas, aceites e recusas usam app por padrão. Assunto, texto e canais são configurados em E-mails → Modelos. Sem e-mail cadastrado, o paciente recebe apenas a notificação interna.

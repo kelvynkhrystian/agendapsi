@@ -105,6 +105,9 @@ export default async function RootLayout({
       --accent: ${accent};
       --button-bg: ${accessibleButtonBg};
       --button-fg: ${buttonForeground};
+      --public-flow-button-bg: ${buttonBg};
+      --public-profile-bg: ${accessibleButtonBg};
+      --public-flow-accent-text: ${resolveAccessibleButtonBg(primary, 4.6)};
       --button-secondary-bg: #ffffff;
       --button-secondary-fg: ${accessiblePrimaryText};
       --button-outline-bg: #ffffff;

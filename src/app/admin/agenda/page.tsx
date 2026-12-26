@@ -925,13 +925,10 @@ export default function AdminAgendaPage() {
     setViewMode(mode);
   };
 
-  const monthlyCounts = new Map<string, number>();
-  if (viewMode === "month") {
-    for (const appointment of filteredAppointments) {
-      const day = toLocalDateString(appointment.startAt, clinicTimezone);
-      monthlyCounts.set(day, (monthlyCounts.get(day) ?? 0) + 1);
-    }
-  }
+  const monthDaysWithAppointments = new Set(viewMode === "month" && !isLoading
+    ? filteredAppointments.map((appointment) => toLocalDateString(appointment.startAt, clinicTimezone))
+    : []);
+  const appointmentDotClass = "h-1 w-1 rounded-full bg-[var(--configured-panel-highlight,var(--primary))]";
 
   const calendarCard = (
     <Card className="shadow-xs overflow-hidden">
@@ -990,8 +987,8 @@ export default function AdminAgendaPage() {
             const isSelected =
               selectedDayDate.toDateString() === item.date.toDateString();
             const dayLabel = `${WEEKDAY_FULL_NAMES[item.date.getDay()]}, ${item.date.getDate()} de ${MONTH_NAMES[item.date.getMonth()]} de ${item.date.getFullYear()}`;
-            const count = viewMode === "month" && !isLoading ? monthlyCounts.get(calendarDateKey(item.date)) ?? 0 : 0;
-            const hasAppointments = viewMode === "month" ? count > 0 : markedDays?.has(calendarDateKey(item.date));
+            const dateKey = calendarDateKey(item.date);
+            const hasAppointments = viewMode === "month" ? monthDaysWithAppointments.has(dateKey) : markedDays?.has(dateKey);
 
             return (
               <button
@@ -1016,13 +1013,10 @@ export default function AdminAgendaPage() {
                 }`}
               >
                 {item.date.getDate()}
-                {viewMode === "month" && count > 0 && (
-                  <span className="text-[10px] tabular-nums" title={`${count} ${count === 1 ? "consulta" : "consultas"}`}>{count}</span>
-                )}
-                {viewMode !== "month" && hasAppointments && (
+                {hasAppointments && (
                   <span
                     aria-hidden="true"
-                    className={`absolute bottom-0.5 h-1 w-1 rounded-full bg-[var(--configured-panel-highlight,var(--primary))] ${isCurrentToday || isSelected ? "ring-1 ring-white" : ""}`}
+                    className={cn("absolute", appointmentDotClass, viewMode === "month" ? "top-[calc(50%+0.625rem)]" : "bottom-0.5", (isCurrentToday || isSelected) && "ring-1 ring-white")}
                   />
                 )}
               </button>
@@ -1074,11 +1068,12 @@ export default function AdminAgendaPage() {
             <Button
               type="button"
               size="sm"
+              variant="outline"
               onClick={() => setMobileFiltersOpen((open) => !open)}
               aria-label="Filtros da agenda"
               aria-expanded={mobileFiltersOpen}
               aria-controls="agenda-date-status-filters"
-              className="h-10 shrink-0 gap-1.5 px-2.5 sm:hidden"
+              className="h-10 shrink-0 gap-1.5 border-[#D4D4D4] bg-[#F3F3F3] px-2.5 text-[#404040] hover:bg-[#E9E9E9] sm:hidden dark:border-[#393939] dark:bg-[#262626] dark:text-[#D4D4D4] dark:hover:bg-[#303030]"
             >
               <Filter className="size-4" aria-hidden="true" />
               <span className="hidden min-[360px]:inline">Filtros</span>
@@ -1537,7 +1532,9 @@ export default function AdminAgendaPage() {
 
         {/* ================= COLUNA LATERAL: MINI CALENDÁRIO (1 COLUNA) ================= */}
         <div className={`grid grid-cols-1 items-start gap-4 lg:gap-6 ${
-          viewMode === "list" || viewMode === "month" ? "content-start" : "md:grid-cols-2 lg:grid-cols-1"
+          viewMode === "month"
+            ? "content-start lg:grid-rows-[auto_1fr]"
+            : viewMode === "list" ? "content-start" : "md:grid-cols-2 lg:grid-cols-1"
         }`}>
           {viewMode !== "month" && <div className="hidden sm:block">{calendarCard}</div>}
 
@@ -1557,7 +1554,7 @@ export default function AdminAgendaPage() {
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-[#737373] dark:text-[#A6A6A6]">Confirmadas:</span>
-                <span className="font-heading font-semibold text-emerald-600 dark:text-emerald-400">
+                <span className="font-heading font-semibold text-[var(--configured-panel-highlight,var(--primary))]">
                   {stats.confirmed}
                 </span>
               </div>
@@ -1577,29 +1574,29 @@ export default function AdminAgendaPage() {
           </Card>
 
           {viewMode === "month" && (
-            <Card className="shadow-xs">
+            <Card className="shadow-xs lg:flex lg:flex-col lg:self-stretch">
               <CardHeader className="border-b border-[#E5E5E5] p-4 dark:border-[#333333]">
                 <CardTitle className="text-sm">Semana selecionada</CardTitle>
                 <div className="text-xs text-[#737373] dark:text-[#A6A6A6]">
                   {formatDate(weekDays[0])} a {formatDate(weekDays[6])}
                 </div>
               </CardHeader>
-              <CardContent className="p-3">
-                <div className="grid grid-cols-7 gap-0.5" role="group" aria-label="Dias da semana selecionada">
+              <CardContent className="p-3 lg:flex lg:flex-1 lg:items-center">
+                <div className="grid w-full grid-cols-7 gap-0.5" role="group" aria-label="Dias da semana selecionada">
                   {weekDays.map((day) => {
                     const dateKey = calendarDateKey(day);
                     const isSelected = dateKey === calendarDateKey(selectedDayDate);
-                    const count = isLoading ? 0 : monthlyCounts.get(dateKey) ?? 0;
+                    const hasAppointments = monthDaysWithAppointments.has(dateKey);
 
                     return (
                       <button
                         key={dateKey}
                         type="button"
-                        aria-label={`Abrir ${WEEKDAY_FULL_NAMES[day.getDay()]}, ${formatDate(day)}`}
+                        aria-label={`Abrir ${WEEKDAY_FULL_NAMES[day.getDay()]}, ${formatDate(day)}${hasAppointments ? " — possui consultas" : ""}`}
                         aria-pressed={isSelected}
                         onClick={() => changeAgendaView("day", day)}
                         className={cn(
-                          "flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg text-xs",
+                          "relative flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg text-xs",
                           isSelected
                             ? "bg-[var(--button-bg,var(--primary))] font-bold text-[var(--button-fg,#fff)]"
                             : "hover:bg-[var(--primary)]/10"
@@ -1607,10 +1604,8 @@ export default function AdminAgendaPage() {
                       >
                         <span className="text-[10px] uppercase">{WEEKDAY_FULL_NAMES[day.getDay()].slice(0, 3)}</span>
                         <span className="tabular-nums">{day.getDate()}</span>
-                        {count > 0 && (
-                          <span className="text-[10px]" title={`${count} ${count === 1 ? "consulta" : "consultas"}`}>
-                            {count}
-                          </span>
+                        {hasAppointments && (
+                          <span aria-hidden="true" className={cn("absolute bottom-0.5", appointmentDotClass, isSelected && "ring-1 ring-white")} />
                         )}
                       </button>
                     );
@@ -2396,9 +2391,9 @@ export default function AdminAgendaPage() {
 
                 {/* Resumo imediato do dia e horário selecionado */}
                 {selectedCreateSlot && (
-                  <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                      <Check className="h-3.5 w-3.5 shrink-0" />
+                  <div className="app-notice flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border px-3.5 py-2.5 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
+                      <Check className="app-notice-icon size-3.5 shrink-0" aria-hidden="true" />
                       <span>Horário selecionado</span>
                     </span>
                     <span className="font-heading font-bold tabular-nums text-[#171717] dark:text-[#F5F5F5]">

@@ -12,7 +12,8 @@ test("1. Desktop profile pill: contém apenas avatar circular clicável ('Acessa
   const profilePill = desktopAuth.slice(desktopAuth.indexOf('data-testid="minisite-profile-pill"'), loginStartIndex);
 
   // A conta compartilha a cápsula da navegação
-  assert.ok(profilePill.includes("bg-[var(--button-bg,var(--primary))]"));
+  assert.ok(profilePill.includes("bg-[var(--public-profile-bg,var(--button-bg,var(--primary)))]"));
+  assert.ok(profilePill.includes("text-white"));
   assert.ok(profilePill.includes("inline-flex shrink-0 items-center"));
 
   // Remove primeiro nome e rótulo 'Painel' da versão desktop

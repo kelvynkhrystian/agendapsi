@@ -63,21 +63,35 @@ test("Admin Dashboard — 1. Badge 'Ao Vivo' removida mantendo título e indicad
 
 test("Histórico apresenta autoria e horários sem devolver detalhes brutos do registro", async () => {
   const createdAt = new Date("2026-12-24T23:00:00.000Z");
+  const bookingId = "f1786d36-0b5d-4da3-b938-35793b23ac14";
   const rows = [
     { id: "1", action: "APPOINTMENT_RESCHEDULED", createdAt, userId: "admin", userRole: "ADMIN", resource: "Appointment", resourceId: "appointment", details: JSON.stringify({ previousStartAt: "2026-12-25T12:00:00.000Z", newStartAt: "2026-12-25T14:00:00.000Z", reason: "anotação particular" }) },
     { id: "2", action: "PATIENT_PERMANENTLY_DELETED", createdAt, userId: "admin", userRole: "ADMIN", resource: "Patient", resourceId: "deleted", details: JSON.stringify({ fullName: "Paciente de teste", email: "privado@example.test" }) },
     { id: "3", action: "EMAIL_PROVIDER_UPDATED", createdAt, userId: "admin", userRole: "ADMIN", resource: "EmailProviderConfig", resourceId: "email", details: JSON.stringify({ providerKey: "BREVO", isEnabled: true, smtpPass: "credencial privada" }) },
     { id: "4", action: "BACKUP_AUTO_GENERATED", createdAt, userId: null, userRole: "SYSTEM", resource: "BackupJob", resourceId: "backup", details: JSON.stringify({ filename: "storage/backups/backup-teste.zip", checksumSha256: "metadado interno" }) },
+    { id: "5", action: "BOOKING_REQUEST_RESCHEDULED", createdAt, userId: "admin", userRole: "ADMIN", resource: "BookingRequest", resourceId: bookingId, details: JSON.stringify({ previousStartAt: "2026-12-26T12:00:00.000Z", newStartAt: "2026-12-26T15:00:00.000Z" }) },
   ];
-  const { formatActivityAction } = loadTsModule("src/lib/translations.ts");
+  const utils = loadTsModule("src/lib/utils.ts");
   const { readAuditActivities } = loadTsModule("src/lib/audit-activity.ts", {
-    "@/lib/utils": loadTsModule("src/lib/utils.ts", { "./translations": { formatActivityAction } }),
+    "@/lib/utils": utils,
+    "@/lib/booking-request": loadTsModule("src/lib/booking-request.ts", {
+      "@/lib/utils": utils,
+      "@/lib/phone-utils": loadTsModule("src/lib/phone-utils.ts"),
+    }),
     "@/lib/email/types": loadTsModule("src/lib/email/types.ts"),
     "@/lib/prisma": { prisma: {
       auditLog: { findMany: async () => rows },
       adminAccount: { findMany: async () => [{ id: "admin", name: "Profissional de teste" }] },
       patient: { findMany: async () => [] },
       appointment: { findMany: async () => [{ id: "appointment", patient: { fullName: "Paciente da consulta" }, service: { name: "Consulta inicial" } }] },
+      bookingRequest: { findMany: async ({ select }) => {
+        assert.equal(select.email, undefined);
+        assert.equal(select.phone, undefined);
+        return [{
+          id: bookingId, fullName: "Pessoa da solicitação", serviceName: "Consulta inicial",
+          requestedStartAt: new Date("2026-12-26T12:00:00.000Z"), modality: "ONLINE", durationMinutes: 60, priceCents: 0,
+        }];
+      } },
     } },
   });
 
@@ -91,6 +105,10 @@ test("Histórico apresenta autoria e horários sem devolver detalhes brutos do r
   assert.equal(result[2].context, "Provedor ativo");
   assert.equal(result[3].actor, "Sistema");
   assert.equal(result[3].subject, "backup-teste.zip");
+  assert.equal(result[4].subject, "Pessoa da solicitação");
+  assert.match(result[4].context, /Consulta inicial · Teleconsulta Online · 60 min · Gratuito · Código F1786D36/);
+  assert.equal(result[4].previousStartAt, "2026-12-26T12:00:00.000Z");
+  assert.equal(result[4].newStartAt, "2026-12-26T15:00:00.000Z");
   assert.doesNotMatch(JSON.stringify(result), /anotação particular|privado@example.test|credencial privada|metadado interno|storage[/]/);
 });
 

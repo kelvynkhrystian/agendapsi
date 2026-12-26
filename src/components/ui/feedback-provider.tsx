@@ -263,40 +263,10 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             <div
               key={item.id}
               role={isError ? "alert" : "status"}
-              className={`pointer-events-auto relative overflow-hidden rounded-2xl border bg-white/95 dark:bg-[#1C1C1C]/95 backdrop-blur-md shadow-2xl p-3.5 pr-10 animate-in fade-in slide-in-from-bottom-3 duration-200 ${
-                isSuccess
-                  ? "border-emerald-200 dark:border-emerald-500/30"
-                  : isError
-                  ? "border-rose-200 dark:border-rose-500/35"
-                  : isWarning
-                  ? "border-amber-200 dark:border-amber-500/35"
-                  : "border-[#E5E5E5] dark:border-[#333333]"
-              }`}
+              className="app-notice pointer-events-auto relative rounded-xl border p-3.5 pr-10 shadow-md motion-safe:animate-in motion-safe:fade-in duration-200"
             >
-              <div
-                className={`absolute left-0 top-0 bottom-0 w-1 ${
-                  isSuccess
-                    ? "bg-emerald-500"
-                    : isError
-                    ? "bg-rose-500"
-                    : isWarning
-                    ? "bg-amber-500"
-                    : "bg-[var(--primary)]"
-                }`}
-              />
-
-              <div className="flex items-start gap-3 pl-1">
-                <div
-                  className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                    isSuccess
-                      ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                      : isError
-                      ? "bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400"
-                      : isWarning
-                      ? "bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                      : "bg-[var(--primary)]/10 text-[var(--primary)]"
-                  }`}
-                >
+              <div className="flex items-start gap-2.5">
+                <div className="app-notice-icon mt-0.5 shrink-0" aria-hidden="true">
                   {isSuccess ? (
                     <CheckCircle2 className="h-4 w-4" />
                   ) : isError ? (

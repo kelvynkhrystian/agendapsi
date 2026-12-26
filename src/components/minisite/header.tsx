@@ -50,15 +50,16 @@ export function MiniSiteHeader({
   crpCrm,
   shouldShowLocation = false,
   visibleSections,
-  currentUser = null,
+  currentUser,
   compact = false,
   onBack,
   backLink,
 }: MiniSiteHeaderProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [user, setUser] = useState<HeaderUser | null>(currentUser);
+  const [sessionUser, setUser] = useState<HeaderUser | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const user = isLoggingOut ? null : currentUser === undefined ? sessionUser : currentUser;
   const [activeSection, setActiveSection] = useState<string>("inicio");
   const [failedLogoUrls, setFailedLogoUrls] = useState<string[]>([]);
   const isInnerPage = Boolean(onBack || backLink);
@@ -86,8 +87,10 @@ export function MiniSiteHeader({
       ? clinicName
       : professionalName || "Chamada PSI";
 
-  // Sincroniza sessão no cliente de forma silenciosa caso tenha ocorrido login/logout em outra aba
+  const managesSession = currentUser === undefined;
+
   useEffect(() => {
+    if (!managesSession) return;
     let active = true;
     fetch("/api/auth/me", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -107,7 +110,7 @@ export function MiniSiteHeader({
     return () => {
       active = false;
     };
-  }, []);
+  }, [managesSession]);
 
   // Monitora scroll para ativar efeito de sombra e fundo translúcido
   useEffect(() => {
@@ -242,7 +245,7 @@ export function MiniSiteHeader({
   };
 
   const sectionHref = (id: string) => isInnerPage ? `/#${id}` : `#${id}`;
-  const backClassName = `grid size-11 shrink-0 place-items-center rounded-full text-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${compact ? "border border-black/10 bg-white shadow-xs hover:bg-[var(--public-accent-soft)]" : "hover:bg-black/5"}`;
+  const backClassName = "grid size-11 shrink-0 place-items-center rounded-full text-slate-800 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-[var(--primary)]";
   const backButton = backLink ? (
     <Link
       href={backLink.href}
@@ -380,7 +383,7 @@ export function MiniSiteHeader({
         className={compact ? "w-full pt-[calc(0.5rem+env(safe-area-inset-top,0px))]" : "hidden w-full px-4 pt-3.5 md:block lg:pt-4"}
       >
         <div
-          className={compact ? "mx-auto flex w-full max-w-4xl items-center justify-between px-[var(--minisite-mobile-gutter,5%)] sm:px-6" : `pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-black/5 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
+          className={compact ? `pointer-events-auto relative mx-auto flex w-[calc(100%_-_2*var(--minisite-mobile-gutter,5%))] items-center justify-between rounded-full border border-black/5 px-1.5 py-0.5 shadow-sm backdrop-blur-xl transition-colors md:w-[calc(100%_-_3rem)] md:max-w-[calc(var(--booking-content-width,56rem)_-_3rem)] ${isScrolled ? "bg-white/90" : "bg-white/75"}` : `pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-black/5 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
             isInnerPage
               ? "grid-cols-[1fr_auto_1fr]"
               : "grid-cols-[minmax(7rem,1fr)_minmax(0,max-content)_minmax(5.25rem,1fr)] lg:grid-cols-[minmax(9rem,1fr)_minmax(0,max-content)_minmax(9rem,1fr)]"
@@ -392,11 +395,17 @@ export function MiniSiteHeader({
         >
           {isInnerPage && <div className="pointer-events-auto justify-self-start">{backButton}</div>}
 
-          {!compact && <div id="hero-header-logo" ref={logoRef} className="flex min-w-0 items-center">
+          <div
+            id="hero-header-logo"
+            ref={logoRef}
+            className={compact
+              ? "absolute inset-0 mx-auto flex w-[40%] items-center justify-center"
+              : "flex min-w-0 items-center"}
+          >
             <Link
               href="/"
               onClick={handleLogoClick}
-              className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg font-heading font-bold text-[var(--public-accent-ink)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+              className={`flex min-h-11 min-w-0 items-center gap-2 rounded-lg font-heading font-bold text-[var(--public-accent-ink)] focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${compact ? "pointer-events-auto justify-center" : ""}`}
               aria-label="Voltar ao início"
             >
               {logoHorizontalUrl || logoUrl ? (
@@ -410,7 +419,7 @@ export function MiniSiteHeader({
                 <span className="truncate text-sm">{neutralFallbackName}</span>
               )}
             </Link>
-          </div>}
+          </div>
 
           {!isInnerPage && (
             <nav
@@ -442,7 +451,7 @@ export function MiniSiteHeader({
 
           <div id="hero-header-auth" ref={authRef} className="pointer-events-auto flex min-w-0 items-center justify-end">
             {user ? (
-              <div data-testid="minisite-profile-pill" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--button-bg,var(--primary))] p-1 text-white">
+              <div data-testid="minisite-profile-pill" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--public-profile-bg,var(--button-bg,var(--primary)))] p-1 text-white">
                 {hasDashboardAccess ? (
                   <Link
                     href={dashboardUrl}
@@ -472,7 +481,7 @@ export function MiniSiteHeader({
               <Link
                 href="/login"
                 data-testid="minisite-login-pill"
-                className="public-action inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--button-bg,var(--primary))] px-3.5 text-xs font-bold text-white transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] lg:text-sm"
+                className="public-action inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--button-bg,var(--primary))] px-3.5 text-xs font-bold text-[var(--button-fg,#fff)] transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] lg:text-sm"
               >
                 <LogIn className="size-4" aria-hidden="true" />
                 <span>Login</span>

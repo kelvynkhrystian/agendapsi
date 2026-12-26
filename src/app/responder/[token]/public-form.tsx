@@ -92,7 +92,7 @@ export function PublicForm({ form, token }: { form: PublicFormSnapshot; token: s
         })}
         </div>
         <div className={styles.actions}>
-          {error && <p role="alert" className={styles.error}>{error}</p>}
+          {error && <p role="alert" className={`app-notice ${styles.error}`}>{error}</p>}
           <Button type="submit" disabled={status === "sending"} className={`${styles.submit} min-h-11 w-full px-5`}>
             {status === "sending" ? "Enviando…" : "Enviar respostas"}
           </Button>

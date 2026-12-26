@@ -576,7 +576,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `endDate` | `DateTime?` | Não | `null` | Data final para períodos de bloqueio/férias (UTC à meia-noite); se nulo, aplica-se apenas a `date` | `2027-01-05T00:00:00.000Z` |
 | `startTime` | `String?` | Não | `null` | Início do bloqueio ou horário especial (`HH:mm`) | `"14:00"` |
 | `endTime` | `String?` | Não | `null` | Fim do bloqueio ou horário especial (`HH:mm`) | `"18:00"` |
-| `isBlocked` | `Boolean` | Sim | `true` | Se `true`, bloqueia agenda; se `false`, abre horário extra | `true` |
+| `isBlocked` | `Boolean` | Sim | `true` | Se `true`, bloqueia a agenda. Se `false`, acrescenta um horário quando início e fim estão preenchidos, sujeito aos bloqueios e às demais regras da agenda. | `true` |
 | `reason` | `String?` | Não | `null` | Motivo do bloqueio visível apenas para o profissional | `"Feriado Natalino"` |
 | `isYearlyRecurring` | `Boolean` | Sim | `false` | Se `true`, o bloqueio recorre anualmente no mesmo mês e dia | `true` |
 | `createdAt` | `DateTime` | Sim | `now()` | Data de registro | `2026-11-04T00:00:00.000Z` |
@@ -1880,9 +1880,12 @@ Pedido de agendamento por WhatsApp, independente do painel do paciente. Uma soli
 | `id` | `String` | UUID gerado para registrar o pedido sem duplicar reenvios. |
 | `fullName` | `String` | Nome de contato, protegido pela camada de dados. |
 | `phone` | `String` | WhatsApp normalizado, protegido pela camada de dados. |
+| `email` | `String?` | E-mail de contato opcional, normalizado e protegido pela camada de dados. |
 | `serviceId` | `String?` | Referência opcional ao serviço ativo, preservando o pedido se o serviço for removido. |
 | `service` | `Service?` | Serviço associado. |
 | `serviceName` | `String` | Nome do serviço quando houve o pedido, protegido pela camada de dados. |
+| `durationMinutes` | `Int?` | Duração em minutos registrada no envio. Ausente nos pedidos anteriores à migração. |
+| `priceCents` | `Int?` | Valor em centavos registrado no envio, com zero para serviço gratuito. Ausente nos pedidos anteriores à migração. |
 | `modality` | `Modality` | Modalidade presencial ou online. |
 | `requestedStartAt` | `DateTime` | Horário original solicitado. |
 | `proposedStartAt` | `DateTime?` | Horário posterior selecionado no admin. |
@@ -1899,3 +1902,5 @@ A relação reversa `Service.bookingRequests` reúne os pedidos daquele serviço
 - `PENDING`: aguardando conferência do consultório, inclusive quando já existe outro horário proposto.
 - `CONFIRMED`: consulta gravada na agenda.
 - `DECLINED`: pedido recusado pelo profissional.
+
+As atividades de recebimento, aceite, recusa e proposta de horário usam `AuditLog.resource = BookingRequest`. A leitura da atividade consulta o pedido para mostrar o resumo sem copiar o contato para a auditoria. O texto e os canais padrão das notificações administrativas usam `SharedNotificationTemplate`.

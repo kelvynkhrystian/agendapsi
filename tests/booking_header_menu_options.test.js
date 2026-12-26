@@ -33,12 +33,13 @@ test("Valida que BookingHeader possui todas as opções de navegação completas
     "BookingHeader deve aceitar e exibir crpCrm"
   );
 
-  // 4. /agendar apresenta somente os controles essenciais do fluxo
+  // 4. /agendar apresenta os controles essenciais e a marca do consultório
   const agendarPath = path.join(process.cwd(), "src", "app", "agendar", "page.tsx");
   const agendarContent = fs.readFileSync(agendarPath, "utf-8");
   const bookingHeader = agendarContent.split("<BookingHeader")[1].split("/>")[0];
   assert.match(bookingHeader, /\bsiteLayout\s+compact\b/);
-  assert.doesNotMatch(bookingHeader, /logoHorizontalUrl|crpCrm|visibleSections/);
+  assert.match(bookingHeader, /logoHorizontalUrl=\{site\?\.logoHorizontalUrl\}/);
+  assert.doesNotMatch(bookingHeader, /crpCrm|visibleSections/);
 });
 
 test("Agendamento, login e cadastro usam o cabeçalho da home com navegação de retorno", () => {

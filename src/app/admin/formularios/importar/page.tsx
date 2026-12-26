@@ -169,9 +169,9 @@ export default function ImportPdfFormPage() {
   if (extractedTemplate) {
     return (
       <div className="space-y-6">
-        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-sm flex items-center justify-between gap-3 w-full">
+        <div className="app-notice flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 text-sm">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 shrink-0" />
+            <CheckCircle2 className="app-notice-icon size-4 shrink-0" aria-hidden="true" />
             <span>
               <strong>PDF processado com sucesso!</strong> Extraímos{" "}
               {extractedTemplate.questions.length} questões. Revise o título, perguntas e opções abaixo

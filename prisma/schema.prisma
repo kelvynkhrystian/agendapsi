@@ -348,9 +348,12 @@ model BookingRequest {
   id               String               @id
   fullName         String               @db.Text
   phone            String               @db.Text
+  email            String?              @db.Text
   serviceId        String?
   service          Service?             @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   serviceName      String               @db.Text
+  durationMinutes  Int?
+  priceCents       Int?
   modality         Modality
   requestedStartAt DateTime
   proposedStartAt  DateTime?

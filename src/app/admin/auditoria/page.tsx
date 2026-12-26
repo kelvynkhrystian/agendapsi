@@ -51,7 +51,7 @@ export default async function AdminActivityPage({
                   {(activity.previousStartAt || activity.newStartAt) && (
                     <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#525252] dark:text-[#D0D0D0]">
                       {activity.previousStartAt && <div><dt className="inline font-semibold">Antes </dt><dd className="inline"><time dateTime={activity.previousStartAt}>{formatActivityDate(activity.previousStartAt, timezone)}</time></dd></div>}
-                      {activity.newStartAt && <div><dt className="inline font-semibold">{activity.action === "APPOINTMENT_RESCHEDULED" ? "Novo horário " : "Horário da consulta "}</dt><dd className="inline"><time dateTime={activity.newStartAt}>{formatActivityDate(activity.newStartAt, timezone)}</time></dd></div>}
+                      {activity.newStartAt && <div><dt className="inline font-semibold">{activity.action === "APPOINTMENT_RESCHEDULED" || activity.action === "BOOKING_REQUEST_RESCHEDULED" ? "Novo horário " : "Horário da consulta "}</dt><dd className="inline"><time dateTime={activity.newStartAt}>{formatActivityDate(activity.newStartAt, timezone)}</time></dd></div>}
                     </dl>
                   )}
                 </div>
