@@ -26,6 +26,8 @@ export const ACTIVITY_ACTION_MAP: Record<string, string> = {
 
   // Agendamentos e Consultas
   APPOINTMENT_CREATED: "Agendamento criado",
+  BOOKING_REQUEST_DECLINED: "Solicitação de agendamento recusada",
+  BOOKING_REQUEST_RESCHEDULED: "Novo horário proposto para a solicitação",
   APPOINTMENT_DELETED: "Agendamento excluído",
   APPOINTMENT_PAYMENT_STATUS_RECONCILED: "Situação de pagamento do agendamento conciliada",
   APPOINTMENT_CONFIRMED: "Consulta confirmada",

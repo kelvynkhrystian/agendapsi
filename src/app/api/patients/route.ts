@@ -22,6 +22,7 @@ const createPatientAdminSchema = z.object({
       "A senha deve ter no mínimo 8 caracteres."
     ),
   sendAccessEmail: z.boolean().optional().default(true),
+  contactOnly: z.boolean().default(false),
   cpf: z.string().optional(),
   birthDate: z.string().optional(),
   isMinor: z.boolean().default(false),
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest) {
     }
 
     const data = result.data;
-    const portalEnabled = await isPatientPortalEnabled();
+    const portalEnabled = !data.contactOnly && await isPatientPortalEnabled();
     const contactEmail = patientContactEmail(data.email).toLowerCase();
     if ((data.email && !contactEmail) || (portalEnabled && !contactEmail)) {
       return NextResponse.json({ error: "Informe um endereço de e-mail válido." }, { status: 400 });

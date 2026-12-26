@@ -5,6 +5,7 @@ import { createAtomicHold } from "@/lib/schedule";
 import { getSession } from "@/lib/auth";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { prisma } from "@/lib/prisma";
 
 const draftHoldSchema = z.object({
   serviceId: z.string().min(1),
@@ -12,6 +13,25 @@ const draftHoldSchema = z.object({
   endAt: z.string().datetime(),
   holdToken: z.string().min(8).max(128),
 });
+
+const releaseDraftSchema = z.object({ holdToken: z.string().regex(/^[a-f0-9]{48}$/) });
+
+export async function DELETE(req: NextRequest) {
+  const parsed = releaseDraftSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Reserva inválida." }, { status: 400 });
+  if (await isRestoreInProgress()) return NextResponse.json({ error: RESTORE_MAINTENANCE_MESSAGE }, { status: 503 });
+
+  const session = await getSession();
+  await prisma.appointmentHold.deleteMany({
+    where: {
+      holdToken: parsed.data.holdToken,
+      reason: "BOOKING_DRAFT",
+      packageId: null,
+      OR: [{ patientId: null }, ...(session?.role === "PATIENT" ? [{ patientId: session.userId }] : [])],
+    },
+  });
+  return new NextResponse(null, { status: 204 });
+}
 
 export async function POST(req: NextRequest) {
   try {

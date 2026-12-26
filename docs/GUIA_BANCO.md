@@ -171,3 +171,7 @@ Em `/admin/auditoria`, confira o autor e a data do evento. Remarcações mostram
 ### Migração do modo interno
 
 `20261224225000_patient_portal_and_form_links` adiciona a opção do painel aos ajustes do sistema e o digest único do link à atribuição de formulário. A migração deixa o painel ligado nas instalações existentes. Backups anteriores recebem o padrão ligado e atribuições sem link. Ao investigar um compartilhamento, consulte a expiração e o status da atribuição.
+
+### Solicitações de agendamento por WhatsApp
+
+Na tabela `BookingRequest`, consulte o horário original, a proposta do admin e o estado. Pedidos pendentes não aparecem na tabela `Appointment`. Depois de confirmar, `appointmentId` dá acesso à consulta gravada na mesma transação. A tabela `bookingRequests` integra o backup completo e é opcional para backups anteriores à migração.

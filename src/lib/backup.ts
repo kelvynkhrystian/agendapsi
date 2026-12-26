@@ -51,6 +51,7 @@ export const PERSISTENT_BACKUP_TABLES = [
   "appointmentPackages",
   "fixedSchedules",
   "appointments",
+  "bookingRequests",
   "appointmentHolds",
   "payments",
   "paymentAttempts",
@@ -925,6 +926,9 @@ export async function createFullBackupArchive({
         const paymentAttempts = await stepTable("tentativas de pagamento", () =>
           tx.paymentAttempt.findMany({ orderBy: { createdAt: "asc" } })
         );
+        const bookingRequests = await stepTable("solicitações de agendamento", () =>
+          tx.bookingRequest.findMany({ orderBy: { createdAt: "asc" } })
+        );
         const refunds = await stepTable("estornos", () =>
           tx.refund.findMany({ orderBy: { refundedAt: "asc" } })
         );
@@ -1016,6 +1020,7 @@ export async function createFullBackupArchive({
           appointmentPackages,
           fixedSchedules,
           appointments,
+          bookingRequests,
           appointmentHolds,
           payments,
           paymentAttempts,
@@ -2251,6 +2256,7 @@ const TABLE_DATE_FIELDS: Record<PersistentTableKey, readonly string[]> = {
   availabilityExceptions: ["date", "endDate", "createdAt", "updatedAt"],
   appointmentPackages: ["expiresAt", "acceptedAt", "rejectedAt", "createdAt", "updatedAt"],
   fixedSchedules: ["endedAt", "createdAt", "updatedAt"],
+  bookingRequests: ["requestedStartAt", "proposedStartAt", "createdAt", "reviewedAt"],
   appointments: ["startAt", "endAt", "cancelledAt", "noShowRecordedAt", "createdAt", "updatedAt"],
   appointmentHolds: ["startAt", "endAt", "expiresAt", "createdAt"],
   payments: ["confirmedAt", "createdAt", "updatedAt"],
@@ -3142,6 +3148,7 @@ async function applyValidatedDatabaseSnapshot(
       await tx.paymentAttempt.deleteMany();
       await tx.payment.deleteMany();
       await tx.appointmentHold.deleteMany();
+      await tx.bookingRequest.deleteMany();
       await tx.appointment.deleteMany();
       await tx.fixedSchedule.deleteMany();
       await tx.appointmentPackage.deleteMany();
@@ -3327,6 +3334,9 @@ async function applyValidatedDatabaseSnapshot(
           }
           return row;
         }
+      );
+      await insertChunks("bookingRequests", (b) =>
+        tx.bookingRequest.createMany({ data: b as never[] })
       );
       await insertChunks("appointmentHolds", (b) =>
         tx.appointmentHold.createMany({ data: b as never[] })

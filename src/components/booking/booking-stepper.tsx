@@ -4,6 +4,7 @@ import { Check } from "pulsoicon-react";
 
 export interface BookingStepperProps {
   currentStep: 1 | 2 | 3 | 4;
+  reviewing?: boolean;
   onStepClick?: (step: 1 | 2 | 3 | 4) => void;
 }
 
@@ -14,7 +15,7 @@ const STEPS = [
   { num: 4, label: "Pagamento" },
 ] as const;
 
-export function BookingStepper({ currentStep, onStepClick }: BookingStepperProps) {
+export function BookingStepper({ currentStep, onStepClick, reviewing = false }: BookingStepperProps) {
   return (
     <section aria-label="Progresso do agendamento" className="mx-auto mb-6 w-full max-w-xl sm:mb-8">
       <ol className="grid grid-cols-4 rounded-3xl border border-[#EFE6DF] bg-white px-1 py-3.5 shadow-[0_5px_18px_rgba(58,37,24,0.08)] sm:px-3 sm:py-4.5">
@@ -64,7 +65,7 @@ export function BookingStepper({ currentStep, onStepClick }: BookingStepperProps
                         : "text-[#514944]"
                   }`}
                 >
-                  {label}
+                  {reviewing && num === 2 ? "Revisão" : label}
                 </span>
               </button>
             </li>

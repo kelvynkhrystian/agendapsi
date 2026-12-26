@@ -60,6 +60,7 @@ const navGroups: NavGroup[] = [
     items: [
       { href: "/admin", label: "Painel Geral", icon: LayoutDashboard },
       { href: "/admin/agenda", label: "Agenda", icon: Calendar },
+      { href: "/admin/solicitacoes", label: "Solicitações", icon: ClipboardList },
       { href: "/admin/pacientes", label: "Pacientes", icon: Users },
       { href: "/admin/documentos", label: "Documentos", icon: FileText },
       { href: "/admin/formularios", label: "Formulários", icon: ClipboardList },

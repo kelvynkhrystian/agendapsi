@@ -529,6 +529,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 #### C. Relacionamentos
 - `appointments` (`Appointment[]`): 1:N — Consultas agendadas com este serviço.
 - `holds` (`AppointmentHold[]`): 1:N — Pré-reservas temporárias com este serviço.
+- `bookingRequests` (`BookingRequest[]`): solicitações recebidas para este serviço.
 
 ---
 
@@ -633,6 +634,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 - `payment` (`Payment`): 1:1 opcional via `Payment.appointmentId`.
 - `clinicalRecord` (`ClinicalRecord`): 1:1 opcional via `ClinicalRecord.appointmentId`.
 - `videoMeeting` (`VideoMeeting`): 1:1 opcional via `VideoMeeting.appointmentId`.
+- `bookingRequest` (`BookingRequest?`): pedido que originou a consulta, quando houver.
 
 #### E. Regras de Negócio e Concorrência
 - **Prevenção de Colisões:** Ao criar uma consulta, o sistema valida em transação no banco se existe colisão com outro agendamento no intervalo semiaberto `(startAt < existingEndAt AND endAt > existingStartAt)`.
@@ -1868,3 +1870,32 @@ No cadastro semanal pelo painel, uma regra só é gravada se o horário estiver 
 > **REGRA PERMANENTE DE ENGENHARIA PARA AGENTES:**
 > Sempre que você criar ou alterar modelos Prisma (`prisma/schema.prisma`), migrações, campos, relacionamentos, enums de banco ou o comportamento de persistência de dados, você **DEVE** atualizar este documento (`docs/DICIONARIO_DADOS.md`) e os documentos complementares (`docs/GUIA_BANCO.md`, `docs/DATABASE.md`) na **MESMA tarefa de desenvolvimento**.
 > A atualização da documentação é requisito inegociável da *Definition of Done*.
+
+### Modelo `BookingRequest`
+
+Pedido de agendamento por WhatsApp, independente do painel do paciente. Uma solicitação em espera não reserva horário. As datas são gravadas em UTC.
+
+| Campo | Tipo | Finalidade |
+| --- | --- | --- |
+| `id` | `String` | UUID gerado para registrar o pedido sem duplicar reenvios. |
+| `fullName` | `String` | Nome de contato, protegido pela camada de dados. |
+| `phone` | `String` | WhatsApp normalizado, protegido pela camada de dados. |
+| `serviceId` | `String?` | Referência opcional ao serviço ativo, preservando o pedido se o serviço for removido. |
+| `service` | `Service?` | Serviço associado. |
+| `serviceName` | `String` | Nome do serviço quando houve o pedido, protegido pela camada de dados. |
+| `modality` | `Modality` | Modalidade presencial ou online. |
+| `requestedStartAt` | `DateTime` | Horário original solicitado. |
+| `proposedStartAt` | `DateTime?` | Horário posterior selecionado no admin. |
+| `status` | `BookingRequestStatus` | Estado do pedido, com padrão `PENDING`. |
+| `appointmentId` | `String?` | Identificador único da consulta confirmada. |
+| `appointment` | `Appointment?` | Consulta criada ao confirmar. |
+| `createdAt` | `DateTime` | Data do pedido. |
+| `reviewedAt` | `DateTime?` | Data da confirmação ou recusa. |
+
+A relação reversa `Service.bookingRequests` reúne os pedidos daquele serviço. `Appointment.bookingRequest` aponta para o pedido que originou a consulta, quando houver.
+
+### Enum `BookingRequestStatus`
+
+- `PENDING`: aguardando conferência do consultório, inclusive quando já existe outro horário proposto.
+- `CONFIRMED`: consulta gravada na agenda.
+- `DECLINED`: pedido recusado pelo profissional.

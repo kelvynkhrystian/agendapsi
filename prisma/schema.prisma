@@ -33,6 +33,12 @@ enum AppointmentStatus {
   NO_SHOW
 }
 
+enum BookingRequestStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+}
+
 enum PaymentStatus {
   PENDING
   APPROVED
@@ -276,6 +282,7 @@ model Service {
   appointments           Appointment[]
   fixedSchedules         FixedSchedule[]
   holds                  AppointmentHold[]
+  bookingRequests        BookingRequest[]
 }
 
 model WeeklyAvailability {
@@ -329,11 +336,32 @@ model Appointment {
   payment            Payment?
   clinicalRecord     ClinicalRecord?
   videoMeeting       VideoMeeting?
+  bookingRequest     BookingRequest?
 
   @@index([startAt, endAt])
   @@index([patientId])
   @@index([status])
   @@index([fixedScheduleId, startAt])
+}
+
+model BookingRequest {
+  id               String               @id
+  fullName         String               @db.Text
+  phone            String               @db.Text
+  serviceId        String?
+  service          Service?             @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  serviceName      String               @db.Text
+  modality         Modality
+  requestedStartAt DateTime
+  proposedStartAt  DateTime?
+  status           BookingRequestStatus @default(PENDING)
+  appointmentId    String?              @unique
+  appointment      Appointment?         @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  createdAt        DateTime             @default(now())
+  reviewedAt       DateTime?
+
+  @@index([status, requestedStartAt])
+  @@index([serviceId])
 }
 
 model FixedSchedule {

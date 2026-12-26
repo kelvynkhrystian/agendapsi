@@ -4,8 +4,8 @@ import React, { Suspense, useEffect, useState, useRef, useTransition } from "rea
 import Link from "next/link";
 import { BookingPageTransition } from "@/components/minisite/booking-page-transition";
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
-import { useSearchParams } from "next/navigation";
-import { cn, formatBRL, formatDate } from "@/lib/utils";
+import { useRouter, useSearchParams } from "next/navigation";
+import { cn, formatBRL, formatDate, formatModality } from "@/lib/utils";
 import { orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import serviceCardStyles from "../atendimentos.module.css";
@@ -224,6 +224,8 @@ function BookingPageContent() {
   // Estados de seleção do agendamento
   const [services, setServices] = useState<Service[]>([]);
   const [isLoadingServices, setIsLoadingServices] = useState(true);
+  const [reviewing, setReviewing] = useState(false);
+  const router = useRouter();
   const [modalityFilter, setModalityFilter] = useState<"ALL" | "ONLINE" | "PRESENTIAL">("ALL");
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedModality, setSelectedModality] = useState<"PRESENTIAL" | "ONLINE" | "BOTH">("ONLINE");
@@ -242,6 +244,7 @@ function BookingPageContent() {
 
   // Configurações de Gateways e Pagamento
   const [availableGateways, setAvailableGateways] = useState<PaymentOption[]>([]);
+  const [loadingPaymentOptions, setLoadingPaymentOptions] = useState(true);
   const [selectedGateway, setSelectedGateway] = useState<string>("IN_PERSON");
   const [isPaymentUnavailable, setIsPaymentUnavailable] = useState(false);
   const [paymentOutageMessage, setPaymentOutageMessage] = useState<string | null>(null);
@@ -338,7 +341,8 @@ function BookingPageContent() {
         setPaymentOutageMessage(
           "Estamos com problemas no pagamento no momento. Entre em contato pelo WhatsApp do consultório para concluir seu agendamento."
         );
-      });
+      })
+      .finally(() => setLoadingPaymentOptions(false));
 
     // Recupera rascunho de agendamento salvo no sessionStorage (se houver)
     try {
@@ -421,6 +425,7 @@ function BookingPageContent() {
     // Apenas consulta e atualiza horários enquanto estiver na etapa 2 (Data e Horário)
     if (step !== 2) return;
 
+    if (step !== 2 || reviewing) return;
     if (selectedService && selectedDate) {
       const controller = new AbortController();
       setIsLoadingSlots(true);
@@ -499,11 +504,16 @@ function BookingPageContent() {
       setSlots([]);
       setSlotError(null);
     }
-  }, [selectedService?.id, selectedDate, step, slotsReload]);
+  }, [selectedService?.id, selectedDate, step, reviewing, slotsReload]);
 
   // Comportamento do botão Voltar do cabeçalho
   const handleBack = () => {
     setError(null);
+    if (step === 2 && reviewing) {
+      setReviewing(false);
+      return;
+    }
+    if (step === 3) setReviewing(true);
     setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4);
   };
 
@@ -525,9 +535,15 @@ function BookingPageContent() {
     setStep(2);
   };
 
+  const openReview = () => {
+    if (!selectedSlot || !selectedDate) return;
+    setError(null);
+    setReviewing(true);
+  };
+
   // Cria Hold seguro e avança para a Etapa 3 (Identificação)
   const handleProceedToStep3 = async () => {
-    if (!selectedService || !selectedSlot || !selectedDate || isReservingSlot.current) return;
+    if (!selectedService || !selectedSlot || !selectedDate || isReservingSlot.current || allPaymentsOffline || (isPaidService && loadingPaymentOptions)) return;
     isReservingSlot.current = true;
     setError(null);
     setIsLoading(true);
@@ -577,6 +593,7 @@ function BookingPageContent() {
       } catch {
         // A reserva continua disponível nesta página se o navegador bloquear o armazenamento.
       }
+      setReviewing(false);
       setStep(3);
     } catch {
       setError("Não foi possível conectar para reservar o horário. Tente de novo.");
@@ -674,15 +691,29 @@ function BookingPageContent() {
     }
   };
 
-  // Contato via WhatsApp em caso de dúvidas
-  const handleWhatsAppInquiry = () => {
-    const rawNumber = site?.whatsappNumber || "5511999999999";
-    const cleanNumber = rawNumber.replace(/\D/g, "");
-    const svcName = selectedService ? selectedService.name : "atendimento";
-    const dateText = selectedDate && selectedSlot ? ` na data ${selectedDate} às ${selectedSlot.formattedTime}` : "";
-    const msg = `Olá! Gostaria de tirar dúvidas sobre o agendamento de ${svcName}${dateText}.`;
-    const url = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(msg)}`;
-    window.open(url, "_blank");
+  const continueWithWhatsApp = async () => {
+    if (!selectedService || !selectedSlot || isReservingSlot.current) return;
+    isReservingSlot.current = true;
+    setIsLoading(true);
+    setError(null);
+    try {
+      if (holdToken && holdExpiresAt && holdExpiresAt > Date.now()) {
+        const response = await fetch("/api/booking/draft-hold", {
+          method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ holdToken }),
+        });
+        if (!response.ok) throw new Error("Não foi possível liberar a reserva para continuar pelo WhatsApp.");
+      }
+      try { sessionStorage.removeItem("psi_booking_draft"); } catch {}
+      const params = new URLSearchParams({
+        serviceId: selectedService.id, modality: selectedModality, date: selectedDate, startAt: selectedSlot.startAt,
+      });
+      router.push(`/agendar/whatsapp?${params}`);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível continuar pelo WhatsApp. Tente novamente.");
+    } finally {
+      isReservingSlot.current = false;
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -716,9 +747,11 @@ function BookingPageContent() {
         {!isConfirmed && (
           <BookingStepper
             currentStep={step}
+            reviewing={reviewing}
             onStepClick={(target) => {
               if (target < step) {
                 setError(null);
+                setReviewing(false);
                 setStep(target);
               }
             }}
@@ -1180,6 +1213,44 @@ function BookingPageContent() {
                 </Button>
               </div>
             </div>
+          ) : step === 2 && reviewing && selectedService && selectedSlot ? (
+            <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div>
+                <h1 className="text-xl font-heading font-semibold">Revise seu horário</h1>
+                <p className="mt-1 text-sm text-slate-600">Confira os dados antes de escolher como continuar.</p>
+              </div>
+              <dl className="grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+                <div className="min-w-0">
+                  <dt className="text-slate-600">Serviço</dt>
+                  <dd className="wrap-anywhere font-semibold">{selectedService.name}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-600">Data e horário</dt>
+                  <dd className="font-semibold">{formatBookingDate(selectedDate)} às {selectedSlot.formattedTime}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-600">Modalidade</dt>
+                  <dd className="font-semibold">{formatModality(selectedModality)}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-600">Valor da sessão</dt>
+                  <dd className="font-semibold">{isPaidService ? formatBRL(selectedService.priceCents) : "Gratuito"}</dd>
+                </div>
+              </dl>
+              {isPaidService && loadingPaymentOptions && <p role="status" className="text-sm text-slate-600">Conferindo as opções de pagamento…</p>}
+              {allPaymentsOffline && !loadingPaymentOptions && <p className="text-sm text-slate-600">O agendamento online está indisponível. Você pode solicitar o horário pelo WhatsApp.</p>}
+              <div className="grid gap-2">
+                {!allPaymentsOffline && (!isPaidService || !loadingPaymentOptions) && (
+                  <Button onClick={handleProceedToStep3} disabled={isLoading} className="min-h-11 w-full">
+                    Continuar online <ArrowRight className="size-4" aria-hidden="true" />
+                  </Button>
+                )}
+                <Button variant="outline" onClick={continueWithWhatsApp} disabled={isLoading} className="min-h-11 w-full">
+                  <MessageSquare className="size-4" aria-hidden="true" /> Continuar via WhatsApp
+                </Button>
+                <Button variant="link" disabled={isLoading} onClick={() => { setReviewing(false); setError(null); }}>Alterar horário</Button>
+              </div>
+            </section>
           ) : step === 2 && selectedService ? (
             /* ================= ETAPA 2: DATA E HORÁRIO ================= */
             <div className="space-y-6">
@@ -1246,37 +1317,15 @@ function BookingPageContent() {
                 autoSelectedNotice={autoSelectedNotice}
               />
 
-              {/* Opção Alternativa: Tirar dúvidas no WhatsApp */}
-              <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div className="space-y-0.5">
-                  <span className="font-semibold text-amber-900 block">
-                    Dúvidas sobre horários ou atendimento?
-                  </span>
-                  <p className="text-amber-800 text-[11px] leading-relaxed">
-                    Você pode tirar dúvidas diretamente pelo WhatsApp antes de prosseguir.
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  onClick={handleWhatsAppInquiry}
-                  className="w-full sm:w-auto shrink-0 gap-1.5 text-xs border-amber-300 text-amber-900 bg-white hover:bg-amber-100/60 h-9"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>WhatsApp</span>
-                </Button>
-              </div>
-
               {/* Botão de Avanço */}
               <div className="pt-2">
                 <Button
-                  onClick={handleProceedToStep3}
+                  onClick={openReview}
                   disabled={!selectedDate || !selectedSlot}
                   isLoading={isLoading}
                   className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs gap-2"
                 >
-                  <span>Continuar</span>
+                  <span>Revisar horário</span>
                   <ArrowRight className="w-4 h-4" />
                 </Button>
               </div>
@@ -1311,7 +1360,7 @@ function BookingPageContent() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setStep(2)}
+                  onClick={() => { setReviewing(false); setStep(2); }}
                   className="public-action text-[var(--primary)] font-semibold hover:underline shrink-0"
                 >
                   Alterar
@@ -1570,26 +1619,9 @@ function BookingPageContent() {
                     </div>
                   </div>
 
-                  {(() => {
-                    const cleanPhone = (site?.whatsappNumber || "").replace(/\D/g, "");
-                    const targetPhone = cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`;
-                    const whatsappMsg = `Olá! Gostaria de agendar ${selectedService.name} para ${formatDateLong(selectedDate)} às ${selectedSlot.formattedTime}. O sistema indicou manutenção temporária nos pagamentos, então gostaria de concluir por aqui!`;
-                    const whatsappUrl = cleanPhone ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(whatsappMsg)}` : null;
-
-                    return whatsappUrl ? (
-                      <div className="pt-1">
-                        <a
-                          href={whatsappUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
-                        >
-                          <MessageSquare className="w-4 h-4 shrink-0" />
-                          <span>Entre em contato no WhatsApp</span>
-                        </a>
-                      </div>
-                    ) : null;
-                  })()}
+                  <Button variant="outline" onClick={continueWithWhatsApp} disabled={isLoading} className="min-h-11">
+                    <MessageSquare className="size-4 shrink-0" aria-hidden="true" /> Continuar via WhatsApp
+                  </Button>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1797,7 +1829,7 @@ function BookingPageContent() {
       </main>
 
       {/* Barra Sticky Mobile no Polegar (Lei de Fitts — 02/18) */}
-      {!isConfirmed && (step === 1 || step === 2 || step === 4) && (
+      {!isConfirmed && (step === 1 || (step === 2 && !reviewing) || step === 4) && (
         <div className="booking-mobile-actions sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg">
           {step === 1 && (
             <div className="flex items-center gap-3">
@@ -1839,12 +1871,12 @@ function BookingPageContent() {
                 )}
               </div>
               <Button
-                onClick={handleProceedToStep3}
+                onClick={openReview}
                 disabled={!selectedDate || !selectedSlot}
                 isLoading={isLoading}
                 className="h-11 px-5 rounded-xl text-xs font-semibold shrink-0 gap-1.5"
               >
-                <span>Continuar</span>
+                <span>Revisar horário</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </div>

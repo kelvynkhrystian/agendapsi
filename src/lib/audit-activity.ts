@@ -18,6 +18,7 @@ const resourceLabels: Record<string, string> = {
   AdminAccount: "Acesso do profissional",
   Appointment: "Agendamento",
   BackupJob: "Backup",
+  BookingRequest: "Solicitação de agendamento",
   ClinicalRecord: "Prontuário",
   EmailProviderConfig: "Provedor de e-mail",
   FormTemplate: "Formulário",

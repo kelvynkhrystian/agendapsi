@@ -27,17 +27,21 @@ interface AdminPatientRegistrationFormProps {
   onDirtyChange?: (dirty: boolean) => void;
   onSubmittingChange?: (submitting: boolean) => void;
   embedded?: boolean;
+  initialContact?: { fullName: string; phone: string };
+  contactOnly?: boolean;
 }
 
 export function AdminPatientRegistrationForm({
-  onCreated, onCancel, onDirtyChange, onSubmittingChange, embedded = false,
+  onCreated, onCancel, onDirtyChange, onSubmittingChange, embedded = false, initialContact, contactOnly = false,
 }: AdminPatientRegistrationFormProps) {
   const submitting = useRef(false);
   // Campos essenciais no cadastro rápido dentro da plataforma
-  const { enabled: portalEnabled, loading: loadingPortalMode } = usePatientPortalMode();
-  const [fullName, setFullName] = useState("");
+  const { enabled, loading } = usePatientPortalMode();
+  const portalEnabled = enabled && !contactOnly;
+  const loadingPortalMode = loading && !contactOnly;
+  const [fullName, setFullName] = useState(initialContact?.fullName ?? "");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialContact?.phone ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
@@ -105,6 +109,7 @@ export function AdminPatientRegistrationForm({
           phone: phone.trim(),
           password: portalEnabled ? password.trim() || undefined : undefined,
           sendAccessEmail: portalEnabled && sendAccessEmail,
+          contactOnly,
           isMinor,
           guardianFullName: isMinor ? guardianFullName.trim() : undefined,
           guardianCpf: isMinor ? guardianCpf : undefined,

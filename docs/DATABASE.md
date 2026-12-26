@@ -143,3 +143,7 @@ A criação de agendamentos e serviços e as alterações de modelos de formulá
 `SystemSettings.patientPortalEnabled` tem padrão `true` para manter as instalações existentes. Pacientes sem e-mail de contato no modo interno usam um identificador reservado em `Patient.email` com domínio `paciente.invalid`, sem senha e sem envio a esse domínio.
 
 `PatientFormAssignment.publicTokenHash` é opcional e único. O registro reaproveita o snapshot, a data de expiração e o status. A resposta é gravada junto com a conclusão e a auditoria em uma transação. As respostas continuam na coluna JSON protegida pela camada de dados.
+
+### Solicitações pelo WhatsApp
+
+`BookingRequest` é criada pela migração `20261226120000_booking_requests`. Nome e telefone ficam protegidos pela camada de dados. A confirmação revalida o horário e os intervalos em uma transação serializável, grava a consulta e fecha o pedido. A relação única com `Appointment` evita vincular uma consulta a mais de um pedido. O backup completo inclui `bookingRequests`; backups anteriores podem ser restaurados com essa tabela vazia.

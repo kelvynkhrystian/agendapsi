@@ -305,7 +305,13 @@ O cadastro de um agendamento individual pelo painel ou pelo site registra seu au
 
 ### Modo interno e compartilhamento por link
 
-- O profissional controla o painel em **Configurações → Geral**. O modo interno bloqueia login, recuperação de senha do paciente e agendamento público. O cadastro administrativo aceita contato sem e-mail, sem exigir senha nem enviar acesso.
+- O profissional controla o painel em **Configurações → Geral**. O modo interno bloqueia login, recuperação de senha do paciente e confirmação direta de agendamentos públicos. O cadastro administrativo aceita contato sem e-mail, sem exigir senha nem enviar acesso.
 - Formulários publicados e a ficha de anamnese padrão podem ser compartilhados por link. O link vence após sete dias. Se já foi respondido, o acesso informa a conclusão até o vencimento. A partir do vencimento, retorna página não encontrada.
 - Gerar outro link para o mesmo envio pendente invalida o anterior. A primeira submissão válida conclui o envio e impede outra resposta, inclusive em requisições concorrentes. O admin consulta as respostas na ficha do paciente.
 - Na agenda, o profissional pode copiar ou enviar o link de participação do Google Meet. O envio de qualquer link por e-mail exige que o cadastro tenha endereço de contato.
+
+### Solicitações de agendamento por WhatsApp
+
+- A opção de solicitar pelo WhatsApp funciona com ou sem o painel do paciente. Sem painel, a rota de agendamento público abre o formulário de solicitação. Com painel, após revisar serviço e horário, a pessoa escolhe continuar online, quando disponível, ou via WhatsApp. O login e o pagamento ficam no fluxo online.
+- O pedido é gravado antes de oferecer o link do WhatsApp. A mensagem depende do envio do visitante. Solicitações pendentes e propostas não bloqueiam a vaga.
+- Em **Solicitações**, o profissional pode propor outro horário, recusar ou confirmar. A confirmação exige um cadastro ativo, revalida a agenda e cria a consulta. Um contato novo pode ser cadastrado sem criar acesso ao portal, observadas as regras para menores de idade.
