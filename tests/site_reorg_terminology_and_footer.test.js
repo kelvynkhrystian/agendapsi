@@ -47,13 +47,15 @@ test("1. Terminologia UI: 'MiniSite' substituído por 'Site' preservando rotas e
   assert.ok(!mediaSettingsApi.includes("Mídias do MiniSite"));
 });
 
-test("2. Ordem exata das 9 seções em Admin → Site e no Site público (Início até Rodapé)", () => {
+test("2. Ordem das seções do editor e do site público (Início até Rodapé)", () => {
   const adminSitePage = readFile("src", "app", "admin", "minisite", "page.tsx");
   const publicHomePage = readFile("src", "app", "page.tsx");
 
   const expectedAdminOrder = [
     'id="sec-1"',
-    "Início / Hero",
+    "Início",
+    'id="sec-loading"',
+    "Carregamento",
     'id="sec-2"',
     "Atendimentos",
     'id="sec-3"',
@@ -78,6 +80,7 @@ test("2. Ordem exata das 9 seções em Admin → Site e no Site público (Iníci
 
   const nav = fs.readFileSync(path.join(process.cwd(), "src/lib/admin-section-nav.ts"), "utf8");
   assert.match(nav, /"sec-9": "Rodapé"/);
+  assert.match(nav, /"sec-1": "Início",\s*"sec-loading": "Carregamento"/);
   assert.match(adminSitePage, /getAdminTab\(SITE_SECTIONS/);
   assert.doesNotMatch(adminSitePage, /<HorizontalSubnav/);
 

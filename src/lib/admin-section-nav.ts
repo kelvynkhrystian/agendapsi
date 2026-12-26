@@ -1,5 +1,6 @@
 export const SITE_SECTIONS = {
-  "sec-1": "Início / Hero",
+  "sec-1": "Início",
+  "sec-loading": "Carregamento",
   "sec-2": "Atendimentos",
   "sec-3": "Sobre Mim",
   "sec-4": "Diferenciais",

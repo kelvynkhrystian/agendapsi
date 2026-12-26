@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 const MAX_ICON_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
-const iconSlotSchema = z.string().regex(/^(?:benefit|diferencial)-\d{1,3}$/);
+const iconSlotSchema = z.string().regex(/^(?:(?:benefit|diferencial)-\d{1,3}|carregamento)$/);
 
 export async function POST(req: NextRequest) {
   let destinationPath: string | null = null;

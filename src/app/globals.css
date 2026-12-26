@@ -637,46 +637,32 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   to { transform: translateY(-101%); }
 }
 
-.psi-preloader-brand,
 .psi-preloader-percent {
   font-family: var(--font-playfair), var(--font-display), Georgia, serif;
 }
 
-.psi-preloader-brand {
-  inline-size: calc(100% - 2rem);
-  font-size: min(var(--preloader-name-fit), clamp(2.75rem, 9vw, 6rem));
-  line-height: .96;
-  font-style: italic;
-  font-weight: 500;
-  letter-spacing: -.035em;
+.psi-preloader-logo {
+  position: relative;
+  inline-size: min(55vw, 48svh, 15rem);
+  aspect-ratio: 1;
+  pointer-events: none;
 }
 
-.psi-preloader-name-line {
-  display: block;
-  width: 100%;
-  height: .98em;
-  overflow: visible;
-  fill: currentColor;
-  white-space: pre;
+.psi-preloader-logo img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html[data-home-preload="pending"] .psi-preloader-brand {
-    visibility: hidden;
-  }
-
-  html[data-home-preload="running"] .psi-preloader-brand [data-preloader-letter] {
-    stroke: currentColor;
-    stroke-width: .009em;
-    stroke-dasharray: 5em;
-    animation: psiPreloaderWriteLetter var(--preloader-stroke-duration) ease-out both;
-  }
+.psi-preloader-logo [data-preloader-logo-base] {
+  opacity: .24;
 }
 
-@keyframes psiPreloaderWriteLetter {
-  from { stroke-dashoffset: 5em; fill-opacity: 0; stroke-opacity: 1; }
-  65% { fill-opacity: 0; stroke-opacity: 1; }
-  to { stroke-dashoffset: 0; fill-opacity: 1; stroke-opacity: 0; }
+.psi-preloader-logo [data-preloader-logo-fill] {
+  clip-path: inset(calc(100% - var(--logo-progress, 0%)) 0 0);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -742,7 +728,6 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   transition: opacity 180ms ease-out;
 }
 
-.psi-preloader[data-preloader-state="fading"] .psi-preloader-brand,
 .psi-preloader[data-preloader-state="opening"] .psi-preloader-content {
   opacity: 0;
 }

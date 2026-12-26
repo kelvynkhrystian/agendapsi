@@ -88,7 +88,7 @@ function formatInstagramHandle(instagram?: string | null): string | null {
   return clean ? `@${clean}` : null;
 }
 
-async function portraitExists(url: string) {
+async function managedMediaExists(url: string) {
   const media = resolveManagedSiteMediaUrl(url);
   const file = media && await stat(media.absPath).catch(() => null);
   return Boolean(file?.isFile());
@@ -113,7 +113,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const { serviceId, media } = parsed.data;
-    if (media.mediaMode === "photo" && media.portraitUrl && !await portraitExists(media.portraitUrl)) {
+    if (media.mediaMode === "photo" && media.portraitUrl && !await managedMediaExists(media.portraitUrl)) {
       return NextResponse.json({ error: "A foto selecionada não está mais disponível. Envie a foto novamente." }, { status: 400 });
     }
 
@@ -234,6 +234,10 @@ export async function PUT(req: NextRequest) {
           }
         : undefined;
     const computedSectionsConfigJson = updatedSectionsConfig ? JSON.stringify(updatedSectionsConfig) : undefined;
+    const nextLoadingLogo = updatedSectionsConfig?.loadingLogoUrl;
+    if (nextLoadingLogo && nextLoadingLogo !== currentConfig.loadingLogoUrl && !await managedMediaExists(nextLoadingLogo)) {
+      return NextResponse.json({ error: "A logo selecionada não está mais disponível. Envie o arquivo novamente." }, { status: 400 });
+    }
 
     const currentPortraits = new Set([
       ...currentConfig.diferenciais.items.map((item) => item.portraitUrl),
@@ -245,7 +249,7 @@ export async function PUT(req: NextRequest) {
     ];
     for (const { portraitUrl } of nextPortraits) {
       if (portraitUrl && !currentPortraits.has(portraitUrl)) {
-        if (!await portraitExists(portraitUrl)) {
+        if (!await managedMediaExists(portraitUrl)) {
           return NextResponse.json({ error: "Uma foto selecionada não está mais disponível. Envie a foto novamente." }, { status: 400 });
         }
       }

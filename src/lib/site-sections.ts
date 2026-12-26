@@ -73,6 +73,7 @@ export interface DepoimentoItemConfig {
 
 export interface SiteSectionsConfig {
   siteServiceOrder: string[];
+  loadingLogoUrl: string | null;
   atendimentos: {
     cardMedia: Record<string, ServiceCardMedia>;
     isVisible: boolean;
@@ -133,6 +134,7 @@ export interface SiteSectionsConfig {
 }
 
 export const DEFAULT_SITE_SECTIONS_CONFIG: SiteSectionsConfig = {
+  loadingLogoUrl: null,
   siteServiceOrder: [],
   atendimentos: {
     cardMedia: {},
@@ -315,8 +317,16 @@ export function orderSiteServices<T extends { id: string; priceCents: number; na
   );
 }
 
+export const DEFAULT_LOADING_LOGO_URL = "/loading-logo.webp";
+
+const loadingLogoUrlSchema = z.string().regex(
+  /^\/uploads\/icons\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/icone-carregamento\.(?:png|svg)$/,
+  "Selecione uma logo enviada na seção Carregamento."
+).nullable();
+
 export const siteSectionsConfigSchema = z.object({
   siteServiceOrder: siteServiceOrderSchema.default([]),
+  loadingLogoUrl: loadingLogoUrlSchema.default(null),
   atendimentos: z.object({
     cardMedia: serviceCardMediaByIdSchema.default({}),
     isVisible: z.boolean().default(true),
@@ -398,6 +408,7 @@ export function parseSiteSectionsConfig(rawJson: string | null | undefined): Sit
 
     return {
       siteServiceOrder: siteServiceOrderSchema.safeParse(parsed.siteServiceOrder).data ?? [],
+      loadingLogoUrl: loadingLogoUrlSchema.safeParse(parsed.loadingLogoUrl).data ?? null,
       atendimentos: {
         cardMedia: serviceCardMediaByIdSchema.safeParse(parsed.atendimentos?.cardMedia).data ?? {},
         isVisible: parsed.atendimentos?.isVisible ?? defaults.atendimentos.isVisible,

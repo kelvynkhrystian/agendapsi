@@ -22,6 +22,7 @@ import {
   type DiferencialItemConfig,
   type ServiceCardMedia,
   DEFAULT_SITE_SECTIONS_CONFIG,
+  DEFAULT_LOADING_LOGO_URL,
   DEVELOPER_ATTRIBUTION,
   cloneDefaultSiteSectionsConfig,
   diferencialPortraitUrlSchema,
@@ -297,6 +298,7 @@ function AdminMiniSiteContent() {
             chamadaFinal: JSON.parse(JSON.stringify(nextSectionsConfig.chamadaFinal)),
           },
           "sec-9": JSON.parse(JSON.stringify(nextSectionsConfig.rodape)),
+          "sec-loading": nextSectionsConfig.loadingLogoUrl,
         });
 
         if (Array.isArray(data?.services)) {
@@ -316,10 +318,11 @@ function AdminMiniSiteContent() {
   }, []);
 
   const handleUploadCustomIcon = async (
-    target: { type: "benefit" | "diferencial"; index: number },
+    target: { type: "benefit" | "diferencial"; index: number } | { type: "carregamento" },
     file: File
   ) => {
-    const key = `${target.type}-${target.index}`;
+    const isLoadingLogo = target.type === "carregamento";
+    const key = isLoadingLogo ? "carregamento" : `${target.type}-${target.index}`;
     setUploadingKey(key);
     setError(null);
     try {
@@ -334,11 +337,16 @@ function AdminMiniSiteContent() {
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Erro ao fazer upload do ícone.");
+        const message = data.error || (isLoadingLogo ? "Não foi possível enviar a logo." : "Erro ao enviar o ícone.");
+        setError(message);
+        if (isLoadingLogo) toast.error(message);
         return;
       }
 
-      if (target.type === "benefit") {
+      if (target.type === "carregamento") {
+        trackAbandonedMediaUrl(sectionsConfig.loadingLogoUrl);
+        setSectionsConfig((prev) => ({ ...prev, loadingLogoUrl: data.url }));
+      } else if (target.type === "benefit") {
         trackAbandonedMediaUrl(benefits[target.index]?.customIconUrl);
         setBenefits((prev) => {
           const next = [...prev];
@@ -366,7 +374,9 @@ function AdminMiniSiteContent() {
         });
       }
     } catch {
-      setError("Erro de rede ao enviar ícone.");
+      const message = isLoadingLogo ? "Erro de rede ao enviar a logo." : "Erro de rede ao enviar o ícone.";
+      setError(message);
+      if (isLoadingLogo) toast.error(message);
     } finally {
       setUploadingKey(null);
     }
@@ -531,6 +541,8 @@ function AdminMiniSiteContent() {
   const isSectionDirty = (secId: string): boolean => {
     if (!baselines) return false;
     switch (secId) {
+      case "sec-loading":
+        return baselines["sec-loading"] !== sectionsConfig.loadingLogoUrl;
       case "sec-1": {
         const b = baselines["sec-1"];
         if (!b) return false;
@@ -613,8 +625,12 @@ function AdminMiniSiteContent() {
   };
 
   const discardChanges = (secId: string) => {
-    if (!baselines || !baselines[secId]) return;
+    if (!baselines || !Object.hasOwn(baselines, secId)) return;
     switch (secId) {
+      case "sec-loading":
+        trackAbandonedMediaUrl(sectionsConfig.loadingLogoUrl);
+        setSectionsConfig((prev) => ({ ...prev, loadingLogoUrl: baselines[secId] }));
+        break;
       case "sec-1": {
         const b = baselines["sec-1"];
         setClinicName(b.clinicName);
@@ -712,6 +728,7 @@ function AdminMiniSiteContent() {
 
   const handleSaveSection = async (secId: string) => {
     if ((secId === "sec-2" || secId === "sec-4") && uploadingPortraitId) return;
+    if (secId === "sec-loading" && uploadingKey === "carregamento") return;
     setIsSavingSection(secId);
     setSectionSaveFeedback(null);
 
@@ -719,8 +736,15 @@ function AdminMiniSiteContent() {
     let secName = "Seção";
 
     switch (secId) {
+      case "sec-loading":
+        secName = "Carregamento";
+        payload = {
+          sectionsConfig: { loadingLogoUrl: sectionsConfig.loadingLogoUrl },
+          abandonedUrls: Array.from(abandonedMediaUrlsRef.current),
+        };
+        break;
       case "sec-1":
-        secName = "Início / Hero";
+        secName = "Início";
         payload = {
           clinicName,
           displayName: professionalDisplayName,
@@ -882,6 +906,9 @@ function AdminMiniSiteContent() {
         if (!prev) return prev;
         const next = { ...prev };
         switch (secId) {
+          case "sec-loading":
+            next["sec-loading"] = sectionsConfig.loadingLogoUrl;
+            break;
           case "sec-1":
             next["sec-1"] = {
               clinicName,
@@ -944,7 +971,7 @@ function AdminMiniSiteContent() {
         return next;
       });
 
-      if (secId === "sec-1" || secId === "sec-4") {
+      if (secId === "sec-1" || secId === "sec-4" || secId === "sec-loading") {
         abandonedMediaUrlsRef.current.clear();
       }
 
@@ -999,7 +1026,7 @@ function AdminMiniSiteContent() {
           <Button
             type="button"
             onClick={() => handleSaveSection(secId)}
-            disabled={isSavingThis || ((secId === "sec-2" || secId === "sec-4") && uploadingPortraitId !== null)}
+            disabled={isSavingThis || (secId === "sec-loading" && uploadingKey === "carregamento") || ((secId === "sec-2" || secId === "sec-4") && uploadingPortraitId !== null)}
             size="sm"
             className="w-full sm:w-auto gap-2 bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-[var(--button-fg,#ffffff)] font-medium"
           >
@@ -1159,7 +1186,7 @@ function AdminMiniSiteContent() {
                 1
               </Badge>
               <Globe className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
-              <span>Início / Hero</span>
+              <span>Início</span>
             </CardTitle>
             <CardDescription className="text-xs">
               Apresentação inicial, textos de boas-vindas e os 3 diferenciais rápidos do topo do Site.
@@ -1502,12 +1529,51 @@ function AdminMiniSiteContent() {
                 previewCrp={crpCrm || undefined}
               />
             </div>
-            {renderSectionSaveFooter("sec-1", "Início / Hero")}
+            {renderSectionSaveFooter("sec-1", "Início")}
           </CardContent>
         </Card>
       )}
 
         {/* ================= 2. ATENDIMENTOS ================= */}
+        {activeSectionTab === "sec-loading" && (
+          <Card id="sec-loading" className="scroll-mt-24">
+            <CardHeader>
+              <CardTitle>Carregamento</CardTitle>
+              <CardDescription>Escolha a logo que aparece enquanto o site abre.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <div className="grid size-28 shrink-0 place-items-center rounded-2xl bg-[var(--configured-panel-highlight,var(--button-bg))] p-4">
+                  <img src={sectionsConfig.loadingLogoUrl ?? DEFAULT_LOADING_LOGO_URL} alt="Prévia da logo de carregamento" className="size-full object-contain brightness-0 invert" />
+                </div>
+                <div className="min-w-0 space-y-2">
+                  <Input
+                    label="Logo de carregamento"
+                    type="file"
+                    accept=".png,.svg,image/png,image/svg+xml"
+                    disabled={uploadingKey === "carregamento" || isSavingSection === "sec-loading"}
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) void handleUploadCustomIcon({ type: "carregamento" }, file);
+                    }}
+                  />
+                  <p className="text-xs text-muted-foreground">{uploadingKey === "carregamento" ? "Enviando logo…" : "PNG ou SVG com fundo transparente, até 2 MB."}</p>
+                  {sectionsConfig.loadingLogoUrl && (
+                    <Button variant="outline" size="sm" disabled={uploadingKey === "carregamento" || isSavingSection === "sec-loading"} onClick={() => {
+                      trackAbandonedMediaUrl(sectionsConfig.loadingLogoUrl);
+                      setSectionsConfig((prev) => ({ ...prev, loadingLogoUrl: null }));
+                    }}>
+                      <RotateCcw className="size-4" aria-hidden="true" /> Usar logo provisória
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {renderSectionSaveFooter("sec-loading", "Carregamento")}
+            </CardContent>
+          </Card>
+        )}
+
         {activeSectionTab === "sec-2" && (
         <Card id="sec-2" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
@@ -2947,7 +3013,7 @@ function AdminMiniSiteContent() {
                   {instagram ? ` • ${instagram}` : ""}
                 </p>
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  No menu lateral, edite os nomes em <strong>Início / Hero</strong> e os contatos públicos em <strong>Localização &amp; Contato</strong>.
+                  No menu lateral, edite os nomes em <strong>Início</strong> e os contatos públicos em <strong>Localização &amp; Contato</strong>.
                 </p>
               </div>
             </div>

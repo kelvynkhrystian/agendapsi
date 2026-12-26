@@ -317,3 +317,7 @@ O cadastro de um agendamento individual pelo painel ou pelo site registra seu au
 - Em **Solicitações**, o profissional primeiro aceita o horário pedido, escolhe outro na grade ou recusa. Na segunda etapa, pode vincular um paciente ativo ou criar um cadastro com nome e telefone preenchidos pelo pedido e e-mail opcional. Pode também salvar uma proposta sem vincular paciente. Se confirmar, a transação revalida a agenda, cria a consulta e, se necessário, registra o novo paciente e o lembrete interno para completar o perfil. Para menores, use um cadastro com responsável legal.
 
 Pedidos novos, propostas de horário, aceites e recusas aparecem em Últimas Atividades e nas notificações do profissional. O resumo inclui nome, serviço, horário, modalidade, duração, valor e código conforme disponíveis. O pedido novo usa app e e-mail por padrão. Propostas, aceites e recusas usam app por padrão. Assunto, texto e canais são configurados em E-mails → Modelos. Sem e-mail cadastrado, o paciente recebe apenas a notificação interna.
+
+## Carregamento do site
+
+O profissional pode enviar uma logo PNG ou SVG em **Site → Carregamento**. A imagem é usada exclusivamente na abertura do site e seu preenchimento branco acompanha o percentual exibido. Ao remover a imagem personalizada, o site volta a usar a logo provisória.

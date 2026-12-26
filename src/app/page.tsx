@@ -26,7 +26,7 @@ import { CookieBanner } from "@/components/cookie-consent/cookie-banner";
 import { CookiePreferencesTrigger } from "@/components/cookie-consent/cookie-preferences-trigger";
 import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
 import { detectExistingFrames, getLocalMediaDimensions } from "@/lib/minisite-media";
-import { getDiferencialPortrait, orderSiteServices, parseSiteSectionsConfig, DEVELOPER_ATTRIBUTION } from "@/lib/site-sections";
+import { DEFAULT_LOADING_LOGO_URL, getDiferencialPortrait, orderSiteServices, parseSiteSectionsConfig, DEVELOPER_ATTRIBUTION } from "@/lib/site-sections";
 import {
   formatFullAddress,
   getGoogleMapsDestinationUrl,
@@ -359,7 +359,7 @@ export default async function HomePage() {
         </script>
       )}
       {/* ================= TELA DE CARREGAMENTO DO SITE ================= */}
-      <MiniSitePreloader brandLabel={professionalName} durationMs={2000} />
+      <MiniSitePreloader brandLogoUrl={sections.loadingLogoUrl ?? DEFAULT_LOADING_LOGO_URL} durationMs={2000} />
 
       {/* ================= TOP NAVIGATION (DESKTOP & MOBILE STICKY HEADER) ================= */}
       <MiniSiteHeader

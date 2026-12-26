@@ -30,6 +30,7 @@ export function startSitePreloader({
     const hero = document.getElementById("hero-media-container");
     const counter = overlay?.querySelector("[data-preloader-value]");
     const track = overlay?.querySelector<HTMLElement>("[data-preloader-line]");
+    const logoFill = overlay?.querySelector<HTMLElement>("[data-preloader-logo-fill]");
     if (!overlay || !hero || !counter || !track) return;
 
     observer.disconnect();
@@ -39,6 +40,7 @@ export function startSitePreloader({
     const setProgress = (value: number) => {
       counter.textContent = String(value).padStart(2, "0");
       track.style.transform = `scaleX(${value / 100})`;
+      logoFill?.style.setProperty("--logo-progress", `${value}%`);
     };
 
     const finish = () => {
@@ -97,7 +99,8 @@ export function startSitePreloader({
 
     const listeners = new AbortController();
     const assets: Promise<unknown>[] = document.fonts?.ready ? [document.fonts.ready] : [];
-    for (const media of hero.querySelectorAll("img, video")) {
+    const mediaToLoad = [...hero.querySelectorAll("img, video"), ...overlay.querySelectorAll("[data-preloader-logo-base]")];
+    for (const media of mediaToLoad) {
       if (media.getClientRects().length === 0) continue;
       const isImage = media instanceof HTMLImageElement;
       if (isImage ? media.complete : (media as HTMLVideoElement).readyState >= 2) continue;

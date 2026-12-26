@@ -39,7 +39,7 @@ test("A página inicial é liberada se o carregamento não iniciar", () => {
   assert.ok(!attributes.has("data-home-preload"));
 });
 
-test("1. Componente MiniSitePreloader escreve o nome e mantém o contador antes da abertura em colunas", () => {
+test("1. O carregamento preenche a logo junto com o contador antes da abertura em colunas", () => {
   const preloaderPath = path.join(root, "src", "components", "minisite", "site-preloader.tsx");
   assert.ok(fs.existsSync(preloaderPath), "Arquivo src/components/minisite/site-preloader.tsx deve existir");
 
@@ -48,8 +48,8 @@ test("1. Componente MiniSitePreloader escreve o nome e mantém o contador antes 
 
   assert.ok(src.includes('id="psi-site-preloader"'), "Deve expor container #psi-site-preloader");
   assert.ok(src.includes("durationMs = 2000"), "Duração padrão do carregamento deve ser de dois segundos");
-  assert.match(src, /\[firstName, \.\.\.remainingNames\]/);
-  assert.ok(src.includes("data-preloader-letter"));
+  assert.ok(src.includes("data-preloader-logo-base") && src.includes("data-preloader-logo-fill"));
+  assert.match(runtime, /setProperty\("--logo-progress", `\$\{value\}%`\)/);
   assert.ok(src.includes("Carregando") && src.includes("data-preloader-percent"));
   assert.ok(src.includes("psi-preloader-counter") && src.includes("tabular-nums"));
   assert.ok(src.includes("length: 6") && src.includes('className="psi-preloader-columns"'));
@@ -95,8 +95,8 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
     "page.tsx deve importar MiniSitePreloader"
   );
   assert.ok(
-    pageSrc.includes("<MiniSitePreloader brandLabel={professionalName} durationMs={2000} />"),
-    "page.tsx deve passar o nome do profissional e a duração original"
+    pageSrc.includes("<MiniSitePreloader brandLogoUrl={sections.loadingLogoUrl ?? DEFAULT_LOADING_LOGO_URL} durationMs={2000} />"),
+    "page.tsx deve usar a logo configurada ou a provisória"
   );
 
   // Todos os players públicos na home aguardam o preloader antes de iniciar o vídeo
@@ -130,6 +130,6 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
   assert.match(cssSrc, /@keyframes psiPreloaderColumnUp \{\s*to \{ transform: translateY\(-101%\)/);
   assert.match(cssSrc, /animation-delay: calc\(var\(--column-index\) \* var\(--column-delay\)\)/);
   assert.ok(cssSrc.includes("@keyframes psiPreloaderFade"));
-  assert.ok(cssSrc.includes('@keyframes psiPreloaderWriteLetter'));
+  assert.ok(cssSrc.includes("clip-path: inset(calc(100% - var(--logo-progress, 0%)) 0 0)"));
   assert.ok(pageSrc.includes("MiniSitePreloader"));
 });

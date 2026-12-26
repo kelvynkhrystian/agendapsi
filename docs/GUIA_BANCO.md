@@ -146,6 +146,7 @@ Na tabela **`SiteSettings`** (modelo Prisma `SiteSettings`, linha fixa `id = "de
 - A ordem dos serviços na seção **Atendimentos** fica em `sectionsConfigJson.siteServiceOrder`, um array de IDs de `Service`. A configuração é salva em **Serviços → Ordenar no site**.
 - **Serviços → Foto ou ícone** atualiza a entrada do serviço em `sectionsConfigJson.atendimentos.cardMedia`. A gravação das Configurações Gerais atualiza os serviços ativos junto com `SystemSettings`.
 - O texto do botão inferior fica em `sectionsConfigJson.atendimentos.ctaLabel` e pode ser editado em **Site → Atendimentos**. O padrão é “Agende aqui!”.
+- A logo de **Site → Carregamento** fica em `sectionsConfigJson.loadingLogoUrl`. O valor nulo usa a imagem provisória; a imagem enviada é incluída no backup junto às demais mídias públicas.
 - **Arquivo de referência:** `src/app/admin/configuracoes/page.tsx` (aba "Aparência").
 
 ### 16. Como uma alteração no banco afeta o frontend?
