@@ -4,7 +4,7 @@ import { patientContactEmail } from "@/lib/patient-contact";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
-import { sendNotification } from "@/lib/notifications";
+import { buildPasswordResetEmail, sendNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { resolvePublicOrigin } from "@/lib/public-origin";
 
@@ -63,20 +63,26 @@ export async function POST(
     const resetLink = `${baseUrl}/redefinir-senha?token=${resetToken}&email=${encodeURIComponent(
       normalizedEmail
     )}`;
+    const subject = `Redefinição de senha — ${clinicName}`;
 
     const delivery = await sendNotification({
       recipient: normalizedEmail,
       channel: "EMAIL",
       templateType: "APPOINTMENT_CREATED",
       messageType: "PASSWORD_RECOVERY",
-      subject: `Redefinição de senha — ${clinicName}`,
+      subject,
       patientId: patient.id,
       variables: {
         patientName: patient.fullName,
         professionalName: clinicName,
         appointmentDateTime: resetLink,
       },
-      customMessage: `Olá, ${patient.fullName}!\n\nRecebemos uma solicitação do consultório (${clinicName}) para você criar ou redefinir sua senha de acesso à plataforma.\n\nAcesse o link abaixo para definir sua nova senha (válido por 24 horas):\n${resetLink}\n\nSe precisar de ajuda, responda a este e-mail ou fale diretamente com o consultório.`,
+      ...buildPasswordResetEmail({
+        subject,
+        intro: `Olá, ${patient.fullName}!\n\nO consultório (${clinicName}) solicitou que você crie ou redefina sua senha de acesso.\n\nO link é válido por 24 horas.`,
+        resetLink,
+        closing: "Se precisar de ajuda, responda a este e-mail ou fale diretamente com o consultório.",
+      }),
     });
 
     await prisma.auditLog.create({

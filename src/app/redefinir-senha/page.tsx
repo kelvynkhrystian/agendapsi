@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
+import { PublicFaviconBadge } from "@/components/minisite/public-favicon-badge";
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,20 @@ function ResetPasswordForm() {
       : null
   );
   const [success, setSuccess] = useState(false);
+  const [faviconUrl, setFaviconUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/site/settings", { signal: controller.signal, referrerPolicy: "no-referrer" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const url = (data?.site || data)?.faviconUrl;
+        if (typeof url === "string") setFaviconUrl(url);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,9 +92,9 @@ function ResetPasswordForm() {
       <div data-flow-reveal className="w-[90%] max-w-md">
         <Card className="rounded-3xl border border-[var(--public-accent-border)]/55 bg-white shadow-sm">
           <CardHeader className="space-y-2 text-center">
-            <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-[var(--public-accent-tint)] text-[var(--primary-text,var(--primary))]">
+            <PublicFaviconBadge faviconUrl={faviconUrl}>
               <KeyRound className="size-6" aria-hidden="true" />
-            </div>
+            </PublicFaviconBadge>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900">Redefinir senha</h1>
             <CardDescription>
               {emailParam

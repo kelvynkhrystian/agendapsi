@@ -9,7 +9,7 @@ import {
 } from "@/lib/auth-lookup";
 import { resolvePublicOrigin } from "@/lib/public-origin";
 import { hasAdminSetupCode } from "@/lib/admin-setup-code";
-import { sendNotification } from "@/lib/notifications";
+import { buildPasswordResetEmail, sendNotification } from "@/lib/notifications";
 import { getEmailCapability } from "@/lib/integrations-email";
 
 const recoverSchema = z.object({
@@ -126,20 +126,26 @@ export async function POST(req: NextRequest) {
 
       const baseUrl = resolvePublicOrigin(req);
       const resetLink = `${baseUrl}/redefinir-senha?token=${resetToken}&email=${encodeURIComponent(normalizedEmail)}`;
+      const subject = "Recuperação de Senha — PSI";
 
       const delivery = await sendNotification({
         recipient: normalizedEmail,
         channel: "EMAIL",
         templateType: "APPOINTMENT_CREATED",
         messageType: "PASSWORD_RECOVERY",
-        subject: "Recuperação de Senha — PSI",
+        subject,
         patientId: patient?.id,
         variables: {
           patientName: userName,
           professionalName: availability.clinicContact.clinicName,
           appointmentDateTime: resetLink,
         },
-        customMessage: `Olá, ${userName}!\n\nRecebemos uma solicitação para redefinição da sua senha no ${availability.clinicContact.clinicName}.\n\nAcesse o link abaixo para continuar (válido por 1 hora):\n${resetLink}\n\nCaso não tenha solicitado, ignore esta mensagem.`,
+        ...buildPasswordResetEmail({
+          subject,
+          intro: `Olá, ${userName}!\n\nRecebemos uma solicitação para redefinição da sua senha no ${availability.clinicContact.clinicName}.\n\nO link é válido por 1 hora.`,
+          resetLink,
+          closing: "Caso não tenha solicitado, ignore esta mensagem.",
+        }),
       });
 
       await prisma.auditLog.create({

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BookingHeader } from "@/components/booking/booking-header";
+import { PublicFaviconBadge } from "@/components/minisite/public-favicon-badge";
 import { SiteFooter } from "@/components/minisite/site-footer";
 import { PatientRegisterForm } from "@/components/auth/patient-register-form";
 import { UserCheck } from "pulsoicon-react";
@@ -12,6 +13,7 @@ import { UserCheck } from "pulsoicon-react";
 export const dynamic = "force-dynamic";
 
 interface SiteSettingsData {
+  faviconUrl?: string | null;
   clinicName?: string;
   logoUrl?: string | null;
   logoHorizontalUrl?: string | null;
@@ -119,9 +121,9 @@ function RegisterContent() {
           <div data-flow-reveal className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
             {/* Cabeçalho do Card */}
             <div className="text-center space-y-2">
-              <div className="mx-auto w-12 h-12 rounded-2xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] mb-2 shadow-xs">
+              <PublicFaviconBadge faviconUrl={site?.faviconUrl}>
                 <UserCheck className="h-6 w-6" />
-              </div>
+              </PublicFaviconBadge>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                 Cadastro de Paciente
               </h1>

@@ -336,12 +336,12 @@ export function MiniSiteHeader({
                 }`
           }`}
         >
-          {backButton}
+          {!isMenuOpen && backButton}
           <Link
             id="hero-header-mobile-logo"
             href="/"
             onClick={handleLogoClick}
-            className={`min-h-[44px] min-w-[44px] flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 cursor-pointer ${isInnerPage ? "absolute left-1/2 -translate-x-1/2 justify-center" : ""}`}
+            className={`min-h-[44px] min-w-[44px] flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 cursor-pointer ${isInnerPage && !isMenuOpen ? "absolute left-1/2 -translate-x-1/2 justify-center" : ""}`}
             aria-label="Voltar ao início"
           >
             {logoHorizontalUrl ? (
@@ -391,7 +391,7 @@ export function MiniSiteHeader({
         className={compact ? "relative z-50 w-full pt-[calc(0.5rem+env(safe-area-inset-top,0px))]" : "hidden w-full px-4 pt-3.5 md:block lg:pt-4"}
       >
         <div
-          className={compact ? `pointer-events-auto relative mx-auto flex w-[calc(100%_-_2*var(--minisite-mobile-gutter,5%))] items-center justify-between rounded-full border border-black/5 px-1.5 py-0.5 shadow-sm backdrop-blur-xl transition-colors md:w-[calc(100%_-_3rem)] md:max-w-[calc(var(--booking-content-width,56rem)_-_3rem)] ${isScrolled ? "bg-white/90" : "bg-white/75"}` : `pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-black/5 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
+          className={compact ? `pointer-events-auto relative mx-auto flex w-[calc(100%_-_2*var(--minisite-mobile-gutter,5%))] items-center justify-between rounded-full border border-black/5 px-1.5 py-0.5 shadow-sm backdrop-blur-xl transition-colors md:w-[calc(100%_-_3rem)] md:max-w-[calc(var(--booking-content-width,56rem)_-_3rem)] ${isScrolled ? "bg-white/90" : "bg-white/75"} ${isMenuOpen ? "max-md:rounded-t-2xl max-md:rounded-b-none max-md:border-slate-200/90 max-md:border-b-slate-100 max-md:bg-white max-md:px-4 max-md:shadow-none max-md:backdrop-blur-none" : ""}` : `pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-black/5 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
             isInnerPage
               ? "grid-cols-[1fr_auto_1fr]"
               : "grid-cols-[minmax(7rem,1fr)_minmax(0,max-content)_minmax(5.25rem,1fr)] lg:grid-cols-[minmax(9rem,1fr)_minmax(0,max-content)_minmax(9rem,1fr)]"
@@ -401,13 +401,13 @@ export function MiniSiteHeader({
               : "bg-white/65 shadow-[0_4px_16px_rgba(0,0,0,0.07)]"
           }`}
         >
-          {isInnerPage && <div className="pointer-events-auto justify-self-start">{backButton}</div>}
+          {isInnerPage && <div className={`pointer-events-auto justify-self-start ${compact && isMenuOpen ? "max-md:hidden" : ""}`}>{backButton}</div>}
 
           <div
             id="hero-header-logo"
             ref={logoRef}
             className={compact
-              ? "absolute inset-0 mx-auto flex w-[40%] items-center justify-center"
+              ? `absolute inset-0 mx-auto flex w-[40%] items-center justify-center ${isMenuOpen ? "max-md:static max-md:mx-0 max-md:w-auto" : ""}`
               : "flex min-w-0 items-center"}
           >
             <Link

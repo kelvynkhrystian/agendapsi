@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { useToast } from "@/components/ui/feedback-provider";
 import { BookingHeader } from "@/components/booking/booking-header";
+import { PublicFaviconBadge } from "@/components/minisite/public-favicon-badge";
 import type { SiteSectionsConfig } from "@/lib/site-sections";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import {
@@ -38,6 +39,7 @@ interface RecoveryAvailability {
 }
 
 interface SiteSettingsData {
+  faviconUrl?: string | null;
   clinicName?: string;
   logoUrl?: string | null;
   logoHorizontalUrl?: string | null;
@@ -280,13 +282,11 @@ function RecoverPasswordContent() {
       {/* 2. Container Principal de Recuperação de Senha (Mobile-First) */}
       <main className="pt-20 sm:pt-22 md:pt-24 pb-12 sm:pb-16 px-4 md:max-w-[30rem] mx-auto w-full flex-1 relative z-10 flex flex-col justify-center">
         <div data-flow-reveal className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
-          {/* Ícone de Destaque com Cor do Tema */}
-          <div className="w-14 h-14 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center mx-auto shadow-xs">
-            <KeyRound className="h-7 w-7" />
-          </div>
-
           {/* Título e Descrição */}
           <div className="text-center space-y-1.5">
+            <PublicFaviconBadge faviconUrl={site?.faviconUrl}>
+              <KeyRound className="h-6 w-6" />
+            </PublicFaviconBadge>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-heading">
               Recuperar Senha
             </h1>

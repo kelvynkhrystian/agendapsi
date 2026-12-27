@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { BookingHeader } from "@/components/booking/booking-header";
+import { PublicFaviconBadge } from "@/components/minisite/public-favicon-badge";
 import { SiteFooter } from "@/components/minisite/site-footer";
 import type { SiteSectionsConfig } from "@/lib/site-sections";
 import {
@@ -29,6 +30,7 @@ import {
 export const dynamic = "force-dynamic";
 
 interface SiteSettingsData {
+  faviconUrl?: string | null;
   clinicName?: string;
   logoUrl?: string | null;
   logoHorizontalUrl?: string | null;
@@ -241,13 +243,13 @@ function LoginContent() {
           <div data-flow-reveal className="bg-white border border-slate-200/90 rounded-3xl shadow-sm p-6 sm:p-8 space-y-6">
             {/* Cabeçalho do Card */}
             <div className="text-center space-y-2">
-              <div className="mx-auto w-12 h-12 rounded-2xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] mb-2 shadow-xs">
+              <PublicFaviconBadge faviconUrl={site?.faviconUrl}>
                 {twoFactorChallengeToken ? (
                   <KeyRound className="h-6 w-6" />
                 ) : (
                   <ShieldCheck className="h-6 w-6" />
                 )}
-              </div>
+              </PublicFaviconBadge>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                 {twoFactorChallengeToken ? "Verificação em Dois Fatores" : "Acesse sua Conta"}
               </h1>

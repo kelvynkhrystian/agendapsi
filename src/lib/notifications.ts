@@ -300,13 +300,39 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function buildCleanEmailHtml(title: string, body: string): string {
-  const safeTitle = escapeHtml(title);
-  const paragraphs = body
+function renderEmailParagraphs(body: string): string {
+  return body
     .split(/\n{2,}/)
     .map((p) => `<p style="margin:0 0 12px;color:#333333;font-size:14px;line-height:1.6;">${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`)
     .join("");
-  return `<!DOCTYPE html><html lang="pt-BR"><body style="margin:0;padding:24px;background:#F8F8F8;font-family:Arial,Helvetica,sans-serif;"><div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E5E5E5;border-radius:16px;padding:28px;"><h2 style="margin:0 0 16px;font-size:18px;color:#171717;">${safeTitle}</h2>${paragraphs}<hr style="border:none;border-top:1px solid #E5E5E5;margin:20px 0 12px;"/><p style="margin:0;color:#737373;font-size:11px;">Mensagem automática enviada pelo Consultório PSI.</p></div></body></html>`;
+}
+
+function renderCleanEmail(title: string, content: string): string {
+  return `<!DOCTYPE html><html lang="pt-BR"><body style="margin:0;padding:24px;background:#F8F8F8;font-family:Arial,Helvetica,sans-serif;"><div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E5E5E5;border-radius:16px;padding:28px;"><h2 style="margin:0 0 16px;font-size:18px;color:#171717;">${escapeHtml(title)}</h2>${content}<hr style="border:none;border-top:1px solid #E5E5E5;margin:20px 0 12px;"/><p style="margin:0;color:#737373;font-size:11px;">Mensagem automática enviada pelo Consultório PSI.</p></div></body></html>`;
+}
+
+function buildCleanEmailHtml(title: string, body: string): string {
+  return renderCleanEmail(title, renderEmailParagraphs(body));
+}
+
+export function buildPasswordResetEmail({ subject, intro, resetLink, closing }: {
+  subject: string;
+  intro: string;
+  resetLink: string;
+  closing: string;
+}) {
+  const fallbackInstructions = "Se o botão não funcionar, copie e cole o link abaixo no seu navegador.";
+  const safeLink = escapeHtml(resetLink);
+  const button = `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:16px 0;"><tr><td bgcolor="#C34700" style="border-radius:8px;mso-padding-alt:12px 20px;"><a href="${safeLink}" style="display:inline-block;padding:12px 20px;mso-padding-alt:0;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none;">Redefinir senha</a></td></tr></table>`;
+  const fallbackLink = `<p style="margin:16px 0;color:#333333;font-size:14px;line-height:1.6;word-break:break-all;overflow-wrap:anywhere;"><a href="${safeLink}" style="color:#9A3600;text-decoration:underline;">${safeLink}</a></p>`;
+
+  return {
+    customMessage: [intro, fallbackInstructions, resetLink, closing].join("\n\n"),
+    customHtml: renderCleanEmail(
+      subject,
+      renderEmailParagraphs(intro) + button + renderEmailParagraphs(fallbackInstructions) + fallbackLink + renderEmailParagraphs(closing),
+    ),
+  };
 }
 
 function resolveNotificationTemplateType(eventType: string): NotificationType {
