@@ -157,10 +157,13 @@ test("5. MiniSiteHeader — Drawer de Navegação Móvel Completo", () => {
     );
   }
   assert.strictEqual(
-    content.includes('href={sectionHref(item.id)}') && content.includes('isInnerPage ? `/#${id}` : `#${id}`'),
+    content.includes('mobileNavItems.map((item) => ({ ...item, href: sectionHref(item.id) }))') && content.includes('href={item.href}'),
     true,
     "Menu móvel deve renderizar links âncora dinâmicos para cada seção"
   );
+  for (const href of ["/agendar", "/cadastro", "/recuperar-senha"]) {
+    assert.ok(content.includes(`href: "${href}"`), `O menu das páginas internas deve oferecer ${href}`);
+  }
 
   // Localização condicional
   assert.strictEqual(

@@ -16,6 +16,9 @@ import {
   HelpCircle,
   Home,
   ChevronRight,
+  Calendar,
+  UserRound,
+  Lock,
 } from "pulsoicon-react";
 import { extractFirstName, getUserInitials } from "@/lib/header-profile";
 
@@ -304,6 +307,11 @@ export function MiniSiteHeader({
   const desktopNavItems = mobileNavItems.filter(
     ({ id }) => id !== "atendimentos" && id !== "diferenciais"
   );
+  const drawerItems = isInnerPage ? [
+    { id: "agendar", label: "Agendar", icon: Calendar, href: "/agendar" },
+    { id: "cadastro", label: "Cadastro", icon: UserRound, href: "/cadastro" },
+    { id: "recuperar-senha", label: "Recuperar senha", icon: Lock, href: "/recuperar-senha" },
+  ] : mobileNavItems.map((item) => ({ ...item, href: sectionHref(item.id) }));
 
   return (
     <header
@@ -380,7 +388,7 @@ export function MiniSiteHeader({
       {/* ================= 2. CABEÇALHO DESKTOP ================= */}
       <div
         id="hero-header-desktop"
-        className={compact ? "w-full pt-[calc(0.5rem+env(safe-area-inset-top,0px))]" : "hidden w-full px-4 pt-3.5 md:block lg:pt-4"}
+        className={compact ? "relative z-50 w-full pt-[calc(0.5rem+env(safe-area-inset-top,0px))]" : "hidden w-full px-4 pt-3.5 md:block lg:pt-4"}
       >
         <div
           className={compact ? `pointer-events-auto relative mx-auto flex w-[calc(100%_-_2*var(--minisite-mobile-gutter,5%))] items-center justify-between rounded-full border border-black/5 px-1.5 py-0.5 shadow-sm backdrop-blur-xl transition-colors md:w-[calc(100%_-_3rem)] md:max-w-[calc(var(--booking-content-width,56rem)_-_3rem)] ${isScrolled ? "bg-white/90" : "bg-white/75"}` : `pointer-events-auto mx-auto grid w-full max-w-6xl items-center gap-2 rounded-full border border-black/5 px-3 py-1.5 backdrop-blur-md transition-[background-color,box-shadow] duration-[250ms] lg:gap-4 lg:px-4 ${
@@ -449,7 +457,21 @@ export function MiniSiteHeader({
             </nav>
           )}
 
-          <div id="hero-header-auth" ref={authRef} className="pointer-events-auto flex min-w-0 items-center justify-end">
+          {compact && (
+            <button
+              id="hero-header-mobile-toggle"
+              type="button"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              aria-label={isMenuOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
+              aria-expanded={isMenuOpen}
+              aria-controls="mobile-navigation-menu"
+              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-slate-800 hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-[var(--primary)] md:hidden"
+            >
+              {isMenuOpen ? <X className="size-6" aria-hidden="true" /> : <Menu className="size-6" aria-hidden="true" />}
+            </button>
+          )}
+
+          <div id="hero-header-auth" ref={authRef} className={`pointer-events-auto min-w-0 items-center justify-end ${compact ? "hidden md:flex" : "flex"}`}>
             {user ? (
               <div data-testid="minisite-profile-pill" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--public-profile-bg,var(--button-bg,var(--primary)))] p-1 text-white">
                 {hasDashboardAccess ? (
@@ -513,14 +535,15 @@ export function MiniSiteHeader({
             <div className="px-5 py-5 space-y-4">
               {/* Lista de Seções com Animação em Blocos Sequenciais */}
               <div className="flex flex-col space-y-1.5">
-                {mobileNavItems.map((item, index) => {
+                {drawerItems.map((item, index) => {
                   const Icon = item.icon;
                   const isActive = !isInnerPage && activeSection === item.id;
+                  const NavigationLink = isInnerPage ? Link : "a";
                   return (
-                    <a
+                    <NavigationLink
                       key={item.id}
-                      href={sectionHref(item.id)}
-                      onClick={(e) => handleMobileNavClick(e, item.id)}
+                      href={item.href}
+                      onClick={isInnerPage ? handleLinkClick : (e) => handleMobileNavClick(e, item.id)}
                       className={`animate-block-stagger flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                         isActive
                           ? "bg-[var(--primary)]/10 text-[var(--primary)] font-bold shadow-xs"
@@ -533,7 +556,7 @@ export function MiniSiteHeader({
                         <span>{item.label}</span>
                       </span>
                       <ChevronRight className={`h-4 w-4 ${isActive ? "text-[var(--primary)]" : "text-slate-400"}`} />
-                    </a>
+                    </NavigationLink>
                   );
                 })}
               </div>
@@ -541,13 +564,13 @@ export function MiniSiteHeader({
               {/* Divisor com fade */}
               <div
                 className="pt-2 border-t border-slate-100 animate-block-stagger"
-                style={{ animationDelay: `${mobileNavItems.length * 55 + 60}ms` }}
+                style={{ animationDelay: `${drawerItems.length * 55 + 60}ms` }}
               />
 
               {/* Autenticação no Mobile (Bloco Sequencial Final) */}
               <div
                 className="pt-1 pb-2 animate-block-stagger"
-                style={{ animationDelay: `${mobileNavItems.length * 55 + 90}ms` }}
+                style={{ animationDelay: `${drawerItems.length * 55 + 90}ms` }}
               >
                 {user ? (
                   <div className="space-y-2">

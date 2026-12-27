@@ -62,10 +62,13 @@ export function BookingRequestSteps({ step, selection, dateTime, durationMinutes
           setError("");
           onReview();
         }}>
-          <h1 className="text-xl font-heading font-semibold">Identificação</h1>
-          <Input label="Nome completo" autoComplete="name" value={fullName} required minLength={3} maxLength={120} onChange={(event) => setFullName(event.target.value)} />
-          <Input label="WhatsApp com DDD" type="tel" autoComplete="tel" value={phone} required maxLength={35} onChange={(event) => setPhone(event.target.value)} />
-          <Input label="E-mail (opcional)" type="email" autoComplete="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} />
+          <div className="space-y-1">
+            <h1 className="text-xl font-heading font-semibold">Identificação</h1>
+            <p className="text-sm text-slate-600">Informe seus dados para o consultório confirmar o agendamento pelo WhatsApp.</p>
+          </div>
+          <Input label="Nome completo" placeholder="Ex.: Maria da Silva" autoComplete="name" value={fullName} required minLength={3} maxLength={120} onChange={(event) => setFullName(event.target.value)} />
+          <Input label="WhatsApp com DDD" placeholder="(11) 99999-9999" type="tel" autoComplete="tel" value={phone} required maxLength={35} onChange={(event) => setPhone(event.target.value)} />
+          <Input label="E-mail (opcional)" placeholder="nome@exemplo.com" type="email" autoComplete="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} />
           <Button type="submit" className="min-h-11 w-full">Revisar solicitação</Button>
         </form>
       ) : (
