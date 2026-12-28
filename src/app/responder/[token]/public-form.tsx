@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { PublicFormSnapshot } from "@/lib/public-patient-forms";
@@ -92,7 +93,7 @@ export function PublicForm({ form, token }: { form: PublicFormSnapshot; token: s
         })}
         </div>
         <div className={styles.actions}>
-          {error && <p role="alert" className={`app-notice ${styles.error}`}>{error}</p>}
+          {error && <ToastMessage variant="destructive">{error}</ToastMessage>}
           <Button type="submit" disabled={status === "sending"} className={`${styles.submit} min-h-11 w-full px-5`}>
             {status === "sending" ? "Enviando…" : "Enviar respostas"}
           </Button>

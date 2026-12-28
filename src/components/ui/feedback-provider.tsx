@@ -1,14 +1,13 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  CheckCircle2,
   Info,
   Trash2,
   X,
-  XCircle,
 } from "pulsoicon-react";
+import { Slide, toast as notify, ToastContainer } from "react-toastify";
 import { Button } from "@/components/ui/button";
 
 export type ToastVariant = "success" | "error" | "warning" | "info";
@@ -18,14 +17,6 @@ export interface ToastOptions {
   message: string;
   variant?: ToastVariant;
   durationMs?: number;
-}
-
-interface ToastItem {
-  id: string;
-  title?: string;
-  message: string;
-  variant: ToastVariant;
-  durationMs: number;
 }
 
 export interface ConfirmOptions {
@@ -56,52 +47,48 @@ interface FeedbackContextValue {
 
 const FeedbackContext = createContext<FeedbackContextValue | null>(null);
 
-const DEFAULT_TOAST_DURATION_MS = 3500;
-const ERROR_TOAST_DURATION_MS = 4500;
+// Compartilha o mesmo aviso entre a ação e o retorno de formulários legados.
+const activeMessages = new Map<string, number>();
+let sequence = 0;
+
+function showToast({ message, title, variant = "info", durationMs }: ToastOptions) {
+  if (!message?.trim()) return;
+  const key = variant + ":" + message.trim();
+  if (activeMessages.has(key)) return;
+  const id = ++sequence;
+  activeMessages.set(key, id);
+  notify(
+    <div className="min-w-0 text-sm leading-5 wrap-anywhere">
+      {title && <strong className="block mb-1">{title}</strong>}
+      {message}
+    </div>,
+    {
+      toastId: id,
+      type: variant,
+      role: variant === "error" ? "alert" : "status",
+      autoClose: durationMs ?? (variant === "error" ? 6500 : 4000),
+      onClose: () => { activeMessages.delete(key); },
+    },
+  );
+}
+
+function dismissToast(id: string) {
+  notify.dismiss(Number(id));
+}
+
+export function ToastMessage({ variant = "info", title, children }: {
+  variant?: ToastVariant | "destructive";
+  title?: string;
+  children: string | null | undefined;
+}) {
+  useEffect(() => {
+    if (children) showToast({ message: children, title, variant: variant === "destructive" ? "error" : variant });
+  }, [children, title, variant]);
+  return null;
+}
 
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
-  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-
-  const dismissToast = useCallback((id: string) => {
-    const existingTimer = timersRef.current.get(id);
-    if (existingTimer) {
-      clearTimeout(existingTimer);
-      timersRef.current.delete(id);
-    }
-    setToasts((prev) => prev.filter((item) => item.id !== id));
-  }, []);
-
-  const showToast = useCallback(
-    (options: ToastOptions) => {
-      const variant = options.variant ?? "info";
-      const durationMs =
-        options.durationMs ??
-        (variant === "error" ? ERROR_TOAST_DURATION_MS : DEFAULT_TOAST_DURATION_MS);
-      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-      setToasts((prev) => {
-        const next = [...prev, { id, title: options.title, message: options.message, variant, durationMs }];
-        return next.slice(-4);
-      });
-
-      const timer = setTimeout(() => {
-        dismissToast(id);
-      }, durationMs);
-      timersRef.current.set(id, timer);
-    },
-    [dismissToast]
-  );
-
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      timers.forEach((timer) => clearTimeout(timer));
-      timers.clear();
-    };
-  }, []);
-
   const confirm = useCallback((options: ConfirmOptions): Promise<boolean> => {
     return new Promise<boolean>((resolve) => {
       setConfirmState({ options, resolve });
@@ -139,7 +126,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       info: (message: string, title?: string, durationMs?: number) =>
         showToast({ variant: "info", message, title, durationMs }),
     }),
-    [showToast]
+    []
   );
 
   const contextValue = useMemo<FeedbackContextValue>(
@@ -149,7 +136,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       toast,
       confirm,
     }),
-    [showToast, dismissToast, toast, confirm]
+    [toast, confirm]
   );
 
   const confirmVariant = confirmState?.options.variant ?? "danger";
@@ -248,66 +235,21 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Container Global de Toasts (canto inferior direito, ~3.5s) */}
-      <div
-        aria-live="polite"
-        aria-atomic="false"
-        className="fixed bottom-4 right-4 left-4 sm:left-auto z-[100] flex flex-col gap-2.5 pointer-events-none sm:w-[370px] max-w-full"
-      >
-        {toasts.map((item) => {
-          const isSuccess = item.variant === "success";
-          const isError = item.variant === "error";
-          const isWarning = item.variant === "warning";
-
-          return (
-            <div
-              key={item.id}
-              role={isError ? "alert" : "status"}
-              className="app-notice pointer-events-auto relative rounded-xl border p-3.5 pr-10 shadow-md motion-safe:animate-in motion-safe:fade-in duration-200"
-            >
-              <div className="flex items-start gap-2.5">
-                <div className="app-notice-icon mt-0.5 shrink-0" aria-hidden="true">
-                  {isSuccess ? (
-                    <CheckCircle2 className="h-4 w-4" />
-                  ) : isError ? (
-                    <XCircle className="h-4 w-4" />
-                  ) : isWarning ? (
-                    <AlertTriangle className="h-4 w-4" />
-                  ) : (
-                    <Info className="h-4 w-4" />
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  {item.title && (
-                    <p className="text-xs font-bold text-[#171717] dark:text-[#F5F5F5] leading-snug">
-                      {item.title}
-                    </p>
-                  )}
-                  <p
-                    className={`text-xs leading-relaxed ${
-                      item.title
-                        ? "text-[#525252] dark:text-[#BDBDBD] mt-0.5"
-                        : "font-medium text-[#171717] dark:text-[#F5F5F5]"
-                    }`}
-                  >
-                    {item.message}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => dismissToast(item.id)}
-                aria-label="Fechar notificação"
-                className="absolute top-2.5 right-2.5 h-6 w-6 rounded-lg flex items-center justify-center text-[#737373] hover:text-[#171717] dark:text-[#999999] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      <ToastContainer
+        position="top-right"
+        transition={Slide}
+        limit={3}
+        pauseOnHover
+        pauseOnFocusLoss
+        closeOnClick={false}
+        aria-label="Notificações (Alt + T)"
+        closeButton={({ closeToast }) => (
+          <button type="button" aria-label="Fechar notificação" onClick={() => closeToast()}
+            className="ml-2 grid size-7 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/10">
+            <X className="size-4" />
+          </button>
+        )}
+      />
     </FeedbackContext.Provider>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState, useRef, use } from "react";
 import Link from "next/link";
 import {
@@ -320,7 +321,7 @@ export default function PatientFillFormPage({
           <div className="flex items-center gap-2 shrink-0">
             {!isReadOnly && (
               <>
-                <Button
+                <Button data-save-action
                   type="button"
                   variant="outline"
                   size="sm"
@@ -373,17 +374,11 @@ export default function PatientFillFormPage({
 
       {/* FEEDBACKS */}
       {successMessage && (
-        <div role="status" className="app-notice flex items-center gap-2.5 rounded-xl border p-3.5 text-sm">
-          <CheckCircle2 className="app-notice-icon size-4 shrink-0" aria-hidden="true" />
-          <span className="font-medium">{successMessage}</span>
-        </div>
+        <ToastMessage variant="success">{successMessage}</ToastMessage>
       )}
 
       {errorMessage && (
-        <div role="alert" className="app-notice flex items-center gap-2.5 rounded-xl border p-3.5 text-sm">
-          <AlertCircle className="app-notice-icon size-4 shrink-0" aria-hidden="true" />
-          <span>{errorMessage}</span>
-        </div>
+        <ToastMessage variant="destructive">{errorMessage}</ToastMessage>
       )}
 
       {validationErrors.length > 0 && (
@@ -668,7 +663,7 @@ export default function PatientFillFormPage({
         {/* RODAPÉ DE ENVIO */}
         {!isReadOnly && (
           <div className="p-4 sm:p-5 rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
-            <Button
+            <Button data-save-action
               type="button"
               variant="outline"
               onClick={() => saveDraft(answers)}

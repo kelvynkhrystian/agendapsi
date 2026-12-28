@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { Suspense, useEffect, useState, useRef, useTransition } from "react";
 import Link from "next/link";
 import { BookingPageTransition } from "@/components/minisite/booking-page-transition";
@@ -19,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { BookingHeader } from "@/components/booking/booking-header";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 import { BookingRequestSteps } from "@/components/booking/booking-request-steps";
@@ -831,9 +831,7 @@ function BookingPageContent() {
         {/* Mensagem de Erro Global */}
         {error && (
           <div ref={errorNoticeRef} className="scroll-mt-[calc(6rem+env(safe-area-inset-top))] sm:scroll-mt-28">
-            <Alert variant="destructive" className="mb-5 rounded-2xl shadow-xs text-xs animate-fade-in">
-              {error}
-            </Alert>
+            <ToastMessage variant="destructive">{error}</ToastMessage>
           </div>
         )}
 

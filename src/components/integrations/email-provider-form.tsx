@@ -1,11 +1,11 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { EmailProviderEmblem } from "./email-providers-tab";
 import {
@@ -304,9 +304,7 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
       </Card>
 
       {feedback && (
-        <Alert variant={feedback.type === "error" ? "destructive" : "success"} className="text-xs">
-          {feedback.text}
-        </Alert>
+        <ToastMessage variant={feedback.type === "error" ? "destructive" : "success"}>{feedback.text}</ToastMessage>
       )}
 
       <form onSubmit={(e) => handleSave(e)} className="space-y-6">
@@ -575,12 +573,7 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
           </CardHeader>
           <CardContent className="pt-5 space-y-4">
             {testFeedback && (
-              <Alert
-                variant={testFeedback.type === "error" ? "destructive" : "success"}
-                className="text-xs"
-              >
-                {testFeedback.text}
-              </Alert>
+              <ToastMessage variant={testFeedback.type === "error" ? "destructive" : "success"}>{testFeedback.text}</ToastMessage>
             )}
 
             <div className="flex flex-col sm:flex-row gap-3">
@@ -611,7 +604,7 @@ export function EmailProviderConfigPage({ providerKey }: EmailProviderConfigPage
           >
             Cancelar
           </Link>
-          <Button
+          <Button data-save-action
             type="submit"
             disabled={isSaving}
             className="h-10 px-5 text-xs gap-2 rounded-xl"

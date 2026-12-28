@@ -117,7 +117,7 @@ export function NotificationHistoryView({
                 setPage(1);
               }}
               className={`flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 text-center text-xs font-semibold transition-colors cursor-pointer sm:px-3 ${selected
-                ? "border-transparent bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                ? "theme-segment-active border-transparent bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
                 : "border-[var(--primary)]/20 bg-[var(--primary-tint)] text-[var(--primary-text)] dark:border-[#2C2C2C] dark:bg-[#1C1C1C] dark:text-[#D0D0D0] dark:hover:bg-[#242424]"}`}
             >
               <span>{label}</span>

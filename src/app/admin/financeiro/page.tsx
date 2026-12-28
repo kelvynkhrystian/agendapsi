@@ -1,5 +1,8 @@
 "use client";
 
+import { PaymentLinkButton } from "@/components/booking/appointment-payment-actions";
+
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import { formatBRL, formatDate, formatPaymentStatus, formatPaymentMethod, parseBrlToCents } from "@/lib/utils";
 import { OverviewPeriodFilter } from "@/components/admin/overview-controls";
@@ -279,8 +282,8 @@ export default function AdminFinancePage() {
         </div>
       </div>
 
-      {actionMessage && <Alert variant="success">{actionMessage}</Alert>}
-      {loadError && <Alert variant="destructive">{loadError}</Alert>}
+      {actionMessage && <ToastMessage variant="success">{actionMessage}</ToastMessage>}
+      {loadError && <ToastMessage variant="destructive">{loadError}</ToastMessage>}
 
       {/* Indicadores financeiros */}
       <div className="grid auto-rows-fr grid-cols-2 gap-2.5 [--metric-gradient-angle:135deg] sm:gap-4 lg:grid-cols-4">
@@ -523,6 +526,7 @@ export default function AdminFinancePage() {
                       </span>
                     </div>
 
+                    <PaymentLinkButton payment={p} onClose={refreshPayments} />
                     {(p.status === "PENDING" || p.status === "APPROVED") && (
                       <div className="pt-1.5">
                         {p.status === "PENDING" && (
@@ -619,30 +623,33 @@ export default function AdminFinancePage() {
                           {formatDate(p.createdAt, timezone)}
                         </td>
 
-                        <td className="py-3.5 px-4 sm:px-6 text-right space-x-2">
-                          {p.status === "PENDING" && (
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              className="h-8 text-xs gap-1"
-                              onClick={() => handleConfirmManual(p.id)}
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5 text-current" />
-                              <span>Confirmar Pagamento</span>
-                            </Button>
-                          )}
+                        <td className="py-3.5 px-4 sm:px-6 text-right">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <PaymentLinkButton payment={p} onClose={refreshPayments} />
+                            {p.status === "PENDING" && (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                className="h-8 text-xs gap-1"
+                                onClick={() => handleConfirmManual(p.id)}
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5 text-current" />
+                                <span>Confirmar Pagamento</span>
+                              </Button>
+                            )}
 
-                          {p.status === "APPROVED" && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 text-xs text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:border-red-900/50 dark:hover:bg-red-950/40"
-                              onClick={() => handleOpenRefundModal(p)}
-                            >
-                              <RotateCcw className="h-3.5 w-3.5 text-current" />
-                              <span>Estornar</span>
-                            </Button>
-                          )}
+                            {p.status === "APPROVED" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 text-xs text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:border-red-900/50 dark:hover:bg-red-950/40"
+                                onClick={() => handleOpenRefundModal(p)}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5 text-current" />
+                                <span>Estornar</span>
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -694,9 +701,7 @@ export default function AdminFinancePage() {
               />
 
               {refundError && (
-                <Alert variant="destructive" className="py-2.5">
-                  {refundError}
-                </Alert>
+                <ToastMessage variant="destructive">{refundError}</ToastMessage>
               )}
 
               {refundStep === 1 && (

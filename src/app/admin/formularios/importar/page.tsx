@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,6 @@ import {
   FileText,
   AlertTriangle,
   CheckCircle2,
-  AlertCircle,
   Plus,
   RefreshCw,
   Sparkles,
@@ -214,10 +214,7 @@ export default function ImportPdfFormPage() {
       </div>
 
       {errorMessage && (
-        <div className="p-4 rounded-xl border border-destructive/20 bg-destructive/10 text-destructive text-sm flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{errorMessage}</span>
-        </div>
+        <ToastMessage variant="destructive">{errorMessage}</ToastMessage>
       )}
 
       {/* AVISO DE PDF DIGITALIZADO / ESCANEADO */}

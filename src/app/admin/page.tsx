@@ -1,7 +1,7 @@
 "use client";
 
 import { OverviewPeriodFilter } from "@/components/admin/overview-controls";
-import { MiniSparkline } from "@/components/admin/analytics-charts";
+import { displayPatient } from "@/lib/display-patient";
 import { OVERVIEW_PERIOD_OPTIONS, selectOverviewPoints, type OverviewPeriod } from "@/lib/admin-overview-period";
 import type { AuditActivity } from "@/lib/audit-activity";
 import React, { useEffect, useState, useRef } from "react";
@@ -78,16 +78,13 @@ interface DashboardData {
   };
 }
 
-function DashboardMetric({ label, value, description, icon: Icon, sparkline, sparklineLabel, highlight }: {
+function DashboardMetric({ label, value, description, icon: Icon, highlight }: {
   label: string;
   value: string | number;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
-  sparkline?: number[];
-  sparklineLabel?: string;
   highlight?: "always" | "desktop" | "mobile";
 }) {
-  const sparklineValues = sparkline?.length === 1 ? [sparkline[0], sparkline[0]] : sparkline;
 
   return (
     <div data-dashboard-section="bottom" data-highlight={highlight} className={cn(
@@ -102,18 +99,31 @@ function DashboardMetric({ label, value, description, icon: Icon, sparkline, spa
       </div>
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 break-words font-heading text-lg font-bold leading-tight tracking-tight tabular-nums md:text-2xl 2xl:text-[28px]">{value}</p>
-        {sparklineValues && sparklineValues.length > 0 && (
-          <div
-            className="hidden max-w-[72px] min-w-0 flex-1 lg:block 2xl:max-w-24"
-            role={sparklineLabel ? "img" : undefined}
-            aria-label={sparklineLabel}
-            title={sparklineLabel}
-          >
-            <MiniSparkline values={sparklineValues} color="var(--metric-line, var(--primary))" height={28} />
-          </div>
-        )}
+        <span className="text-xs opacity-80" title="Comparativo com o período anterior indisponível" aria-label="Sem comparativo">—</span>
       </div>
       <p className="text-[11px] leading-snug text-[var(--metric-fg,#666666)] dark:text-[var(--metric-fg,#A6A6A6)]">{description}</p>
+    </div>
+  );
+}
+
+function activityGroups(events: AuditActivity[]) {
+  const groups: AuditActivity[][] = [];
+  for (const event of events) {
+    const previous = groups.at(-1);
+    if (previous && previous[0].action === event.action && previous[0].label === event.label) previous.push(event);
+    else groups.push([event]);
+  }
+  return groups;
+}
+
+function ActivityDetails({ event, timezone }: { event: AuditActivity; timezone?: string }) {
+  const time = (date: string) => formatDate(date, timezone) + " às " + formatTime(date, timezone);
+  return (
+    <div className="wrap-anywhere text-neutral-600 dark:text-neutral-300">
+      {event.subject && <span>{displayPatient(event.subject)}</span>}
+      {event.context && <span>{event.subject && " · "}{displayPatient(event.context)}</span>}
+      {event.newStartAt && <p>{event.previousStartAt && time(event.previousStartAt) + " → "}{time(event.newStartAt)}</p>}
+      <time dateTime={event.createdAt} className="block text-[11px] text-neutral-500 dark:text-neutral-400">{time(event.createdAt)}</time>
     </div>
   );
 }
@@ -286,23 +296,19 @@ export default function AdminDashboardPage() {
           value={formatBRL(revenue.reduce((total, value) => total + value, 0))}
           description="Receita confirmada"
           icon={DollarSign}
-          sparkline={revenue}
           highlight="always"
         />
         <DashboardMetric
           label="Pacientes ativos"
           value={data.activePatientsCount}
-          description={newPatients === 1 ? "1 novo cadastro na semana" : `${newPatients} novos cadastros na semana`}
+          description={`Total atual · +${newPatients} em 7 dias`}
           icon={Users}
-          sparkline={patientRegistrations}
-          sparklineLabel="Novos cadastros de pacientes nos últimos 7 dias"
         />
         <DashboardMetric
           label="Atendimentos"
           value={appointments.reduce((total, value) => total + value, 0)}
           description={appointments.some((count) => count > 0) ? "Presenciais e online" : "Sem atendimentos no período"}
           icon={CalendarCheck}
-          sparkline={appointments}
           highlight="desktop"
         />
         <DashboardMetric
@@ -310,7 +316,6 @@ export default function AdminDashboardPage() {
           value={cancellations.reduce((total, value) => total + value, 0)}
           description="Inclui cancelamentos tardios"
           icon={XCircle}
-          sparkline={cancellations}
           highlight="mobile"
         />
       </div>
@@ -338,7 +343,7 @@ export default function AdminDashboardPage() {
                       <div className="min-w-0">
                         {index === 0 && <span className="block text-[11px] font-semibold text-[var(--primary-text,var(--primary))] dark:text-[#C0C0C0]">Próximo atendimento</span>}
                         <span className="block wrap-anywhere font-heading font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                          {appt.patient.fullName}
+                          {displayPatient(appt.patient.fullName)}
                         </span>
                         <span className="text-xs text-[#737373] dark:text-[#A6A6A6] block mt-0.5 break-words">
                           {appt.service.name} • {appt.service.durationMinutes} min
@@ -490,34 +495,32 @@ export default function AdminDashboardPage() {
           <CardContent className="flex flex-1 flex-col gap-3 px-4 py-3 sm:px-5">
             {(liveActivity ?? data.recentActivity).length > 0 ? (
               <div className="space-y-3 text-xs">
-                {(liveActivity ?? data.recentActivity).map((act) => (
-                  <div key={act.id} className="flex items-start gap-2.5">
-                    <div className="h-2 w-2 rounded-full bg-[var(--configured-panel-highlight,var(--primary))] mt-1.5 shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-[#000000] dark:text-[#F5F5F5] truncate">
-                        {act.label}
-                      </p>
-                      {act.action.startsWith("BOOKING_REQUEST_") ? (
-                        <>
-                          {act.subject && <p className="wrap-anywhere text-[#525252] dark:text-[#B8B8B8]">{act.subject}</p>}
-                          {act.context && <p className="wrap-anywhere text-[#525252] dark:text-[#B8B8B8]">{act.context}</p>}
-                          {act.newStartAt && (
-                            <p className="text-[#525252] dark:text-[#B8B8B8]">
-                              {act.previousStartAt && <>{formatDate(act.previousStartAt, data.timezone)} às {formatTime(act.previousStartAt, data.timezone)} → </>}
-                              {formatDate(act.newStartAt, data.timezone)} às {formatTime(act.newStartAt, data.timezone)}
-                            </p>
-                          )}
-                        </>
-                      ) : (act.subject || act.context) && (
-                        <p className="truncate text-[#525252] dark:text-[#B8B8B8]">{act.subject || act.context}</p>
-                      )}
-                      <p className="text-[#737373] dark:text-[#8C8C8C] text-[10px]">
-                        {formatDate(act.createdAt, data.timezone)} às{" "}
-                        {formatTime(act.createdAt, data.timezone)}
-                      </p>
+                {activityGroups(liveActivity ?? data.recentActivity).map(group => {
+                  const act = group[0];
+                  const tone = /PERMANENTLY_DELETED|DELETED_PERMANENTLY/.test(act.action) ? "bg-red-600 dark:bg-red-400"
+                    : /DECLINED|REJECTED|WARNING|FAILED/.test(act.action) ? "bg-amber-600 dark:bg-amber-400"
+                    : /ARCHIVED/.test(act.action) ? "bg-neutral-400" : "bg-[var(--configured-panel-highlight)]";
+                  return (
+                    <div key={act.id} className="flex items-start gap-2.5">
+                      <span aria-hidden="true" className={cn("mt-1.5 size-2 shrink-0 rounded-full", tone)} />
+                      <div className="min-w-0 flex-1">
+                        {group.length > 1 ? (
+                          <details>
+                            <summary className="cursor-pointer font-semibold">{group.length}× {act.label}</summary>
+                            <div className="mt-1 space-y-2">
+                              {group.map(event => <ActivityDetails key={event.id} event={event} timezone={data.timezone} />)}
+                            </div>
+                          </details>
+                        ) : (
+                          <>
+                            <p className="font-medium">{act.label}</p>
+                            <ActivityDetails event={act} timezone={data.timezone} />
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p className="text-xs text-[#737373] dark:text-[#8C8C8C] py-4 text-center">

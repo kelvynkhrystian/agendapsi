@@ -1,11 +1,11 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState } from "react";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/feedback-provider";
 import { Input } from "@/components/ui/input";
@@ -202,9 +202,7 @@ export default function AdminDocumentsPage() {
       </div>
 
       {feedback && (
-        <Alert variant={feedback.type === "success" ? "success" : "destructive"}>
-          {feedback.message}
-        </Alert>
+        <ToastMessage variant={feedback.type === "success" ? "success" : "destructive"}>{feedback.message}</ToastMessage>
       )}
 
       {/* Barra de Busca e Filtro Segmentado */}
@@ -230,7 +228,7 @@ export default function AdminDocumentsPage() {
                 aria-pressed={active}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap text-center ${
                   active
-                    ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                    ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
                     : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
                 }`}
               >

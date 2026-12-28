@@ -1,5 +1,8 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
+import { WeekAppointment } from "@/components/admin/agenda-summary";
+import { displayPatient } from "@/lib/display-patient";
 import { ShareGoogleMeet } from "@/components/admin/share-patient-link";
 import { AppointmentPaymentActions } from "@/components/booking/appointment-payment-actions";
 
@@ -228,6 +231,7 @@ export default function AdminAgendaPage() {
   const [viewMode, setViewMode] = useState<AgendaView>("week");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const hasUserSelectedViewRef = useRef(false);
+  const [focusedCard, setFocusedCard] = useState<{ id: string; details: string; top: number } | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [isLoading, setIsLoading] = useState(true);
   const [appointmentsLoadError, setAppointmentsLoadError] = useState<"access" | "load" | null>(null);
@@ -246,6 +250,17 @@ export default function AdminAgendaPage() {
   useEffect(() => {
     animateTabContent(calendarContainerRef.current);
   }, [viewMode]);
+
+  useEffect(() => {
+    if (!focusedCard) return;
+    const dismissHint = () => setFocusedCard(null);
+    window.addEventListener("resize", dismissHint);
+    window.addEventListener("wheel", dismissHint, { passive: true });
+    return () => {
+      window.removeEventListener("resize", dismissHint);
+      window.removeEventListener("wheel", dismissHint);
+    };
+  }, [focusedCard]);
 
   // Fluxo de agendamento no painel
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -316,7 +331,6 @@ export default function AdminAgendaPage() {
   const [statusActionError, setStatusActionError] = useState<string | null>(null);
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const statusMutationInProgress = useRef(false);
-  const [agendaFeedback, setAgendaFeedback] = useState<string | null>(null);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeletingAppt, setIsDeletingAppt] = useState(false);
 
@@ -331,7 +345,6 @@ export default function AdminAgendaPage() {
   const [isLoadingRescheduleSlots, setIsLoadingRescheduleSlots] = useState(false);
   const [isSubmittingReschedule, setIsSubmittingReschedule] = useState(false);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
-  const [rescheduleSuccessBanner, setRescheduleSuccessBanner] = useState<string | null>(null);
   const rescheduleSlotsRequest = useRef<AbortController | null>(null);
   const todayInClinic = toLocalDateString(new Date(), clinicTimezone);
 
@@ -593,7 +606,7 @@ export default function AdminAgendaPage() {
 
       setIsModalOpen(false);
       setIsSubmitting(false);
-      setAgendaFeedback("Agendamento criado com sucesso.");
+      toast.success("Agendamento criado com sucesso.");
       fetchAppointments();
       refreshCalendar();
     } catch {
@@ -665,7 +678,6 @@ export default function AdminAgendaPage() {
     setIsDeletingAppt(false);
     setStatusActionError(null);
     setRescheduleError(null);
-    setRescheduleSuccessBanner(null);
     setSelectedRescheduleSlot(null);
     setRescheduleSlots([]);
   };
@@ -693,7 +705,6 @@ export default function AdminAgendaPage() {
       setIsConfirmingDelete(false);
       setIsRescheduling(false);
       const okMsg = data?.message || "Agendamento apagado com sucesso.";
-      setAgendaFeedback(okMsg);
       toast.success(okMsg);
       fetchAppointments();
       refreshCalendar();
@@ -809,8 +820,7 @@ export default function AdminAgendaPage() {
       );
       setIsRescheduling(false);
       setSelectedRescheduleSlot(null);
-      setRescheduleSuccessBanner("Consulta remarcada com sucesso.");
-      setAgendaFeedback("Consulta remarcada com sucesso.");
+      toast.success("Consulta remarcada com sucesso.");
       refreshCalendar();
 
       const movedDate = new Date(`${toLocalDateString(updatedAppt.startAt, clinicTimezone)}T12:00:00`);
@@ -908,7 +918,8 @@ export default function AdminAgendaPage() {
     const confirmed = filteredAppointments.filter((a) => a.status === "CONFIRMED").length;
     const online = filteredAppointments.filter((a) => a.modality === "ONLINE").length;
     const presential = filteredAppointments.filter((a) => a.modality === "PRESENTIAL").length;
-    return { total, confirmed, online, presential };
+    const completed = filteredAppointments.filter(a => a.status === "COMPLETED").length;
+    return { total, confirmed, online, presential, completed };
   }, [filteredAppointments]);
 
   const shownDate = viewMode === "month" ? miniCalMonth : viewMode === "day" ? selectedDayDate : weekDays[0];
@@ -1058,7 +1069,7 @@ export default function AdminAgendaPage() {
                   onClick={() => changeAgendaView(value)}
                   aria-pressed={viewMode === value}
                   className={`flex-1 rounded-lg border border-transparent px-1.5 py-1.5 text-center transition-colors cursor-pointer sm:px-3 ${viewMode === value
-                    ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
+                    ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
                     : "border-[var(--primary)]/20 bg-[var(--primary-tint)] text-[var(--primary-text)] hover:border-[var(--primary)]/45 dark:bg-transparent dark:border-transparent dark:text-[#A6A6A6]"}`}
                 >
                   {label}
@@ -1153,20 +1164,7 @@ export default function AdminAgendaPage() {
         </div>
       </div>
 
-      {agendaFeedback && (
-        <Alert variant="success" className="items-center justify-between">
-          <div className="flex items-center justify-between gap-4 w-full">
-            <span>{agendaFeedback}</span>
-            <button
-              type="button"
-              onClick={() => setAgendaFeedback(null)}
-              className="text-xs font-semibold underline underline-offset-4 cursor-pointer shrink-0"
-            >
-              Fechar
-            </button>
-          </div>
-        </Alert>
-      )}
+
 
       {/* ================= 2. WORKSPACE LAYOUT: MAIN CALENDAR + SIDEBAR ================= */}
       {appointmentsLoadError && (
@@ -1192,22 +1190,21 @@ export default function AdminAgendaPage() {
             viewMode === "week" ? "lg:relative lg:min-h-[570px]" : ""
           }`}
         >
+          {focusedCard && viewMode === "week" && filteredAppointments.some(item => item.id === focusedCard.id) && (
+            <div role="tooltip" className="pointer-events-none fixed left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-lg bg-neutral-900 px-3 py-2 text-xs text-white shadow-lg dark:bg-neutral-700"
+              style={{ top: Math.max(8, focusedCard.top - 64) }}>{focusedCard.details}</div>
+          )}
           {/* VISUALIZAÇÃO: SEMANA (WEEK VIEW — altura sincronizada ao Calendário + Resumo da Semana no desktop) */}
           {viewMode === "week" && (
             <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#191919] shadow-xs overflow-hidden flex-1 flex flex-col lg:absolute lg:inset-0">
               <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[#E5E5E5] dark:divide-[#333333] flex-1 min-h-0">
                 {weekDays.map((day, dayIdx) => {
                   const dayKey = calendarDateKey(day);
-                  const isToday = new Date().toDateString() === day.toDateString();
+                  const isToday = dayKey === todayInClinic;
                   const isSelected = selectedDayDate.toDateString() === day.toDateString();
                   const acceptsDrop = !!draggedAppointment && dayKey >= todayInClinic;
 
-                  const dayAppointments = filteredAppointments.filter((a) => {
-                    if (statusFilter !== "LATE_CANCELLED" && a.status === "LATE_CANCELLED") {
-                      return false;
-                    }
-                    return toLocalDateString(a.startAt, clinicTimezone) === dayKey;
-                  });
+                  const dayAppointments = filteredAppointments.filter(a => toLocalDateString(a.startAt, clinicTimezone) === dayKey);
 
                   return (
                     <div
@@ -1275,26 +1272,34 @@ export default function AdminAgendaPage() {
                       </div>
 
                       {/* Lista de Consultas do dia */}
-                      <div className="flex-1 min-h-0 p-2 space-y-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-y-auto md:max-h-[480px] lg:max-h-none">
+                      <div className="flex-1 min-h-0 p-2 md:p-1 2xl:p-2 space-y-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-y-auto md:max-h-[480px] lg:max-h-none">
                         {dayAppointments.length > 0 ? (
                           dayAppointments.map((appt) => {
                             const isCancelled =
                               appt.status === "CANCELLED" || appt.status === "LATE_CANCELLED";
                             const canReschedule = RESCHEDULABLE_STATUSES.has(appt.status);
+                            const details = [displayPatient(appt.patient.fullName), appt.service.name, formatTime(appt.startAt, clinicTimezone) + " – " + formatTime(appt.endAt, clinicTimezone), formatModality(appt.modality), formatAppointmentStatus(appt.status)].join(" · ");
 
                             return (
                               <div
                                 key={appt.id}
                                 role="button"
                                 tabIndex={0}
-                                onClick={() => openAppointmentDetails(appt)}
+                                onClick={() => { setFocusedCard(null); openAppointmentDetails(appt); }}
                                 onKeyDown={(event) => {
+                                  if (event.key === "Escape") { setFocusedCard(null); return; }
                                   if (event.key !== "Enter" && event.key !== " ") return;
                                   event.preventDefault();
+                                  setFocusedCard(null);
                                   openAppointmentDetails(appt);
                                 }}
                                 draggable={canReschedule}
-                                title={canReschedule ? "Arraste para escolher outro horário" : undefined}
+                                title={details}
+                                aria-label={details}
+                                aria-haspopup="dialog"
+                                data-week-appointment
+                                onFocus={event => event.currentTarget.matches(":focus-visible") && setFocusedCard({ id: appt.id, details, top: event.currentTarget.getBoundingClientRect().top })}
+                                onBlur={() => setFocusedCard(null)}
                                 onDragStart={(event) => {
                                   if (!canReschedule) return;
                                   event.dataTransfer.effectAllowed = "move";
@@ -1302,19 +1307,19 @@ export default function AdminAgendaPage() {
                                   setDraggedAppointment(appt);
                                 }}
                                 onDragEnd={resetAppointmentDrag}
-                                className={`group p-3 rounded-xl border text-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs overflow-hidden ${
+                                className={`group p-2 md:px-1 xl:px-1.5 2xl:p-2 focus-visible:outline-2 focus-visible:outline-[var(--configured-panel-highlight)] rounded-xl border text-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs overflow-hidden ${
                                   canReschedule ? "cursor-grab active:cursor-grabbing select-none" : "cursor-pointer"
                                 } ${
                                   appt.isAdminOverride
                                     ? "border-purple-300 bg-purple-50/80 dark:border-purple-800/60 dark:bg-purple-950/30 text-purple-900 dark:text-purple-200"
                                     : isCancelled
-                                    ? "border-red-200 bg-red-50/50 dark:border-red-900/50 dark:bg-red-950/20 opacity-75"
+                                    ? "border-red-200 bg-red-50/50 dark:border-red-900/50 dark:bg-red-950/20"
                                     : appt.status === "COMPLETED"
                                     ? "border-[#E5E5E5] bg-[#F8F8F8] dark:border-[#393939] dark:bg-[#292929]/50 text-[#525252] dark:text-[#D0D0D0]"
                                     : "border-[var(--primary)]/30 bg-[var(--primary)]/5 dark:border-[#393939] dark:bg-[#202020] hover:border-[var(--primary)] hover:bg-[var(--primary)]/10 dark:hover:bg-[#292929] dark:hover:border-[#525252]"
                                 }`}
                               >
-                                <div className="flex items-center justify-between font-mono font-semibold text-[11px] mb-1">
+                                <div className="flex flex-wrap items-center justify-between font-mono font-semibold text-[11px] mb-1">
                                   <span className="text-[var(--primary)] dark:text-[#F5F5F5]">
                                     {formatTime(appt.startAt, clinicTimezone)}
                                   </span>
@@ -1328,48 +1333,13 @@ export default function AdminAgendaPage() {
                                   )}
                                 </div>
 
-                                <div className="font-heading font-semibold text-xs text-[#171717] dark:text-[#F5F5F5] truncate">
-                                  {appt.patient.fullName}
-                                </div>
-
-                                <div className="text-[11px] text-[#737373] dark:text-[#A6A6A6] truncate mt-0.5">
-                                  {appt.service.name}
-                                </div>
+                                <WeekAppointment name={displayPatient(appt.patient.fullName)} service={appt.service.name} status={appt.status} modality={appt.modality} />
                                 {appt.fixedScheduleId && <FixedPatientBadge />}
-
-                                <div className="flex flex-wrap items-center justify-between gap-1 mt-2 pt-1.5 border-t border-black/5 dark:border-white/5">
-                                  <span className="text-[10px] text-[#737373] dark:text-[#A6A6A6] flex items-center gap-1 whitespace-nowrap">
-                                    {appt.modality === "ONLINE" ? (
-                                      <>
-                                        <Video className="h-3 w-3 text-[var(--primary)] shrink-0" />
-                                        <span>Online</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
-                                        <span>Presencial</span>
-                                      </>
-                                    )}
-                                  </span>
-                                  <span
-                                    className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold whitespace-nowrap max-w-full truncate ${
-                                      appt.status === "CONFIRMED"
-                                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20"
-                                        : appt.status === "COMPLETED"
-                                        ? "bg-[#F2F2F2] text-[#525252] border border-[#E5E5E5] dark:bg-[#242424] dark:text-[#D0D0D0] dark:border-[#393939]"
-                                        : appt.status === "NO_SHOW"
-                                        ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20"
-                                        : "bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/20"
-                                    }`}
-                                  >
-                                    {formatAppointmentStatus(appt.status)}
-                                  </span>
-                                </div>
                               </div>
                             );
                           })
                         ) : (
-                          <div className="h-full min-h-0 md:min-h-[220px] flex flex-row md:flex-col items-center justify-center gap-1.5 md:gap-0 text-[11px] text-[#9CA3AF] dark:text-[#71717A] py-3 md:py-8">
+                          <div className="h-full min-h-0 md:min-h-[220px] flex flex-row md:flex-col items-center justify-center gap-1.5 md:gap-0 text-[11px] text-neutral-600 dark:text-neutral-300 py-3 md:py-8">
                             <Clock className="h-3.5 w-3.5 md:h-4 md:w-4 md:mb-1 opacity-50" />
                             <span>{acceptsDrop && dragTargetDate === dayKey ? "Solte para escolher o horário" : "Livre"}</span>
                           </div>
@@ -1461,7 +1431,7 @@ export default function AdminAgendaPage() {
                             </div>
                             <div className="min-w-0">
                               <h4 className="font-heading font-semibold text-sm sm:text-base text-[#171717] dark:text-[#F5F5F5] truncate">
-                                {appt.patient.fullName}
+                                {displayPatient(appt.patient.fullName)}
                               </h4>
                               <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-0.5 break-words">
                                 {appt.service.name} • {appt.service.durationMinutes} minutos •{" "}
@@ -1544,32 +1514,42 @@ export default function AdminAgendaPage() {
               <CardTitle className="text-xs uppercase tracking-wider font-heading font-semibold text-[#737373] dark:text-[#A6A6A6]">
                 {viewMode === "month" ? "Resumo do mês" : "Resumo da semana"}
               </CardTitle>
+              <p className="text-xs text-neutral-600 dark:text-neutral-300">
+                {formatDate(startDate, clinicTimezone)} a {formatDate(endDate, clinicTimezone)} · {statusFilter === "ALL" ? "Todos os status" : formatAppointmentStatus(statusFilter)}
+              </p>
             </CardHeader>
-            <CardContent className="p-4 space-y-2.5 text-xs">
+            <CardContent data-agenda-summary className="p-4 space-y-2.5 text-xs">
               <div className="flex justify-between items-center">
-                <span className="text-[#737373] dark:text-[#A6A6A6]">Total de Sessões:</span>
+                <span className="text-[#737373] dark:text-[#A6A6A6]">Total de atendimentos:</span>
                 <span className="font-heading font-bold text-sm text-[#171717] dark:text-[#F5F5F5]">
                   {stats.total}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-[#737373] dark:text-[#A6A6A6]">Confirmadas:</span>
+                <span className="text-[#737373] dark:text-[#A6A6A6]">Confirmados:</span>
                 <span className="font-heading font-semibold text-[var(--configured-panel-highlight,var(--primary))]">
                   {stats.confirmed}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-[#737373] dark:text-[#A6A6A6]">Teleconsultas Online:</span>
+                <span className="text-neutral-600 dark:text-neutral-300">Realizados:</span>
+                <strong>{stats.completed}</strong>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-[#737373] dark:text-[#A6A6A6]">Online:</span>
                 <span className="font-heading font-semibold text-[#171717] dark:text-[#F5F5F5]">
                   {stats.online}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-[#737373] dark:text-[#A6A6A6]">Presenciais no Consultório:</span>
+                <span className="text-[#737373] dark:text-[#A6A6A6]">Presenciais:</span>
                 <span className="font-heading font-semibold text-[#171717] dark:text-[#F5F5F5]">
                   {stats.presential}
                 </span>
               </div>
+              {stats.total > stats.online + stats.presential && (
+                <div className="flex justify-between"><span>Ambas as modalidades</span><strong>{stats.total - stats.online - stats.presential}</strong></div>
+              )}
             </CardContent>
           </Card>
 
@@ -1629,19 +1609,18 @@ export default function AdminAgendaPage() {
             setRescheduleFromDrop(false);
             setStatusActionError(null);
             setRescheduleError(null);
-            setRescheduleSuccessBanner(null);
           }}
           title={isRescheduling ? "Remarcar Consulta" : "Detalhes da Consulta"}
           description={
             isRescheduling
-              ? `${selectedAppt.patient.fullName} • ${selectedAppt.service.name} (${selectedAppt.service.durationMinutes} min)`
+              ? `${displayPatient(selectedAppt.patient.fullName)} • ${selectedAppt.service.name} (${selectedAppt.service.durationMinutes} min)`
               : `Código do Agendamento: ${selectedAppt.id}`
           }
           maxWidth={isRescheduling ? "lg" : "md"}
         >
           {isRescheduling ? (
             <div className="space-y-4 text-xs sm:text-sm">
-              {rescheduleError && <Alert variant="destructive">{rescheduleError}</Alert>}
+              {rescheduleError && <ToastMessage variant="destructive">{rescheduleError}</ToastMessage>}
 
               {/* Data e Horário Atuais */}
               <div className="p-3.5 rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1733,16 +1712,14 @@ export default function AdminAgendaPage() {
             </div>
           ) : (
             <div className="space-y-4 text-xs sm:text-sm">
-              {rescheduleSuccessBanner && (
-                <Alert variant="success">{rescheduleSuccessBanner}</Alert>
-              )}
-              {statusActionError && <Alert variant="destructive">{statusActionError}</Alert>}
+
+              {statusActionError && <ToastMessage variant="destructive">{statusActionError}</ToastMessage>}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#333333] rounded-2xl">
                 <div>
                   <span className="text-xs text-[#737373] dark:text-[#A6A6A6] block">Paciente:</span>
                   <span className="font-heading font-semibold text-[#171717] dark:text-[#F5F5F5] block">
-                    {selectedAppt.patient.fullName}
+                    {displayPatient(selectedAppt.patient.fullName)}
                   </span>
                   {selectedAppt.fixedScheduleId && <FixedPatientBadge />}
                   <span className="text-xs text-[#737373] dark:text-[#A6A6A6] block mt-0.5">
@@ -1834,7 +1811,7 @@ export default function AdminAgendaPage() {
                   </div>
                 )}
 
-              {selectedAppt.modality !== "PRESENTIAL" && <ShareGoogleMeet key={selectedAppt.id} appointmentId={selectedAppt.id} />}
+              {selectedAppt.modality !== "PRESENTIAL" && <ShareGoogleMeet key={"meet-" + selectedAppt.id} appointmentId={selectedAppt.id} />}
 
               {selectedAppt.rescheduleHistory && selectedAppt.rescheduleHistory.length > 0 && (
                 <div className="p-3.5 rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] space-y-1.5">
@@ -2013,7 +1990,7 @@ export default function AdminAgendaPage() {
             }}
           />
 
-          {modalError && <Alert variant="destructive">{modalError}</Alert>}
+          {modalError && <ToastMessage variant="destructive">{modalError}</ToastMessage>}
 
           {createStep === 1 && (
             <div className="space-y-4">
@@ -2075,7 +2052,7 @@ export default function AdminAgendaPage() {
                   >
                     <option value="">Selecione o paciente...</option>
                     {patients.map((patient) => (
-                      <option key={patient.id} value={patient.id}>{patient.fullName}</option>
+                      <option key={patient.id} value={patient.id}>{displayPatient(patient.fullName)}</option>
                     ))}
                   </Select>
                   <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5">
@@ -2256,7 +2233,7 @@ export default function AdminAgendaPage() {
                     <div>
                       <span className="text-xs font-bold block text-[#171717] dark:text-[#F5F5F5]">Cortesia</span>
                       <span className="text-[10px] text-[#737373] dark:text-[#8C8C8C] leading-tight block mt-0.5">
-                        Sessão gratuita
+                        Atendimento gratuito
                       </span>
                     </div>
                   </button>
@@ -2327,7 +2304,7 @@ export default function AdminAgendaPage() {
                         onClick={() => setAppointmentModality("ONLINE")}
                         className={`py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                           appointmentModality === "ONLINE"
-                            ? "bg-[var(--primary)] text-white shadow-xs"
+                            ? "theme-segment-active bg-[var(--primary)] text-white shadow-xs"
                             : "bg-[#F8F8F8] dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-[#525252] dark:text-[#D0D0D0] hover:border-[var(--primary)]/40"
                         }`}
                       >
@@ -2339,7 +2316,7 @@ export default function AdminAgendaPage() {
                         onClick={() => setAppointmentModality("PRESENTIAL")}
                         className={`py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                           appointmentModality === "PRESENTIAL"
-                            ? "bg-[var(--primary)] text-white shadow-xs"
+                            ? "theme-segment-active bg-[var(--primary)] text-white shadow-xs"
                             : "bg-[#F8F8F8] dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-[#525252] dark:text-[#D0D0D0] hover:border-[var(--primary)]/40"
                         }`}
                       >
@@ -2516,7 +2493,7 @@ export default function AdminAgendaPage() {
                       <div className="text-right">
                         <Badge variant="success">Cortesia • R$ 0,00</Badge>
                         <p className="text-[10px] text-[#737373] dark:text-[#8C8C8C] mt-0.5">
-                          Sessão gratuita sem cobrança
+                          Atendimento gratuito sem cobrança
                         </p>
                       </div>
                     )}

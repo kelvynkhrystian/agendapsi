@@ -1,11 +1,11 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import { formatDate, formatTime } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { StepProgress } from "@/components/ui/step-progress";
 import {
   CheckCircle2,
@@ -223,7 +223,7 @@ export default function PatientAnamnesisPage() {
         </p>
       </div>
 
-      {error && <Alert variant="destructive">{error}</Alert>}
+      {error && <ToastMessage variant="destructive">{error}</ToastMessage>}
 
       {template ? (
         <Card className="border-[#E5E5E5] dark:border-[#393939] shadow-xs">

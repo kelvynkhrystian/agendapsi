@@ -1,11 +1,11 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   Calendar,
@@ -15,11 +15,8 @@ import {
   Clock,
   RotateCcw,
   Save,
-  CheckCircle2,
-  AlertTriangle,
   CalendarPlus,
   Edit2,
-  Info,
   CalendarCheck,
   CalendarOff,
 } from "pulsoicon-react";
@@ -576,8 +573,8 @@ export function HorariosSettingsSection() {
         </CardHeader>
 
         <CardContent className="pt-6 space-y-4">
-          {weeklySuccess && <Alert variant="success">{weeklySuccess}</Alert>}
-          {weeklyError && <Alert variant="destructive">{weeklyError}</Alert>}
+          {weeklySuccess && <ToastMessage variant="success">{weeklySuccess}</ToastMessage>}
+          {weeklyError && <ToastMessage variant="destructive">{weeklyError}</ToastMessage>}
 
           {isLoadingWeekly ? (
             <div className="h-40 rounded-xl bg-[#F4F4F5] dark:bg-[#1C1C1C] animate-pulse" />
@@ -744,7 +741,7 @@ export function HorariosSettingsSection() {
 
           {/* Botão Independente de Salvar Horários */}
           <div className="flex justify-end pt-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-            <Button
+            <Button data-save-action
               type="button"
               onClick={handleSaveWeekly}
               disabled={isSavingWeekly || isLoadingWeekly}
@@ -784,9 +781,9 @@ export function HorariosSettingsSection() {
         </CardHeader>
 
         <CardContent className="pt-6 space-y-4">
-          {blockedFeedback && <Alert variant="success">{blockedFeedback}</Alert>}
-          {blockedWarning && <Alert variant="warning">{blockedWarning}</Alert>}
-          {blockedError && <Alert variant="destructive">{blockedError}</Alert>}
+          {blockedFeedback && <ToastMessage variant="success">{blockedFeedback}</ToastMessage>}
+          {blockedWarning && <ToastMessage variant="warning">{blockedWarning}</ToastMessage>}
+          {blockedError && <ToastMessage variant="destructive">{blockedError}</ToastMessage>}
 
           {isLoadingBlocked ? (
             <div className="h-32 rounded-xl bg-[#F4F4F5] dark:bg-[#1C1C1C] animate-pulse" />
@@ -901,7 +898,7 @@ export function HorariosSettingsSection() {
                     onClick={() => setFormDateType("single")}
                     className={`py-2 px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                       formDateType === "single"
-                        ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                        ? "theme-segment-active bg-[var(--primary)] text-white border-[var(--primary)]"
                         : "bg-white dark:bg-[#202020] border-[#E5E5E5] dark:border-[#333] text-[#525252] dark:text-[#D4D4D4]"
                     }`}
                   >
@@ -912,7 +909,7 @@ export function HorariosSettingsSection() {
                     onClick={() => setFormDateType("range")}
                     className={`py-2 px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                       formDateType === "range"
-                        ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                        ? "theme-segment-active bg-[var(--primary)] text-white border-[var(--primary)]"
                         : "bg-white dark:bg-[#202020] border-[#E5E5E5] dark:border-[#333] text-[#525252] dark:text-[#D4D4D4]"
                     }`}
                   >
@@ -1040,7 +1037,7 @@ export function HorariosSettingsSection() {
                 >
                   Cancelar
                 </Button>
-                <Button
+                <Button data-save-action
                   type="submit"
                   size="sm"
                   disabled={isSubmittingBlocked}

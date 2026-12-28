@@ -87,7 +87,7 @@ export function HeroBackgroundColorPanel({
               Cor de fundo da capa
             </h4>
             <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-              A mesma cor aparece na capa e nas telas públicas. Detecte pela mídia ou escolha um tom.
+              Esta cor vale apenas para a capa. Detecte pela mídia ou escolha um tom.
             </p>
           </div>
         </div>
@@ -96,10 +96,11 @@ export function HeroBackgroundColorPanel({
         <div className="inline-flex items-center p-1 rounded-xl bg-[#EFEFEF] dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#2C2C2C] shrink-0 self-start md:self-auto">
           <button
             type="button"
+            aria-pressed={isAutomatic}
             onClick={() => onChangeMode("AUTO")}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               heroBgMode === "AUTO"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                ? "theme-segment-active bg-[var(--configured-panel-highlight)] text-[var(--button-fg,#ffffff)] shadow-xs"
                 : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5]"
             }`}
           >
@@ -108,6 +109,7 @@ export function HeroBackgroundColorPanel({
           </button>
           <button
             type="button"
+            aria-pressed={!isAutomatic}
             onClick={() => {
               if (heroBgMode !== "MANUAL" && !heroBgCustomColor) {
                 onChangeHeroCustomColor(autoColor);
@@ -116,7 +118,7 @@ export function HeroBackgroundColorPanel({
             }}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               heroBgMode === "MANUAL"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                ? "theme-segment-active bg-[var(--configured-panel-highlight)] text-[var(--button-fg,#ffffff)] shadow-xs"
                 : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5]"
             }`}
           >
@@ -212,7 +214,7 @@ export function HeroBackgroundColorPanel({
             className="flex-1 p-5 flex flex-col items-center justify-center text-center space-y-2.5 min-h-[168px] transition-colors duration-200"
             style={{ backgroundColor: previewBgColor }}
           >
-            <span className="inline-block px-3 py-0.5 rounded-full bg-[var(--button-bg,var(--primary))] text-white text-[10px] font-semibold uppercase tracking-wider shadow-2xs">
+            <span className="inline-block px-3 py-0.5 rounded-full bg-[var(--configured-panel-highlight)] text-white text-[10px] font-semibold uppercase tracking-wider shadow-2xs">
               {previewCrp || "CRP 06/184920"}
             </span>
             <p className="font-display italic font-bold text-2xl text-[var(--primary)] leading-tight">
@@ -221,7 +223,7 @@ export function HeroBackgroundColorPanel({
             <p className="text-[10px] font-heading font-bold uppercase tracking-[0.18em] text-slate-800">
               {previewTitle || "PSICÓLOGA CLÍNICA"}
             </p>
-            <span className="inline-flex items-center px-4 py-1.5 rounded-xl bg-[var(--button-bg,var(--primary))] text-white text-[10px] font-semibold uppercase tracking-wider shadow-xs">
+            <span className="inline-flex items-center px-4 py-1.5 rounded-xl bg-[var(--configured-panel-highlight)] text-white text-[10px] font-semibold uppercase tracking-wider shadow-xs">
               Agende sua consulta
             </span>
           </div>
@@ -233,6 +235,7 @@ export function HeroBackgroundColorPanel({
             <Button
               type="button"
               size="sm"
+              data-save-action
               variant={isDirty ? "primary" : "outline"}
               disabled={!isDirty || isSaving}
               isLoading={isSaving}

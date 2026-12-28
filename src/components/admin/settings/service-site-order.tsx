@@ -1,7 +1,7 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { useEffect, useState } from "react";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback-provider";
 import { Modal } from "@/components/ui/modal";
@@ -79,7 +79,7 @@ export function ServiceSiteOrder({ services, onClose }: ServiceSiteOrderProps) {
       maxWidth="lg"
     >
       <div className="space-y-4">
-        {error && <Alert variant="destructive">{error}</Alert>}
+        {error && <ToastMessage variant="destructive">{error}</ToastMessage>}
         {order === null && !error && <p role="status" className="text-sm">Carregando ordem…</p>}
         {order !== null && (
           <ol className="space-y-2">
@@ -98,7 +98,7 @@ export function ServiceSiteOrder({ services, onClose }: ServiceSiteOrderProps) {
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" disabled={isSaving} onClick={onClose}>Cancelar</Button>
-          <Button type="button" disabled={order === null || isSaving || ordered.length === 0} isLoading={isSaving} onClick={save}>Salvar ordem</Button>
+          <Button data-save-action type="button" disabled={order === null || isSaving || ordered.length === 0} isLoading={isSaving} onClick={save}>Salvar ordem</Button>
         </div>
       </div>
     </Modal>

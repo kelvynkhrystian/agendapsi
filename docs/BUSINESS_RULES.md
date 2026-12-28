@@ -329,3 +329,8 @@ Consultas simultâneas às opções de pagamento devem reutilizar o mesmo proved
 ### Inicialização dos provedores de e-mail
 
 Ao criar os padrões de `EmailProviderConfig`, acessos concorrentes podem encontrar um registro já criado. O sistema mantém as configurações existentes e confere a chave do provedor e a posição quando a inserção é ignorada. Outras falhas são propagadas.
+
+
+### Fundo das páginas públicas
+
+O fundo de Geral vale para as páginas públicas. A seção Atendimentos continua branca. Uma capa personalizada usa a cor manual ou detectada da mídia, independente do fundo geral. A opção Imagem exige arquivo público do próprio site validado (JPG, PNG ou WebP de até 2 MB).

@@ -117,8 +117,8 @@ export function NotificationBell({ role, mobileHeader = false }: { role: "ADMIN"
           "relative p-2 rounded-xl bg-white border border-[#E5E5E5] text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#2C2C2C] dark:text-[#C0C0C0] dark:hover:bg-[#262626] dark:hover:text-[#F5F5F5] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--primary)] min-h-[40px] min-w-[40px] flex items-center justify-center",
           mobileHeader && "size-10 rounded-full max-lg:size-9 max-lg:min-h-9 max-lg:min-w-9 max-lg:rounded-xl"
         )}
-        title="Notificações"
-        aria-label="Abrir notificações"
+        title={unreadCount + " notificações não lidas · Todas as datas"}
+        aria-label="Abrir notificações" aria-description={unreadCount + " não lidas, todas as datas"}
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
@@ -130,7 +130,7 @@ export function NotificationBell({ role, mobileHeader = false }: { role: "ADMIN"
 
       {isOpen && (
         <div className={cn(
-          "absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-[#202020] shadow-xl border border-[#E5E5E5] dark:border-[#393939] z-50 overflow-hidden text-xs",
+          "absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-[var(--admin-elevated,#202020)] shadow-xl border border-[#E5E5E5] dark:border-[#393939] z-50 overflow-hidden text-xs",
           mobileHeader && "max-sm:right-3 max-sm:top-full"
         )}>
           {/* Header */}
@@ -141,7 +141,7 @@ export function NotificationBell({ role, mobileHeader = false }: { role: "ADMIN"
               </span>
               {unreadCount > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] dark:bg-[#292929] dark:text-[#FFFFFF] dark:border dark:border-[#393939] text-[10px] font-semibold">
-                  {unreadCount} nova{unreadCount > 1 ? "s" : ""}
+                  {unreadCount} não lida{unreadCount > 1 ? "s" : ""}
                 </span>
               )}
             </div>

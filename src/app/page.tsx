@@ -337,7 +337,7 @@ export default async function HomePage() {
     sections.rodape.copyrightText.trim() ||
     `© ${new Date().getFullYear()} ${clinicName}. Todos os direitos reservados.`;
 
-  const effectiveHeroBgColor = resolveHeroBackgroundColor(site);
+  const effectiveHeroBgColor = sections.customHero || !sections.pageBackground ? resolveHeroBackgroundColor(site) : sections.pageBackground.color;
   const mobileHeroBgRgb = hexToRgbTriplet(effectiveHeroBgColor);
   const seo = buildHomeSeo(site, profile);
 
@@ -384,6 +384,7 @@ export default async function HomePage() {
         style={
           {
             "--hero-background-color": effectiveHeroBgColor,
+            ...(sections.customHero ? { "--page-art": "none", "--page-tint": "100%" } : {}),
           } as React.CSSProperties
         }
         className="relative min-h-[auto] lg:min-h-screen flex flex-col justify-center px-0 overflow-hidden bg-[var(--hero-background-color)] pt-[calc(3.25rem+4px+env(safe-area-inset-top,0px))] md:pt-24 lg:pt-28 pb-12 lg:pb-16 scroll-mt-24 transition-colors duration-300"

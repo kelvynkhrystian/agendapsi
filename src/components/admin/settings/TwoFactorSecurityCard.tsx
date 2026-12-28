@@ -1,11 +1,11 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { formatDate } from "@/lib/utils";
 import {
   ShieldCheck,
@@ -279,9 +279,7 @@ export function TwoFactorSecurityCard() {
 
       <CardContent className="pt-5 space-y-4 text-xs">
         {feedback && (
-          <Alert variant={feedback.type === "success" ? "success" : "destructive"}>
-            {feedback.text}
-          </Alert>
+          <ToastMessage variant={feedback.type === "success" ? "success" : "destructive"}>{feedback.text}</ToastMessage>
         )}
 
         {isLoading ? (

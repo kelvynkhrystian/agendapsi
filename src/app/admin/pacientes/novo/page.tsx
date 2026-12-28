@@ -12,7 +12,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { Modal } from "@/components/ui/modal";
 import { AdminPatientRegistrationForm, type RegisteredPatient } from "@/components/admin/patient-registration-form";
 import {
@@ -74,17 +74,17 @@ export default function AdminNovoPacientePage() {
 
           <CardContent className="pt-5 space-y-4 text-xs">
             {createdPatient.emailSent ? (
-              <Alert variant="success" className="text-xs">
-                E-mail de boas-vindas enviado para <strong>{createdPatient.email}</strong> avisando do cadastro e com o link seguro para o paciente criar a própria senha.
-              </Alert>
+              <ToastMessage variant="success">
+                E-mail de boas-vindas enviado com o link para criar a senha.
+              </ToastMessage>
             ) : createdPatient.emailError ? (
-              <Alert variant="warning" className="text-xs">
+              <ToastMessage variant="warning">
                 {createdPatient.emailError}
-              </Alert>
+              </ToastMessage>
             ) : (
-              <Alert variant="info" className="text-xs">
+              <ToastMessage variant="info">
                 Cadastro concluído sem envio de e-mail automático. O paciente já pode entrar usando o e-mail e a senha definida.
-              </Alert>
+              </ToastMessage>
             )}
 
             {createdPatient.setupLink && (

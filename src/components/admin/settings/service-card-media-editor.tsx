@@ -1,9 +1,9 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { useState } from "react";
 import { IconPickerModal } from "@/components/minisite/icon-picker-modal";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/feedback-provider";
@@ -71,10 +71,10 @@ export function ServiceCardMediaEditor({ service, current, defaultIcon, onSave, 
         <Button type="button" variant="outline" disabled={saving} onClick={() => setPickingIcon(true)}>
           Escolher ícone
         </Button>
-        {error && <Alert variant="destructive">{error}</Alert>}
+        {error && <ToastMessage variant="destructive">{error}</ToastMessage>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Cancelar</Button>
-          <Button type="button" isLoading={saving} onClick={save}>Salvar ícone</Button>
+          <Button data-save-action type="button" isLoading={saving} onClick={save}>Salvar ícone</Button>
         </div>
       </div>
     </Modal>

@@ -1,12 +1,12 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { IntegrationStatusBadge } from "./integration-status-badge";
@@ -26,7 +26,6 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
-  AlertTriangle,
   Receipt,
   Store,
   ChevronDown,
@@ -372,15 +371,11 @@ export function PaymentProviderConfigPage({ providerKey }: PaymentProviderConfig
 
       {/* Alertas Globais */}
       {error && (
-        <Alert variant="destructive" className="text-xs">
-          {error}
-        </Alert>
+        <ToastMessage variant="destructive">{error}</ToastMessage>
       )}
 
       {successMessage && (
-        <Alert variant="success" className="text-xs">
-          {successMessage}
-        </Alert>
+        <ToastMessage variant="success">{successMessage}</ToastMessage>
       )}
 
       {/* Cartão Principal do Provedor */}
@@ -450,12 +445,7 @@ export function PaymentProviderConfigPage({ providerKey }: PaymentProviderConfig
 
           {/* Resultado do Teste de Conexão */}
           {testResult && (
-            <Alert
-              variant={testResult.success ? "success" : "destructive"}
-              className="text-xs py-2.5"
-            >
-              {testResult.message}
-            </Alert>
+            <ToastMessage variant={testResult.success ? "success" : "destructive"}>{testResult.message}</ToastMessage>
           )}
 
           {/* Descrição Detalhada */}
@@ -1238,7 +1228,7 @@ export function PaymentProviderConfigPage({ providerKey }: PaymentProviderConfig
                 </Button>
               </Link>
 
-              <Button
+              <Button data-save-action
                 type="button"
                 onClick={handleSave}
                 disabled={isSaving || isTesting}

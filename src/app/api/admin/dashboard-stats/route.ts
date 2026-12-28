@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { buildRevenueSeries, resolveSafeTz } from "@/lib/analytics-series";
 import { getAvatarSources } from "@/lib/minisite-media";
-import { readAuditActivities } from "@/lib/audit-activity";
+import { RECENT_ACTIVITY_LIMIT, readAuditActivities } from "@/lib/audit-activity";
 
 const PT_MONTHS_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
@@ -162,7 +162,7 @@ export async function GET() {
         select: { createdAt: true },
       }),
 
-      readAuditActivities({ take: 8 }),
+      readAuditActivities({ take: RECENT_ACTIVITY_LIMIT }),
 
       prisma.storedFile.count(),
       prisma.storedFile.aggregate({

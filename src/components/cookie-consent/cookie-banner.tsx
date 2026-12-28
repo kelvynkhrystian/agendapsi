@@ -300,7 +300,7 @@ export function CookieBanner() {
             >
               Rejeitar Opcionais
             </Button>
-            <Button
+            <Button data-save-action
               type="button"
               variant="ghost"
               size="sm"

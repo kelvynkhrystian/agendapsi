@@ -1,5 +1,7 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
+import { cn } from "@/lib/utils";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getAdminTab, SITE_SECTIONS, SITE_SECTION_NAVIGATION } from "@/lib/admin-section-nav";
 import React, { useEffect, useRef, useState } from "react";
@@ -9,11 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { useToast } from "@/components/ui/feedback-provider";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import { IconPickerModal } from "@/components/minisite/icon-picker-modal";
 import { MiniSiteMediaSlotCard } from "@/components/admin/minisite-media-slot-card";
+import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import { HeroBackgroundColorPanel } from "@/components/admin/hero-background-color-panel";
 import { useSiteMedia } from "@/components/admin/use-site-media";
 import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
@@ -93,7 +95,8 @@ export default function AdminMiniSitePage() {
 
 function AdminMiniSiteContent() {
   const router = useRouter();
-  const activeSectionTab = getAdminTab(SITE_SECTIONS, useSearchParams().get("tab"), "sec-1");
+  const activeSectionTab = getAdminTab(SITE_SECTIONS, useSearchParams().get("tab"), "sec-loading");
+  const sectionNumber = Object.keys(SITE_SECTIONS).indexOf(activeSectionTab) + 1;
   const { toast } = useToast();
   // Seção 1 & Dados Gerais
   const [clinicName, setClinicName] = useState("");
@@ -214,8 +217,11 @@ function AdminMiniSiteContent() {
           } catch {}
         }
 
-        const nextSectionsConfig =
+        const nextSectionsConfig: SiteSectionsConfig =
           data?.sectionsConfig || parseSiteSectionsConfig(data?.site?.sectionsConfigJson);
+        nextSectionsConfig.pageBackground ??= {
+          mode: "pattern", image: null, color: resolveHeroBackgroundColor(data?.site),
+        };
         const nextProfName = data?.profile?.fullName || "";
         const nextProfDisplayName = data?.profile?.displayName || "";
         const nextProfTitle = data?.profile?.title || "";
@@ -259,6 +265,7 @@ function AdminMiniSiteContent() {
 
         setBaselines({
           "sec-1": {
+            customHero: nextSectionsConfig.customHero,
             clinicName: nextClinicName,
             professionalDisplayName: nextProfDisplayName,
             professionalTitle: nextProfTitle,
@@ -287,6 +294,8 @@ function AdminMiniSiteContent() {
             googleMapsUrl: nextGoogleMapsUrl,
             googleMapsEmbedUrl: nextGoogleMapsEmbedUrl,
             showLocation: nextShowLocation,
+          },
+          "sec-contact": {
             whatsappNumber: nextWhatsappNumber,
             phone: nextPhone,
             email: nextEmail,
@@ -298,7 +307,7 @@ function AdminMiniSiteContent() {
             chamadaFinal: JSON.parse(JSON.stringify(nextSectionsConfig.chamadaFinal)),
           },
           "sec-9": JSON.parse(JSON.stringify(nextSectionsConfig.rodape)),
-          "sec-loading": nextSectionsConfig.loadingLogoUrl,
+          "sec-loading": { loadingLogoUrl: nextSectionsConfig.loadingLogoUrl, pageBackground: nextSectionsConfig.pageBackground },
         });
 
         if (Array.isArray(data?.services)) {
@@ -318,11 +327,11 @@ function AdminMiniSiteContent() {
   }, []);
 
   const handleUploadCustomIcon = async (
-    target: { type: "benefit" | "diferencial"; index: number } | { type: "carregamento" },
+    target: { type: "benefit" | "diferencial"; index: number } | { type: "carregamento" } | { type: "fundo" },
     file: File
   ) => {
     const isLoadingLogo = target.type === "carregamento";
-    const key = isLoadingLogo ? "carregamento" : `${target.type}-${target.index}`;
+    const key = !("index" in target) ? target.type : `${target.type}-${target.index}`;
     setUploadingKey(key);
     setError(null);
     try {
@@ -343,7 +352,10 @@ function AdminMiniSiteContent() {
         return;
       }
 
-      if (target.type === "carregamento") {
+      if (target.type === "fundo") {
+        trackAbandonedMediaUrl(sectionsConfig.pageBackground?.image);
+        changeBackground({ image: data.url, mode: "image" });
+      } else if (target.type === "carregamento") {
         trackAbandonedMediaUrl(sectionsConfig.loadingLogoUrl);
         setSectionsConfig((prev) => ({ ...prev, loadingLogoUrl: data.url }));
       } else if (target.type === "benefit") {
@@ -538,15 +550,22 @@ function AdminMiniSiteContent() {
   };
 
 
+  const background = sectionsConfig.pageBackground;
+  const general = { loadingLogoUrl: sectionsConfig.loadingLogoUrl, pageBackground: background };
+  const changeBackground = (patch: Partial<NonNullable<SiteSectionsConfig["pageBackground"]>>) => {
+    setSectionsConfig(prev => ({ ...prev, pageBackground: { ...prev.pageBackground!, ...patch } }));
+  };
+
   const isSectionDirty = (secId: string): boolean => {
     if (!baselines) return false;
     switch (secId) {
       case "sec-loading":
-        return baselines["sec-loading"] !== sectionsConfig.loadingLogoUrl;
+        return JSON.stringify(baselines["sec-loading"]) !== JSON.stringify(general);
       case "sec-1": {
         const b = baselines["sec-1"];
         if (!b) return false;
         return (
+          b.customHero !== sectionsConfig.customHero ||
           b.clinicName !== clinicName ||
           b.professionalDisplayName !== professionalDisplayName ||
           b.professionalTitle !== professionalTitle ||
@@ -600,7 +619,13 @@ function AdminMiniSiteContent() {
           b.addressPostalCode !== addressPostalCode ||
           b.googleMapsUrl !== googleMapsUrl ||
           b.googleMapsEmbedUrl !== googleMapsEmbedUrl ||
-          b.showLocation !== showLocation ||
+          b.showLocation !== showLocation
+        );
+      }
+      case "sec-contact": {
+        const b = baselines["sec-contact"];
+        if (!b) return false;
+        return (
           b.whatsappNumber !== whatsappNumber ||
           b.phone !== phone ||
           b.email !== email ||
@@ -629,10 +654,12 @@ function AdminMiniSiteContent() {
     switch (secId) {
       case "sec-loading":
         trackAbandonedMediaUrl(sectionsConfig.loadingLogoUrl);
-        setSectionsConfig((prev) => ({ ...prev, loadingLogoUrl: baselines[secId] }));
+        trackAbandonedMediaUrl(background?.image);
+        setSectionsConfig((prev) => ({ ...prev, ...baselines[secId] }));
         break;
       case "sec-1": {
         const b = baselines["sec-1"];
+        setSectionsConfig(prev => ({ ...prev, customHero: b.customHero }));
         setClinicName(b.clinicName);
         setProfessionalDisplayName(b.professionalDisplayName || "");
         setProfessionalTitle(b.professionalTitle || "");
@@ -682,6 +709,10 @@ function AdminMiniSiteContent() {
         setGoogleMapsUrl(b.googleMapsUrl);
         setGoogleMapsEmbedUrl(b.googleMapsEmbedUrl);
         setShowLocation(b.showLocation);
+        break;
+      }
+      case "sec-contact": {
+        const b = baselines["sec-contact"];
         setWhatsappNumber(b.whatsappNumber || "");
         setPhone(b.phone || "");
         setEmail(b.email || "");
@@ -728,7 +759,11 @@ function AdminMiniSiteContent() {
 
   const handleSaveSection = async (secId: string) => {
     if ((secId === "sec-2" || secId === "sec-4") && uploadingPortraitId) return;
-    if (secId === "sec-loading" && uploadingKey === "carregamento") return;
+    if (secId === "sec-loading" && Boolean(uploadingKey)) return;
+    if (secId === "sec-loading" && background?.mode === "image" && !background.image) {
+      toast.error("Envie uma imagem de fundo.");
+      return;
+    }
     setIsSavingSection(secId);
     setSectionSaveFeedback(null);
 
@@ -737,15 +772,16 @@ function AdminMiniSiteContent() {
 
     switch (secId) {
       case "sec-loading":
-        secName = "Carregamento";
+        secName = "Geral";
         payload = {
-          sectionsConfig: { loadingLogoUrl: sectionsConfig.loadingLogoUrl },
+          sectionsConfig: general,
           abandonedUrls: Array.from(abandonedMediaUrlsRef.current),
         };
         break;
       case "sec-1":
         secName = "Início";
         payload = {
+          sectionsConfig: { customHero: sectionsConfig.customHero },
           clinicName,
           displayName: professionalDisplayName,
           professionalTitle,
@@ -814,6 +850,11 @@ function AdminMiniSiteContent() {
           googleMapsUrl,
           googleMapsEmbedUrl,
           showLocation,
+        };
+        break;
+      case "sec-contact":
+        secName = "Contato";
+        payload = {
           whatsappNumber,
           phone,
           email,
@@ -894,7 +935,7 @@ function AdminMiniSiteContent() {
       if (secId === "sec-1") {
         setProfessionalDisplayName(savedDisplayName || "");
       }
-      if (secId === "sec-7") {
+      if (secId === "sec-contact") {
         setWhatsappNumber(savedWhatsapp || "");
         setPhone(savedPhone || "");
         setEmail(savedEmail || "");
@@ -907,10 +948,11 @@ function AdminMiniSiteContent() {
         const next = { ...prev };
         switch (secId) {
           case "sec-loading":
-            next["sec-loading"] = sectionsConfig.loadingLogoUrl;
+            next["sec-loading"] = general;
             break;
           case "sec-1":
             next["sec-1"] = {
+              customHero: sectionsConfig.customHero,
               clinicName,
               professionalDisplayName: savedDisplayName || "",
               professionalTitle,
@@ -951,6 +993,10 @@ function AdminMiniSiteContent() {
               googleMapsUrl,
               googleMapsEmbedUrl,
               showLocation,
+            };
+            break;
+          case "sec-contact":
+            next["sec-contact"] = {
               whatsappNumber: savedWhatsapp || "",
               phone: savedPhone || "",
               email: savedEmail || "",
@@ -998,16 +1044,9 @@ function AdminMiniSiteContent() {
   const renderSectionSaveFooter = (secId: string, label: string) => {
     const isDirty = isSectionDirty(secId);
     const isSavingThis = isSavingSection === secId;
-    const inlineFeedback =
-      sectionSaveFeedback && sectionSaveFeedback.secId === secId ? sectionSaveFeedback : null;
 
     return (
       <div className="pt-4 mt-6 border-t border-[#E5E5E5] dark:border-[#2C2C2C] space-y-3">
-        {inlineFeedback && (
-          <Alert variant={inlineFeedback.type === "success" ? "success" : "destructive"}>
-            {inlineFeedback.message}
-          </Alert>
-        )}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-xs">
             {isDirty ? (
@@ -1023,10 +1062,10 @@ function AdminMiniSiteContent() {
             )}
           </div>
 
-          <Button
+          <Button data-save-action
             type="button"
             onClick={() => handleSaveSection(secId)}
-            disabled={isSavingThis || (secId === "sec-loading" && uploadingKey === "carregamento") || ((secId === "sec-2" || secId === "sec-4") && uploadingPortraitId !== null)}
+            disabled={isSavingThis || (secId === "sec-loading" && Boolean(uploadingKey)) || ((secId === "sec-2" || secId === "sec-4") && uploadingPortraitId !== null)}
             size="sm"
             className="w-full sm:w-auto gap-2 bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-[var(--button-fg,#ffffff)] font-medium"
           >
@@ -1168,22 +1207,115 @@ function AdminMiniSiteContent() {
       </div>
 
       {sectionSaveFeedback && (
-        <Alert variant={sectionSaveFeedback.type === "success" ? "success" : "destructive"}>
-          {sectionSaveFeedback.message}
-        </Alert>
+        <ToastMessage variant={sectionSaveFeedback.type === "success" ? "success" : "destructive"}>{sectionSaveFeedback.message}</ToastMessage>
       )}
 
-      {saveMessage && <Alert variant="success">{saveMessage}</Alert>}
-      {error && <Alert variant="destructive">{error}</Alert>}
+      {saveMessage && <ToastMessage variant="success">{saveMessage}</ToastMessage>}
+      {error && <ToastMessage variant="destructive">{error}</ToastMessage>}
 
       <div className="space-y-6">
-        {/* ================= 1. INÍCIO / HERO ================= */}
+        {activeSectionTab === "sec-loading" && (
+          <Card id="sec-loading" className="scroll-mt-24">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
+                  {sectionNumber}
+                </Badge>
+                <span>Geral</span>
+              </CardTitle>
+              <CardDescription>Configure a abertura e o fundo do site e das telas públicas.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <h3 className="mb-3 font-semibold">Carregamento</h3>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <div className="grid size-28 shrink-0 place-items-center rounded-2xl bg-[var(--configured-panel-highlight,var(--button-bg))] p-4">
+                  <img src={sectionsConfig.loadingLogoUrl ?? DEFAULT_LOADING_LOGO_URL} alt="Prévia da logo de carregamento" className="size-full object-contain" />
+                </div>
+                <div className="min-w-0 space-y-2">
+                  <Input
+                    label="Logo de carregamento"
+                    className="cursor-pointer file:cursor-pointer disabled:file:cursor-not-allowed"
+                    type="file"
+                    accept=".png,.svg,image/png,image/svg+xml"
+                    disabled={Boolean(uploadingKey) || isSavingSection === "sec-loading"}
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) void handleUploadCustomIcon({ type: "carregamento" }, file);
+                    }}
+                  />
+                  <p className="text-xs text-muted-foreground">{uploadingKey === "carregamento" ? "Enviando logo…" : "PNG ou SVG com fundo transparente, até 2 MB."}</p>
+                  {sectionsConfig.loadingLogoUrl && (
+                    <Button variant="outline" size="sm" disabled={Boolean(uploadingKey) || isSavingSection === "sec-loading"} onClick={() => {
+                      trackAbandonedMediaUrl(sectionsConfig.loadingLogoUrl);
+                      setSectionsConfig((prev) => ({ ...prev, loadingLogoUrl: null }));
+                    }}>
+                      <RotateCcw className="size-4" aria-hidden="true" /> Usar logo provisória
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {background && (
+                <fieldset className="mt-6 space-y-4 border-t pt-5" disabled={!!uploadingKey || !!isSavingSection}>
+                  <legend className="float-left w-full font-semibold">Fundo do app</legend>
+                  <p className="clear-both text-sm text-neutral-500">Usado no site, agendamento, acesso e cadastro. A capa acompanha este fundo por padrão.</p>
+                  <div className="inline-flex gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-800">
+                    {(["pattern", "color", "image"] as const).map(mode => (
+                      <button key={mode} type="button" aria-pressed={background.mode === mode}
+                        className={cn("cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold", background.mode === mode && "theme-segment-active")}
+                        onClick={() => changeBackground({ mode })}>
+                        {{ pattern: "Floral", color: "Cor", image: "Imagem" }[mode]}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="space-y-3">
+                      <label className="flex items-center gap-3 text-sm font-medium">
+                        Cor de fundo
+                        <input type="color" className="h-10 w-14 cursor-pointer rounded-lg border p-1" value={background.color}
+                          onChange={e => changeBackground({ color: e.target.value })} />
+                        <span className="font-mono">{background.color.toUpperCase()}</span>
+                      </label>
+                      {background.mode === "image" && <>
+                        <label className="block text-sm">Imagem de fundo
+                          <input type="file" accept="image/png,image/jpeg,image/webp" className="mt-2 block w-full cursor-pointer file:cursor-pointer"
+                            onChange={e => {
+                              const file = e.target.files?.[0];
+                              if (file) void handleUploadCustomIcon({ type: "fundo" }, file);
+                              e.target.value = "";
+                            }} />
+                        </label>
+                        <p className="text-xs">{uploadingKey === "fundo" ? "Enviando imagem…" : "JPG, PNG ou WebP de até 2 MB. A imagem recebe uma camada de cor para facilitar a leitura."}</p>
+                        {background.image && <Button variant="outline" size="sm" onClick={() => {
+                          trackAbandonedMediaUrl(background.image);
+                          changeBackground({ image: null, mode: "color" });
+                        }}>Remover imagem</Button>}
+                      </>}
+                    </div>
+                    <div className="grid min-h-32 place-items-center rounded-xl border text-sm font-semibold text-neutral-900"
+                      style={{ backgroundColor: background.color,
+                        backgroundSize: background.mode === "pattern" ? "310px auto" : "cover",
+                        backgroundImage: background.mode === "pattern"
+                          ? `linear-gradient(${background.color}f4, ${background.color}f4), url("/floral.png")`
+                          : background.mode === "image" && background.image
+                            ? `linear-gradient(${background.color}c7, ${background.color}c7), url("${background.image}")` : "none" }}>
+                      Prévia do fundo
+                    </div>
+                  </div>
+                </fieldset>
+              )}
+              {renderSectionSaveFooter("sec-loading", "Geral")}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ================= INÍCIO / HERO ================= */}
         {activeSectionTab === "sec-1" && (
         <Card id="sec-1" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
             <CardTitle className="text-base flex items-center gap-2">
               <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
-                1
+                {sectionNumber}
               </Badge>
               <Globe className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
               <span>Início</span>
@@ -1278,7 +1410,7 @@ function AdminMiniSiteContent() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold flex items-center gap-2 text-[#171717] dark:text-[#F5F5F5]">
-                    <Sparkles className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
+                    <Sparkles className="h-4 w-4 text-[var(--configured-panel-highlight)]" />
                     <span>Indicadores de Benefícios do Hero</span>
                   </h3>
                   <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
@@ -1302,6 +1434,7 @@ function AdminMiniSiteContent() {
                 {benefits.map((item, index) => (
                   <div
                     key={item.id || index}
+                    data-hero-benefit=""
                     className="p-4 rounded-2xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#141414] space-y-3.5 flex flex-col justify-between"
                   >
                     <div className="space-y-3">
@@ -1314,18 +1447,18 @@ function AdminMiniSiteContent() {
                             type="checkbox"
                             checked={item.isVisible}
                             onChange={(e) => handleUpdateBenefit(index, { isVisible: e.target.checked })}
-                            className="rounded text-[var(--primary)] focus:ring-[var(--primary)]"
+                            className="[--button-bg:var(--configured-panel-highlight)]"
                           />
                           <span>Visível</span>
                         </label>
                       </div>
 
                       <div className="p-3.5 rounded-xl bg-white dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col items-center justify-center text-center space-y-1.5 shadow-xs">
-                        <div className="w-11 h-11 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] dark:bg-[#292929] dark:text-[#F5F5F5] flex items-center justify-center">
+                        <div className="w-11 h-11 rounded-xl bg-[var(--configured-panel-highlight)]/10 text-[var(--configured-panel-highlight)] flex items-center justify-center">
                           <ThemeIcon
                             iconName={item.icon}
                             customIconUrl={item.customIconUrl}
-                            className="h-5.5 w-5.5 text-[var(--primary)] dark:text-[#F5F5F5]"
+                            className="h-5.5 w-5.5"
                             alt={item.title}
                           />
                         </div>
@@ -1340,27 +1473,26 @@ function AdminMiniSiteContent() {
                           variant="outline"
                           size="sm"
                           onClick={() => setIconPickerTarget({ type: "benefit", index })}
-                          className="text-[11px] gap-1 px-2"
+                          className="h-9 text-[11px] gap-1 px-2"
                         >
                           <Compass className="h-3.5 w-3.5" />
                           <span>Biblioteca</span>
                         </Button>
 
-                        <label className="cursor-pointer">
+                        <label className="relative flex h-9 items-center justify-center gap-1 rounded-xl bg-[var(--configured-panel-highlight)] px-2 font-heading text-[11px] font-semibold text-white shadow-xs transition hover:brightness-110 focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-[var(--configured-panel-highlight)] has-disabled:opacity-50">
                           <input
                             type="file"
                             accept=".png,.svg"
-                            className="hidden"
+                            disabled={!!uploadingKey}
+                            className="absolute inset-0 size-full cursor-pointer opacity-0 file:cursor-pointer disabled:cursor-wait"
                             onChange={(e) => {
-                              if (e.target.files?.[0]) {
-                                handleUploadCustomIcon({ type: "benefit", index }, e.target.files[0]);
-                              }
+                              const file = e.currentTarget.files?.[0];
+                              e.currentTarget.value = "";
+                              if (file) void handleUploadCustomIcon({ type: "benefit", index }, file);
                             }}
                           />
-                          <div className="h-8 px-2 rounded-md border border-[var(--button-outline-border,rgba(244,81,8,0.34))] dark:border-[#333333] bg-[var(--button-outline-bg,#ffffff)] hover:bg-[var(--button-outline-hover-bg,#fff7ed)] text-[var(--button-outline-fg,var(--primary))] dark:bg-[#1E1E1E] dark:hover:bg-[#292929] dark:text-[#F5F5F5] text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors">
-                            <Upload className="h-3.5 w-3.5" />
-                            <span>{uploadingKey === `benefit-${index}` ? "Enviando..." : "Upload"}</span>
-                          </div>
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>{uploadingKey === `benefit-${index}` ? "Enviando..." : "Upload"}</span>
                         </label>
                       </div>
 
@@ -1438,7 +1570,7 @@ function AdminMiniSiteContent() {
                   </div>
                 </div>
 
-                <Button
+                <Button data-save-action
                   type="button"
                   variant="outline"
                   size="sm"
@@ -1452,20 +1584,8 @@ function AdminMiniSiteContent() {
                 </Button>
               </div>
 
-              {siteMedia.mediaFeedback && (
-                <div className="p-3 rounded-xl text-xs bg-[#F4F4F5] dark:bg-[#1E1E1E] border border-[#E5E5E5] dark:border-[#333333] flex items-center justify-between gap-2">
-                  <span className="text-[#171717] dark:text-[#F5F5F5] font-medium">{siteMedia.mediaFeedback}</span>
-                  <button
-                    type="button"
-                    aria-label="Fechar aviso de mídia"
-                    onClick={() => siteMedia.setMediaFeedback(null)}
-                    className="h-6 w-6 rounded-md bg-transparent hover:bg-black/10 dark:hover:bg-white/10 text-[#525252] dark:text-[#A6A6A6] flex items-center justify-center text-xs shrink-0 cursor-pointer transition-colors"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-              {siteMedia.mediaError && <Alert variant="destructive">{siteMedia.mediaError}</Alert>}
+              {siteMedia.mediaFeedback && <ToastMessage variant="success">{siteMedia.mediaFeedback}</ToastMessage>}
+              {siteMedia.mediaError && <ToastMessage variant="destructive">{siteMedia.mediaError}</ToastMessage>}
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <MiniSiteMediaSlotCard
@@ -1509,7 +1629,12 @@ function AdminMiniSiteContent() {
                 />
               </div>
 
-              <HeroBackgroundColorPanel
+              <label className="flex cursor-pointer items-center justify-between gap-3 border-t pt-5 text-sm font-semibold">
+                Personalizar fundo da capa
+                <input type="checkbox" checked={sectionsConfig.customHero} className="[--button-bg:var(--configured-panel-highlight)]"
+                  onChange={e => setSectionsConfig(prev => ({ ...prev, customHero: e.target.checked }))} />
+              </label>
+              {sectionsConfig.customHero && <HeroBackgroundColorPanel
                 heroBgMode={siteMedia.heroBgMode}
                 onChangeMode={siteMedia.setHeroBgMode}
                 heroBgDetectedColor={siteMedia.heroBgDetectedColor}
@@ -1521,66 +1646,27 @@ function AdminMiniSiteContent() {
                 hasMobileMedia={Boolean(siteMedia.heroMobileMediaUrl || siteMedia.heroMobileFrames.length > 0)}
                 detectingColorSlot={siteMedia.detectingColorSlot}
                 onDetectColor={(slot) => siteMedia.handleDetectHeroColor(slot)}
-                isDirty={siteMedia.isHeroMediaDirty}
-                isSaving={siteMedia.isSavingMedia}
-                onSave={siteMedia.handleSaveMediaSettings}
+                isDirty={siteMedia.isHeroMediaDirty || sectionsConfig.customHero !== baselines?.["sec-1"]?.customHero}
+                isSaving={siteMedia.isSavingMedia || !!isSavingSection}
+                onSave={() => void handleSaveSection("sec-1")}
                 previewName={professionalDisplayName || professionalName || undefined}
                 previewTitle={professionalTitle || undefined}
                 previewCrp={crpCrm || undefined}
-              />
+              />}
             </div>
             {renderSectionSaveFooter("sec-1", "Início")}
           </CardContent>
         </Card>
       )}
 
-        {/* ================= 2. ATENDIMENTOS ================= */}
-        {activeSectionTab === "sec-loading" && (
-          <Card id="sec-loading" className="scroll-mt-24">
-            <CardHeader>
-              <CardTitle>Carregamento</CardTitle>
-              <CardDescription>Escolha a logo que aparece enquanto o site abre.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                <div className="grid size-28 shrink-0 place-items-center rounded-2xl bg-[var(--configured-panel-highlight,var(--button-bg))] p-4">
-                  <img src={sectionsConfig.loadingLogoUrl ?? DEFAULT_LOADING_LOGO_URL} alt="Prévia da logo de carregamento" className="size-full object-contain brightness-0 invert" />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <Input
-                    label="Logo de carregamento"
-                    type="file"
-                    accept=".png,.svg,image/png,image/svg+xml"
-                    disabled={uploadingKey === "carregamento" || isSavingSection === "sec-loading"}
-                    onChange={(event) => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = "";
-                      if (file) void handleUploadCustomIcon({ type: "carregamento" }, file);
-                    }}
-                  />
-                  <p className="text-xs text-muted-foreground">{uploadingKey === "carregamento" ? "Enviando logo…" : "PNG ou SVG com fundo transparente, até 2 MB."}</p>
-                  {sectionsConfig.loadingLogoUrl && (
-                    <Button variant="outline" size="sm" disabled={uploadingKey === "carregamento" || isSavingSection === "sec-loading"} onClick={() => {
-                      trackAbandonedMediaUrl(sectionsConfig.loadingLogoUrl);
-                      setSectionsConfig((prev) => ({ ...prev, loadingLogoUrl: null }));
-                    }}>
-                      <RotateCcw className="size-4" aria-hidden="true" /> Usar logo provisória
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {renderSectionSaveFooter("sec-loading", "Carregamento")}
-            </CardContent>
-          </Card>
-        )}
-
+        {/* ================= ATENDIMENTOS ================= */}
         {activeSectionTab === "sec-2" && (
         <Card id="sec-2" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
-                  2
+                  {sectionNumber}
                 </Badge>
                 <Briefcase className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
                 <span>Atendimentos</span>
@@ -1708,13 +1794,13 @@ function AdminMiniSiteContent() {
         </Card>
       )}
 
-        {/* ================= 3. SOBRE MIM ================= */}
+        {/* ================= SOBRE MIM ================= */}
         {activeSectionTab === "sec-3" && (
         <Card id="sec-3" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
             <CardTitle className="text-base flex items-center gap-2">
               <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
-                3
+                {sectionNumber}
               </Badge>
               <UserRound className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
               <span>Sobre Mim</span>
@@ -1803,7 +1889,7 @@ function AdminMiniSiteContent() {
                   </div>
                 </div>
 
-                <Button
+                <Button data-save-action
                   type="button"
                   variant="outline"
                   size="sm"
@@ -1817,20 +1903,8 @@ function AdminMiniSiteContent() {
                 </Button>
               </div>
 
-              {siteMedia.mediaFeedback && (
-                <div className="p-3 rounded-xl text-xs bg-[#F4F4F5] dark:bg-[#1E1E1E] border border-[#E5E5E5] dark:border-[#333333] flex items-center justify-between gap-2">
-                  <span className="text-[#171717] dark:text-[#F5F5F5] font-medium">{siteMedia.mediaFeedback}</span>
-                  <button
-                    type="button"
-                    aria-label="Fechar aviso de mídia"
-                    onClick={() => siteMedia.setMediaFeedback(null)}
-                    className="h-6 w-6 rounded-md bg-transparent hover:bg-black/10 dark:hover:bg-white/10 text-[#525252] dark:text-[#A6A6A6] flex items-center justify-center text-xs shrink-0 cursor-pointer transition-colors"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-              {siteMedia.mediaError && <Alert variant="destructive">{siteMedia.mediaError}</Alert>}
+              {siteMedia.mediaFeedback && <ToastMessage variant="success">{siteMedia.mediaFeedback}</ToastMessage>}
+              {siteMedia.mediaError && <ToastMessage variant="destructive">{siteMedia.mediaError}</ToastMessage>}
 
               <div className="w-full">
                 <MiniSiteMediaSlotCard
@@ -1859,14 +1933,14 @@ function AdminMiniSiteContent() {
         </Card>
       )}
 
-        {/* ================= 4. DIFERENCIAIS ================= */}
+        {/* ================= DIFERENCIAIS ================= */}
         {activeSectionTab === "sec-4" && (
         <Card id="sec-4" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
-                  4
+                  {sectionNumber}
                 </Badge>
                 <Award className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
                 <span>Diferenciais</span>
@@ -2123,14 +2197,14 @@ function AdminMiniSiteContent() {
         </Card>
       )}
 
-        {/* ================= 5. COMO FUNCIONA ================= */}
+        {/* ================= COMO FUNCIONA ================= */}
         {activeSectionTab === "sec-5" && (
         <Card id="sec-5" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
-                  5
+                  {sectionNumber}
                 </Badge>
                 <ListChecks className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
                 <span>Como Funciona</span>
@@ -2293,14 +2367,14 @@ function AdminMiniSiteContent() {
         </Card>
       )}
 
-        {/* ================= 6. DEPOIMENTOS ================= */}
+        {/* ================= DEPOIMENTOS ================= */}
         {activeSectionTab === "sec-6" && (
         <Card id="sec-6" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
-                  6
+                  {sectionNumber}
                 </Badge>
                 <MessageSquareQuote className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
                 <span>Depoimentos</span>
@@ -2540,20 +2614,20 @@ function AdminMiniSiteContent() {
         </Card>
       )}
 
-        {/* ================= 7. LOCALIZAÇÃO ================= */}
+        {/* ================= LOCALIZAÇÃO ================= */}
         {activeSectionTab === "sec-7" && (
         <Card id="sec-7" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
-                  7
+                  {sectionNumber}
                 </Badge>
                 <MapPin className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
                 <span>Localização</span>
               </CardTitle>
               <CardDescription className="text-xs">
-                Endereço presencial, mapa interativo do Google Maps e apresentação dos canais de contato/WhatsApp.
+                Configure o endereço do consultório e o mapa do Google Maps.
               </CardDescription>
             </div>
 
@@ -2725,26 +2799,38 @@ function AdminMiniSiteContent() {
               )}
             </div>
 
-            {/* Integração com WhatsApp & Contatos exibidos em Localização / Flutuante */}
-            <div className="pt-4 border-t border-[#E5E5E5] dark:border-[#2C2C2C] space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-[#404040] dark:text-[#D0D0D0] flex items-center gap-1.5">
-                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Contato Direto & WhatsApp no Site</span>
-                </h4>
+            {renderSectionSaveFooter("sec-7", "Localização")}
+          </CardContent>
+        </Card>
+        )}
 
-                <label className="flex items-center gap-2 cursor-pointer self-start sm:self-auto bg-white dark:bg-[#1E1E1E] px-3 py-1.5 rounded-xl border border-[#E5E5E5] dark:border-[#333333]">
-                  <input
-                    type="checkbox"
-                    checked={showFloatingWhatsApp}
-                    onChange={(e) => setShowFloatingWhatsApp(e.target.checked)}
-                    className="rounded text-emerald-600 focus:ring-emerald-500"
-                  />
-                  <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                    Botão Flutuante Ativo
-                  </span>
-                </label>
-              </div>
+        {activeSectionTab === "sec-contact" && (
+        <Card id="sec-contact" className="scroll-mt-24">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
+                  {sectionNumber}
+                </Badge>
+                <MessageCircle className="size-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
+                <span>Contato</span>
+              </CardTitle>
+              <CardDescription className="text-xs">Configure os canais de contato e a mensagem do WhatsApp.</CardDescription>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer self-start sm:self-auto bg-white dark:bg-[#1E1E1E] px-3 py-1.5 rounded-xl border border-[#E5E5E5] dark:border-[#333333]">
+              <input
+                type="checkbox"
+                checked={showFloatingWhatsApp}
+                onChange={(e) => setShowFloatingWhatsApp(e.target.checked)}
+                className="rounded text-emerald-600 focus:ring-emerald-500"
+              />
+              <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                Botão Flutuante Ativo
+              </span>
+            </label>
+          </CardHeader>
+          <CardContent className="pt-5 space-y-5">
+            <div className="space-y-4">
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -2833,19 +2919,19 @@ function AdminMiniSiteContent() {
                 </div>
               )}
             </div>
-            {renderSectionSaveFooter("sec-7", "Localização")}
+            {renderSectionSaveFooter("sec-contact", "Contato")}
           </CardContent>
         </Card>
       )}
 
-        {/* ================= 8. CHAMADA FINAL ================= */}
+        {/* ================= CHAMADA FINAL ================= */}
         {activeSectionTab === "sec-8" && (
         <Card id="sec-8" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
-                  8
+                  {sectionNumber}
                 </Badge>
                 <Megaphone className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
                 <span>Chamada Final</span>
@@ -2983,13 +3069,13 @@ function AdminMiniSiteContent() {
         </Card>
       )}
 
-        {/* ================= 9. RODAPÉ / FOOTER (SEMPRE POR ÚLTIMO) ================= */}
+        {/* ================= RODAPÉ / FOOTER (SEMPRE POR ÚLTIMO) ================= */}
         {activeSectionTab === "sec-9" && (
         <Card id="sec-9" className="scroll-mt-24 border-[#E5E5E5] dark:border-[#2C2C2C]">
           <CardHeader className="border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-4">
             <CardTitle className="text-base flex items-center gap-2">
               <Badge variant="outline" className="text-[11px] font-bold px-2 py-0.5 tabular-nums">
-                9
+                {sectionNumber}
               </Badge>
               <PanelBottom className="h-4 w-4 text-[var(--primary)] dark:text-[#D0D0D0]" />
               <span>Rodapé / Footer</span>
@@ -3013,7 +3099,7 @@ function AdminMiniSiteContent() {
                   {instagram ? ` • ${instagram}` : ""}
                 </p>
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-                  No menu lateral, edite os nomes em <strong>Início</strong> e os contatos públicos em <strong>Localização &amp; Contato</strong>.
+                  No menu lateral, edite os nomes em <strong>Início</strong> e os contatos públicos em <strong>Contato</strong>.
                 </p>
               </div>
             </div>

@@ -395,7 +395,7 @@ export function StemPerformanceChart({
                 className={cn(
                   "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer",
                   active
-                    ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] border-transparent font-semibold shadow-2xs"
+                    ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] border-transparent font-semibold shadow-2xs"
                     : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border-[var(--primary)]/25 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#141414] dark:text-[#CCCCCC] dark:border-[#2C2C2C] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
                 )}
               >
@@ -758,7 +758,7 @@ export function PaymentMethodsDonutChart({
               className={cn(
                 "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
                 viewMode === "method"
-                  ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-2xs"
+                  ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-2xs"
                   : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] dark:bg-transparent dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5]"
               )}
             >
@@ -773,7 +773,7 @@ export function PaymentMethodsDonutChart({
               className={cn(
                 "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
                 viewMode === "status"
-                  ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-2xs"
+                  ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-2xs"
                   : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] dark:bg-transparent dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5]"
               )}
             >

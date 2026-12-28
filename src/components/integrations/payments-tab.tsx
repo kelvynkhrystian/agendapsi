@@ -1,9 +1,9 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/alert";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import {
   PROVIDERS_META,
@@ -174,15 +174,11 @@ export function PaymentsTab() {
 
       {/* Alertas */}
       {error && (
-        <Alert variant="destructive" className="text-xs">
-          {error}
-        </Alert>
+        <ToastMessage variant="destructive">{error}</ToastMessage>
       )}
 
       {feedback && (
-        <Alert variant="success" className="text-xs">
-          {feedback}
-        </Alert>
+        <ToastMessage variant="success">{feedback}</ToastMessage>
       )}
 
       {/* Monitor de Disponibilidade 12h (Específico de Pagamentos) */}

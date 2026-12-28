@@ -1,11 +1,11 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import { formatDate, formatTime } from "@/lib/utils";
 import {
@@ -195,7 +195,7 @@ export default function AdminMessageDetailPage({
             <span>Voltar aos Registros</span>
           </Button>
         </Link>
-        <Alert variant="destructive">{error || "Registro não localizado."}</Alert>
+        <ToastMessage variant="destructive">{error || "Registro não localizado."}</ToastMessage>
       </div>
     );
   }
@@ -227,9 +227,7 @@ export default function AdminMessageDetailPage({
       </div>
 
       {feedback && (
-        <Alert variant={feedback.type === "success" ? "success" : "destructive"}>
-          {feedback.text}
-        </Alert>
+        <ToastMessage variant={feedback.type === "success" ? "success" : "destructive"}>{feedback.text}</ToastMessage>
       )}
 
       {/* Cartão Principal: Detalhes do Disparo */}

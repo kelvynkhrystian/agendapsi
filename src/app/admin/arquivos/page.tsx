@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { formatDateTime, formatBackupStatus } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -913,9 +914,7 @@ export default function AdminStoragePage() {
       )}
 
       {feedback && (
-        <Alert variant={feedback.type === "success" ? "success" : "destructive"}>
-          {feedback.message}
-        </Alert>
+        <ToastMessage variant={feedback.type === "success" ? "success" : "destructive"}>{feedback.message}</ToastMessage>
       )}
 
       {/* Cards de Métricas de Armazenamento */}
@@ -1024,9 +1023,7 @@ export default function AdminStoragePage() {
 
         <CardContent className="space-y-5 pt-0">
           {scheduleFeedback && (
-            <Alert variant={scheduleFeedback.type === "success" ? "success" : "destructive"} className="text-xs">
-              {scheduleFeedback.message}
-            </Alert>
+            <ToastMessage variant={scheduleFeedback.type === "success" ? "success" : "destructive"}>{scheduleFeedback.message}</ToastMessage>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1165,7 +1162,7 @@ export default function AdminStoragePage() {
               )}
             </div>
 
-            <Button
+            <Button data-save-action
               type="button"
               variant="primary"
               size="sm"
@@ -1380,7 +1377,7 @@ export default function AdminStoragePage() {
         <div className="space-y-4">
           {!importedSummary ? (
             <form onSubmit={handleUploadImport} className="space-y-4">
-              {importError && <Alert variant="destructive">{importError}</Alert>}
+              {importError && <ToastMessage variant="destructive">{importError}</ToastMessage>}
 
               <div className="rounded-xl border border-dashed border-[#D4D4D4] dark:border-[#393939] bg-[#F8F8F8] dark:bg-[#191919] p-5 space-y-3">
                 <div className="flex items-start gap-3">
@@ -1443,9 +1440,7 @@ export default function AdminStoragePage() {
             </form>
           ) : (
             <div className="space-y-4">
-              <Alert variant="success">
-                Pacote de backup validado e importado com sucesso para o histórico. Nenhuma alteração foi aplicada ao sistema ainda.
-              </Alert>
+              <ToastMessage variant="success">Pacote de backup validado e importado com sucesso para o histórico. Nenhuma alteração foi aplicada ao sistema ainda.</ToastMessage>
 
               <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#191919] p-4 space-y-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1545,7 +1540,7 @@ export default function AdminStoragePage() {
               </div>
             ) : restorePreviewError ? (
               <div className="space-y-4">
-                <Alert variant="destructive">{restorePreviewError}</Alert>
+                <ToastMessage variant="destructive">{restorePreviewError}</ToastMessage>
                 <div className="flex justify-end">
                   <Button variant="outline" onClick={closeRestoreModal}>
                     Fechar
@@ -1554,9 +1549,7 @@ export default function AdminStoragePage() {
               </div>
             ) : restoreSuccessResult ? (
               <div className="space-y-4">
-                <Alert variant="success">
-                  Restauração concluída e verificada com sucesso. Todos os vínculos relacionais e arquivos em disco foram conferidos.
-                </Alert>
+                <ToastMessage variant="success">Restauração concluída e verificada com sucesso. Todos os vínculos relacionais e arquivos em disco foram conferidos.</ToastMessage>
 
                 <div className="rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#191919] p-4 space-y-3 text-xs">
                   <div className="flex items-center gap-2 font-semibold text-[#171717] dark:text-[#F5F5F5]">
@@ -1642,7 +1635,7 @@ export default function AdminStoragePage() {
                 />
 
                 {restoreExecuteError && (
-                  <Alert variant="destructive">{restoreExecuteError}</Alert>
+                  <ToastMessage variant="destructive">{restoreExecuteError}</ToastMessage>
                 )}
 
                 {restoreStep === 1 && (
@@ -1948,13 +1941,13 @@ export default function AdminStoragePage() {
             )}
 
             {backupCancelWarning && (
-              <Alert variant="warning">{backupCancelWarning}</Alert>
+              <ToastMessage variant="warning">{backupCancelWarning}</ToastMessage>
             )}
 
             {/* Estado Concluído */}
             {backupProgressJob.status === "COMPLETED" && backupProgressJob.resultBackup && (
               <div className="space-y-3">
-                <Alert variant="success">Backup concluído com sucesso!</Alert>
+                <ToastMessage variant="success">Backup concluído com sucesso!</ToastMessage>
 
                 <div className="rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#191919] p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2004,10 +1997,8 @@ export default function AdminStoragePage() {
 
             {/* Estado de Falha */}
             {backupProgressJob.status === "FAILED" && (
-              <Alert variant="destructive">
-                {backupProgressJob.error ||
-                  "Não foi possível concluir a geração do backup completo."}
-              </Alert>
+              <ToastMessage variant="destructive">{backupProgressJob.error ||
+                  "Não foi possível concluir a geração do backup completo."}</ToastMessage>
             )}
 
             {/* Rodapé / Ações */}
@@ -2086,7 +2077,7 @@ export default function AdminStoragePage() {
               Tem certeza que deseja excluir este backup? Esta ação não poderá ser desfeita.
             </Alert>
 
-            {deleteError && <Alert variant="destructive">{deleteError}</Alert>}
+            {deleteError && <ToastMessage variant="destructive">{deleteError}</ToastMessage>}
 
             <div className="p-3.5 rounded-xl bg-[#F8F8F8] dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#333333] space-y-1 text-xs">
               <p className="font-mono font-semibold text-[#171717] dark:text-[#F5F5F5] break-all">

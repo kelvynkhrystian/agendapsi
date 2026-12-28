@@ -1,3 +1,4 @@
+import { detectMediaTypeFromFile } from "@/lib/minisite-media";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { sanitizeSvgMarkup } from "@/lib/minisite-icons";
@@ -9,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 const MAX_ICON_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
-const iconSlotSchema = z.string().regex(/^(?:(?:benefit|diferencial)-\d{1,3}|carregamento)$/);
+const iconSlotSchema = z.string().regex(/^(?:(?:benefit|diferencial)-\d{1,3}|carregamento|fundo)$/);
 
 export async function POST(req: NextRequest) {
   let destinationPath: string | null = null;
@@ -34,8 +35,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rawExt = path.extname(file.name).toLowerCase();
-    if (![".svg", ".png"].includes(rawExt)) {
+    let rawExt = path.extname(file.name).toLowerCase();
+    if (slot.data !== "fundo" && ![".svg", ".png"].includes(rawExt)) {
       return NextResponse.json(
         { error: "Formato não suportado. Envie arquivos nos formatos PNG ou SVG." },
         { status: 400 }
@@ -45,7 +46,15 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     let finalBuffer = buffer;
 
-    if (rawExt === ".png") {
+    if (slot.data === "fundo") {
+      try {
+        const media = detectMediaTypeFromFile(file.name, file.type, buffer);
+        if (media.mediaType !== "IMAGE") throw new Error();
+        rawExt = media.extension;
+      } catch {
+        return NextResponse.json({ error: "Envie uma imagem JPG, PNG ou WebP válida." }, { status: 400 });
+      }
+    } else if (rawExt === ".png") {
       // Validação de magic bytes para PNG (89 50 4E 47)
       if (
         buffer.length < 8 ||

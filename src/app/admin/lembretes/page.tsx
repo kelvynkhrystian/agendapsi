@@ -1,10 +1,10 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { Eye, Save, RotateCcw, BellRing } from "pulsoicon-react";
 
 interface NotificationTemplate {
@@ -174,7 +174,7 @@ export default function AdminRemindersPage() {
       </div>
 
 
-      {templateFeedback && <Alert variant="success">{templateFeedback}</Alert>}
+      {templateFeedback && <ToastMessage variant="success">{templateFeedback}</ToastMessage>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Seletor de Eventos */}
@@ -190,7 +190,7 @@ export default function AdminRemindersPage() {
                     onClick={() => handleSelectTemplate(tpl.eventType)}
                     className={`w-full text-left p-3.5 rounded-xl border text-xs transition-colors flex flex-col gap-1.5 ${
                       selectedEventType === tpl.eventType
-                        ? "border-[var(--primary)] bg-[var(--primary)]/10 font-semibold text-[var(--primary)] dark:border-[#525252] dark:bg-[#292929] dark:text-[#FFFFFF]"
+                        ? "theme-segment-active border-[var(--primary)] bg-[var(--primary)]/10 font-semibold text-[var(--primary)] dark:border-[#525252] dark:bg-[#292929] dark:text-[#FFFFFF]"
                         : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020] hover:bg-[#F5F5F5] dark:hover:bg-[#292929] text-[#171717] dark:text-[#F5F5F5]"
                     }`}
                   >
@@ -224,7 +224,7 @@ export default function AdminRemindersPage() {
                   <label
                     className={`p-3.5 sm:p-4 rounded-xl border cursor-pointer flex flex-col gap-2 transition-colors ${
                       editedMode === "APP_ONLY"
-                        ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold dark:border-[#525252] dark:bg-[#292929] dark:text-[#FFFFFF]"
+                        ? "theme-segment-active border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold dark:border-[#525252] dark:bg-[#292929] dark:text-[#FFFFFF]"
                         : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020] hover:border-[#CCCCCC] dark:hover:border-[#525252] text-[#171717] dark:text-[#F5F5F5]"
                     }`}
                   >
@@ -247,7 +247,7 @@ export default function AdminRemindersPage() {
                   <label
                     className={`p-3.5 sm:p-4 rounded-xl border cursor-pointer flex flex-col gap-2 transition-colors ${
                       editedMode === "APP_EMAIL"
-                        ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold dark:border-[#525252] dark:bg-[#292929] dark:text-[#FFFFFF]"
+                        ? "theme-segment-active border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold dark:border-[#525252] dark:bg-[#292929] dark:text-[#FFFFFF]"
                         : "border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020] hover:border-[#CCCCCC] dark:hover:border-[#525252] text-[#171717] dark:text-[#F5F5F5]"
                     }`}
                   >
@@ -350,7 +350,7 @@ export default function AdminRemindersPage() {
                   <span>Restaurar Padrão</span>
                 </Button>
 
-                <Button
+                <Button data-save-action
                   onClick={handleSaveTemplate}
                   disabled={isSavingTemplate}
                   className="gap-2 text-xs w-full sm:w-auto"

@@ -1,12 +1,12 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import {
   FileText,
   ShieldCheck,
@@ -14,7 +14,6 @@ import {
   Award,
   Edit,
   ExternalLink,
-  CheckCircle2,
   Clock,
   Eye,
   EyeOff,
@@ -99,9 +98,7 @@ export default function AdminInformationPagesPage() {
       </div>
 
       {feedback && (
-        <Alert variant="success" className="cursor-pointer" onClick={() => setFeedback(null)}>
-          {feedback}
-        </Alert>
+        <ToastMessage variant="success">{feedback}</ToastMessage>
       )}
 
       {/* ================= CARDS DAS 4 PÁGINAS INFORMATIVAS ================= */}

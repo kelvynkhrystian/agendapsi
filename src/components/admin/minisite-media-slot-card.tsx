@@ -184,7 +184,7 @@ export function MiniSiteMediaSlotCard({
                   onClick={() => onChangePlaybackSpeed(option.value)}
                   className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-semibold transition-all cursor-pointer text-center whitespace-nowrap ${
                     isSelected
-                      ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-2xs"
+                      ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-2xs"
                       : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:bg-[var(--primary)]/[0.04] dark:bg-transparent dark:border-transparent dark:text-[#C0C0C0] dark:hover:bg-[#292929]"
                   }`}
                 >

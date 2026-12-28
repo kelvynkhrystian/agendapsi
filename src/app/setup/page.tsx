@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -153,9 +154,7 @@ export default function InitialSetupPage() {
                 )}
 
                 {error && (
-                  <Alert variant="destructive" className="mb-4 text-xs">
-                    {error}
-                  </Alert>
+                  <ToastMessage variant="destructive">{error}</ToastMessage>
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-4">

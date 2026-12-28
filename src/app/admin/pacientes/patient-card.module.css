@@ -1,7 +1,7 @@
 .card:is(:hover, :active, :focus-within) {
-  --card-green: color-mix(in srgb, var(--primary) 88%, black);
-  background-color: var(--card-green);
-  border-color: var(--card-green);
+  --card-accent: var(--configured-panel-highlight, var(--primary));
+  background-color: var(--card-accent);
+  border-color: var(--card-accent);
 }
 
 .card:is(:hover, :active, :focus-within) :is(.copy, .copy svg) {
@@ -15,5 +15,5 @@
 .card:is(:hover, :active, :focus-within) .action {
   background-color: white;
   border-color: white;
-  color: var(--card-green);
+  color: var(--card-accent);
 }

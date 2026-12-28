@@ -160,3 +160,8 @@ O monitor e o checkout podem solicitar a criação dos mesmos registros de `Gate
 ### Inicialização dos provedores de e-mail
 
 Ao criar os padrões de `EmailProviderConfig`, acessos concorrentes podem encontrar um registro já criado. O sistema mantém as configurações existentes e confere a chave do provedor e a posição quando a inserção é ignorada. Outras falhas são propagadas.
+
+
+### Fundo das páginas públicas
+
+SiteSettings.sectionsConfigJson aceita pageBackground com mode (pattern, color, image), color (#RRGGBB) e image (URL local ou null), além do booleano customHero. Sem migração de tabela. A referência da imagem participa da coleta de mídias em uso.

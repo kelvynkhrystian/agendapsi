@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,7 +15,6 @@ import {
   CheckCircle2,
   Copy,
   Info,
-  AlertCircle,
   Type,
   AlignLeft,
   CircleDot,
@@ -412,10 +412,7 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
       />
 
       {errorMessage && (
-        <div role="alert" className="app-notice flex items-center gap-2.5 rounded-xl border p-3.5 text-sm">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{errorMessage}</span>
-        </div>
+        <ToastMessage variant="destructive">{errorMessage}</ToastMessage>
       )}
 
       {/* ETAPA 1: DADOS BÁSICOS DO FORMULÁRIO */}
@@ -782,7 +779,7 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
               </Button>
 
               <div className="grid grid-cols-1 sm:flex items-center gap-2">
-                <Button
+                <Button data-save-action
                   type="button"
                   variant="outline"
                   disabled={isSaving}
@@ -791,7 +788,7 @@ export default function FormBuilder({ initialData, isEditing = false }: FormBuil
                 >
                   Salvar como Rascunho
                 </Button>
-                <Button
+                <Button data-save-action
                   type="button"
                   disabled={isSaving}
                   onClick={() => handleSave("PUBLISHED")}

@@ -1,5 +1,8 @@
 "use client";
 
+import { PaymentLinkButton } from "@/components/booking/appointment-payment-actions";
+
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { usePatientPortalMode } from "@/components/admin/patient-portal-mode";
 import { SharePatientLink } from "@/components/admin/share-patient-link";
 import { patientContactEmail } from "@/lib/patient-contact";
@@ -241,8 +244,6 @@ export default function AdminPatientDetailPage({
   const [isAssigningForm, setIsAssigningForm] = useState(false);
   const [viewingAssignmentAnswers, setViewingAssignmentAnswers] = useState<any | null>(null);
   const [isLoadingAnswers, setIsLoadingAnswers] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Modal Exclusão de Documento
   const [docToDelete, setDocToDelete] = useState<{ id: string; title?: string | null; originalName: string; sizeBytes: number } | null>(null);
@@ -419,7 +420,6 @@ export default function AdminPatientDetailPage({
       setIsAssignFormModalOpen(false);
       if (data.publicLink && data.token) setGeneratedLink({ publicLink: data.publicLink, token: data.token });
       const okMsg = data.publicLink ? "Link gerado." : "Formulário atribuído e notificação gerada.";
-      setStatusMessage(okMsg);
       toast.success(okMsg);
       fetchFormAssignments();
     } catch (err: any) {
@@ -429,7 +429,12 @@ export default function AdminPatientDetailPage({
     }
   };
 
-  const handleRenewFormLink = async (assignmentId: string) => {
+  const handleRenewFormLink = async (assignmentId: string, shared: boolean) => {
+    if (!shared && portalEnabled && !await confirm({
+      title: "Passar este formulário para link?",
+      description: "Este formulário sairá do painel do paciente. O link vale por sete dias e aceita uma resposta. A conta continua ativa.",
+      confirmLabel: "Gerar link",
+    })) return;
     setIsAssigningForm(true);
     try {
       const response = await fetch(`/api/patients/${id}/forms`, {
@@ -440,6 +445,7 @@ export default function AdminPatientDetailPage({
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       setGeneratedLink(data);
+      toast.success("Link gerado.");
       fetchFormAssignments();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível gerar um novo link.");
@@ -456,7 +462,6 @@ export default function AdminPatientDetailPage({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao reenviar notificação.");
       const okMsg = "Lembrete do formulário reenviado com sucesso para o paciente.";
-      setStatusMessage(okMsg);
       toast.success(okMsg);
       fetchFormAssignments();
     } catch (err: any) {
@@ -481,7 +486,6 @@ export default function AdminPatientDetailPage({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao cancelar atribuição.");
       const okMsg = "Atribuição do formulário cancelada com sucesso.";
-      setStatusMessage(okMsg);
       toast.success(okMsg);
       fetchFormAssignments();
     } catch (err: any) {
@@ -527,7 +531,6 @@ export default function AdminPatientDetailPage({
       });
       if (res.ok) {
         const okMsg = `Paciente ${patient.isActive ? "desativado" : "reativado"} com sucesso.`;
-        setStatusMessage(okMsg);
         toast.success(okMsg);
         fetchPatient();
       } else {
@@ -547,7 +550,7 @@ export default function AdminPatientDetailPage({
         body: JSON.stringify({ decision }),
       });
       if (res.ok) {
-        setStatusMessage(`Solicitação ${decision === "APPROVED" ? "aprovada" : "rejeitada"} com sucesso.`);
+        toast.success(`Solicitação ${decision === "APPROVED" ? "aprovada" : "rejeitada"} com sucesso.`);
         fetchPatient();
       }
     } catch (e) {
@@ -559,8 +562,6 @@ export default function AdminPatientDetailPage({
   const confirmDeleteDocument = async () => {
     if (!docToDelete) return;
     setIsDeletingDoc(true);
-    setStatusMessage(null);
-    setErrorMessage(null);
 
     try {
       const res = await fetch(`/api/files/${docToDelete.id}`, {
@@ -569,7 +570,7 @@ export default function AdminPatientDetailPage({
       const data = await res.json();
 
       if (res.ok) {
-        setStatusMessage(data.message || "Documento excluído com sucesso.");
+        toast.success(data.message || "Documento excluído com sucesso.");
         setPatient((prev) =>
           prev
             ? {
@@ -580,10 +581,10 @@ export default function AdminPatientDetailPage({
         );
         setDocToDelete(null);
       } else {
-        setErrorMessage(data.error || "Não foi possível excluir o documento.");
+        toast.error(data.error || "Não foi possível excluir o documento.");
       }
     } catch {
-      setErrorMessage("Erro de comunicação ao excluir documento.");
+      toast.error("Erro de comunicação ao excluir documento.");
     } finally {
       setIsDeletingDoc(false);
     }
@@ -616,8 +617,6 @@ export default function AdminPatientDetailPage({
   const handleConfirmDeleteOrArchivePatient = async (actionMode: "ARCHIVE" | "PERMANENT") => {
     if (!patient) return;
     setIsProcessingPatient(true);
-    setStatusMessage(null);
-    setErrorMessage(null);
 
     try {
       const res = await fetch(`/api/patients/${id}?action=${actionMode}`, {
@@ -635,14 +634,14 @@ export default function AdminPatientDetailPage({
           return;
         }
 
-        setStatusMessage(data.message || "Paciente arquivado com sucesso.");
+        toast.success(data.message || "Paciente arquivado com sucesso.");
         setPatient((prev) => (prev ? { ...prev, isActive: false } : null));
         setIsDeletePatientModalOpen(false);
       } else {
-        setErrorMessage(data.error || "Não foi possível processar a exclusão.");
+        toast.error(data.error || "Não foi possível processar a exclusão.");
       }
     } catch {
-      setErrorMessage("Erro de comunicação ao processar a ação.");
+      toast.error("Erro de comunicação ao processar a ação.");
     } finally {
       setIsProcessingPatient(false);
     }
@@ -652,8 +651,6 @@ export default function AdminPatientDetailPage({
   const handleRestorePatient = async () => {
     if (!patient) return;
     setIsLoading(true);
-    setStatusMessage(null);
-    setErrorMessage(null);
 
     try {
       const res = await fetch(`/api/patients/${id}?action=RESTORE`, {
@@ -661,13 +658,13 @@ export default function AdminPatientDetailPage({
       });
       const data = await res.json();
       if (res.ok) {
-        setStatusMessage(data.message || "Paciente reativado com sucesso.");
+        toast.success(data.message || "Paciente reativado com sucesso.");
         setPatient((prev) => (prev ? { ...prev, isActive: true } : null));
       } else {
-        setErrorMessage(data.error || "Erro ao reativar paciente.");
+        toast.error(data.error || "Erro ao reativar paciente.");
       }
     } catch {
-      setErrorMessage("Erro de comunicação ao reativar paciente.");
+      toast.error("Erro de comunicação ao reativar paciente.");
     } finally {
       setIsLoading(false);
     }
@@ -677,12 +674,11 @@ export default function AdminPatientDetailPage({
   const handleCreateRecord = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNoteContent.trim()) {
-      setErrorMessage("O conteúdo da anotação do prontuário é obrigatório.");
+      toast.error("O conteúdo da anotação do prontuário é obrigatório.");
       return;
     }
 
     setIsSubmittingRecord(true);
-    setErrorMessage(null);
 
     try {
       const res = await fetch("/api/clinical-records", {
@@ -700,7 +696,7 @@ export default function AdminPatientDetailPage({
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || "Erro ao registrar evolução no prontuário.");
+        toast.error(data.error || "Erro ao registrar evolução no prontuário.");
         setIsSubmittingRecord(false);
         return;
       }
@@ -711,10 +707,10 @@ export default function AdminPatientDetailPage({
       setNewSummary("");
       setNewMood(undefined);
       setSelectedAppointmentId("");
-      setStatusMessage("Evolução registrada no prontuário clínico confidencial com sucesso.");
+      toast.success("Evolução registrada no prontuário clínico confidencial com sucesso.");
       fetchPatient();
     } catch {
-      setErrorMessage("Erro de conexão ao salvar prontuário.");
+      toast.error("Erro de conexão ao salvar prontuário.");
       setIsSubmittingRecord(false);
     }
   };
@@ -763,12 +759,11 @@ export default function AdminPatientDetailPage({
     e.preventDefault();
     if (!editingRecord) return;
     if (!editNoteContent.trim()) {
-      setErrorMessage("O conteúdo do prontuário não pode ficar vazio.");
+      toast.error("O conteúdo do prontuário não pode ficar vazio.");
       return;
     }
 
     setIsUpdatingRecord(true);
-    setErrorMessage(null);
 
     try {
       const res = await fetch(`/api/clinical-records/${editingRecord.id}`, {
@@ -783,7 +778,7 @@ export default function AdminPatientDetailPage({
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || "Erro ao atualizar prontuário.");
+        toast.error(data.error || "Erro ao atualizar prontuário.");
         setIsUpdatingRecord(false);
         return;
       }
@@ -791,10 +786,10 @@ export default function AdminPatientDetailPage({
       setIsEditModalOpen(false);
       setIsUpdatingRecord(false);
       setEditingRecord(null);
-      setStatusMessage("Prontuário atualizado e revisão histórica auditada com sucesso.");
+      toast.success("Prontuário atualizado e revisão histórica auditada com sucesso.");
       fetchPatient();
     } catch {
-      setErrorMessage("Erro de conexão ao atualizar prontuário.");
+      toast.error("Erro de conexão ao atualizar prontuário.");
       setIsUpdatingRecord(false);
     }
   };
@@ -803,12 +798,11 @@ export default function AdminPatientDetailPage({
   const handleUploadDocument = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!docFile) {
-      setErrorMessage("Selecione um arquivo para envio.");
+      toast.error("Selecione um arquivo para envio.");
       return;
     }
 
     setIsUploadingDoc(true);
-    setErrorMessage(null);
 
     try {
       const formData = new FormData();
@@ -826,7 +820,7 @@ export default function AdminPatientDetailPage({
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || "Erro ao enviar documento.");
+        toast.error(data.error || "Erro ao enviar documento.");
         setIsUploadingDoc(false);
         return;
       }
@@ -837,10 +831,10 @@ export default function AdminPatientDetailPage({
       setDocDescription("");
       setDocShareDays("30");
       setIsUploadingDoc(false);
-      setStatusMessage("Documento enviado e liberado para o paciente com sucesso.");
+      toast.success("Documento enviado e liberado para o paciente com sucesso.");
       fetchPatient();
     } catch {
-      setErrorMessage("Erro de rede ao enviar documento.");
+      toast.error("Erro de rede ao enviar documento.");
       setIsUploadingDoc(false);
     }
   };
@@ -866,18 +860,15 @@ export default function AdminPatientDetailPage({
       const data = await res.json();
       if (!res.ok) {
         const msg = data.error || "Erro ao revogar acesso ao documento.";
-        setErrorMessage(msg);
         toast.error(msg);
         return;
       }
 
       const okMsg = "Acesso do paciente ao documento revogado com sucesso.";
-      setStatusMessage(okMsg);
       toast.success(okMsg);
       fetchPatient();
     } catch {
       const msg = "Erro ao comunicar com o servidor.";
-      setErrorMessage(msg);
       toast.error(msg);
     }
   };
@@ -893,21 +884,20 @@ export default function AdminPatientDetailPage({
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || "Erro ao reativar acesso.");
+        toast.error(data.error || "Erro ao reativar acesso.");
         return;
       }
 
-      setStatusMessage("Acesso do paciente reativado por mais 30 dias com sucesso.");
+      toast.success("Acesso do paciente reativado por mais 30 dias com sucesso.");
       fetchPatient();
     } catch {
-      setErrorMessage("Erro ao reativar documento.");
+      toast.error("Erro ao reativar documento.");
     }
   };
 
   // Solicitar Novo Preenchimento de Anamnese (Task 6)
   const handleConfirmResetAnamnesis = async () => {
     setIsResettingAnamnesis(true);
-    setErrorMessage(null);
 
     try {
       const res = await fetch(`/api/admin/patients/${id}/anamnesis-reset`, {
@@ -916,17 +906,17 @@ export default function AdminPatientDetailPage({
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || "Erro ao solicitar novo preenchimento.");
+        toast.error(data.error || "Erro ao solicitar novo preenchimento.");
         setIsResettingAnamnesis(false);
         return;
       }
 
       setIsResetAnamnesisModalOpen(false);
       setIsResettingAnamnesis(false);
-      setStatusMessage("Novo preenchimento solicitado com sucesso. A ficha anterior foi arquivada e o formulário reaberto para o paciente.");
+      toast.success("Novo preenchimento solicitado com sucesso. A ficha anterior foi arquivada e o formulário reaberto para o paciente.");
       fetchPatient();
     } catch {
-      setErrorMessage("Erro de rede ao solicitar nova anamnese.");
+      toast.error("Erro de rede ao solicitar nova anamnese.");
       setIsResettingAnamnesis(false);
     }
   };
@@ -977,16 +967,7 @@ export default function AdminPatientDetailPage({
 
   return (
     <div className="space-y-6">
-      {statusMessage && (
-        <Alert variant="success">
-          {statusMessage}
-        </Alert>
-      )}
-      {errorMessage && (
-        <Alert variant="destructive">
-          {errorMessage}
-        </Alert>
-      )}
+
 
       {/* Profile Header Card */}
       <Card className="hover:border-[var(--primary)]/55">
@@ -1027,7 +1008,7 @@ export default function AdminPatientDetailPage({
             className={cn(
               "flex min-h-11 grow items-center justify-center gap-2 rounded-xl border px-3 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)] lg:min-h-9",
               activeTab === key
-                ? "border-transparent bg-[var(--button-bg)] font-semibold text-[var(--button-fg)] shadow-xs"
+                ? "theme-segment-active border-transparent bg-[var(--button-bg)] font-semibold text-[var(--button-fg)] shadow-xs"
                 : "border-[#E5E5E5] bg-white text-[#404040] hover:bg-[#F4F4F5] dark:border-[#333333] dark:bg-[#202020] dark:text-[#D0D0D0] dark:hover:bg-[#292929]"
             )}
           >
@@ -1192,7 +1173,7 @@ export default function AdminPatientDetailPage({
               <Button
                 size="sm"
                 onClick={() => setIsNewRecordModalOpen(true)}
-                className="w-full sm:w-auto gap-1.5 text-xs bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
+                className="w-full sm:w-auto gap-1.5 text-xs bg-[var(--configured-panel-highlight)] dark:bg-[var(--configured-panel-highlight)] hover:brightness-105 text-white cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>Nova Evolução de Sessão</span>
@@ -1325,7 +1306,7 @@ export default function AdminPatientDetailPage({
                 <Button
                   size="sm"
                   onClick={() => setIsNewRecordModalOpen(true)}
-                  className="gap-1.5 text-xs bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white mt-2 cursor-pointer"
+                  className="gap-1.5 text-xs bg-[var(--configured-panel-highlight)] dark:bg-[var(--configured-panel-highlight)] hover:brightness-105 text-white mt-2 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Registrar Primeira Evolução</span>
@@ -1374,7 +1355,7 @@ export default function AdminPatientDetailPage({
                       <Button type="button" variant="outline" size="sm" disabled={isLoadingAnswers} onClick={() => handleOpenAnswersModal(assignment.id)}>Ver respostas</Button>
                     )}
                     {["PENDING", "IN_PROGRESS", "EXPIRED"].includes(assignment.status) && (
-                      <Button type="button" variant="outline" size="sm" disabled={isAssigningForm} onClick={() => handleRenewFormLink(assignment.id)}>Gerar novo link</Button>
+                      <Button type="button" variant="outline" size="sm" disabled={isAssigningForm} onClick={() => handleRenewFormLink(assignment.id, true)}>Gerar novo link</Button>
                     )}
                   </div>
                 ))}
@@ -1498,7 +1479,7 @@ export default function AdminPatientDetailPage({
             </div>
             <Button
               size="sm"
-              className="w-full sm:w-auto gap-2 text-xs bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
+              className="w-full sm:w-auto gap-2 text-xs bg-[var(--configured-panel-highlight)] dark:bg-[var(--configured-panel-highlight)] hover:brightness-105 text-white cursor-pointer"
               onClick={() => setIsUploadDocModalOpen(true)}
             >
               <Upload className="h-4 w-4" />
@@ -1627,7 +1608,7 @@ export default function AdminPatientDetailPage({
                 </div>
                 <Button
                   size="sm"
-                  className="gap-2 text-xs bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer mt-2"
+                  className="gap-2 text-xs bg-[var(--configured-panel-highlight)] dark:bg-[var(--configured-panel-highlight)] hover:brightness-105 text-white cursor-pointer mt-2"
                   onClick={() => setIsUploadDocModalOpen(true)}
                 >
                   <Upload className="h-4 w-4" />
@@ -1655,7 +1636,7 @@ export default function AdminPatientDetailPage({
 
             <Button
               size="sm"
-              className="gap-2 text-xs bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer w-full sm:w-auto"
+              className="gap-2 text-xs bg-[var(--configured-panel-highlight)] dark:bg-[var(--configured-panel-highlight)] hover:brightness-105 text-white cursor-pointer w-full sm:w-auto"
               onClick={() => handleOpenAssignModal()}
             >
               <Plus className="h-4 w-4" />
@@ -1777,8 +1758,8 @@ export default function AdminPatientDetailPage({
                           </>
                         )}
 
-                        {(isPending || isInProgress || isExpired) && (!portalEnabled || a.sharedByLink) && (
-                          <Button variant="outline" size="sm" disabled={isAssigningForm} onClick={() => handleRenewFormLink(a.id)}>
+                        {(isPending || isInProgress || isExpired) && (
+                          <Button variant="outline" size="sm" disabled={isAssigningForm} onClick={() => handleRenewFormLink(a.id, Boolean(a.sharedByLink))}>
                             {a.sharedByLink ? "Gerar novo link" : "Gerar link"}
                           </Button>
                         )}
@@ -1835,7 +1816,7 @@ export default function AdminPatientDetailPage({
                 </div>
                 <Button
                   size="sm"
-                  className="gap-2 text-xs bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer mt-2"
+                  className="gap-2 text-xs bg-[var(--configured-panel-highlight)] dark:bg-[var(--configured-panel-highlight)] hover:brightness-105 text-white cursor-pointer mt-2"
                   onClick={() => handleOpenAssignModal()}
                 >
                   <Plus className="h-4 w-4" />
@@ -1871,6 +1852,7 @@ export default function AdminPatientDetailPage({
                       <Badge variant={p.status === "APPROVED" ? "success" : "warning"}>
                         {formatPaymentStatus(p.status)}
                       </Badge>
+                      <PaymentLinkButton payment={p} onClose={fetchPatient} />
                     </div>
                   </div>
                 ))}
@@ -1912,7 +1894,7 @@ export default function AdminPatientDetailPage({
             }}
           />
 
-          {newRecordError && <Alert variant="destructive">{newRecordError}</Alert>}
+          {newRecordError && <ToastMessage variant="destructive">{newRecordError}</ToastMessage>}
 
           {/* ETAPA 1: CONTEXTO DA SESSÃO E MODELO RÁPIDO */}
           {newRecordStep === 1 && (
@@ -2172,7 +2154,7 @@ export default function AdminPatientDetailPage({
             }}
           />
 
-          {editRecordError && <Alert variant="destructive">{editRecordError}</Alert>}
+          {editRecordError && <ToastMessage variant="destructive">{editRecordError}</ToastMessage>}
 
           {editRecordStep === 1 && (
             <div className="space-y-4">
@@ -2252,7 +2234,7 @@ export default function AdminPatientDetailPage({
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>Voltar</span>
                 </Button>
-                <Button
+                <Button data-save-action
                   type="submit"
                   size="sm"
                   className="w-full sm:w-auto bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
@@ -2347,7 +2329,7 @@ export default function AdminPatientDetailPage({
             }}
           />
 
-          {uploadDocError && <Alert variant="destructive">{uploadDocError}</Alert>}
+          {uploadDocError && <ToastMessage variant="destructive">{uploadDocError}</ToastMessage>}
 
           {uploadDocStep === 1 && (
             <div className="space-y-4">
@@ -2924,7 +2906,7 @@ export default function AdminPatientDetailPage({
       >
         <div className="space-y-4">
           <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-            {useFormLink ? "O link permite uma resposta e expira após sete dias." : "O paciente receberá uma notificação no painel."}
+            {useFormLink ? "O paciente responde pelo link sem entrar no painel. O link vale por sete dias e aceita uma resposta." : "O paciente receberá uma notificação no painel."}
           </p>
 
           <div className="space-y-1.5">

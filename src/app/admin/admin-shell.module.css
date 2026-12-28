@@ -1,0 +1,23 @@
+:global(.dark) .shell {
+  --admin-base: #101113;
+  --admin-surface: #1c1d20;
+  --admin-elevated: #292b2f;
+  --admin-border: #404248;
+  background: var(--admin-base);
+}
+:global(.dark) .shell > aside,
+:global(.dark) .shell header,
+:global(.dark) .shell [data-admin-card] {
+  background-color: var(--admin-surface);
+  border-color: var(--admin-border);
+}
+:global(.dark) .shell [data-modal-panel],
+:global(.dark) .shell .commandPanel {
+  background-color: var(--admin-elevated);
+  border-color: var(--admin-border);
+  box-shadow: 0 20px 56px rgb(0 0 0 / 45%);
+}
+:global(.dark) .shell [aria-label="Período"] button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--configured-panel-highlight) 84%, #181818);
+  color: white;
+}

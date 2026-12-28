@@ -1,10 +1,10 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/alert";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import {
   EMAIL_PROVIDERS_META,
@@ -364,14 +364,10 @@ export function EmailProvidersTab({ refreshSignal = 0 }: EmailProvidersTabProps)
         {(error || feedback) && (
           <div className="px-5 pt-4 space-y-2">
             {error && (
-              <Alert variant="destructive" className="text-xs">
-                {error}
-              </Alert>
+              <ToastMessage variant="destructive">{error}</ToastMessage>
             )}
             {feedback && (
-              <Alert variant="success" className="text-xs">
-                {feedback}
-              </Alert>
+              <ToastMessage variant="success">{feedback}</ToastMessage>
             )}
           </div>
         )}

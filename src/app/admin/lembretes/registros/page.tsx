@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -256,9 +257,7 @@ export default function AdminMessageLogsPage() {
       {/* Subnavegação de Lembretes & Registros */}
 
       {feedback && (
-        <Alert variant={feedback.type === "success" ? "success" : "destructive"}>
-          {feedback.text}
-        </Alert>
+        <ToastMessage variant={feedback.type === "success" ? "success" : "destructive"}>{feedback.text}</ToastMessage>
       )}
 
       {/* Resumo Consolidado dos Últimos 7 Dias */}

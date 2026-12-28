@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { animatePageEnter, animateKpiEntrance } from "@/lib/animation/gsap";
@@ -21,7 +22,6 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -209,7 +209,7 @@ export default function PatientAppointmentsPage() {
         </Link>
       </div>
 
-      {statusMessage && <Alert variant="info">{statusMessage}</Alert>}
+      {statusMessage && <ToastMessage variant="success">{statusMessage}</ToastMessage>}
 
       {/* ================= 2. NEXT APPOINTMENT HIGHLIGHT (Efeito de Posição Serial — 1º bloco da tela) ================= */}
       {nextAppointment && !isLoading && (
@@ -736,7 +736,7 @@ export default function PatientAppointmentsPage() {
               </p>
             </div>
 
-            {cancelError && <Alert variant="destructive">{cancelError}</Alert>}
+            {cancelError && <ToastMessage variant="destructive">{cancelError}</ToastMessage>}
 
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-[#404040] dark:text-[#E5E7EB]">

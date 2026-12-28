@@ -12,12 +12,15 @@ import { usePortalMobileMenu } from "@/components/ui/use-portal-mobile-menu";
 import { usePortalSession } from "@/components/ui/use-portal-session";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
+import adminStyles from "./admin-shell.module.css";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { ADMIN_SERVICES_PATH, getServiceTab, SERVICE_TABS, serviceTabHref, type ServiceTab } from "@/lib/admin-service-tabs";
 import { EMAIL_SECTIONS, getAdminTab, INTEGRATION_SECTIONS, PATIENT_SECTIONS, SETTINGS_SECTIONS, SITE_SECTION_NAVIGATION, SITE_SECTIONS } from "@/lib/admin-section-nav";
 import { resolveSafeTz } from "@/lib/analytics-series";
 import {
+  Home, Heart, MapPin, MessageCircle, Star, Megaphone, PanelBottom, Palette, Info,
+  Video, CreditCard, Send, History, FilePen, Clock, SlidersHorizontal, CalendarClock, ListChecks, Sparkles, BookOpen, ClipboardCheck,
   LayoutDashboard,
   Activity,
   Calendar,
@@ -313,6 +316,26 @@ function AdminProfileIdentity({ profile }: { profile: AdminProfile }) {
   );
 }
 
+type SubmenuKey = keyof typeof SITE_SECTIONS | keyof typeof SETTINGS_SECTIONS | keyof typeof INTEGRATION_SECTIONS
+  | keyof typeof PATIENT_SECTIONS | keyof typeof EMAIL_SECTIONS | ServiceTab;
+
+const submenuIcons = {
+  "sec-loading": Settings, "sec-1": Home, "sec-2": Stethoscope, "sec-3": User, "sec-4": Sparkles,
+  "sec-5": ListChecks, "sec-6": Star, "sec-7": MapPin, "sec-contact": MessageCircle,
+  "sec-8": Megaphone, "sec-9": PanelBottom,
+  services: Briefcase, packages: Boxes, fixed: CalendarClock, horarios: Clock, general: Settings,
+  profile: SlidersHorizontal, appearance: Palette, security: ShieldCheck, info: Info,
+  email: Mail, consultas: Video, pagamentos: CreditCard,
+  overview: LayoutDashboard, records: BookOpen, anamnesis: Heart, appointments: Calendar,
+  documents: FileText, forms: ClipboardCheck, payments: DollarSign,
+  "/admin/lembretes": FilePen, "/admin/lembretes/envios": Send, "/admin/lembretes/registros": History,
+} satisfies Record<SubmenuKey, React.ComponentType<{ className?: string }>>;
+
+function SubmenuIcon({ id }: { id: string }) {
+  const Icon = submenuIcons[id as SubmenuKey];
+  return <Icon aria-hidden="true" className="size-4 shrink-0" />;
+}
+
 function ServiceSectionLinks({ current, onNavigate }: { current: boolean; onNavigate: () => void }) {
   const searchParams = useSearchParams();
   const activeTab = current ? getServiceTab(searchParams.get("tab")) : null;
@@ -326,12 +349,13 @@ function ServiceSectionLinks({ current, onNavigate }: { current: boolean; onNavi
             onClick={onNavigate}
             aria-current={tab === activeTab ? "page" : undefined}
             className={cn(
-              "admin-service-subnav-link admin-subnav-link flex items-center rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
+              "admin-service-subnav-link admin-subnav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
               tab === activeTab
                 ? "font-semibold"
                 : "text-[#525252] hover:bg-[#F4F4F5] dark:text-[#B8B8B8] dark:hover:bg-[#1E1E1E]"
             )}
           >
+            <SubmenuIcon id={tab} />
             {SERVICE_TABS[tab]}
           </Link>
         </li>
@@ -495,11 +519,12 @@ function AdminSecondaryMenu({ item, pathname, current, onNavigate }: {
               aria-current={key === active ? "page" : undefined}
               onNavigate={(event) => navigateToSection(event, key)}
               className={cn(
-                "admin-subnav-link flex items-center rounded-lg px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
+                "admin-subnav-link flex items-center gap-2 rounded-lg px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
                 key === active ? "font-semibold"
                   : "text-[#525252] hover:bg-[#F4F4F5] dark:text-[#B8B8B8] dark:hover:bg-[#1E1E1E]"
               )}
             >
+              <SubmenuIcon id={key} />
               {label}
             </Link>
           </li>
@@ -662,7 +687,7 @@ export default function AdminLayout({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div data-portal-menu-open={sidebarOpen} className="psi-private-shell min-h-screen flex bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5] selection:bg-[var(--primary)] selection:text-white">
+      <div data-portal-menu-open={sidebarOpen} className={`${adminStyles.shell} psi-private-shell min-h-screen flex bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5] selection:bg-[var(--primary)] selection:text-white`}>
       <aside
         id="admin-portal-menu"
         className="portal-mobile-menu fixed top-0 bottom-0 left-0 z-50 w-64 border-r border-[#E5E5E5] dark:border-[#242424] bg-white dark:bg-[#141414] flex flex-col shadow-xs"
@@ -671,7 +696,7 @@ export default function AdminLayout({
           <Link href="/admin" onClick={() => setSidebarOpen(false)} className="flex min-w-0 items-center gap-2.5 rounded-lg hover:opacity-80">
             <AdminProfileIdentity profile={adminMeta.profile} />
           </Link>
-          <button
+          {sidebarOpen && <button
             type="button"
             ref={menuCloseRef}
             onClick={() => setSidebarOpen(false)}
@@ -679,7 +704,7 @@ export default function AdminLayout({
             aria-label="Fechar menu"
           >
             <X className="h-5 w-5" />
-          </button>
+          </button>}
         </div>
 
         {/* Atalho Rápido de Abertura (+ Novo) inspirado no painel de referência */}
@@ -796,12 +821,12 @@ export default function AdminLayout({
                       </span>
                       <span className="relative z-10 truncate">{item.label}</span>
                       {showPendingCount && (
-                        <span className={cn(
+                        <span title="Solicitações pendentes de todas as datas" className={cn(
                           "relative z-10 ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-bold tabular-nums",
                           isActive ? "bg-white/20 text-white" : "bg-[var(--configured-panel-highlight,var(--primary))] text-[var(--button-fg,#fff)]"
                         )}>
                           <span aria-hidden="true">{pendingRequestCount}</span>
-                          <span className="sr-only">{pendingRequestCount} {pendingRequestCount === 1 ? "solicitação pendente" : "solicitações pendentes"}</span>
+                          <span className="sr-only">{pendingRequestCount} {pendingRequestCount === 1 ? "solicitação pendente" : "solicitações pendentes"} de todas as datas</span>
                         </span>
                       )}
                       <ChevronRight aria-hidden="true" className={cn("portal-mobile-chevron relative z-10 size-4 shrink-0", !showPendingCount && "ml-auto")} />
@@ -850,7 +875,7 @@ export default function AdminLayout({
                 {formatBRL(adminMeta.monthRealCents)}/mês
               </p>
               <p className="text-[10px] text-[#737373] dark:text-[#A6A6A6] tabular-nums">
-                {adminMeta.todayCount} {adminMeta.todayCount === 1 ? "sessão hoje" : "sessões hoje"}
+                {adminMeta.todayCount} {adminMeta.todayCount === 1 ? "atendimento hoje" : "atendimentos hoje"}
               </p>
             </div>
           </div>
@@ -957,7 +982,7 @@ export default function AdminLayout({
           aria-label="Navegação rápida do painel"
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-[#E5E5E5] dark:border-[#2E2E2E] bg-white dark:bg-[#191919] shadow-2xl overflow-hidden"
+            className={cn(adminStyles.commandPanel, "w-full max-w-lg rounded-2xl border border-[#E5E5E5] dark:border-[#2E2E2E] bg-white dark:bg-[#191919] shadow-2xl overflow-hidden")}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[#E5E5E5] dark:border-[#262626]">

@@ -1,9 +1,9 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { BookingSummaryCard } from "@/components/booking/booking-summary-card";
 
@@ -96,7 +96,7 @@ export function BookingRequestSteps({ step, selection, dateTime, durationMinutes
           </div>
         </>
       )}
-      {error && <Alert variant="destructive">{error}</Alert>}
+      {error && <ToastMessage variant="destructive">{error}</ToastMessage>}
     </div>
   );
 }

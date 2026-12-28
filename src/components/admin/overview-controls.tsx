@@ -27,7 +27,7 @@ export function OverviewPeriodFilter<Period extends keyof typeof periodLabels>({
             "flex-1 cursor-pointer whitespace-nowrap text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
             separateButtons ? "min-h-8 rounded-lg border px-2 lg:px-4" : "min-h-8 rounded-full px-1",
             value === period
-              ? "border-transparent bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#fff)]"
+              ? "theme-segment-active border-transparent bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#fff)]"
               : cn(
                 "text-[var(--primary-text,var(--primary))] hover:bg-[var(--primary)]/10 dark:text-[#C0C0C0]",
                 separateButtons && "border-[#E5E5E5] bg-white dark:border-[#333333] dark:bg-[#1E1E1E] dark:hover:bg-[#262626]"

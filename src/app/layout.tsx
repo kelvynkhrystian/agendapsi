@@ -1,3 +1,4 @@
+import { parseSiteSectionsConfig } from "@/lib/site-sections";
 import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import type { Metadata } from "next";
 import Script from "next/script";
@@ -79,6 +80,7 @@ export default async function RootLayout({
     // Fail gracefully if DB connection is unavailable during build
   }
 
+  const background = parseSiteSectionsConfig(site?.sectionsConfigJson).pageBackground;
   const primary = site?.primaryColor || site?.buttonColor || "#16A34A";
   const buttonBg = site?.buttonColor || primary;
   const accessibleButtonBg = resolveAccessibleButtonBg(buttonBg, 4.6);
@@ -116,7 +118,10 @@ export default async function RootLayout({
       --button-ghost-fg: ${accessiblePrimaryText};
       --ring: ${primary};
       --theme-bg: ${bgColor};
-      --public-page-bg: ${resolveHeroBackgroundColor(site)};
+      --public-page-bg: ${background?.color ?? resolveHeroBackgroundColor(site)};
+      ${background && background.mode !== "pattern" ? "--page-custom-base: var(--public-page-bg);" : ""}
+      ${background?.mode === "color" ? "--page-art: none; --page-tint: 100%;" : ""}
+      ${background?.mode === "image" ? `--page-art: url("${background.image}"); --page-art-size: cover; --page-tint: 78%;` : ""}
       --theme-text: ${textColor};
       --color-primary: ${primary};
       --color-primary-hover: ${accessibleButtonBg};

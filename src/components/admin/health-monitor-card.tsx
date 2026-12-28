@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -294,17 +295,11 @@ export function HealthMonitorCard({ onRefreshParent, className, mode = "all" }: 
 
       {/* Alertas contextuais de sucesso ou erro */}
       {error && (
-        <div className="p-3.5 rounded-xl border border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300 text-xs flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
-        </div>
+        <ToastMessage variant="destructive">{error}</ToastMessage>
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2.5">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{feedback}</span>
-        </div>
+        <ToastMessage variant="success">{feedback}</ToastMessage>
       )}
 
       {/* Sumário e Regras de Negócio do Failover */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
@@ -8,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import { sanitizeCustomHtml } from "@/lib/sanitize";
@@ -27,7 +27,6 @@ import {
   ListOrdered,
   Link2,
   Quote,
-  CheckCircle2,
   AlertTriangle,
   Code,
   Layout,
@@ -321,7 +320,7 @@ export default function AdminEditarPaginaInformativaPage({
             )}
           </Button>
 
-          <Button
+          <Button data-save-action
             type="button"
             size="sm"
             onClick={() => handleSave()}
@@ -335,15 +334,11 @@ export default function AdminEditarPaginaInformativaPage({
       </div>
 
       {successMessage && (
-        <Alert variant="success" className="cursor-pointer" onClick={() => setSuccessMessage(null)}>
-          {successMessage}
-        </Alert>
+        <ToastMessage variant="success">{successMessage}</ToastMessage>
       )}
 
       {errorMessage && (
-        <Alert variant="destructive" className="cursor-pointer" onClick={() => setErrorMessage(null)}>
-          {errorMessage}
-        </Alert>
+        <ToastMessage variant="destructive">{errorMessage}</ToastMessage>
       )}
 
       {/* ================= DADOS METADATA DA PÁGINA ================= */}
@@ -396,7 +391,7 @@ export default function AdminEditarPaginaInformativaPage({
             aria-pressed={viewMode === "edit"}
             className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               viewMode === "edit"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
                 : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/45 dark:bg-transparent dark:border-transparent dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5]"
             }`}
           >
@@ -410,7 +405,7 @@ export default function AdminEditarPaginaInformativaPage({
             aria-pressed={viewMode === "preview"}
             className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               viewMode === "preview"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
                 : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/45 dark:bg-transparent dark:border-transparent dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5]"
             }`}
           >
@@ -424,7 +419,7 @@ export default function AdminEditarPaginaInformativaPage({
             aria-pressed={viewMode === "split"}
             className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               viewMode === "split"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
                 : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/45 dark:bg-transparent dark:border-transparent dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5]"
             }`}
           >

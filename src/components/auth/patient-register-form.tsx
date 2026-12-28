@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -212,7 +213,7 @@ export function PatientRegisterForm({
           <p>Enviamos um código de 6 dígitos para <strong className="break-all">{email.trim()}</strong>. Ele é válido por 10 minutos.</p>
           <p className="mt-2">Se não encontrar a mensagem na caixa de entrada, verifique as pastas Spam e Lixo Eletrônico.</p>
         </Alert>
-        {error && <Alert variant="destructive">{error}</Alert>}
+        {error && <ToastMessage variant="destructive">{error}</ToastMessage>}
         <Input
           label="Código de confirmação"
           value={code}
@@ -248,10 +249,7 @@ export function PatientRegisterForm({
   return (
     <form onSubmit={handleSubmit} className={`space-y-4 ${className}`}>
       {error && (
-        <Alert variant="destructive" className="flex items-center gap-2 text-xs py-2.5">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </Alert>
+        <ToastMessage variant="destructive">{error}</ToastMessage>
       )}
 
       {/* Nome Completo */}

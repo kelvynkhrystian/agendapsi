@@ -23,16 +23,17 @@ export function Modal({
   maxWidth = "md",
   preventClose = false,
 }: ModalProps) {
+  const titleId = React.useId();
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !preventClose) onClose();
     };
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
-    }
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = "unset";
+      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen, onClose, preventClose]);
@@ -59,12 +60,14 @@ export function Modal({
           maxStyles[maxWidth]
         )}
         onClick={(e) => e.stopPropagation()}
+        data-modal-panel=""
+        aria-labelledby={titleId}
         role="dialog"
         aria-modal="true"
       >
         <div className="flex items-start sm:items-center justify-between shrink-0 pb-3 sm:pb-4 border-b border-[#E5E5E5] dark:border-[#393939] gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="font-heading text-base sm:text-lg font-semibold text-[#171717] dark:text-[#F5F5F5] tracking-tight leading-snug">
+            <h2 id={titleId} className="font-heading text-base sm:text-lg font-semibold text-[#171717] dark:text-[#F5F5F5] tracking-tight leading-snug">
               {title}
             </h2>
             {description && (

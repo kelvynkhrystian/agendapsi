@@ -1,14 +1,14 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/feedback-provider";
-import { User, KeyRound, CheckCircle2, AlertTriangle, ShieldCheck, Info } from "pulsoicon-react";
+import { User, KeyRound, ShieldCheck, Info } from "pulsoicon-react";
 
 interface GuardianInfo {
   id: string;
@@ -192,17 +192,11 @@ export default function PatientProfilePage() {
       </div>
 
       {profileSaveSuccess && (
-        <Alert variant="success" className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>Perfil atualizado com sucesso.</span>
-        </Alert>
+        <ToastMessage variant="success">Perfil atualizado com sucesso.</ToastMessage>
       )}
 
       {profileSaveError && (
-        <Alert variant="destructive" className="flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{profileSaveError}</span>
-        </Alert>
+        <ToastMessage variant="destructive">{profileSaveError}</ToastMessage>
       )}
 
       <form onSubmit={handleSaveProfile} className="space-y-5">
@@ -262,7 +256,7 @@ export default function PatientProfilePage() {
             )}
 
             <div className="flex justify-end pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <Button type="submit" size="md" isLoading={isSavingProfile} className="w-full sm:w-auto">
+              <Button data-save-action type="submit" size="md" isLoading={isSavingProfile} className="w-full sm:w-auto">
                 Salvar alterações
               </Button>
             </div>
@@ -336,8 +330,8 @@ export default function PatientProfilePage() {
         description="Mantenha sua conta protegida fornecendo sua senha atual"
       >
         <form onSubmit={handleChangePassword} className="space-y-4 text-xs">
-          {passwordErrorMessage && <Alert variant="destructive">{passwordErrorMessage}</Alert>}
-          {passwordSuccessMessage && <Alert variant="success">{passwordSuccessMessage}</Alert>}
+          {passwordErrorMessage && <ToastMessage variant="destructive">{passwordErrorMessage}</ToastMessage>}
+          {passwordSuccessMessage && <ToastMessage variant="success">{passwordSuccessMessage}</ToastMessage>}
 
           <Input
             label="Senha Atual *"
@@ -378,7 +372,7 @@ export default function PatientProfilePage() {
             >
               Cancelar
             </Button>
-            <Button type="submit" isLoading={isSubmittingPassword} className="w-full sm:w-auto">
+            <Button data-save-action type="submit" isLoading={isSubmittingPassword} className="w-full sm:w-auto">
               Salvar Nova Senha
             </Button>
           </div>

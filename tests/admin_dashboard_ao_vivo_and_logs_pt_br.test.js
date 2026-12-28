@@ -55,8 +55,8 @@ test("Admin Dashboard — 1. Badge 'Ao Vivo' removida mantendo título e indicad
     "Últimas Atividades deve usar o rótulo traduzido na consulta de auditoria"
   );
   assert.ok(
-    content.includes("formatDate(act.createdAt, data.timezone)") &&
-      content.includes("formatTime(act.createdAt, data.timezone)"),
+    content.includes("timezone={data.timezone}") && content.includes("time(event.createdAt)") &&
+      content.includes("formatDate(date, timezone)") && content.includes("formatTime(date, timezone)"),
     "Últimas Atividades deve formatar data e hora usando o timezone configurado"
   );
 });
@@ -70,9 +70,11 @@ test("Histórico apresenta autoria e horários sem devolver detalhes brutos do r
     { id: "3", action: "EMAIL_PROVIDER_UPDATED", createdAt, userId: "admin", userRole: "ADMIN", resource: "EmailProviderConfig", resourceId: "email", details: JSON.stringify({ providerKey: "BREVO", isEnabled: true, smtpPass: "credencial privada" }) },
     { id: "4", action: "BACKUP_AUTO_GENERATED", createdAt, userId: null, userRole: "SYSTEM", resource: "BackupJob", resourceId: "backup", details: JSON.stringify({ filename: "storage/backups/backup-teste.zip", checksumSha256: "metadado interno" }) },
     { id: "5", action: "BOOKING_REQUEST_RESCHEDULED", createdAt, userId: "admin", userRole: "ADMIN", resource: "BookingRequest", resourceId: bookingId, details: JSON.stringify({ previousStartAt: "2026-12-26T12:00:00.000Z", newStartAt: "2026-12-26T15:00:00.000Z" }) },
+    { id: "6", action: "FILE_UPLOADED", createdAt, userRole: "ADMIN", resource: "StoredFile", details: JSON.stringify({ title: "Documento", patientId: "p" }) },
+    { id: "7", action: "PUBLIC_FORM_COMPLETED", createdAt, userRole: "SYSTEM", resource: "PatientFormAssignment", resourceId: "form" },
   ];
   const utils = loadTsModule("src/lib/utils.ts");
-  const { readAuditActivities } = loadTsModule("src/lib/audit-activity.ts", {
+  const { readAuditActivities, RECENT_ACTIVITY_LIMIT } = loadTsModule("src/lib/audit-activity.ts", {
     "@/lib/utils": utils,
     "@/lib/booking-request": loadTsModule("src/lib/booking-request.ts", {
       "@/lib/utils": utils,
@@ -82,7 +84,8 @@ test("Histórico apresenta autoria e horários sem devolver detalhes brutos do r
     "@/lib/prisma": { prisma: {
       auditLog: { findMany: async () => rows },
       adminAccount: { findMany: async () => [{ id: "admin", name: "Profissional de teste" }] },
-      patient: { findMany: async () => [] },
+      patient: { findMany: async () => [{ id: "p", fullName: "Ana" }] },
+      patientFormAssignment: { findMany: async () => [{ id: "form", patient: { fullName: "Elisa" } }] },
       appointment: { findMany: async () => [{ id: "appointment", patient: { fullName: "Paciente da consulta" }, service: { name: "Consulta inicial" } }] },
       bookingRequest: { findMany: async ({ select }) => {
         assert.equal(select.email, undefined);
@@ -95,7 +98,11 @@ test("Histórico apresenta autoria e horários sem devolver detalhes brutos do r
     } },
   });
 
-  const result = await readAuditActivities({ take: 8 });
+  assert.equal(RECENT_ACTIVITY_LIMIT, 11);
+  const result = await readAuditActivities({ take: RECENT_ACTIVITY_LIMIT });
+  assert.equal(result[5].subject, "Documento");
+  assert.equal(result[5].context, "Ana");
+  assert.equal(result[6].context, "Elisa");
   assert.equal(result[0].actor, "Profissional de teste · Profissional");
   assert.equal(result[0].subject, "Paciente da consulta");
   assert.equal(result[0].previousStartAt, "2026-12-25T12:00:00.000Z");

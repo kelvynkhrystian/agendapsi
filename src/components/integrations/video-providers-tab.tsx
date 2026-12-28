@@ -1,12 +1,12 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   Video,
@@ -445,8 +445,8 @@ export function VideoProvidersTab() {
       </div>
 
 
-      {videoFeedback && <Alert variant="success">{videoFeedback}</Alert>}
-      {videoError && <Alert variant="destructive">{videoError}</Alert>}
+      {videoFeedback && <ToastMessage variant="success">{videoFeedback}</ToastMessage>}
+      {videoError && <ToastMessage variant="destructive">{videoError}</ToastMessage>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-stretch">
         {/* ================= CARD 1: PSI TELECONSULTA (PEERJS) ================= */}
@@ -513,19 +513,10 @@ export function VideoProvidersTab() {
                 </Button>
 
                 {peerJsTestFeedback && (
-                  <Alert
-                    variant={peerJsTestFeedback.success ? "success" : "destructive"}
+                  <><ToastMessage variant={peerJsTestFeedback.success ? "success" : "destructive"}
                     title={peerJsTestFeedback.success ? "Sinalização Disponível" : "Sinalização Indisponível"}
-                  >
-                    <div className="text-[11px] space-y-0.5">
-                      <p>{peerJsTestFeedback.message}</p>
-                      {peerJsTestFeedback.date && (
-                        <p className="text-[10px] opacity-75">
-                          Verificado em: {new Date(peerJsTestFeedback.date).toLocaleString("pt-BR")}
-                        </p>
-                      )}
-                    </div>
-                  </Alert>
+                  >{peerJsTestFeedback.message}</ToastMessage>
+                  {peerJsTestFeedback.date && <p className="text-xs">Verificado em {new Date(peerJsTestFeedback.date).toLocaleString("pt-BR")}</p>}</>
                 )}
               </div>
             </CardContent>
@@ -616,12 +607,9 @@ export function VideoProvidersTab() {
                 </Button>
 
                 {jitsiTestFeedback && (
-                  <Alert
-                    variant={jitsiTestFeedback.success ? "success" : "destructive"}
+                  <ToastMessage variant={jitsiTestFeedback.success ? "success" : "destructive"}
                     title={jitsiTestFeedback.success ? "Jitsi Operacional" : "Falha na Conexão Jitsi"}
-                  >
-                    <p className="text-[11px]">{jitsiTestFeedback.message}</p>
-                  </Alert>
+                  >{jitsiTestFeedback.message}</ToastMessage>
                 )}
               </div>
             </CardContent>
@@ -783,19 +771,10 @@ export function VideoProvidersTab() {
                 )}
 
                 {googleMeetFeedback && (
-                  <Alert
-                    variant={googleMeetFeedback.success ? "success" : "destructive"}
+                  <><ToastMessage variant={googleMeetFeedback.success ? "success" : "destructive"}
                     title={googleMeetFeedback.success ? "Integração Validada" : "Falha na Validação"}
-                  >
-                    <div className="text-[11px] space-y-1">
-                      <p>{googleMeetFeedback.message}</p>
-                      {googleMeetFeedback.meetUrl && (
-                        <p className="text-[10px] font-mono break-all text-[var(--primary)]">
-                          Sala gerada com sucesso: {googleMeetFeedback.meetUrl}
-                        </p>
-                      )}
-                    </div>
-                  </Alert>
+                  >{googleMeetFeedback.message}</ToastMessage>
+                  {googleMeetFeedback.meetUrl && <p className="text-xs break-all">{googleMeetFeedback.meetUrl}</p>}</>
                 )}
               </div>
             </CardContent>
@@ -921,7 +900,7 @@ export function VideoProvidersTab() {
       </Card>
 
       <div className="flex justify-end pt-2">
-        <Button
+        <Button data-save-action
           type="button"
           onClick={handleSaveVideoProviders}
           disabled={!isVideoDirty || isSavingVideo}

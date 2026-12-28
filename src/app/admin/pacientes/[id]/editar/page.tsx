@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { usePatientPortalMode } from "@/components/admin/patient-portal-mode";
 
 import React, { useEffect, useState, use } from "react";
@@ -14,7 +15,6 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import {
   ArrowLeft,
@@ -310,15 +310,11 @@ export default function AdminEditarPacientePage({
       </div>
 
       {errorMessage && (
-        <Alert variant="destructive" title="Erro na Atualização">
-          {errorMessage}
-        </Alert>
+        <ToastMessage variant="destructive" title="Erro na Atualização">{errorMessage}</ToastMessage>
       )}
 
       {successMessage && (
-        <Alert variant="success" title="Sucesso">
-          {successMessage}
-        </Alert>
+        <ToastMessage variant="success" title="Sucesso">{successMessage}</ToastMessage>
       )}
 
       {/* ================= FORMULÁRIO DEDICADO ================= */}
@@ -406,7 +402,7 @@ export default function AdminEditarPacientePage({
           >
             Cancelar
           </Button>
-          <Button
+          <Button data-save-action
             type="submit"
             isLoading={isSubmitting}
             className="w-full sm:w-auto gap-2 shadow-xs"
@@ -432,12 +428,7 @@ export default function AdminEditarPacientePage({
 
         <CardContent className="p-5 space-y-5">
           {passwordFeedback && (
-            <Alert
-              variant={passwordFeedback.type === "error" ? "destructive" : "success"}
-              className="text-xs"
-            >
-              {passwordFeedback.text}
-            </Alert>
+            <ToastMessage variant={passwordFeedback.type === "error" ? "destructive" : "success"}>{passwordFeedback.text}</ToastMessage>
           )}
 
           {/* Bloco A: Definir nova senha manualmente */}

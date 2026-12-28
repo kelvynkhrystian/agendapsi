@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { PatientPortalSettingsCard } from "@/components/admin/patient-portal-mode";
 
 import { getAdminTab, SETTINGS_SECTIONS } from "@/lib/admin-section-nav";
@@ -10,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   THEME_PRESETS,
@@ -1444,8 +1444,8 @@ function AdminSettingsContent() {
                 </div>
               </CardHeader>
               <CardContent className="pt-5 space-y-5 text-xs">
-                {profFeedback && <Alert variant="success">{profFeedback}</Alert>}
-                {profError && <Alert variant="destructive">{profError}</Alert>}
+                {profFeedback && <ToastMessage variant="success">{profFeedback}</ToastMessage>}
+                {profError && <ToastMessage variant="destructive">{profError}</ToastMessage>}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -1521,12 +1521,7 @@ function AdminSettingsContent() {
                     </p>
 
                     {adminEmailFeedback && (
-                      <Alert
-                        variant={adminEmailFeedback.type === "success" ? "success" : "destructive"}
-                        className="text-xs py-2.5"
-                      >
-                        {adminEmailFeedback.message}
-                      </Alert>
+                      <ToastMessage variant={adminEmailFeedback.type === "success" ? "success" : "destructive"}>{adminEmailFeedback.message}</ToastMessage>
                     )}
 
                     {isEditingAdminEmail && (
@@ -1681,12 +1676,7 @@ function AdminSettingsContent() {
                     </p>
 
                     {adminPasswordFeedback && (
-                      <Alert
-                        variant={adminPasswordFeedback.type === "success" ? "success" : "destructive"}
-                        className="text-xs py-2.5"
-                      >
-                        {adminPasswordFeedback.message}
-                      </Alert>
+                      <ToastMessage variant={adminPasswordFeedback.type === "success" ? "success" : "destructive"}>{adminPasswordFeedback.message}</ToastMessage>
                     )}
 
                     {isEditingAdminPassword && (
@@ -1817,7 +1807,7 @@ function AdminSettingsContent() {
                 </div>
 
                 <div className="flex justify-end pt-4 border-t border-[#E5E5E5] dark:border-[#262626]">
-                  <Button
+                  <Button data-save-action
                     type="submit"
                     disabled={!isProfDirty || isSavingProf}
                     isLoading={isSavingProf}
@@ -2090,12 +2080,12 @@ function AdminSettingsContent() {
                           : "O tema exibido acima corresponde exatamente ao que está publicado atualmente no PSI."}
                       </p>
 
-                      {themeFeedback && <Alert variant="success">{themeFeedback}</Alert>}
-                      {themeError && <Alert variant="destructive">{themeError}</Alert>}
+                      {themeFeedback && <ToastMessage variant="success">{themeFeedback}</ToastMessage>}
+                      {themeError && <ToastMessage variant="destructive">{themeError}</ToastMessage>}
                     </div>
 
                     <div className="space-y-2 pt-2">
-                      <Button
+                      <Button data-save-action
                         type="button"
                         onClick={handleSaveTheme}
                         disabled={!isThemeDirty || isSavingTheme}
@@ -2331,8 +2321,8 @@ function AdminSettingsContent() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6 text-xs">
-              {imagesFeedback && <Alert variant="success">{imagesFeedback}</Alert>}
-              {imagesError && <Alert variant="destructive">{imagesError}</Alert>}
+              {imagesFeedback && <ToastMessage variant="success">{imagesFeedback}</ToastMessage>}
+              {imagesError && <ToastMessage variant="destructive">{imagesError}</ToastMessage>}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                 {/* 1. Favicon (32x32px) */}
@@ -2480,7 +2470,7 @@ function AdminSettingsContent() {
 
               {/* Botão independente de salvamento das Imagens do Sistema */}
               <div className="flex items-center justify-end pt-4 border-t border-[#E5E5E5] dark:border-[#262626]">
-                <Button
+                <Button data-save-action
                   type="button"
                   onClick={handleSaveSystemImages}
                   disabled={!isImagesDirty || isSavingImages || uploadingAsset !== null}
@@ -2605,16 +2595,7 @@ function AdminSettingsContent() {
             <CardContent>
               <form onSubmit={handleSaveSupportConfig} className="space-y-4">
                 {supportConfigMessage && (
-                  <Alert variant={supportConfigMessage.type === "error" ? "destructive" : "success"}>
-                    <div className="flex items-center gap-2 text-xs">
-                      {supportConfigMessage.type === "error" ? (
-                        <AlertTriangle className="h-4 w-4 shrink-0" />
-                      ) : (
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      )}
-                      <span>{supportConfigMessage.text}</span>
-                    </div>
-                  </Alert>
+                  <ToastMessage variant={supportConfigMessage.type === "error" ? "destructive" : "success"}>{supportConfigMessage.text}</ToastMessage>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2718,7 +2699,7 @@ function AdminSettingsContent() {
                   <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6]">
                     A senha nunca é exibida novamente após salva; basta digitar uma nova para alterá-la.
                   </p>
-                  <Button
+                  <Button data-save-action
                     type="submit"
                     disabled={isSavingSupportConfig}
                     className="gap-2 text-xs"

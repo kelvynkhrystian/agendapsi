@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
@@ -14,7 +15,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { StepProgress } from "@/components/ui/step-progress";
@@ -431,7 +431,7 @@ export default function AdminPackagesPage() {
       </div>
 
       {feedbackMessage && (
-        <Alert variant="success">{feedbackMessage}</Alert>
+        <ToastMessage variant="success">{feedbackMessage}</ToastMessage>
       )}
 
       {/* ================= BARRA DE BUSCA E FILTRO POR STATUS ================= */}
@@ -459,7 +459,7 @@ export default function AdminPackagesPage() {
                   aria-pressed={active}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                      ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
                       : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
                   }`}
                 >
@@ -752,7 +752,7 @@ export default function AdminPackagesPage() {
             }}
           />
 
-          {modalError && <Alert variant="destructive">{modalError}</Alert>}
+          {modalError && <ToastMessage variant="destructive">{modalError}</ToastMessage>}
 
           {packageStep === 1 && (
             <div className="space-y-4">
@@ -968,7 +968,7 @@ export default function AdminPackagesPage() {
                             onClick={() => setPickerModality("ONLINE")}
                             className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                               pickerModality === "ONLINE"
-                                ? "bg-[var(--primary)] text-white shadow-xs"
+                                ? "theme-segment-active bg-[var(--primary)] text-white shadow-xs"
                                 : "bg-[#F8F8F8] dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-[#525252] dark:text-[#D0D0D0]"
                             }`}
                           >
@@ -980,7 +980,7 @@ export default function AdminPackagesPage() {
                             onClick={() => setPickerModality("PRESENTIAL")}
                             className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                               pickerModality === "PRESENTIAL"
-                                ? "bg-[var(--primary)] text-white shadow-xs"
+                                ? "theme-segment-active bg-[var(--primary)] text-white shadow-xs"
                                 : "bg-[#F8F8F8] dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-[#525252] dark:text-[#D0D0D0]"
                             }`}
                           >
@@ -1137,7 +1137,7 @@ export default function AdminPackagesPage() {
 
           return (
             <div className="space-y-4 text-xs">
-              {deleteError && <Alert variant="destructive">{deleteError}</Alert>}
+              {deleteError && <ToastMessage variant="destructive">{deleteError}</ToastMessage>}
 
               <div className="p-3.5 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] space-y-1">
                 <p className="font-semibold text-sm text-[#171717] dark:text-[#F5F5F5]">

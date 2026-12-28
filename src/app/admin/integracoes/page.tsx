@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -256,7 +257,7 @@ function AdminIntegrationsContent() {
         </Button>
       </div>
 
-      {globalError && <Alert variant="destructive">{globalError}</Alert>}
+      {globalError && <ToastMessage variant="destructive">{globalError}</ToastMessage>}
 
       <div className="space-y-5 sm:space-y-6">
         <div className="rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-white dark:bg-[#202020] p-4 flex items-start gap-3 text-xs text-[#525252] dark:text-[#D0D0D0]">
@@ -507,7 +508,7 @@ function AdminIntegrationsContent() {
                             }}
                             className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
                               selectedSmtpPreset === "GMAIL"
-                                ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+                                ? "theme-segment-active border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
                                 : "border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#1E1E1E] text-[#404040] dark:text-[#D4D4D4] hover:border-[var(--primary)]/50"
                             }`}
                           >
@@ -525,7 +526,7 @@ function AdminIntegrationsContent() {
                             }}
                             className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
                               selectedSmtpPreset === "HOSTINGER"
-                                ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+                                ? "theme-segment-active border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
                                 : "border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#1E1E1E] text-[#404040] dark:text-[#D4D4D4] hover:border-[var(--primary)]/50"
                             }`}
                           >
@@ -543,7 +544,7 @@ function AdminIntegrationsContent() {
                             }}
                             className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
                               selectedSmtpPreset === "BREVO"
-                                ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+                                ? "theme-segment-active border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
                                 : "border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#1E1E1E] text-[#404040] dark:text-[#D4D4D4] hover:border-[var(--primary)]/50"
                             }`}
                           >
@@ -718,17 +719,13 @@ function AdminIntegrationsContent() {
             )}
 
             {emailFeedback && (
-              <Alert
-                variant={
+              <ToastMessage variant={
                   emailFeedback.type === "error"
                     ? "destructive"
                     : emailFeedback.type === "info"
                     ? "info"
                     : "success"
-                }
-              >
-                {emailFeedback.text}
-              </Alert>
+                }>{emailFeedback.text}</ToastMessage>
             )}
 
             {emailDirty && (
@@ -741,7 +738,7 @@ function AdminIntegrationsContent() {
               <p className="text-xs text-[#737373] dark:text-[#888888]">
                 Salve as alterações para atualizar a configuração de envio.
               </p>
-              <Button
+              <Button data-save-action
                 type="submit"
                 variant="primary"
                 isLoading={isSavingEmail}

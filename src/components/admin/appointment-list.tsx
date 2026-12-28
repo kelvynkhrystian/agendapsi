@@ -1,5 +1,6 @@
 "use client";
 
+import { displayPatient } from "@/lib/display-patient";
 import { useState } from "react";
 import Link from "next/link";
 import type { AppointmentStatus } from "@prisma/client";
@@ -30,7 +31,7 @@ interface ListAppointment {
 const editableStatuses: AppointmentStatus[] = ["PENDING_CONFIRMATION", "CONFIRMED", "COMPLETED", "NO_SHOW", "CANCELLED"];
 
 export function FixedPatientBadge() {
-  return <Badge variant="default" className="w-fit whitespace-nowrap px-1.5 py-0.5 text-[10px]">Paciente fixo</Badge>;
+  return <Badge variant="default" className="w-fit max-w-full whitespace-normal px-1.5 py-0.5 text-[10px]">Paciente fixo</Badge>;
 }
 
 export function describeAppointmentPayment(payment: ListAppointment["payment"], servicePrice: number) {
@@ -105,7 +106,7 @@ export function AppointmentList<T extends ListAppointment>({ appointments, timez
                         <span className="2xl:block">até {formatTime(appointment.endAt, timezone)}</span>
                       </div>
                       <div className="min-w-0">
-                        <p className="break-words text-sm font-semibold">{patient.fullName}</p>
+                        <p className="break-words text-sm font-semibold">{displayPatient(patient.fullName)}</p>
                         {appointment.fixedScheduleId && <FixedPatientBadge />}
                         <p className="break-words text-xs text-[#646464] dark:text-[#AEAEAE] 2xl:hidden">{service.name} · {service.durationMinutes} min</p>
                       </div>
@@ -119,7 +120,7 @@ export function AppointmentList<T extends ListAppointment>({ appointments, timez
                       </div>
                       <Select
                         id={`agenda-status-${id}`}
-                        aria-label={`Status da consulta de ${patient.fullName} às ${formatTime(appointment.startAt, timezone)}`}
+                        aria-label={`Status da consulta de ${displayPatient(patient.fullName)} às ${formatTime(appointment.startAt, timezone)}`}
                         className="h-9 min-w-0 text-xs"
                         value={status}
                         disabled={!editable || updatingId !== null}

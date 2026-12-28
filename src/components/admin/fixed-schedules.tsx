@@ -430,7 +430,7 @@ export function AdminFixedSchedules({ services }: { services: ServiceOption[] })
               <Button variant="outline" disabled={busy} onClick={() => step === 1 ? setDialogOpen(false) : setStep((current) => current - 1)}>
                 {step === 1 ? "Cancelar" : "Voltar"}
               </Button>
-              <Button type="submit" isLoading={busy} disabled={!canAdvance}>
+              <Button data-save-action={step === STEPS.length ? true : undefined} type="submit" isLoading={busy} disabled={!canAdvance}>
                 {step === STEPS.length ? "Salvar fixo" : "Continuar"}
               </Button>
             </div>

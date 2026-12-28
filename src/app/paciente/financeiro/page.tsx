@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import {
   formatBRL,
@@ -454,8 +455,8 @@ export default function PatientFinancePage() {
         </p>
       </div>
 
-      {actionMessage && <Alert variant="success">{actionMessage}</Alert>}
-      {actionError && <Alert variant="destructive">{actionError}</Alert>}
+      {actionMessage && <ToastMessage variant="success">{actionMessage}</ToastMessage>}
+      {actionError && <ToastMessage variant="destructive">{actionError}</ToastMessage>}
 
       {/* Propostas de Pacotes Pendentes */}
       {pendingProposals.length > 0 && (
@@ -795,9 +796,7 @@ export default function PatientFinancePage() {
               )}
 
               {payModalError && (
-                <Alert variant="destructive" className="text-xs">
-                  {payModalError}
-                </Alert>
+                <ToastMessage variant="destructive">{payModalError}</ToastMessage>
               )}
 
               {/* Rodapé limpo: Fechar + PAGAR */}
@@ -902,9 +901,7 @@ export default function PatientFinancePage() {
               </div>
 
               {cancelModalError && (
-                <Alert variant="destructive" className="text-xs">
-                  {cancelModalError}
-                </Alert>
+                <ToastMessage variant="destructive">{cancelModalError}</ToastMessage>
               )}
 
               <div className="flex items-center justify-end gap-2 pt-2">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage, useToast } from "@/components/ui/feedback-provider";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Calendar, ChevronDown, ClipboardList, RefreshCw } from "pulsoicon-react";
@@ -49,7 +50,8 @@ export function RequestQueue({ requests, patients, timezone, today, lastDay }: {
   const router = useRouter();
   const [isRefreshing, startRefresh] = useTransition();
   const [selected, setSelected] = useState<RequestItem | null>(null);
-  const [notice, setNotice] = useState<{ message: string; whatsappUrl?: string | null } | null>(null);
+  const { toast } = useToast();
+  const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
 
   useEffect(() => {
     window.dispatchEvent(new Event("psi:booking-requests-changed"));
@@ -77,13 +79,8 @@ export function RequestQueue({ requests, patients, timezone, today, lastDay }: {
         </Button>
       </div>
 
-      {notice && (
-        <Alert variant="success">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span>{notice.message}</span>
-            {notice.whatsappUrl && <a href={notice.whatsappUrl} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">Avisar no WhatsApp</a>}
-          </div>
-        </Alert>
+      {whatsappUrl && (
+        <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm font-semibold underline underline-offset-4">Avisar no WhatsApp</a>
       )}
 
       <section aria-labelledby="pending-heading" className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
@@ -128,7 +125,8 @@ export function RequestQueue({ requests, patients, timezone, today, lastDay }: {
             const message = action === "confirm"
               ? `Olá! Sua consulta foi confirmada para ${date}.`
               : action === "reschedule" ? `Olá! Podemos propor o horário de ${date} para sua consulta?` : null;
-            setNotice({ message: successCopy[action], whatsappUrl: message ? buildWhatsAppLink(selected.phone, message) : null });
+            toast.success(successCopy[action]);
+            setWhatsappUrl(message ? buildWhatsAppLink(selected.phone, message) : null);
           }}
         />
       )}
@@ -301,7 +299,7 @@ function ReviewRequest({ request, patients, timezone, today, lastDay, onClose, o
             )}
           </fieldset>
         )}
-        {error && <Alert variant="destructive">{error}</Alert>}
+        {error && <ToastMessage variant="destructive">{error}</ToastMessage>}
         <div className="grid grid-cols-2 gap-2 border-t border-neutral-200 pt-4 dark:border-neutral-700">
           {step === 1 ? <>
             <Button variant="ghost" disabled={busy} onClick={() => save("decline")}>Recusar solicitação</Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -15,7 +16,6 @@ import {
   Trash2,
   Archive,
   Send,
-  AlertCircle,
   FileText,
   Clock,
   Lock,
@@ -228,12 +228,7 @@ export default function AdminFormsPage() {
         </div>
       </div>
 
-      {actionError && (
-        <div className="p-4 rounded-2xl border border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300 text-sm flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{actionError}</span>
-        </div>
-      )}
+      {actionError && <ToastMessage variant="error">{actionError}</ToastMessage>}
 
       {/* BARRA DE BUSCA + FILTRO SEGMENTADO */}
       {!isLoading && forms.length > 0 && (
@@ -260,7 +255,7 @@ export default function AdminFormsPage() {
                   aria-pressed={active}
                   className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                      ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
                       : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
                   }`}
                 >

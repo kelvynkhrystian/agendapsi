@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { useSearchParams } from "next/navigation";
 import React, { Suspense, useEffect, useState, useRef } from "react";
 import { getServiceTab } from "@/lib/admin-service-tabs";
@@ -10,7 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { StepProgress } from "@/components/ui/step-progress";
 import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import { Dropdown, DropdownItem } from "@/components/ui/dropdown";
@@ -639,7 +639,7 @@ function AdminServicesContent() {
                   }}
                 />
 
-                {serviceError && <Alert variant="destructive">{serviceError}</Alert>}
+                {serviceError && <ToastMessage variant="destructive">{serviceError}</ToastMessage>}
 
                 {serviceStep === 1 && (
                   <div className="space-y-4">
@@ -743,7 +743,7 @@ function AdminServicesContent() {
                           className={cn(
                             "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#202020]",
                             isActive
-                              ? "bg-[var(--button-bg,var(--primary))] border-[var(--button-bg,var(--primary))] dark:bg-[var(--dark-accent,var(--button-bg,var(--primary)))] dark:border-[var(--dark-accent,var(--button-bg,var(--primary)))]"
+                              ? "theme-segment-active bg-[var(--button-bg,var(--primary))] border-[var(--button-bg,var(--primary))] dark:bg-[var(--dark-accent,var(--button-bg,var(--primary)))] dark:border-[var(--dark-accent,var(--button-bg,var(--primary)))]"
                               : "bg-[#D4D4D8] border-[#C4C4CC] dark:bg-[#2C2C2C] dark:border-[#393939]"
                           )}
                         >
@@ -780,7 +780,7 @@ function AdminServicesContent() {
                         <ArrowLeft className="h-3.5 w-3.5" />
                         <span>Voltar</span>
                       </Button>
-                      <Button type="submit" isLoading={isSubmittingService} className="w-full sm:w-auto">
+                      <Button data-save-action={editingService ? true : undefined} type="submit" isLoading={isSubmittingService} className="w-full sm:w-auto">
                         {editingService ? "Salvar Alterações" : "Cadastrar Serviço"}
                       </Button>
                     </div>
@@ -811,15 +811,11 @@ function AdminServicesContent() {
         {activeTab === "general" && (
           <form onSubmit={handleSaveGeneralSettings} className="space-y-5">
             {generalFeedback && (
-              <Alert variant="success" title="Configurações Salvas">
-                {generalFeedback}
-              </Alert>
+              <ToastMessage variant="success" title="Configurações Salvas">{generalFeedback}</ToastMessage>
             )}
 
             {generalError && (
-              <Alert variant="destructive" title="Erro ao Salvar">
-                {generalError}
-              </Alert>
+              <ToastMessage variant="destructive" title="Erro ao Salvar">{generalError}</ToastMessage>
             )}
 
             {/* CARD 1: POLÍTICAS DE AGENDAMENTO E PRAZOS */}
@@ -1036,7 +1032,7 @@ function AdminServicesContent() {
 
             {/* BOTÃO SALVAR CONFIGURAÇÕES */}
             <div className="flex justify-end pt-1">
-              <Button type="submit" isLoading={isSavingGeneral} className="h-10 w-full sm:w-auto gap-2">
+              <Button data-save-action type="submit" isLoading={isSavingGeneral} className="h-10 w-full sm:w-auto gap-2">
                 <Save className="h-4 w-4" />
                 <span>Salvar Configurações Gerais</span>
               </Button>

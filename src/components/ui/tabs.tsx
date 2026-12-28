@@ -82,7 +82,7 @@ export function TabsTrigger({
       className={cn(
         "flex items-center justify-center gap-2 whitespace-nowrap px-3.5 py-2 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer shrink-0",
         isSelected
-          ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] border border-transparent shadow-xs"
+          ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] border border-transparent shadow-xs"
           : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:border-[var(--primary)]/45 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#333333] dark:text-[#D0D0D0] dark:hover:text-[#F5F5F5] dark:hover:bg-[#262626]",
         className
       )}

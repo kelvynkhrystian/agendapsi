@@ -190,3 +190,8 @@ Acompanhe os eventos BOOKING_REQUEST_RECEIVED, BOOKING_REQUEST_ACCEPTED e BOOKIN
 ### Inicialização dos provedores de e-mail
 
 Ao criar os padrões de `EmailProviderConfig`, acessos concorrentes podem encontrar um registro já criado. O sistema mantém as configurações existentes e confere a chave do provedor e a posição quando a inserção é ignorada. Outras falhas são propagadas.
+
+
+### Fundo das páginas públicas
+
+O editor Geral salva loadingLogoUrl e pageBackground em SiteSettings.sectionsConfigJson. Início grava customHero. Ao separar a capa pela primeira vez, o servidor guarda a cor anterior como base do fundo geral quando ainda não há configuração.

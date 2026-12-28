@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -9,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { StepProgress } from "@/components/ui/step-progress";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
@@ -26,7 +26,6 @@ import {
   Trash2,
   Archive,
   RotateCcw,
-  AlertTriangle,
   FileText,
   Calendar,
   DollarSign,
@@ -260,11 +259,7 @@ export default function AdminPatientsPage() {
       </div>
 
       {feedback && (
-        <Alert
-          variant={feedback.type === "success" ? "success" : "destructive"}
-        >
-          {feedback.message}
-        </Alert>
+        <ToastMessage variant={feedback.type === "success" ? "success" : "destructive"}>{feedback.message}</ToastMessage>
       )}
 
       {/* Barra de Filtros e Busca */}
@@ -291,7 +286,7 @@ export default function AdminPatientsPage() {
               aria-pressed={statusFilter === tab.id}
               className={`px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg font-medium transition-colors cursor-pointer select-none border text-center ${
                 statusFilter === tab.id
-                  ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] border-transparent shadow-xs"
+                  ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] border-transparent shadow-xs"
                   : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border-[var(--primary)]/25 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#202020] dark:text-[#D0D0D0] dark:border-[#393939] dark:hover:bg-[#292929]"
               }`}
             >

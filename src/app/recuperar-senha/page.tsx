@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
@@ -17,8 +18,6 @@ import {
   ArrowLeft,
   Phone,
   Mail,
-  CheckCircle2,
-  AlertTriangle,
   ShieldCheck,
   Lock,
 } from "pulsoicon-react";
@@ -360,16 +359,11 @@ function RecoverPasswordContent() {
             <div className="space-y-4">
 
               {error && (
-                <Alert variant="destructive" className="rounded-2xl shadow-xs text-xs animate-fade-in">
-                  {error}
-                </Alert>
+                <ToastMessage variant="destructive">{error}</ToastMessage>
               )}
 
               {message && (
-                <Alert variant="success" className="rounded-2xl shadow-xs text-xs animate-fade-in flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span>{message}</span>
-                </Alert>
+                <ToastMessage variant="success">{message}</ToastMessage>
               )}
 
               {devLink && (
@@ -459,14 +453,10 @@ function RecoverPasswordContent() {
                   </div>
 
                   {adminResetError && (
-                    <Alert variant="destructive" className="rounded-xl text-xs">
-                      {adminResetError}
-                    </Alert>
+                    <ToastMessage variant="destructive">{adminResetError}</ToastMessage>
                   )}
                   {adminResetSuccess && (
-                    <Alert variant="success" className="rounded-xl text-xs">
-                      {adminResetSuccess}
-                    </Alert>
+                    <ToastMessage variant="success">{adminResetSuccess}</ToastMessage>
                   )}
 
                   <Input

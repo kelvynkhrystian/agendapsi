@@ -1,12 +1,13 @@
 export const SITE_SECTIONS = {
+  "sec-loading": "Geral",
   "sec-1": "Início",
-  "sec-loading": "Carregamento",
   "sec-2": "Atendimentos",
   "sec-3": "Sobre Mim",
   "sec-4": "Diferenciais",
   "sec-5": "Como Funciona",
   "sec-6": "Depoimentos",
-  "sec-7": "Localização & Contato",
+  "sec-7": "Localização",
+  "sec-contact": "Contato",
   "sec-8": "Chamada Final",
   "sec-9": "Rodapé",
 } as const;

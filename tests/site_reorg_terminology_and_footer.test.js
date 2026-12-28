@@ -47,15 +47,15 @@ test("1. Terminologia UI: 'MiniSite' substituído por 'Site' preservando rotas e
   assert.ok(!mediaSettingsApi.includes("Mídias do MiniSite"));
 });
 
-test("2. Ordem das seções do editor e do site público (Início até Rodapé)", () => {
+test("2. Ordem das seções do editor e do site público (Carregamento até Rodapé)", () => {
   const adminSitePage = readFile("src", "app", "admin", "minisite", "page.tsx");
   const publicHomePage = readFile("src", "app", "page.tsx");
 
   const expectedAdminOrder = [
-    'id="sec-1"',
-    "Início",
     'id="sec-loading"',
     "Carregamento",
+    'id="sec-1"',
+    "Início",
     'id="sec-2"',
     "Atendimentos",
     'id="sec-3"',
@@ -68,6 +68,8 @@ test("2. Ordem das seções do editor e do site público (Início até Rodapé)"
     "Depoimentos",
     'id="sec-7"',
     "Localização",
+    'id="sec-contact"',
+    "Contato",
     'id="sec-8"',
     "Chamada Final",
     'id="sec-9"',
@@ -80,8 +82,12 @@ test("2. Ordem das seções do editor e do site público (Início até Rodapé)"
 
   const nav = fs.readFileSync(path.join(process.cwd(), "src/lib/admin-section-nav.ts"), "utf8");
   assert.match(nav, /"sec-9": "Rodapé"/);
-  assert.match(nav, /"sec-1": "Início",\s*"sec-loading": "Carregamento"/);
-  assert.match(adminSitePage, /getAdminTab\(SITE_SECTIONS/);
+  assert.match(nav, /"sec-loading": "Geral",\s*"sec-1": "Início"/);
+  assert.match(adminSitePage, /getAdminTab\(SITE_SECTIONS, .*"sec-loading"\)/);
+  assert.equal(adminSitePage.match(/\{sectionNumber\}/g)?.length, 11);
+  assert.match(adminSitePage, /file:cursor-pointer/);
+  assert.doesNotMatch(adminSitePage, /alt="Prévia da logo de carregamento"[^>]*brightness-0/);
+  assert.doesNotMatch(readFile("src", "app", "globals.css"), /\.psi-preloader-logo img\s*\{[^}]*filter:/);
   assert.doesNotMatch(adminSitePage, /<HorizontalSubnav/);
 
   // Ordem idêntica no site público
@@ -102,6 +108,22 @@ test("2. Ordem das seções do editor e do site público (Início até Rodapé)"
     const idx = publicHomePage.indexOf(secId, prevPublicIdx + 1);
     assert.ok(idx > prevPublicIdx, `Site público deve renderizar '${secId}' em ordem crescente`);
     prevPublicIdx = idx;
+  }
+});
+
+test("Geral aceita fundos locais e preserva o padrão de configurações antigas", () => {
+  const { parseSiteSectionsConfig, siteSectionsConfigSchema } = require("../src/lib/site-sections.ts");
+  const config = parseSiteSectionsConfig("{}");
+  assert.equal(config.customHero, false);
+  assert.equal(config.pageBackground, null);
+  const background = { mode: "image", color: "#F6F5EE", image: "/uploads/icons/12345678-aaaa-bbbb-cccc-0123456789ab/icone-fundo.webp" };
+  const valid = { ...config, pageBackground: background, customHero: true };
+  assert.ok(siteSectionsConfigSchema.safeParse(valid).success);
+  assert.deepEqual(parseSiteSectionsConfig(JSON.stringify(valid)).pageBackground, background);
+  for (const patch of [{ image: null }, { image: "https://example.org/bg.png" }, { color: "#123;}" }]) {
+    const invalid = { ...valid, pageBackground: { ...background, ...patch } };
+    assert.equal(siteSectionsConfigSchema.safeParse(invalid).success, false);
+    assert.equal(parseSiteSectionsConfig(JSON.stringify(invalid)).pageBackground, null);
   }
 });
 

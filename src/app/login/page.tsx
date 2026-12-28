@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { useContext } from "react";
 import { PatientAccessContext } from "@/components/auth/patient-access-context";
 
@@ -9,7 +10,6 @@ import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { BookingHeader } from "@/components/booking/booking-header";
 import { PublicFaviconBadge } from "@/components/minisite/public-favicon-badge";
 import { SiteFooter } from "@/components/minisite/site-footer";
@@ -21,7 +21,6 @@ import {
   Lock,
   Eye,
   EyeOff,
-  AlertTriangle,
   ShieldCheck,
   KeyRound,
   ArrowLeft,
@@ -264,10 +263,7 @@ function LoginContent() {
 
             {/* Alerta de Erro */}
             {error && (
-              <Alert variant="destructive" className="flex items-center gap-2 text-xs py-2.5">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </Alert>
+              <ToastMessage variant="destructive">{error}</ToastMessage>
             )}
 
             {/* Formulário de Login ou Verificação 2FA */}

@@ -630,3 +630,329 @@ test("Detalhes | edição no admin, integrações, registro de mensagem e formul
   await page.goto("/paciente/formularios/" + assignmentId);
   await expect(page.getByText("Como foi o retorno?", { exact: false }).first()).toBeVisible();
 });
+
+test("Editor do site | ordem das onze seções e logo sem filtro", async ({ page }) => {
+  await login(page.request, adminCredentials);
+  await page.goto("/admin/minisite");
+  const preview = page.getByAltText("Prévia da logo de carregamento");
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveCSS("filter", "none");
+  await expect(page.getByLabel("Logo de carregamento", { exact: true })).toHaveCSS("cursor", "pointer");
+  const links = page.locator('a.admin-subnav-link[href^="/admin/minisite?tab="]:visible');
+  await expect(links).toHaveText(["Geral", "Início", "Atendimentos", "Sobre Mim", "Diferenciais",
+    "Como Funciona", "Depoimentos", "Localização", "Contato", "Chamada Final", "Rodapé"]);
+  for (let index = 0; index < 11; index++) {
+    if (index) await links.nth(index).click();
+    await expect(links.nth(index)).toHaveAttribute("aria-current", "page");
+    await expect(links.nth(index).locator("svg").first()).toBeVisible();
+    await expect(links.nth(index)).toHaveCSS("font-weight", "700");
+    await expect(page.locator('main [id^="sec-"] .tabular-nums').first()).toHaveText(String(index + 1));
+  }
+});
+
+test("Editor do site | contato e localização independentes no celular", async ({ page }) => {
+  await login(page.request, adminCredentials);
+  await page.setViewportSize({ width: 392, height: 729 });
+  await page.goto("/admin/minisite?tab=sec-contact");
+  await expect(page.getByLabel("Telefone Comercial")).toBeVisible();
+  await expect(page.getByLabel("Cidade", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+  const current = page.locator('#admin-portal-menu .admin-subnav-link[aria-current="page"]');
+  await expect(current).toHaveText("Contato");
+  await expect(current).toHaveCSS("font-weight", "700");
+  await expect(current).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(current.locator("svg").first()).toBeVisible();
+  await page.getByRole("button", { name: "Fechar menu", exact: true }).first().click();
+  for (const [label, value, section, excluded] of [
+    ["Telefone Comercial", "(11) 3456-7890", "Contato", "addressCity"],
+    ["Cidade", "Campinas", "Localização", "phone"],
+  ]) {
+    if (section === "Localização") await page.goto("/admin/minisite?tab=sec-7");
+    await page.getByLabel(label, { exact: true }).fill(value);
+    const saving = page.waitForResponse(r => r.url().endsWith("/api/admin/site/settings") && r.request().method() !== "GET");
+    await page.getByRole("button", { name: "Salvar Alterações (" + section + ")" }).click();
+    const response = await saving;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON()).not.toHaveProperty(excluded);
+    await expect(page.getByText("Seção salva e atualizada")).toBeVisible();
+  }
+  await page.goto("/admin/minisite?tab=sec-contact");
+  await expect(page.getByLabel("Telefone Comercial")).toHaveValue(/3456-?7890/);
+});
+
+test("Editor do site | benefícios usam a cor do tema e ações de mesmo tamanho", async ({ page }) => {
+  await login(page.request, adminCredentials);
+  await page.goto("/admin/minisite?tab=sec-1");
+  const cards = page.locator("[data-hero-benefit]");
+  await expect(cards).toHaveCount(3);
+  for (const width of [1440, 392]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const card of await cards.all()) {
+      const toggle = card.getByRole("checkbox");
+      await toggle.check();
+      const upload = card.locator('label:has(input[type="file"])');
+      const library = card.getByRole("button", { name: "Biblioteca" });
+      const color = await upload.evaluate(el => getComputedStyle(el).backgroundColor);
+      expect(color).not.toBe("rgba(0, 0, 0, 0)");
+      await expect(toggle).toHaveCSS("background-color", color);
+      await expect(card.locator("svg").first()).toHaveCSS("color", color);
+      const a = await upload.boundingBox();
+      const b = await library.boundingBox();
+      expect(a.height).toBe(b.height);
+      expect(Math.abs(a.width - b.width)).toBeLessThan(1);
+    }
+  }
+});
+
+test("Editor do site | fundo geral, capa opcional e controles com a cor do tema", async ({ page }) => {
+  await login(page.request, adminCredentials);
+  await page.goto("/admin/minisite");
+  const button = name => page.getByRole("button", { name, exact: true });
+  const save = async section => {
+    await button("Salvar Alterações (" + section + ")").click();
+    await expect(page.getByText("Seção salva e atualizada")).toBeVisible();
+  };
+  await button("Cor").click();
+  await page.locator('input[type=color]').first().fill("#efeedd");
+  await save("Geral");
+  await page.goto("/admin/minisite?tab=sec-1");
+  await expect(button("Pela mídia")).toHaveCount(0);
+  await page.getByLabel("Personalizar fundo da capa").check();
+  const color = await page.locator('[data-hero-benefit] label:has(input[type=file])').first().evaluate(el => getComputedStyle(el).backgroundColor);
+  for (const name of ["Escolher cor", "Pela mídia"]) {
+    await button(name).click();
+    await expect(button(name)).toHaveCSS("background-color", color);
+  }
+  await expect(button("Salvar Alterações (Início)")).toHaveCSS("background-color", color);
+  await save("Início");
+  await page.reload();
+  await expect(page.getByLabel("Personalizar fundo da capa")).toBeChecked();
+  await page.goto("/admin/minisite");
+  await expect(button("Cor")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('input[type=color]').first()).toHaveValue("#efeedd");
+  await button("Imagem").click();
+  await page.getByLabel("Imagem de fundo").setInputFiles("public/floral.png");
+  await expect(button("Remover imagem")).toBeVisible();
+  await save("Geral");
+  await page.goto("/login");
+  await expect(page.locator(".public-flow-root").first()).toHaveCSS("background-image", /icone-fundo/);
+  await page.goto("/");
+  await expect(page.locator("#inicio")).not.toHaveCSS("background-image", /icone-fundo/);
+  await page.goto("/admin/minisite?tab=sec-1");
+  await page.getByLabel("Personalizar fundo da capa").uncheck();
+  await save("Início");
+  await page.goto("/");
+  await expect(page.locator("#inicio")).toHaveCSS("background-image", /icone-fundo/);
+});
+
+test("Avisos flutuantes | erro de login no celular sem deslocar o formulário", async ({ page }) => {
+  await page.setViewportSize({ width: 392, height: 790 });
+  await page.route("**/api/auth/login", route => route.fulfill({ status: 401, json: { error: "Confira os dados de acesso." } }));
+  await page.goto("/login");
+  const email = page.locator('input[type="email"]');
+  await email.fill("teste@example.test");
+  await page.locator('input[type="password"]').fill("teste-12345");
+  await page.waitForLoadState("networkidle");
+  const formPosition = () => email.evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+  const y = await formPosition();
+  await page.getByRole("button", { name: "Entrar no Sistema" }).click();
+  const aviso = page.locator(".Toastify__toast--error");
+  await expect(aviso).toHaveCount(1);
+  await expect(aviso).toContainText("Confira os dados de acesso.");
+  await expect(aviso.locator(".Toastify__progress-bar")).toBeVisible();
+  expect(await formPosition()).toBeCloseTo(y, 0);
+  await aviso.getByRole("button", { name: "Fechar notificação" }).click();
+  await expect(aviso).toHaveCount(0);
+});
+
+test("Painéis responsivos nos dois temas e resumo semanal filtrado", async ({ page }) => {
+  await login(page.request, adminCredentials);
+  const where = { id: "default" };
+  const original = await db.siteSettings.findUniqueOrThrow({ where, select: { primaryColor: true, buttonColor: true } });
+  try {
+    await db.siteSettings.update({ where, data: { primaryColor: "#EA580C", buttonColor: "#EA580C" } });
+    await checkResponsivePanels(page);
+  } finally {
+    await db.siteSettings.update({ where, data: original });
+  }
+});
+
+async function checkResponsivePanels(page) {
+  const activities = ["Ana", "Bia"].map((subject, i) => ({
+    id: String(i), action: "PATIENT_ARCHIVED", label: "Paciente arquivado", subject, createdAt: new Date().toISOString(),
+  }));
+  await page.route("**/api/admin/dashboard-stats", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), recentActivity: activities } });
+  });
+  await page.route("**/api/admin/activities", route => route.fulfill({ json: { activities } }));
+  await page.route("**/api/admin/booking-requests/count", route => route.fulfill({ json: { count: 3 } }));
+  await page.route("**/api/notifications?limit=8", route => route.fulfill({ json: { unreadCount: 5, notifications: [] } }));
+  await page.route("**/api/admin/share-link?appointmentId=demo*", route => route.fulfill({ json: { link: "https://example.test/sala", canEmail: false } }));
+  await page.route("**/api/appointments?**", route => {
+    const start = Date.parse(new URL(route.request().url()).searchParams.get("startDate"));
+    const states = ["PENDING_CONFIRMATION", "CONFIRMED", "COMPLETED", "LATE_CANCELLED"];
+    return route.fulfill({ json: states.map((status, i) => {
+      const date = hour => new Date(start + (i * 24 + hour) * 3600000).toISOString();
+      return {
+        id: "demo" + i, patientId: "p" + i, serviceId: "s", status,
+        startAt: date(9), endAt: date(10), createdAt: date(8),
+        modality: i % 2 ? "PRESENTIAL" : "ONLINE",
+        patient: { fullName: "Felipe Almeida — Paciente fictício", phone: "", email: "" },
+        service: { name: "Psicoterapia Individual (Online)", durationMinutes: 60, priceCents: 10000 },
+      };
+    }) });
+  });
+  await page.addInitScript(() => localStorage.setItem("psi_theme_admin", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  for (const [width, height] of [[1440, 900], [1280, 720], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      for (const route of ["/admin", "/admin/agenda"]) {
+        await page.goto(route);
+        const agenda = route.endsWith("agenda");
+        if (agenda) {
+          await page.getByRole("button", { name: "Semana", exact: true }).click();
+          await expect(page.locator("[data-week-appointment]")).toHaveCount(4);
+        } else {
+          await expect(page.getByText("Últimas Atividades", { exact: true })).toBeVisible();
+          await expect(page.locator('[aria-label="Período"] button[aria-pressed="true"]')).toHaveCount(1);
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+        await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toUpperCase())).toBe("#EA580C");
+        await expect(page.getByLabel("Abrir notificações").first()).toHaveAttribute("aria-description", "5 não lidas, todas as datas");
+        await expect(page.locator('[title="Solicitações pendentes de todas as datas"] > [aria-hidden]').first()).toHaveText("3");
+        if (!agenda) {
+          const group = page.locator("details").filter({ hasText: "2× Paciente arquivado" });
+          await group.locator("summary").click();
+          await expect(group.getByText("Bia", { exact: true })).toBeVisible();
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
+        await page.waitForTimeout(600);
+        if (process.env.PSI_CAPTURE_PANELS) await page.screenshot({ path: path.join(__dirname, "../artifacts", [width,colorScheme,agenda ? "agenda" : "admin"].join("-") + ".png") });
+        await expect(page.locator('[role="dialog"]:visible,button[aria-label="Fechar modal"]:visible,button[aria-label="Fechar menu"]:visible')).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        if (width === 1280) {
+          await page.keyboard.press("Control+k");
+          const palette = page.getByRole("dialog", { name: "Navegação rápida do painel" });
+          await expect(palette).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(palette).toHaveCount(0);
+        }
+        if (!agenda) continue;
+        const summary = page.locator("[data-agenda-summary]");
+        await expect(summary).toContainText(/Total de atendimentos:\s*4.*Confirmados:\s*1.*Realizados:\s*1.*Online:\s*2.*Presenciais:\s*2/s);
+        expect(await page.locator("[data-week-status]").evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth && n.getBoundingClientRect().right <= n.closest("[data-week-appointment]").getBoundingClientRect().right))).toBeTruthy();
+        const card = page.locator("[data-week-appointment]").first();
+        await card.hover();
+        await expect(card).toHaveAttribute("title", /Felipe Almeida.*09:00.*Aguardando/i);
+        await page.keyboard.press("Tab");
+        await card.focus();
+        await expect(page.getByRole("tooltip")).toContainText("Felipe Almeida");
+        await card.press("Enter");
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await page.getByRole("button", { name: "Fechar modal" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        if (width > 400) {
+          await page.getByLabel("Filtrar agendamentos por status").selectOption("COMPLETED");
+          await expect(page.locator("[data-week-appointment]")).toHaveCount(1);
+          await expect(summary).toContainText(/Total de atendimentos:\s*1.*Confirmados:\s*0.*Realizados:\s*1/s);
+        }
+      }
+    }
+  }
+}
+
+test("Avisos flutuantes | link gerado aparece uma vez e preserva o compartilhamento", async ({ page, request, browser }) => {
+  await login(page.request, adminCredentials);
+  await portal(page.request, true);
+  await login(request, patientCredentials);
+  const { user } = await api(request, "GET", "auth/me");
+  const { form } = await api(page.request, "POST", "admin/forms", {
+    title: "Contato de teste", status: "PUBLISHED",
+    questions: [{ type: "SHORT_TEXT", label: "Qual horário prefere?", isRequired: true }],
+  });
+  await page.goto("/admin/pacientes/" + user.id + "?tab=forms");
+  await page.getByRole("button", { name: "Atribuir formulário", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("select").filter({ hasText: "Contato de teste" }).selectOption(form.id);
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Gerar link", exact: true }).click();
+  const toast = page.locator(".Toastify__toast--success");
+  await expect(toast).toHaveText("Link gerado.");
+  await expect(page.getByText("Link gerado.", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: "Compartilhar formulário" })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  const link = await dialog.getByLabel("Endereço do link").inputValue();
+  const visitor = await browser.newPage();
+  try {
+    await visitor.goto(link);
+    await visitor.getByRole("textbox").fill("À tarde");
+    await visitor.getByRole("button", { name: "Enviar respostas" }).click();
+    await expect(visitor.getByText("Respostas enviadas.")).toBeVisible();
+  } finally {
+    await visitor.close();
+  }
+});
+
+test("Links com painel | pagamento online da mesma fatura nos dois financeiros", async ({ page, request }) => {
+  const { encryptSecret } = require("../src/lib/secrets.ts");
+  await login(page.request, adminCredentials);
+  await portal(page.request, true);
+  await login(request, patientCredentials);
+  const { user } = await api(request, "GET", "auth/me");
+  await api(page.request, "GET", "payments/options");
+  const where = { providerKey: "INFINITEPAY" };
+  const original = await db.gatewayConfiguration.findUniqueOrThrow({ where, select: {
+    isEnabled: true, environment: true, configDataEncrypted: true, healthStatus: true,
+  } });
+  const payment = await db.payment.create({ data: {
+    amountCents: 12000, patientId: user.id, status: "PENDING", method: "IN_PERSON", isSimulated: false,
+  } });
+  try {
+    await db.gatewayConfiguration.update({ where, data: {
+      isEnabled: true, healthStatus: "HEALTHY", environment: "SANDBOX",
+      configDataEncrypted: encryptSecret(JSON.stringify({ handle: "mock_psi" })),
+    } });
+    for (const [route, width] of [["/admin/pacientes/" + user.id + "?tab=payments", 390], ["/admin/financeiro", 1280], ["/admin/financeiro", 390]]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(route);
+      const response = page.waitForResponse(res => res.url().endsWith("/payments/" + payment.id + "/pay"));
+      await page.getByRole("button", { name: "Gerar link de pagamento" }).first().click();
+      const result = await response;
+      expect(result.status()).toBe(200);
+      const dialog = page.getByRole("dialog", { name: "Link de pagamento" });
+      await expect(dialog.getByRole("link", { name: "Abrir pagamento" })).toHaveAttribute("href", /sandbox=1/);
+      await expect(dialog.getByRole("button", { name: "Copiar link" })).toBeVisible();
+      await expect(dialog).toContainText("120,00");
+      await dialog.getByLabel("Fechar modal").click();
+    }
+    const row = await db.payment.findUniqueOrThrow({ where: { id: payment.id } });
+    expect(row.status).toBe("PENDING");
+    expect(row.amountCents).toBe(12000);
+  } finally {
+    await db.gatewayConfiguration.update({ where, data: original });
+  }
+});
+
+test("Links com painel | converter formulário pendente após confirmação", async ({ page, request }) => {
+  await login(page.request, adminCredentials);
+  await portal(page.request, true);
+  await login(request, patientCredentials);
+  const { user } = await api(request, "GET", "auth/me");
+  const { form } = await api(page.request, "POST", "admin/forms", {
+    title: "Preferência de dia", status: "PUBLISHED",
+    questions: [{ type: "SHORT_TEXT", label: "Qual dia prefere?", isRequired: true }],
+  });
+  const { assignmentId } = await api(page.request, "POST", "patients/" + user.id + "/forms", {
+    templateId: form.id, shareByLink: false,
+  });
+  await page.goto("/admin/pacientes/" + user.id + "?tab=forms");
+  await page.getByRole("button", { name: "Gerar link", exact: true }).first().click();
+  await expect(page.getByText("Passar este formulário para link?")).toBeVisible();
+  await page.getByRole("button", { name: "Gerar link", exact: true }).last().click();
+  await expect(page.getByLabel("Endereço do link")).toBeVisible();
+  const row = await db.patientFormAssignment.findUniqueOrThrow({ where: { id: assignmentId } });
+  expect(row.publicTokenHash).toBeTruthy();
+});

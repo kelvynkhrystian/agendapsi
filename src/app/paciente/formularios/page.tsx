@@ -1,12 +1,12 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ClipboardList,
   Clock,
   CheckCircle2,
-  AlertCircle,
   ArrowRight,
   Download,
   Calendar,
@@ -136,10 +136,7 @@ export default function PatientFormsPage() {
       </div>
 
       {errorMessage && (
-        <div className="p-4 rounded-2xl border border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300 text-sm flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{errorMessage}</span>
-        </div>
+        <ToastMessage variant="destructive">{errorMessage}</ToastMessage>
       )}
 
       {/* BARRA DE BUSCA + FILTRO SEGMENTADO (MESMO PADRÃO DO PAINEL ADMIN) */}
@@ -166,7 +163,7 @@ export default function PatientFormsPage() {
                   onClick={() => setActiveTab(tab.key)}
                   className={`flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                      ? "theme-segment-active bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
                       : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
                   }`}
                 >

@@ -107,7 +107,7 @@ async function run() {
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
     const suite = spawn(process.execPath, [require.resolve("@playwright/test/cli"), "test", "--config=e2e/playwright.config.cjs", ...process.argv.slice(2)], {
-      env: { ...env, PSI_E2E_BROWSER: process.env.PSI_E2E_BROWSER,
+      env: { ...env, PSI_CAPTURE_PANELS: process.env.PSI_CAPTURE_PANELS, PSI_E2E_BROWSER: process.env.PSI_E2E_BROWSER,
         LOCALAPPDATA: process.env.LOCALAPPDATA, PROGRAMFILES: process.env.PROGRAMFILES,
         "PROGRAMFILES(X86)": process.env["PROGRAMFILES(X86)"],
         PSI_ENCRYPTION_KEY: env.JWT_SECRET }, stdio: "inherit",

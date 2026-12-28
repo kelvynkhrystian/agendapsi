@@ -73,6 +73,8 @@ export interface DepoimentoItemConfig {
 
 export interface SiteSectionsConfig {
   siteServiceOrder: string[];
+  pageBackground: z.infer<typeof pageBackgroundSchema> | null;
+  customHero: boolean;
   loadingLogoUrl: string | null;
   atendimentos: {
     cardMedia: Record<string, ServiceCardMedia>;
@@ -134,6 +136,8 @@ export interface SiteSectionsConfig {
 }
 
 export const DEFAULT_SITE_SECTIONS_CONFIG: SiteSectionsConfig = {
+  pageBackground: null,
+  customHero: false,
   loadingLogoUrl: null,
   siteServiceOrder: [],
   atendimentos: {
@@ -324,8 +328,16 @@ const loadingLogoUrlSchema = z.string().regex(
   "Selecione uma logo enviada na seção Carregamento."
 ).nullable();
 
+const pageBackgroundSchema = z.object({
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  image: z.string().regex(/^\/uploads\/icons\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/icone-fundo\.(?:png|jpe?g|webp)$/).nullable(),
+  mode: z.enum(["pattern", "color", "image"]),
+}).refine(value => value.mode !== "image" || !!value.image, "Envie uma imagem de fundo.");
+
 export const siteSectionsConfigSchema = z.object({
   siteServiceOrder: siteServiceOrderSchema.default([]),
+  pageBackground: pageBackgroundSchema.nullable().default(null),
+  customHero: z.boolean().default(false),
   loadingLogoUrl: loadingLogoUrlSchema.default(null),
   atendimentos: z.object({
     cardMedia: serviceCardMediaByIdSchema.default({}),
@@ -408,6 +420,8 @@ export function parseSiteSectionsConfig(rawJson: string | null | undefined): Sit
 
     return {
       siteServiceOrder: siteServiceOrderSchema.safeParse(parsed.siteServiceOrder).data ?? [],
+      pageBackground: pageBackgroundSchema.safeParse(parsed.pageBackground).data ?? null,
+      customHero: parsed.customHero === true,
       loadingLogoUrl: loadingLogoUrlSchema.safeParse(parsed.loadingLogoUrl).data ?? null,
       atendimentos: {
         cardMedia: serviceCardMediaByIdSchema.safeParse(parsed.atendimentos?.cardMedia).data ?? {},

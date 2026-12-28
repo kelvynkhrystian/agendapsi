@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { usePatientPortalMode } from "@/components/admin/patient-portal-mode";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -7,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Alert } from "@/components/ui/alert";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { normalizeBrazilianPhoneInput, normalizeCpfInput } from "@/lib/ux-helpers";
 import { User, Phone, Mail, ShieldCheck, Eye, EyeOff, Lock, Send, UserPlus } from "pulsoicon-react";
@@ -297,7 +297,7 @@ export function AdminPatientRegistrationForm({
 
   return (
     <div className="space-y-4">
-      {errorMessage && <Alert variant="destructive">{errorMessage}</Alert>}
+      {errorMessage && <ToastMessage variant="destructive">{errorMessage}</ToastMessage>}
       <form onSubmit={handleSubmit} className="space-y-5">
         {embedded ? fields : (
           <Card className="shadow-xs">

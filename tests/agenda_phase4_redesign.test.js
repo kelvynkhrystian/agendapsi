@@ -67,10 +67,10 @@ test("Phase 4 Agenda — 2. Calendário Lateral Interativo e Resumo da Semana", 
 
   // Resumo da Semana (KPIs da grade)
   assert.ok(content.includes("Resumo da Semana"), "Deve conter widget de resumo da semana");
-  assert.ok(content.includes("Total de Sessões"), "Deve exibir total de sessões na semana");
-  assert.ok(content.includes("Confirmadas"), "Deve exibir total de consultas confirmadas");
-  assert.ok(content.includes("Teleconsultas Online"), "Deve exibir métrica de teleconsultas");
-  assert.ok(content.includes("Presenciais no Consultório"), "Deve exibir métrica de atendimentos presenciais");
+  assert.ok(content.includes("Total de atendimentos"), "Deve exibir total de atendimentos na semana");
+  assert.ok(content.includes("Confirmados:") && content.includes("Realizados:"), "Deve exibir total de consultas confirmadas");
+  assert.ok(content.includes("Online:"), "Deve exibir métrica de teleconsultas");
+  assert.ok(content.includes("Presenciais:"), "Deve exibir métrica de atendimentos presenciais");
 });
 
 test("Calendário retorna somente os dias do intervalo visível com agendamentos válidos, no fuso do consultório", async () => {

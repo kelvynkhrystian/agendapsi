@@ -3,6 +3,8 @@ import { EMAIL_PROVIDERS_META, type EmailProviderKey } from "@/lib/email/types";
 import { formatActivityAction, formatDate, formatTime } from "@/lib/utils";
 import { bookingRequestSummaryDetails } from "@/lib/booking-request";
 
+export const RECENT_ACTIVITY_LIMIT = 11;
+
 export interface AuditActivity {
   id: string;
   action: string;
@@ -75,12 +77,19 @@ export async function readAuditActivities({ skip = 0, take }: { skip?: number; t
     if (entry.resourceId && entry.resource === "Patient") patientIds.add(entry.resourceId);
     if (entry.resourceId && entry.resource === "Appointment") appointmentIds.add(entry.resourceId);
     if (entry.resourceId && entry.resource === "BookingRequest") bookingRequestIds.add(entry.resourceId);
-    if (["Appointment", "StoredFileShare", "PatientFormAssignment"].includes(entry.resource) && typeof entry.metadata.patientId === "string") {
+    if (["Appointment", "StoredFile", "StoredFileShare", "PatientFormAssignment", "ClinicalRecord", "Payment"].includes(entry.resource) && typeof entry.metadata.patientId === "string") {
       patientIds.add(entry.metadata.patientId);
     }
   }
 
-  const [admins, patients, appointments, bookingRequests] = await Promise.all([
+  const idsFor = (resource: string) => entries.flatMap(entry =>
+    entry.resource === resource && entry.resourceId ? [entry.resourceId] : []
+  );
+  const paymentIds = idsFor("Payment");
+  const recordIds = idsFor("ClinicalRecord");
+  const assignmentIds = idsFor("PatientFormAssignment");
+  const patientSelect = { id: true, patient: { select: { fullName: true } } } as const;
+  const [admins, patients, appointments, bookingRequests, payments, records, assignments] = await Promise.all([
     adminIds.size ? prisma.adminAccount.findMany({ where: { id: { in: [...adminIds] } }, select: { id: true, name: true } }) : [],
     patientIds.size ? prisma.patient.findMany({ where: { id: { in: [...patientIds] } }, select: { id: true, fullName: true } }) : [],
     appointmentIds.size ? prisma.appointment.findMany({
@@ -91,6 +100,9 @@ export async function readAuditActivities({ skip = 0, take }: { skip?: number; t
       where: { id: { in: [...bookingRequestIds] } },
       select: { id: true, fullName: true, serviceName: true, modality: true, durationMinutes: true, priceCents: true, requestedStartAt: true },
     }) : [],
+    paymentIds.length ? prisma.payment.findMany({ where: { id: { in: paymentIds } }, select: patientSelect }) : [],
+    recordIds.length ? prisma.clinicalRecord.findMany({ where: { id: { in: recordIds } }, select: patientSelect }) : [],
+    assignmentIds.length ? prisma.patientFormAssignment.findMany({ where: { id: { in: assignmentIds } }, select: patientSelect }) : [],
   ]);
   const adminNames = new Map(admins.map((admin) => [admin.id, admin.name]));
   const patientNames = new Map(patients.map((patient) => [patient.id, patient.fullName]));
@@ -103,11 +115,11 @@ export async function readAuditActivities({ skip = 0, take }: { skip?: number; t
     const actor = actorName && (userRole === "ADMIN" || userRole === "PATIENT") ? `${actorName} · ${actorRole}` : actorRole;
     const activity: AuditActivity = { id, action, label: formatActivityAction(action), createdAt: createdAt.toISOString(), actor };
 
+    const knownPatient = typeof metadata.patientId === "string" ? patientNames.get(metadata.patientId) : undefined;
     // A interface só recebe os campos permitidos para cada tipo de registro.
     switch (resource) {
       case "Appointment": {
         const appointment = appointmentInfo.get(resourceId ?? "");
-        const knownPatient = typeof metadata.patientId === "string" ? patientNames.get(metadata.patientId) : undefined;
         activity.subject = shortText(metadata.patientName) ?? knownPatient ?? appointment?.patient.fullName;
         activity.context = shortText(metadata.serviceName) ?? appointment?.service.name;
         if (action === "APPOINTMENT_RESCHEDULED") {
@@ -133,13 +145,26 @@ export async function readAuditActivities({ skip = 0, take }: { skip?: number; t
       }
       case "StoredFile":
         activity.subject = shortText(metadata.title);
+        activity.context = knownPatient;
+        if (!knownPatient && typeof metadata.sharesRevokedCount === "number" && metadata.sharesRevokedCount > 0) {
+          activity.context = metadata.sharesRevokedCount === 1 ? "1 compartilhamento encerrado" : metadata.sharesRevokedCount + " compartilhamentos encerrados";
+        }
+        break;
+      case "StoredFileShare":
+        activity.subject = knownPatient;
+        break;
+      case "Payment":
+        activity.subject = knownPatient ?? payments.find(item => item.id === resourceId)?.patient.fullName;
+        break;
+      case "ClinicalRecord":
+        activity.subject = knownPatient ?? records.find(item => item.id === resourceId)?.patient.fullName;
         break;
       case "FormTemplate":
         activity.subject = shortText(metadata.title);
         break;
       case "PatientFormAssignment":
         activity.subject = shortText(metadata.formTitle);
-        activity.context = shortText(metadata.patientName);
+        activity.context = shortText(metadata.patientName) ?? knownPatient ?? assignments.find(item => item.id === resourceId)?.patient.fullName;
         break;
       case "Service":
         activity.subject = shortText(metadata.name) ?? shortText(metadata.serviceName);
@@ -170,6 +195,7 @@ export async function readAuditActivities({ skip = 0, take }: { skip?: number; t
     if (activity.label === "Atividade registrada no sistema" && resourceLabels[resource]) {
       activity.label = `Atividade em ${resourceLabels[resource]}`;
     }
+    if (userRole === "PATIENT" && !activity.subject && !activity.context) activity.subject = actorName;
     return activity;
   });
 }

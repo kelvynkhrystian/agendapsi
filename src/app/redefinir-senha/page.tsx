@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import React, { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { PublicFaviconBadge } from "@/components/minisite/public-favicon-badge";
@@ -8,7 +9,6 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import { Alert } from "@/components/ui/alert";
 import { KeyRound, ArrowLeft, CheckCircle2 } from "pulsoicon-react";
 
 function ResetPasswordForm() {
@@ -127,9 +127,7 @@ function ResetPasswordForm() {
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
                 {error && (
-                  <Alert variant="destructive" className="text-xs py-2.5">
-                    {error}
-                  </Alert>
+                  <ToastMessage variant="destructive">{error}</ToastMessage>
                 )}
 
                 <div className="space-y-1.5">
@@ -164,7 +162,7 @@ function ResetPasswordForm() {
                   />
                 </div>
 
-                <Button
+                <Button data-save-action
                   type="submit"
                   disabled={isLoading || !token || !emailParam}
                   className="mt-2 h-11 w-full rounded-xl shadow-sm"

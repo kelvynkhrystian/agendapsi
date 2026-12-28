@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastMessage } from "@/components/ui/feedback-provider";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Calendar, CheckCircle2 } from "pulsoicon-react";
@@ -144,7 +145,7 @@ export function WhatsAppRequestForm({ services, today, lastDay, contactReady }: 
                   <Input label="Seu WhatsApp com DDD" type="tel" autoComplete="tel" value={phone} required maxLength={35} onChange={(event) => setPhone(event.target.value)} />
                 </div>
                 <Input label="E-mail (opcional)" type="email" autoComplete="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} />
-                {error && <Alert variant="destructive">{error}</Alert>}
+                {error && <ToastMessage variant="destructive">{error}</ToastMessage>}
                 <Button type="submit" className="min-h-11 w-full" disabled={!slotAvailable || !modality} isLoading={busy}>Solicitar horário</Button>
               </fieldset>
             </form>

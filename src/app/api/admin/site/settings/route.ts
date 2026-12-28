@@ -1,3 +1,4 @@
+import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -205,6 +206,7 @@ export async function PUT(req: NextRequest) {
       where: { id: "default" },
       select: {
         benefitsJson: true,
+        heroBgMode: true, heroBgDetectedColor: true, heroMobileBgDetectedColor: true, heroBgCustomColor: true,
         sectionsConfigJson: true,
       },
     });
@@ -233,7 +235,14 @@ export async function PUT(req: NextRequest) {
             siteServiceOrder: data.siteServiceOrder ?? currentConfig.siteServiceOrder,
           }
         : undefined;
+    if (updatedSectionsConfig && data.sectionsConfig?.customHero && !updatedSectionsConfig.pageBackground) {
+      updatedSectionsConfig.pageBackground = { mode: "pattern", color: resolveHeroBackgroundColor(previousSite), image: null };
+    }
     const computedSectionsConfigJson = updatedSectionsConfig ? JSON.stringify(updatedSectionsConfig) : undefined;
+    const image = updatedSectionsConfig?.pageBackground?.image;
+    if (image && image !== currentConfig.pageBackground?.image && !await managedMediaExists(image)) {
+      return NextResponse.json({ error: "Envie novamente a imagem de fundo." }, { status: 400 });
+    }
     const nextLoadingLogo = updatedSectionsConfig?.loadingLogoUrl;
     if (nextLoadingLogo && nextLoadingLogo !== currentConfig.loadingLogoUrl && !await managedMediaExists(nextLoadingLogo)) {
       return NextResponse.json({ error: "A logo selecionada não está mais disponível. Envie o arquivo novamente." }, { status: 400 });
