@@ -321,3 +321,11 @@ Pedidos novos, propostas de horário, aceites e recusas aparecem em Últimas Ati
 ## Carregamento do site
 
 O profissional pode enviar uma logo PNG ou SVG em **Site → Carregamento**. A imagem é usada exclusivamente na abertura do site e seu preenchimento branco acompanha o percentual exibido. Ao remover a imagem personalizada, o site volta a usar a logo provisória.
+
+### Inicialização de pagamentos
+
+Consultas simultâneas às opções de pagamento devem reutilizar o mesmo provedor na mesma posição, sem duplicar a configuração ou sobrescrever as escolhas do profissional.
+
+### Inicialização dos provedores de e-mail
+
+Ao criar os padrões de `EmailProviderConfig`, acessos concorrentes podem encontrar um registro já criado. O sistema mantém as configurações existentes e confere a chave do provedor e a posição quando a inserção é ignorada. Outras falhas são propagadas.

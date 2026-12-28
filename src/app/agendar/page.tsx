@@ -1309,7 +1309,7 @@ function BookingPageContent() {
               />
 
               {/* Botão de Avanço */}
-              <div className="pt-2">
+              <div className="hidden sm:block pt-2">
                 <Button
                   onClick={proceedToIdentification}
                   disabled={!selectedDate || !selectedSlot || patientPortalEnabled === null || Boolean(patientPortalEnabled && isPaidService && loadingPaymentOptions)}

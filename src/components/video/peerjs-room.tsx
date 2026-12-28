@@ -430,14 +430,15 @@ export default function PeerJsRoom({
 
       {/* Main Video Viewport (Remote Peer) */}
       <div className="flex-1 relative flex items-center justify-center bg-[#0C0C0C] overflow-hidden">
-        {status === "CONNECTED" ? (
-          <video
-            ref={remoteVideoRef}
-            autoPlay
-            playsInline
-            className="w-full h-full object-cover"
-          />
-        ) : (
+        {/* O evento de mídia atribui srcObject antes de mudar o estado para CONNECTED. */}
+        <video
+          ref={remoteVideoRef}
+          autoPlay
+          playsInline
+          hidden={status !== "CONNECTED"}
+          className="w-full h-full object-cover"
+        />
+        {status !== "CONNECTED" && (
           <div className="text-center p-6 max-w-sm space-y-4 animate-in fade-in">
             {status === "ERROR" ? (
               <div className="space-y-3">

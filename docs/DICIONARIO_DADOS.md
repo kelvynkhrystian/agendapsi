@@ -826,6 +826,7 @@ No cadastro semanal pelo painel, uma regra só é gravada se o horário estiver 
 #### A. Identificação
 - **Modelo Prisma:** `GatewayConfiguration`
 - **Tabela MySQL:** `GatewayConfiguration`
+- **Inicialização concorrente** — Uma criação simultânea só é aceita quando a releitura confirma o mesmo `providerKey` no mesmo `slotNumber`.
 - **Descrição sucinta:** Configurações independentes para múltiplos gateways de pagamento ativos simultaneamente (Mercado Pago, Asaas, PagBank / PagSeguro, InfinitePay, Pix Direto com Taxa 0% via BR Code EMVCo e Pagamento Presencial).
 - **Finalidade de negócio:** Guardar credenciais de API ou Chave Pix criptografadas, ambiente sandbox/produção, modo de cobrança (Pix ou Checkout com Cartão), URLs de webhook, estado de saúde e status de conciliação.
 - **Módulo do PSI:** Configurações Financeiras e Integrações (`/admin/integracoes`).
@@ -1657,6 +1658,7 @@ No cadastro semanal pelo painel, uma regra só é gravada se o horário estiver 
 #### A. Identificação
 - **Modelo Prisma:** `EmailProviderConfig`
 - **Tabela MySQL:** `EmailProviderConfig`
+- **Inicialização concorrente** — A inserção ignora duplicatas e a releitura exige o mesmo provedor na posição esperada.
 - **Descrição sucinta:** Configuração individual de cada provedor de envio de e-mail para roteamento multi-provedor gratuito (Google/Gmail, Brevo, Mailjet, Resend, Mailgun e Hostinger/SMTP Próprio) com controle de limite diário, contador de envios do dia e failover automático.
 - **Finalidade de negócio:** Distribuir automaticamente os disparos transacionais de e-mail entre múltiplos provedores gratuitos (custo R\$ 0) na ordem de prioridade configurada, respeitando (ou ignorando via toggle `enforceDailyLimit`) o limite diário de cada conta, zerando os contadores automaticamente a cada virada de dia (`America/Sao_Paulo`) e realizando failover transparente em caso de erro de autenticação ou rede.
 - **Módulo do PSI:** Integrações → E-mail (`/admin/integracoes?tab=email` e `/admin/integracoes/email/[provider]`).

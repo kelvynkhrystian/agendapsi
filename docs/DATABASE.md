@@ -152,3 +152,11 @@ A criação de agendamentos e serviços e as alterações de modelos de formulá
 A migração `20261226210000_booking_request_summary` acrescenta a duração em minutos e o valor em centavos do pedido. Ambos são carregados a partir do serviço na gravação do pedido e ficam nulos em registros anteriores. O backup completo inclui os campos quando preenchidos.
 
 Os eventos `BOOKING_REQUEST_RECEIVED`, `BOOKING_REQUEST_ACCEPTED`, `BOOKING_REQUEST_DECLINED` e `BOOKING_REQUEST_RESCHEDULED` mantêm a referência ao pedido em `AuditLog`. O histórico consulta o pedido para compor o resumo. Os textos e canais dos avisos ao profissional usam `SharedNotificationTemplate`. A notificação interna inclui modalidade, duração, valor e código quando disponíveis.
+
+### Inicialização dos meios de pagamento
+
+O monitor e o checkout podem solicitar a criação dos mesmos registros de `GatewayConfiguration`. Em caso de chave duplicada, a aplicação relê o provedor e verifica a posição antes de continuar. Um conflito com outro provedor continua sendo erro.
+
+### Inicialização dos provedores de e-mail
+
+Ao criar os padrões de `EmailProviderConfig`, acessos concorrentes podem encontrar um registro já criado. O sistema mantém as configurações existentes e confere a chave do provedor e a posição quando a inserção é ignorada. Outras falhas são propagadas.

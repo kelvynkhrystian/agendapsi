@@ -88,6 +88,8 @@ Na tabela **`Service`** (modelo Prisma `Service`).
 
 ### 9. Onde ficam os pagamentos e gateways?
 Na tabela **`Payment`** (modelo Prisma `Payment`) e em **`GatewayConfiguration`**.
+
+Se ocorrer conflito de unicidade durante a configuração inicial, confira o provedor e a posição. O sistema reaproveita a configuração quando os dois coincidem e preserva os dados existentes.
 - O valor da cobrança é gravado no campo `amountCents` (inteiro em centavos de Real: R$ 150,00 = 15000).
 - Os meios suportados em `PaymentMethod` incluem `MERCADO_PAGO`, `PAGBANK` (PagBank / PagSeguro), `INFINITEPAY`, `PIX_DIRECT` (Pix Direto Taxa 0% via BR Code EMVCo para qualquer banco), `ASAAS`, `IN_PERSON`, `WHATSAPP_ARRANGED` e `ONLINE_SIMULATED` (apenas dev).
 - Cada pagamento se conecta a uma consulta avulsa (`appointmentId`) ou a um pacote de sessões (`packageId`).
@@ -184,3 +186,7 @@ Os pedidos novos guardam os valores de `durationMinutes` e `priceCents` vigentes
 Recebimento, proposta de horário, aceite e recusa geram atividades e avisos no app. O histórico busca o resumo em `BookingRequest` pelo identificador referenciado em `AuditLog`. Os canais continuam configuráveis em E-mails → Modelos.
 
 Acompanhe os eventos BOOKING_REQUEST_RECEIVED, BOOKING_REQUEST_ACCEPTED e BOOKING_REQUEST_DECLINED em AuditLog. Para a entrega ao profissional, consulte Notification e NotificationDelivery.
+
+### Inicialização dos provedores de e-mail
+
+Ao criar os padrões de `EmailProviderConfig`, acessos concorrentes podem encontrar um registro já criado. O sistema mantém as configurações existentes e confere a chave do provedor e a posição quando a inserção é ignorada. Outras falhas são propagadas.

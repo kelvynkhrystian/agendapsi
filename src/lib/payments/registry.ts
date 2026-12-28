@@ -75,7 +75,8 @@ export async function initializeDefaultGateways() {
     if (!existing) {
       const isInPerson = meta.providerKey === "IN_PERSON";
       const isProductionOnly = isInPerson || meta.providerKey === "INFINITEPAY";
-      await prisma.gatewayConfiguration.create({
+      const inserted = await prisma.gatewayConfiguration.createMany({
+        skipDuplicates: true,
         data: {
           slotNumber: meta.slotNumber,
           providerKey: meta.providerKey,
@@ -88,6 +89,16 @@ export async function initializeDefaultGateways() {
           instructions: meta.defaultInstructions || null,
         },
       });
+      // O monitor e o checkout podem inicializar o mesmo provedor simultaneamente.
+      if (!inserted.count) {
+        const concurrent = await prisma.gatewayConfiguration.findUnique({
+          where: { providerKey: meta.providerKey },
+          select: { slotNumber: true },
+        });
+        if (concurrent?.slotNumber !== meta.slotNumber) {
+          throw new Error("Posição indisponível para o provedor " + meta.name);
+        }
+      }
     }
   }
 

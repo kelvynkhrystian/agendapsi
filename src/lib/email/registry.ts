@@ -376,32 +376,38 @@ export async function initializeDefaultEmailProviders(): Promise<void> {
   for (const key of EMAIL_PROVIDER_ORDER) {
     if (existingKeys.has(key)) continue;
     const meta = EMAIL_PROVIDERS_META[key];
-    try {
-      await prisma.emailProviderConfig.create({
-        data: {
-          slotNumber: meta.slotNumber,
-          providerKey: meta.key,
-          name: meta.name,
-          isEnabled: false,
-          enforceDailyLimit: true,
-          dailyLimit: meta.defaultDailyLimit,
-          sentTodayCount: 0,
-          sentTodayDate: null,
-          priority: meta.defaultPriority,
-          smtpHost: meta.defaultSmtpHost,
-          smtpPort: meta.defaultSmtpPort,
-          smtpEncryption: meta.defaultSmtpEncryption,
-          smtpUser: key === "RESEND" ? "resend" : null,
-          smtpPassEncrypted: null,
-          senderEmail: null,
-          senderName: null,
-          replyTo: null,
-          healthStatus: "NOT_CONFIGURED",
-          healthMessage: null,
-        },
+    const inserted = await prisma.emailProviderConfig.createMany({
+      skipDuplicates: true,
+      data: {
+        slotNumber: meta.slotNumber,
+        providerKey: meta.key,
+        name: meta.name,
+        isEnabled: false,
+        enforceDailyLimit: true,
+        dailyLimit: meta.defaultDailyLimit,
+        sentTodayCount: 0,
+        sentTodayDate: null,
+        priority: meta.defaultPriority,
+        smtpHost: meta.defaultSmtpHost,
+        smtpPort: meta.defaultSmtpPort,
+        smtpEncryption: meta.defaultSmtpEncryption,
+        smtpUser: key === "RESEND" ? "resend" : null,
+        smtpPassEncrypted: null,
+        senderEmail: null,
+        senderName: null,
+        replyTo: null,
+        healthStatus: "NOT_CONFIGURED",
+        healthMessage: null,
+      },
+    });
+    if (!inserted.count) {
+      const concurrent = await prisma.emailProviderConfig.findUnique({
+        where: { providerKey: meta.key },
+        select: { slotNumber: true },
       });
-    } catch {
-      // Corrida concorrente benigna em inicialização paralela
+      if (concurrent?.slotNumber !== meta.slotNumber) {
+        throw new Error("Posição indisponível para o provedor " + meta.name);
+      }
     }
   }
 }
